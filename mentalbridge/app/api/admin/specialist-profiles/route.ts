@@ -8,11 +8,21 @@ import {
 import {
   consultationFailure,
   consultationSuccess,
+  localProblem,
 } from '@/lib/consultation/bff-response'
 import { consultationClient } from '@/lib/consultation/consultation-client'
+import { validSpecialistStatus } from '@/lib/consultation/consultation-validation'
 
 export async function GET(request: NextRequest) {
   const correlationId = correlationIdFrom(request)
+  const status = request.nextUrl.searchParams.get('status') ?? 'PENDING'
+  if (!validSpecialistStatus(status))
+    return localProblem(
+      400,
+      'VALIDATION_FAILED',
+      'Trạng thái hồ sơ không hợp lệ.',
+      correlationId,
+    )
   let actor
   try {
     actor = await authenticatedConsultationActor(request, correlationId, [
@@ -22,9 +32,10 @@ export async function GET(request: NextRequest) {
     return consultationAuthenticationFailure(error, correlationId)
   }
   try {
-    const result = await consultationClient.pending(
+    const result = await consultationClient.profiles(
       actor.accessToken,
       correlationId,
+      status,
     )
     return carryConsultationSession(
       consultationSuccess(result.data, correlationId),
