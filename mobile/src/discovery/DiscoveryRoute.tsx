@@ -2,6 +2,8 @@ import { router } from 'expo-router'
 import { useEffect, useState } from 'react'
 
 import { createApiClient } from '@/api/api-client'
+import { createAppointmentApi } from '@/appointments/appointment-api'
+import { AppointmentsScreen } from '@/appointments/AppointmentsScreen'
 import { useSession } from '@/auth/session-context'
 import type { RuntimeConfig } from '@/config/runtime-config'
 import { useRuntimeConfig } from '@/config/runtime-config-context'
@@ -9,16 +11,23 @@ import { secureCredentialStore } from '@/security/credential-store'
 
 import { createDiscoveryApi } from './discovery-api'
 import { DiscoveryScreen } from './DiscoveryScreen'
+import type { SlotSelection } from './discovery-model'
 
 function AccountDiscoveryRoute({
   config,
-}: Readonly<{ config: RuntimeConfig }>) {
+  subject,
+}: Readonly<{ config: RuntimeConfig; subject: string }>) {
+  const [selection, setSelection] = useState<SlotSelection | undefined>()
   const [binding] = useState(() => {
     const client = createApiClient({
       config,
       getBearerToken: () => secureCredentialStore.getAccessToken(),
     })
-    return { client, api: createDiscoveryApi(client) }
+    return {
+      client,
+      api: createDiscoveryApi(client),
+      appointments: createAppointmentApi(client, subject),
+    }
   })
   useEffect(() => {
     const controller = new AbortController()
@@ -31,11 +40,27 @@ function AccountDiscoveryRoute({
       binding.client.interceptors.request.eject(interceptor)
     }
   }, [binding])
-  return <DiscoveryScreen api={binding.api} onBack={() => router.back()} />
+  return selection ? (
+    <AppointmentsScreen
+      api={binding.appointments}
+      discovery={binding.api}
+      initialSelection={selection}
+      onBack={() => setSelection(undefined)}
+    />
+  ) : (
+    <DiscoveryScreen
+      api={binding.api}
+      onBack={() => router.back()}
+      onBook={setSelection}
+    />
+  )
 }
 
 export function DiscoveryRoute() {
   const config = useRuntimeConfig()
   const { session } = useSession()
-  return <AccountDiscoveryRoute key={session?.subject ?? ''} config={config} />
+  const subject = session?.subject ?? ''
+  return (
+    <AccountDiscoveryRoute key={subject} config={config} subject={subject} />
+  )
 }
