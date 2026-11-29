@@ -89,10 +89,7 @@ export function TodayEmotionSummary() {
           <div>
             <strong>{emotionPresentation[state.checkIn.emotion].label}</strong>
             <span>Mức cảm nhận {state.checkIn.intensity}/5</span>
-            <small>
-              {formatEmotionLocalDate(state.checkIn.localDate)} · Múi giờ{' '}
-              {state.checkIn.timezone}
-            </small>
+            <small>{formatEmotionLocalDate(state.checkIn.localDate)}</small>
           </div>
         </div>
       )}

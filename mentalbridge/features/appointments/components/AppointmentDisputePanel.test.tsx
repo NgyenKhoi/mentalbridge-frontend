@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/lib/api/api-error'
@@ -63,6 +63,12 @@ const openDispute = {
   version: 0,
 }
 
+async function openDialog(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(
+    await screen.findByRole('button', { name: 'Báo lỗi buổi tư vấn' }),
+  )
+}
+
 describe('AppointmentDisputePanel', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -94,7 +100,8 @@ describe('AppointmentDisputePanel', () => {
         generatedAt="2099-09-27T04:00:00Z"
       />,
     )
-    await user.click(await screen.findByText('Yêu cầu xem xét kết quả phiên'))
+    await openDialog(user)
+    await user.click(screen.getByRole('radio', { name: /Có sự cố kỹ thuật/ }))
     const submit = screen.getByRole('button', { name: 'Gửi yêu cầu xem xét' })
     await user.click(submit)
     expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -106,6 +113,88 @@ describe('AppointmentDisputePanel', () => {
     const firstKey = client.openDispute.mock.calls[0][3]
     expect(client.openDispute.mock.calls[1][3]).toBe(firstKey)
     expect(client.openDispute).toHaveBeenCalledTimes(2)
+  })
+
+  it('sends the reason alone until a reason is chosen, then closes on success', async () => {
+    const user = userEvent.setup()
+    client.openDispute.mockResolvedValueOnce(openDispute)
+    render(
+      <AppointmentDisputePanel
+        appointment={appointment}
+        role="USER"
+        generatedAt="2099-09-27T04:00:00Z"
+      />,
+    )
+    await openDialog(user)
+    const submit = screen.getByRole('button', { name: 'Gửi yêu cầu xem xét' })
+    expect(submit).toBeDisabled()
+    expect(screen.queryByLabelText('Thời điểm xảy ra')).not.toBeInTheDocument()
+
+    await user.click(
+      screen.getByRole('radio', { name: /Kết quả phiên chưa đúng/ }),
+    )
+    await user.click(submit)
+
+    expect(client.openDispute).toHaveBeenCalledWith(
+      appointment.id,
+      'USER',
+      {
+        reasonCode: 'OUTCOME_INCORRECT',
+        evidenceType: null,
+        evidenceOccurredAt: null,
+      },
+      expect.any(String),
+    )
+    expect(
+      await screen.findByLabelText('Trạng thái yêu cầu xem xét'),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Báo lỗi buổi tư vấn' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('sends optional evidence as an instant inside the session window', async () => {
+    const user = userEvent.setup()
+    client.openDispute.mockResolvedValueOnce(openDispute)
+    render(
+      <AppointmentDisputePanel
+        appointment={appointment}
+        role="SPECIALIST"
+        generatedAt="2099-09-27T04:00:00Z"
+      />,
+    )
+    await openDialog(user)
+    await user.click(screen.getByRole('radio', { name: /Có sự cố kỹ thuật/ }))
+    await user.selectOptions(
+      screen.getByLabelText(/Loại sự cố/),
+      'CONNECTION_INCIDENT',
+    )
+    const submit = screen.getByRole('button', { name: 'Gửi yêu cầu xem xét' })
+
+    // The window is 09:00-10:00 in Asia/Ho_Chi_Minh; 11:00 is outside it.
+    fireEvent.change(screen.getByLabelText('Thời điểm xảy ra'), {
+      target: { value: '2099-09-27T11:00' },
+    })
+    await user.click(submit)
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'trong giờ diễn ra buổi tư vấn',
+    )
+    expect(client.openDispute).not.toHaveBeenCalled()
+
+    fireEvent.change(screen.getByLabelText('Thời điểm xảy ra'), {
+      target: { value: '2099-09-27T09:30' },
+    })
+    await user.click(submit)
+    expect(client.openDispute).toHaveBeenCalledWith(
+      appointment.id,
+      'SPECIALIST',
+      {
+        reasonCode: 'TECHNICAL_FAILURE',
+        evidenceType: 'CONNECTION_INCIDENT',
+        evidenceOccurredAt: '2099-09-27T02:30:00.000Z',
+      },
+      expect.any(String),
+    )
   })
 
   it('shows a resolved credit release without exposing raw evidence', async () => {

@@ -202,6 +202,6 @@ describe('ReportSchedules', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Lịch đã thay đổi',
     )
-    expect(screen.getByLabelText('Múi giờ')).toHaveValue('Asia/Ho_Chi_Minh')
+    expect(screen.queryByLabelText('Múi giờ')).not.toBeInTheDocument()
   })
 })

@@ -81,9 +81,6 @@ describe('SpecialistAvailabilityManager', () => {
       fireEvent.change(screen.getByLabelText('Ngày'), {
         target: { value: '2099-01-03' },
       })
-      fireEvent.change(screen.getByLabelText('Múi giờ hiển thị'), {
-        target: { value: 'Asia/Ho_Chi_Minh' },
-      })
       fireEvent.change(screen.getByLabelText('Giờ bắt đầu'), {
         target: { value: '09:30' },
       })
@@ -141,7 +138,7 @@ describe('SpecialistAvailabilityManager', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('shows a friendly time zone, never the raw IANA name', async () => {
+  it('never shows a time zone name, offset or field', async () => {
     const tokyo = {
       ...activeSlot,
       id: '2c12df8c-bdd7-4a14-9cd1-e9ce9d35d7f8',
@@ -159,8 +156,9 @@ describe('SpecialistAvailabilityManager', () => {
     })
     render(<SpecialistAvailabilityManager />)
 
-    expect(await screen.findByText('Giờ Việt Nam (GMT+7)')).toBeInTheDocument()
-    expect(screen.getByText('GMT+9')).toBeInTheDocument()
+    await screen.findAllByText('Chat trong ứng dụng')
+    expect(screen.queryByText(/GMT+|Giờ Việt Nam/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/múi giờ/i)).not.toBeInTheDocument()
     expect(screen.queryByText('Asia/Ho_Chi_Minh')).not.toBeInTheDocument()
     expect(screen.queryByText('Asia/Tokyo')).not.toBeInTheDocument()
   })
@@ -205,9 +203,7 @@ describe('SpecialistAvailabilityManager', () => {
 
     await user.type(screen.getByLabelText('Ngày'), '2099-01-03')
     await user.type(screen.getByLabelText('Giờ bắt đầu'), '09:30')
-    const timezone = screen.getByLabelText('Múi giờ hiển thị')
-    await user.clear(timezone)
-    await user.type(timezone, 'Asia/Ho_Chi_Minh')
+    expect(screen.queryByLabelText('Múi giờ hiển thị')).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Xuất bản khung giờ' }))
 
     await waitFor(() => expect(api.publish).toHaveBeenCalledTimes(1))
@@ -386,15 +382,12 @@ describe('SpecialistAvailabilityManager', () => {
     expect(screen.getByRole('button', { name: 'Tháng trước' })).toBeDisabled()
   })
 
-  it('prevents past, overlapping and invalid-timezone publication without losing entered values', async () => {
+  it('prevents past and overlapping publication without losing entered values', async () => {
     render(<SpecialistAvailabilityManager />)
     await screen.findByText('Chat trong ứng dụng')
     await openCreation()
     fireEvent.change(screen.getByLabelText('Ngày'), {
       target: { value: '2099-01-02' },
-    })
-    fireEvent.change(screen.getByLabelText('Múi giờ hiển thị'), {
-      target: { value: 'Asia/Ho_Chi_Minh' },
     })
     fireEvent.change(screen.getByLabelText('Giờ bắt đầu'), {
       target: { value: '09:30' },
@@ -409,19 +402,6 @@ describe('SpecialistAvailabilityManager', () => {
     expect(
       screen.getByRole('button', { name: 'Xuất bản khung giờ' }),
     ).toBeEnabled()
-    fireEvent.change(screen.getByLabelText('Múi giờ hiển thị'), {
-      target: { value: 'Invalid/Timezone' },
-    })
-    expect(screen.getByLabelText('Múi giờ hiển thị')).toHaveAttribute(
-      'aria-invalid',
-      'true',
-    )
-    expect(
-      screen.getByRole('button', { name: 'Xuất bản khung giờ' }),
-    ).toBeDisabled()
-    fireEvent.change(screen.getByLabelText('Múi giờ hiển thị'), {
-      target: { value: 'Asia/Ho_Chi_Minh' },
-    })
     fireEvent.change(screen.getByLabelText('Ngày'), {
       target: { value: '2020-01-01' },
     })

@@ -155,7 +155,7 @@ export default function ApprovedProfileAmendmentWorkspace({
           : uncertain
             ? 'Chưa xác nhận được kết quả. Nội dung đang viết vẫn còn ở đây; kiểm tra trạng thái trước khi gửi lại.'
             : cause instanceof BrowserConsultationError && cause.status === 400
-              ? 'Một số thông tin chưa hợp lệ. Kiểm tra các trường và múi giờ rồi thử lại.'
+              ? 'Một số thông tin chưa hợp lệ. Kiểm tra các trường rồi thử lại.'
               : 'Chưa thể hoàn tất yêu cầu. Kiểm tra quyền truy cập và thử lại.',
       )
     } finally {

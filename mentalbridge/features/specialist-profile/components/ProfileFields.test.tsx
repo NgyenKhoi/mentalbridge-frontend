@@ -79,7 +79,7 @@ describe('prototype profile controls', () => {
     expect(
       within(
         screen.getByRole('region', { name: 'Mức độ hoàn thiện' }),
-      ).getByText('6/6 mục đã điền'),
+      ).getByText('4/4 mục đã điền'),
     ).toBeVisible()
     await user.click(
       screen.getByRole('button', { name: 'Tăng năm kinh nghiệm' }),
@@ -94,7 +94,7 @@ describe('prototype profile controls', () => {
     expect(
       within(
         screen.getByRole('region', { name: 'Mức độ hoàn thiện' }),
-      ).getByText('5/6 mục đã điền'),
+      ).getByText('3/4 mục đã điền'),
     ).toBeVisible()
   })
   it('edits plain-text paragraphs and lists with restored caret, and expands the editor', async () => {
@@ -120,22 +120,14 @@ describe('prototype profile controls', () => {
   it('supports keyboard choice toggling and recalculates the checklist from current values', async () => {
     const user = userEvent.setup()
     render(<Editor />)
-    const language = screen.getByRole('checkbox', { name: 'Tiếng Việt' })
-    language.focus()
+    const area = screen.getByRole('checkbox', { name: 'Lo âu' })
+    area.focus()
     await user.keyboard(' ')
-    expect(language).not.toBeChecked()
+    expect(area).not.toBeChecked()
     expect(
-      within(
-        screen.getByRole('region', { name: 'Mức độ hoàn thiện' }),
-      ).getByText('5/6 mục đã điền'),
-    ).toBeVisible()
-    await user.clear(screen.getByLabelText('Múi giờ'))
-    await user.type(screen.getByLabelText('Múi giờ'), 'Mars/Unknown')
-    expect(
-      within(
-        screen.getByRole('region', { name: 'Mức độ hoàn thiện' }),
-      ).getByText('4/6 mục đã điền'),
-    ).toBeVisible()
+      screen.queryByRole('checkbox', { name: 'Tiếng Việt' }),
+    ).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Múi giờ')).not.toBeInTheDocument()
   })
   it('keeps all write controls disabled on a read-only profile', () => {
     render(<Editor disabled />)

@@ -546,6 +546,13 @@ export default function SpecialistChatView({
     ['CONFIRMED', 'IN_PROGRESS'].includes(selectedAppointment.status)
   const isEmrDrawerOpen =
     emrDrawerOverride ?? (!!selectedAppointment && !isNarrow)
+  const drawerHeadingRef = useRef<HTMLHeadingElement | null>(null)
+  const focusDrawerOnOpen = useRef(false)
+  useEffect(() => {
+    if (!isEmrDrawerOpen || !focusDrawerOnOpen.current) return
+    focusDrawerOnOpen.current = false
+    drawerHeadingRef.current?.focus()
+  }, [isEmrDrawerOpen])
   const nextSessionHref = selectedAppointment
     ? `/specialists?specialist=${encodeURIComponent(selectedAppointment.specialistAccountId)}`
     : '/specialists'
@@ -1106,12 +1113,20 @@ export default function SpecialistChatView({
                       <div className={styles.bannerActions}>
                         <button
                           type="button"
-                          onClick={() => setEmrDrawerOverride(true)}
+                          onClick={() => {
+                            focusDrawerOnOpen.current = !isEmrDrawerOpen
+                            setEmrDrawerOverride(!isEmrDrawerOpen)
+                          }}
                           className={styles.btnSecondary}
-                          title="Mở thông tin buổi hẹn"
+                          aria-expanded={isEmrDrawerOpen}
+                          aria-controls="appointment-info-drawer"
                         >
                           <FileText size={14} className="text-brand-600" />
-                          <span>Xem thông tin buổi hẹn</span>
+                          <span>
+                            {isEmrDrawerOpen
+                              ? 'Ẩn thông tin buổi hẹn'
+                              : 'Xem thông tin buổi hẹn'}
+                          </span>
                         </button>
                         {viewerRole !== 'SPECIALIST' && (
                           <Link
@@ -1171,7 +1186,13 @@ export default function SpecialistChatView({
               <FileText size={16} />
             </div>
             <div>
-              <h2 className={styles.drawerTitle}>Thông tin buổi hẹn</h2>
+              <h2
+                className={styles.drawerTitle}
+                ref={drawerHeadingRef}
+                tabIndex={-1}
+              >
+                Thông tin buổi hẹn
+              </h2>
             </div>
           </div>
           <button
@@ -1234,17 +1255,21 @@ export default function SpecialistChatView({
               </div>
             </div>
 
-            {/* Card 2: Tóm tắt phiên (only when the specialist published one) */}
-            {emrData.summaryText && (
-              <div className={styles.bentoCard}>
-                <div className={styles.cardTopLabelRow}>
-                  <span className={styles.cardSectionLabel}>Tóm tắt phiên</span>
-                </div>
+            {/* Card 2: Tóm tắt phiên */}
+            <div className={styles.bentoCard}>
+              <div className={styles.cardTopLabelRow}>
+                <span className={styles.cardSectionLabel}>Tóm tắt phiên</span>
+              </div>
+              {emrData.summaryText ? (
                 <div className="py-2.5 px-3 bg-slate-50 rounded-lg text-xs text-slate-600 mb-2">
                   {emrData.summaryText}
                 </div>
-              </div>
-            )}
+              ) : (
+                <div className={styles.cardEmpty}>
+                  Chuyên gia chưa gửi tóm tắt cho buổi này.
+                </div>
+              )}
+            </div>
 
             {/* Card 3: Bước tiếp theo */}
             <div className={styles.bentoCard}>
@@ -1268,10 +1293,7 @@ export default function SpecialistChatView({
                   ))}
                 </ul>
               ) : (
-                <div className="py-2.5 px-3 bg-slate-50 rounded-lg text-xs text-slate-500 mb-2">
-                  Chưa có kế hoạch chăm sóc tiếp theo được ghi nhận cho phiên
-                  này.
-                </div>
+                <div className={styles.cardEmpty}>Chưa có bước tiếp theo.</div>
               )}
             </div>
 

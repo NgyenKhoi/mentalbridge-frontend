@@ -78,7 +78,7 @@ describe('SpecialistProfileWorkspace', () => {
     ).toBeInTheDocument()
   })
 
-  it('keeps required language data while removing it from the specialist profile UI', async () => {
+  it('always sends Vietnam defaults while language is not in the specialist profile UI', async () => {
     api.own.mockResolvedValueOnce({
       data: { ...profile, languages: ['vi', 'en'] },
       etag: '"0"',
@@ -98,7 +98,10 @@ describe('SpecialistProfileWorkspace', () => {
     )
     await waitFor(() =>
       expect(api.save).toHaveBeenCalledWith(
-        expect.objectContaining({ languages: ['vi', 'en'] }),
+        expect.objectContaining({
+          languages: ['vi'],
+          timezone: 'Asia/Ho_Chi_Minh',
+        }),
         '"0"',
       ),
     )

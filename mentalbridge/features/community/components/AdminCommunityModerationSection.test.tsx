@@ -1,242 +1,159 @@
-import {
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const api = vi.hoisted(() => ({
+  getCommunityModerationOverview: vi.fn(),
+  createCommunityModerationAction: vi.fn(),
+}))
+vi.mock('../api/browser-community', () => api)
+
 import AdminCommunityModerationSection from './AdminCommunityModerationSection'
 
-const mockSummary = {
-  totalPosts: 3,
-  activePosts: 3,
-  hiddenPosts: 0,
-  removedPosts: 0,
-  sensitivePosts: 0,
-  totalComments: 5,
-  totalReactions: 12,
-  openCases: 0,
-  aiSafetyScore: '99.4%',
-  safetyStatus: 'An toàn tuyệt đối',
+const open = {
+  caseId: '30db3d3e-fa1b-4e1e-907c-581e2272c7cd',
+  targetType: 'POST' as const,
+  targetId: '4b1f3af2-1f09-47a0-97de-d53af155249b',
+  state: 'OPEN' as const,
+  priority: 'HIGH' as const,
+  reportReasons: ['HARASSMENT' as const, 'SPAM' as const],
+  reportContexts: ['Bài viết công kích một thành viên'],
+  evidence: { content: 'Nội dung bị báo cáo', state: 'ACTIVE', version: 2 },
+  actions: [],
+  createdAt: '2026-11-06T16:48:59Z',
+  updatedAt: '2026-11-06T16:48:59Z',
+  version: 0,
 }
-
-const mockPosts = [
-  {
-    id: '30db3d3e-fa1b-4e1e-907c-581e2272c7cd',
-    content: 'For when the thoughts won’t stop #anxiety #MentalHealth',
-    state: 'ACTIVE' as const,
-    sensitive_content_warning: null,
-    comment_count: 2,
-    reaction_count: 5,
-    published_at: '2026-11-06T16:48:59Z',
-    updated_at: '2026-11-06T16:48:59Z',
-    author_mode: 'AUTHENTICATED',
-    author_profile_id: 'prof-user-01',
-    author_display_name: 'Khôi',
-    avatar_preset: null,
-    author_status: 'ACTIVE',
-    media_list: [
-      {
-        id: 'media-vid-01',
-        url: 'https://res.cloudinary.com/test/video/authenticated/sample.mp4',
-        type: 'VIDEO',
-        state: 'READY',
-        altText: 'Video tâm sự',
-      },
-    ],
-    topic_list: ['EXPERIENCE_SHARING'],
-  },
-  {
-    id: '4b1f3af2-1f09-47a0-97de-d53af155249b',
-    content: 'Bức tranh bình yên tự vẽ chiều nay',
-    state: 'ACTIVE' as const,
-    sensitive_content_warning: null,
-    comment_count: 0,
-    reaction_count: 3,
-    published_at: '2026-11-07T10:00:00Z',
-    updated_at: '2026-11-07T10:00:00Z',
-    author_mode: 'ANONYMOUS',
-    author_profile_id: 'prof-user-02',
-    author_display_name: 'Ngọc Quyên',
-    avatar_preset: null,
-    author_status: 'ACTIVE',
-    media_list: [
-      {
-        id: 'media-img-01',
-        url: 'https://res.cloudinary.com/test/image/authenticated/art.jpg',
-        type: 'IMAGE',
-        state: 'READY',
-        altText: 'Ảnh vẽ',
-      },
-    ],
-    topic_list: ['MY_STORY'],
-  },
-]
+const resolved = {
+  ...open,
+  caseId: '5a1f3af2-1f09-47a0-97de-d53af155249b',
+  state: 'RESOLVED' as const,
+  priority: 'NORMAL' as const,
+  reportContexts: [],
+  evidence: { content: 'Đã gỡ', state: 'REMOVED', version: 3 },
+  actions: [
+    {
+      actionId: '6a1f3af2-1f09-47a0-97de-d53af155249b',
+      action: 'REMOVE' as const,
+      reasonCode: 'HARASSMENT',
+      actorSubject: '7a1f3af2-1f09-47a0-97de-d53af155249b',
+      priorState: 'ACTIVE',
+      resultingState: 'REMOVED',
+      targetVersion: 3,
+      createdAt: '2026-11-07T10:00:00Z',
+    },
+  ],
+}
+const summary = {
+  source: 'COMMUNITY' as const,
+  asOf: '2026-11-08T00:00:00Z',
+  openModerationCases: 1,
+  totalModerationCases: 2,
+}
 
 describe('AdminCommunityModerationSection', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-
-    // Mock global fetch
-    global.fetch = vi
-      .fn()
-      .mockImplementation((url: string, init?: RequestInit) => {
-        if (url === '/api/admin/community/moderation') {
-          if (!init || init.method === 'GET' || !init.method) {
-            return Promise.resolve({
-              ok: true,
-              json: () =>
-                Promise.resolve({
-                  success: true,
-                  summary: mockSummary,
-                  posts: mockPosts,
-                  comments: [],
-                  cases: [],
-                }),
-            })
-          }
-
-          // POST action
-          const body = JSON.parse(init.body as string)
-          return Promise.resolve({
-            ok: true,
-            json: () =>
-              Promise.resolve({
-                success: true,
-                message: `Thao tác ${body.action} thành công.`,
-              }),
-          })
-        }
-
-        return Promise.reject(new Error(`Unhandled request: ${url}`))
-      }) as unknown as typeof global.fetch
+    api.getCommunityModerationOverview.mockResolvedValue({
+      summary,
+      cases: [open, resolved],
+    })
   })
 
-  it('renders the compact list view of posts with media badges and author info', async () => {
-    render(<AdminCommunityModerationSection />)
-
-    // Check table headers
-    expect(await screen.findByText('TÁC GIẢ')).toBeInTheDocument()
-    expect(screen.getByText('NỘI DUNG & ĐÍNH KÈM')).toBeInTheDocument()
-    expect(screen.getByText('QUYỀN QUẢN TRỊ')).toBeInTheDocument()
-
-    // Check post rows
-    expect(screen.getByText('Khôi')).toBeInTheDocument()
+  it('shows the real summary and the report queue without invented content', async () => {
+    const { container } = render(<AdminCommunityModerationSection />)
+    expect(await screen.findByText('Báo cáo chờ xử lý')).toBeVisible()
+    expect(screen.getByText('Tổng số báo cáo')).toBeVisible()
     expect(
-      screen.getByText(/For when the thoughts won’t stop/i),
-    ).toBeInTheDocument()
-    expect(screen.getByText(/Video \(1\)/i)).toBeInTheDocument()
-
-    expect(screen.getByText('Ngọc Quyên')).toBeInTheDocument()
-    expect(screen.getByText(/Bức tranh bình yên tự vẽ/i)).toBeInTheDocument()
-    expect(screen.getByText(/Ảnh \(1\)/i)).toBeInTheDocument()
+      screen.getByText('Báo cáo chờ xử lý').nextElementSibling,
+    ).toHaveTextContent('1')
+    expect(
+      screen.getByText('Tổng số báo cáo').nextElementSibling,
+    ).toHaveTextContent('2')
+    expect(screen.getByText('Nội dung bị báo cáo')).toBeVisible()
+    expect(screen.getByText('Quấy rối · Spam')).toBeVisible()
+    expect(screen.getByText('Ưu tiên cao')).toBeVisible()
+    expect(screen.getByText('Bài viết công kích một thành viên')).toBeVisible()
+    expect(screen.queryByText('Đã gỡ')).not.toBeInTheDocument()
+    for (const removed of [
+      '99.4%',
+      'EMR',
+      'Quét AI',
+      'Xuất báo cáo',
+      'Chính sách',
+      'Nhật ký',
+    ])
+      expect(container).not.toHaveTextContent(removed)
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument()
   })
 
-  it('opens the detail modal when clicking a post and renders video player and admin buttons', async () => {
+  it('shows resolved cases with the action that closed them', async () => {
+    const user = userEvent.setup()
     render(<AdminCommunityModerationSection />)
+    await user.click(await screen.findByRole('button', { name: 'Đã xử lý' }))
+    expect(screen.getByText('Đã gỡ')).toBeVisible()
+    expect(screen.getByText(/Gỡ nội dung ·/)).toBeVisible()
+  })
 
-    // Wait for posts to load
-    await screen.findByText('Khôi')
+  it('applies a contract action with a reason and a stable idempotency key', async () => {
+    const user = userEvent.setup()
+    api.createCommunityModerationAction.mockResolvedValue({
+      ...open,
+      state: 'RESOLVED',
+    })
+    render(<AdminCommunityModerationSection />)
+    await screen.findByText('Nội dung bị báo cáo')
 
-    // Click "Chi tiết" button on the video post
-    const detailButtons = screen.getAllByRole('button', { name: /Chi tiết/i })
-    fireEvent.click(detailButtons[0])
+    await user.selectOptions(screen.getByLabelText('Hành động'), 'HIDE')
+    await user.selectOptions(screen.getByLabelText('Lý do'), 'SPAM')
+    await user.click(screen.getByRole('button', { name: 'Áp dụng' }))
 
-    // Verify modal opened
-    const dialog = await screen.findByRole('dialog')
-    expect(dialog).toBeInTheDocument()
-    expect(
-      within(dialog).getByText(
-        /Chi tiết bài viết & Bảng điều phối kiểm duyệt/i,
-      ),
-    ).toBeInTheDocument()
-    expect(within(dialog).getByText(/Mã bài viết:/i)).toBeInTheDocument()
-
-    // Verify video player rendered for video media
-    const video = dialog.querySelector('video')
-    expect(video).toBeInTheDocument()
-    expect(video).toHaveAttribute(
-      'src',
-      'https://res.cloudinary.com/test/video/authenticated/sample.mp4',
+    await waitFor(() =>
+      expect(api.createCommunityModerationAction).toHaveBeenCalledTimes(1),
     )
-
-    // Verify Admin buttons in modal
+    expect(api.createCommunityModerationAction).toHaveBeenCalledWith(
+      open.caseId,
+      { action: 'HIDE', reasonCode: 'SPAM' },
+      expect.any(String),
+    )
+    expect(await screen.findByText('Đã ghi nhận xử lý báo cáo.')).toBeVisible()
+    expect(screen.getByText('Không có báo cáo nào cần xử lý')).toBeVisible()
     expect(
-      within(dialog).getByRole('button', { name: /Gắn cảnh báo nhạy cảm/i }),
-    ).toBeInTheDocument()
-    expect(
-      within(dialog).getByRole('button', { name: /Tạm ẩn bài viết/i }),
-    ).toBeInTheDocument()
-    expect(
-      within(dialog).getByRole('button', { name: /Gỡ bài viết vi phạm/i }),
-    ).toBeInTheDocument()
-    expect(
-      within(dialog).getByRole('button', { name: /Báo cáo \/ Gắn cờ/i }),
-    ).toBeInTheDocument()
-
-    // Click "Đóng" button to close modal
-    const closeBtn = within(dialog).getByRole('button', { name: /^Đóng$/i })
-    fireEvent.click(closeBtn)
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      screen.getByText('Báo cáo chờ xử lý').nextElementSibling,
+    ).toHaveTextContent('0')
   })
 
-  it('executes admin moderation actions from modal with live state updates', async () => {
+  it('keeps the case and says so when the action fails', async () => {
+    const user = userEvent.setup()
+    api.createCommunityModerationAction.mockRejectedValue(new Error('409'))
     render(<AdminCommunityModerationSection />)
+    await screen.findByText('Nội dung bị báo cáo')
 
-    await screen.findByText('Khôi')
+    await user.click(screen.getByRole('button', { name: 'Áp dụng' }))
 
-    // Open modal
-    const detailButtons = screen.getAllByRole('button', { name: /Chi tiết/i })
-    fireEvent.click(detailButtons[0])
-
-    const dialog = await screen.findByRole('dialog')
-
-    // Click "Tạm ẩn bài viết" inside modal
-    const hideBtn = within(dialog).getByRole('button', {
-      name: /Tạm ẩn bài viết/i,
-    })
-    fireEvent.click(hideBtn)
-
-    await waitFor(() => {
-      expect(global.fetch).toHaveBeenCalledWith(
-        '/api/admin/community/moderation',
-        expect.objectContaining({
-          method: 'POST',
-          body: JSON.stringify({
-            action: 'UPDATE_POST_STATE',
-            postId: '30db3d3e-fa1b-4e1e-907c-581e2272c7cd',
-            state: 'HIDDEN',
-          }),
-        }),
-      )
-    })
-
-    // Now button text inside modal should update to "Hiển thị lại bài"
-    expect(
-      await within(dialog).findByRole('button', { name: /Hiển thị lại bài/i }),
-    ).toBeInTheDocument()
+    expect(await screen.findByText(/Chưa thể ghi nhận xử lý/)).toBeVisible()
+    expect(screen.getByText('Nội dung bị báo cáo')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Áp dụng' })).toBeEnabled()
   })
 
-  it('allows toggling between list view and card view', async () => {
+  it('shows the empty queue message', async () => {
+    api.getCommunityModerationOverview.mockResolvedValue({
+      summary: { ...summary, openModerationCases: 0, totalModerationCases: 0 },
+      cases: [],
+    })
     render(<AdminCommunityModerationSection />)
-
-    await screen.findByText('TÁC GIẢ')
-
-    // Switch to Card view
-    const cardViewBtn = screen.getByRole('button', { name: /Thẻ/i })
-    fireEvent.click(cardViewBtn)
-
-    // In card view, table is not rendered
-    expect(screen.queryByText('TÁC GIẢ')).not.toBeInTheDocument()
     expect(
-      screen.getByText(/For when the thoughts won’t stop/i),
-    ).toBeInTheDocument()
+      await screen.findByText('Không có báo cáo nào cần xử lý'),
+    ).toBeVisible()
+  })
 
-    // Switch back to List view
-    const listViewBtn = screen.getByRole('button', { name: /Danh sách/i })
-    fireEvent.click(listViewBtn)
-
-    expect(await screen.findByText('TÁC GIẢ')).toBeInTheDocument()
+  it('offers a retry when loading fails', async () => {
+    const user = userEvent.setup()
+    api.getCommunityModerationOverview.mockRejectedValueOnce(new Error('down'))
+    render(<AdminCommunityModerationSection />)
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Chưa thể tải báo cáo')
+    await user.click(within(alert).getByRole('button', { name: 'Thử lại' }))
+    expect(await screen.findByText('Nội dung bị báo cáo')).toBeVisible()
   })
 })

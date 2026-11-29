@@ -43,9 +43,7 @@ describe('TodayEmotionSummary', () => {
         await screen.findByText(emotionPresentation[emotion].label),
       ).toBeVisible()
       expect(screen.getByText('Mức cảm nhận 4/5')).toBeVisible()
-      expect(
-        screen.getByText('26/09/2026 · Múi giờ Asia/Ho_Chi_Minh'),
-      ).toBeVisible()
+      expect(screen.getByText('26/09/2026')).toBeVisible()
     })
   }
 

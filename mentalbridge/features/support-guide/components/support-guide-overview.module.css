@@ -13,8 +13,7 @@
   gap: 8px 20px;
   margin-bottom: 20px;
 }
-.contextRow :is(a, button),
-.history button {
+.contextRow :is(a, button) {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -33,34 +32,18 @@
   width: 16px;
   height: 16px;
 }
-.history {
-  margin-top: 20px;
-  padding-top: 16px;
-  border-top: 1px solid var(--line);
-}
-.history summary {
-  min-height: 44px;
-  align-content: center;
-  color: var(--teal-deep);
-  font-size: 0.8rem;
-  font-weight: 700;
-  cursor: pointer;
-}
-.history ul {
-  display: grid;
-  gap: 8px;
-  padding-left: 20px;
-}
-.history li a {
+.historyLink {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
+  margin-top: 20px;
   color: var(--teal-deep);
   font-size: 0.8rem;
+  font-weight: 650;
+  text-decoration: none;
 }
-.history button:disabled {
-  opacity: 0.6;
-  cursor: wait;
+.historyLink:hover {
+  text-decoration: underline;
 }
 .state {
   display: grid;

@@ -23,6 +23,7 @@ import type {
   ReportReason,
   ModerationCase,
   CreateModerationActionRequest,
+  CommunityOperationsSummary,
   CommunityReaction,
   CommunityPostReactionList,
   PutReactionRequest,
@@ -51,6 +52,7 @@ export type {
   ReportReason,
   ModerationCase,
   CreateModerationActionRequest,
+  CommunityOperationsSummary,
   CommunityReaction,
   CommunityPostReactionList,
   PutReactionRequest,
@@ -343,15 +345,11 @@ export async function unblockCommunityProfile(profileId: string) {
   )
 }
 
-export async function getCommunityModerationCases(filters?: {
-  state?: string
-  targetType?: string
-  priority?: string
-}) {
-  const response = await browserApiClient.get<ModerationCase[]>(
-    '/community/admin/moderation-cases',
-    { params: filters },
-  )
+export async function getCommunityModerationOverview() {
+  const response = await browserApiClient.get<{
+    summary: CommunityOperationsSummary
+    cases: ModerationCase[]
+  }>('/admin/community/moderation')
   return response.data
 }
 
