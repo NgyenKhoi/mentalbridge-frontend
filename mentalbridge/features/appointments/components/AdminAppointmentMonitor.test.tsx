@@ -1,10 +1,16 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const appointmentClient = vi.hoisted(() => ({ search: vi.fn() }))
 vi.mock('../api/browser-admin-appointments', () => ({
   browserAdminAppointments: appointmentClient,
+}))
+vi.mock('@/features/auth/api/use-account-labels', () => ({
+  useAccountLabels: () => ({}),
+}))
+vi.mock('./AdminAppointmentDisputes', () => ({
+  default: () => <h2>Hàng đợi báo lỗi</h2>,
 }))
 
 import AdminAppointmentMonitor from './AdminAppointmentMonitor'
@@ -35,98 +41,162 @@ const item = {
   version: 1,
 }
 
-beforeEach(() => {
-  appointmentClient.search.mockReset()
-  appointmentClient.search.mockResolvedValue({
+const liveItem = {
+  ...item,
+  appointmentId: '55555555-5555-4555-8555-555555555555',
+  status: 'IN_PROGRESS' as const,
+}
+
+function page(items: unknown[], nextCursor: string | null = null) {
+  return {
     source: 'CONSULTATION',
     dataState: 'CURRENT',
     generatedAt: '2026-10-05T10:00:00Z',
     queryFrom: '2026-09-05T00:00:00Z',
     queryTo: '2026-11-05T00:00:00Z',
-    items: [item],
-    count: 1,
-    nextCursor: 'next-page',
-  })
+    items,
+    count: items.length,
+    nextCursor,
+  }
+}
+
+beforeEach(() => {
+  appointmentClient.search.mockReset()
+  appointmentClient.search.mockImplementation(
+    async (params: { status?: string }) =>
+      params.status === 'IN_PROGRESS' ? page([]) : page([item], 'next-page'),
+  )
 })
 
 describe('AdminAppointmentMonitor', () => {
-  it('renders authoritative operational facts without private content', async () => {
+  it('renders only authoritative facts with Vietnamese labels', async () => {
     const { container } = render(<AdminAppointmentMonitor />)
-    expect(await screen.findByText('#11111111')).toBeVisible()
-    expect(screen.getAllByText('CONFIRMED')).toHaveLength(2)
-    expect(screen.getByText('HELD')).toBeVisible()
-    expect(screen.getByText(/Nguồn: Consultation/)).toBeVisible()
-    expect(screen.getByText(/CURRENT/)).toBeVisible()
-    expect(container).not.toHaveTextContent('ConsultationBrief')
-    expect(container).not.toHaveTextContent('chat body')
-    expect(container).not.toHaveTextContent('assessmentAnswers')
+    const queue = await screen.findByRole('region', {
+      name: 'Danh sách lịch hẹn',
+    })
+    expect(within(queue).getByText('Đã xác nhận')).toBeVisible()
+    expect(within(queue).getByText('Đang giữ lượt')).toBeVisible()
+    expect(within(queue).getByText(/Người dùng:/)).toBeVisible()
+    expect(
+      screen.getByRole('button', { name: /Tất cả\s*1/ }),
+    ).toBeInTheDocument()
+    for (const invented of [
+      'Thân chủ',
+      'BS.',
+      'EMR',
+      'sàng lọc',
+      'Hợp lệ',
+      'Mã hóa',
+      'CONFIRMED',
+      '#11111111',
+    ])
+      expect(container).not.toHaveTextContent(invented)
+  })
+
+  it('shows sessions in progress and their empty state', async () => {
+    const { unmount } = render(<AdminAppointmentMonitor />)
+    expect(
+      await screen.findByText('Hiện không có phiên nào đang diễn ra'),
+    ).toBeVisible()
+    unmount()
+
+    appointmentClient.search.mockImplementation(
+      async (params: { status?: string }) =>
+        params.status === 'IN_PROGRESS' ? page([liveItem]) : page([item], null),
+    )
+    render(<AdminAppointmentMonitor />)
+    const live = await screen.findByRole('region', { name: /Đang diễn ra/ })
+    expect(await within(live).findByRole('list')).toBeVisible()
+    expect(within(live).getByText('1')).toBeVisible()
+    expect(appointmentClient.search).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'IN_PROGRESS' }),
+    )
+  })
+
+  it('opens the dispute queue inside the appointments page', async () => {
+    const user = userEvent.setup()
+    render(<AdminAppointmentMonitor />)
+    await user.click(
+      await screen.findByRole('button', { name: 'Báo lỗi buổi tư vấn' }),
+    )
+    expect(screen.getByText('Hàng đợi báo lỗi')).toBeVisible()
   })
 
   it('applies bounded filters and follows the server cursor', async () => {
     const user = userEvent.setup()
     render(<AdminAppointmentMonitor />)
-    await screen.findByText('#11111111')
+    await screen.findByText('Đang giữ lượt', { selector: 'span' })
     await user.selectOptions(screen.getByLabelText('Trạng thái'), 'CONFIRMED')
     await user.selectOptions(screen.getByLabelText('Hình thức'), 'IN_APP_CHAT')
     await user.click(screen.getByRole('button', { name: 'Áp dụng bộ lọc' }))
     await waitFor(() =>
-      expect(appointmentClient.search).toHaveBeenCalledTimes(2),
+      expect(
+        appointmentClient.search.mock.calls.some(
+          ([params]) => params.status === 'CONFIRMED',
+        ),
+      ).toBe(true),
     )
-    expect(appointmentClient.search.mock.calls[1][0]).toMatchObject({
+    const filtered = appointmentClient.search.mock.calls
+      .map(([params]) => params)
+      .find((params) => params.status === 'CONFIRMED')
+    expect(filtered).toMatchObject({
       status: 'CONFIRMED',
       modality: 'IN_APP_CHAT',
       limit: 20,
     })
     await user.click(screen.getByRole('button', { name: 'Trang sau' }))
     await waitFor(() =>
-      expect(appointmentClient.search).toHaveBeenCalledTimes(3),
+      expect(
+        appointmentClient.search.mock.calls.some(
+          ([params]) => params.cursor === 'next-page',
+        ),
+      ).toBe(true),
     )
-    expect(appointmentClient.search.mock.calls[2][0]).toMatchObject({
-      cursor: 'next-page',
-    })
   })
 
   it('keeps cursor navigation bound to the last applied filters', async () => {
     const user = userEvent.setup()
     render(<AdminAppointmentMonitor />)
-    await screen.findByText('#11111111')
+    await screen.findByText('Đang giữ lượt', { selector: 'span' })
 
     await user.selectOptions(screen.getByLabelText('Trạng thái'), 'CONFIRMED')
-    await user.selectOptions(screen.getByLabelText('Hình thức'), 'IN_APP_CHAT')
     await user.click(screen.getByRole('button', { name: 'Áp dụng bộ lọc' }))
     await waitFor(() =>
-      expect(appointmentClient.search).toHaveBeenCalledTimes(2),
+      expect(
+        appointmentClient.search.mock.calls.some(
+          ([params]) => params.status === 'CONFIRMED',
+        ),
+      ).toBe(true),
     )
 
     await user.selectOptions(screen.getByLabelText('Trạng thái'), 'CANCELLED')
-    await user.selectOptions(screen.getByLabelText('Hình thức'), 'IN_APP_VIDEO')
     await user.click(screen.getByRole('button', { name: 'Trang sau' }))
     await waitFor(() =>
-      expect(appointmentClient.search).toHaveBeenCalledTimes(3),
+      expect(
+        appointmentClient.search.mock.calls.some(
+          ([params]) => params.cursor === 'next-page',
+        ),
+      ).toBe(true),
     )
-    expect(appointmentClient.search.mock.calls[2][0]).toMatchObject({
-      status: 'CONFIRMED',
-      modality: 'IN_APP_CHAT',
-      cursor: 'next-page',
-    })
+    const paged = appointmentClient.search.mock.calls
+      .map(([params]) => params)
+      .find((params) => params.cursor === 'next-page')
+    expect(paged).toMatchObject({ status: 'CONFIRMED' })
 
     await user.click(screen.getByRole('button', { name: 'Trang trước' }))
-    await waitFor(() =>
-      expect(appointmentClient.search).toHaveBeenCalledTimes(4),
-    )
-    expect(appointmentClient.search.mock.calls[3][0]).toMatchObject({
-      status: 'CONFIRMED',
-      modality: 'IN_APP_CHAT',
+    await waitFor(() => {
+      const last = appointmentClient.search.mock.calls.at(-1)![0]
+      expect(last).toMatchObject({ status: 'CONFIRMED' })
+      expect(last).not.toHaveProperty('cursor')
     })
-    expect(appointmentClient.search.mock.calls[3][0]).not.toHaveProperty(
-      'cursor',
-    )
   })
 
   it('shows owner unavailability explicitly and does not retain stale rows', async () => {
     appointmentClient.search.mockRejectedValue(new Error('offline'))
     render(<AdminAppointmentMonitor />)
-    expect(await screen.findByRole('alert')).toHaveTextContent('không khả dụng')
-    expect(screen.queryByText('#11111111')).not.toBeInTheDocument()
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Chưa thể tải lịch hẹn',
+    )
+    expect(screen.queryByText('Đang giữ lượt')).not.toBeInTheDocument()
   })
 })

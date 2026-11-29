@@ -1,5 +1,5 @@
 import type { SpecialistProfileInput } from '@/lib/consultation/consultation-validation'
-import { profileAreaLabels, profileLanguageLabels } from './ProfileFields'
+import { profileAreaLabels } from './ProfileFields'
 import styles from './ProfileAmendment.module.css'
 
 export default function ProfileSnapshot({
@@ -24,20 +24,8 @@ export default function ProfileSnapshot({
           </dd>
         </div>
         <div>
-          <dt>Ngôn ngữ</dt>
-          <dd>
-            {value.languages
-              .map((language) => profileLanguageLabels[language] ?? language)
-              .join(', ')}
-          </dd>
-        </div>
-        <div>
           <dt>Kinh nghiệm</dt>
           <dd>{value.yearsOfExperience} năm</dd>
-        </div>
-        <div>
-          <dt>Múi giờ</dt>
-          <dd>{value.timezone}</dd>
         </div>
       </dl>
     </section>

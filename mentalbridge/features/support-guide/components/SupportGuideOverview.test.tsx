@@ -103,6 +103,9 @@ describe('SupportGuideOverview', () => {
       '/assessments/results/20000000-0000-4000-8000-000000000668',
     )
     expect(screen.queryByRole('button', { name: /Tạo gợi ý/ })).toBeNull()
+    expect(
+      screen.getByRole('link', { name: 'Lịch sử gợi ý hỗ trợ' }),
+    ).toHaveAttribute('href', '/support-guides/history')
   })
 
   it('continues into the plan review when the current plan review is due', async () => {

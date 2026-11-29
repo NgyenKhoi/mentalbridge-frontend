@@ -102,7 +102,7 @@ describe('SpecialistDiscovery', () => {
       .mockResolvedValue({ balance: { available: 2 } })
   })
 
-  it('applies the selected support-area and language filters to discovery', async () => {
+  it('applies the selected support-area filters to discovery without a language filter', async () => {
     const user = userEvent.setup()
     discoveryClient.list.mockResolvedValue(page('FREE'))
     renderDiscovery()
@@ -117,18 +117,9 @@ describe('SpecialistDiscovery', () => {
       ),
     )
 
-    await user.selectOptions(
-      screen.getByRole('combobox', { name: /Ngôn ngữ/i }),
-      'vi',
-    )
-    await waitFor(() =>
-      expect(discoveryClient.list).toHaveBeenLastCalledWith(
-        expect.objectContaining({
-          supportArea: 'ANXIETY_SYMPTOMS',
-          language: 'vi',
-        }),
-      ),
-    )
+    expect(
+      screen.queryByRole('combobox', { name: /ngôn ngữ/i }),
+    ).not.toBeInTheDocument()
   })
 
   it('allows Free users to browse real details and slots without booking', async () => {
@@ -235,13 +226,10 @@ describe('SpecialistDiscovery', () => {
       screen.queryByText(/quay lại sau khi có hồ sơ được phê duyệt/),
     ).not.toBeInTheDocument()
 
-    await user.selectOptions(
-      screen.getByRole('combobox', { name: /Ưu tiên ngôn ngữ/i }),
-      'en',
-    )
+    await user.click(screen.getByRole('button', { name: 'Chat' }))
 
     expect(
-      await screen.findByText(/Chưa có chuyên gia khớp với ưu tiên English/),
+      await screen.findByText(/Chưa có chuyên gia khớp với Chat./),
     ).toBeInTheDocument()
   })
 
@@ -383,7 +371,6 @@ describe('SpecialistDiscovery', () => {
         explanation: {
           ...item.explanation,
           compatibility,
-          languageMatched: false,
           ratingTieBreakerApplied: true,
         },
       }
@@ -401,7 +388,6 @@ describe('SpecialistDiscovery', () => {
           .map((entry) => entry.textContent),
       ).toEqual([
         message,
-        'Chưa có ngôn ngữ bạn ưu tiên.',
         'Có khung giờ 60 phút đang chọn được.',
         'Điểm đánh giá chỉ được dùng để phân định khi các yếu tố chính bằng nhau.',
       ])

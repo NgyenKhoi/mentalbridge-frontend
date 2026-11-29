@@ -217,7 +217,7 @@ describe('Canonical Emotion entry from an owned plan', () => {
     })
     render(<PlanEmotionCheckIn />)
     expect(
-      await screen.findByText(/Ghi nhận đã có dùng múi giờ khác/),
+      await screen.findByText(/Ghi nhận đã có không khớp ngày thực hiện/),
     ).toBeVisible()
     expect(screen.getByRole('radio', { name: 'Tốt' })).toBeChecked()
     expect(api.update).not.toHaveBeenCalled()

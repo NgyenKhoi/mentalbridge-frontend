@@ -16,7 +16,6 @@ import {
   CheckCircle2,
   ChevronRight,
   Clock3,
-  Globe2,
   Info,
   Lightbulb,
   LoaderCircle,
@@ -55,16 +54,17 @@ import {
   formatTime,
   localSlotToUtc,
   timezoneOffset,
-  validTimezone,
 } from './availability-time'
 import styles from './SpecialistAvailabilityManager.module.css'
 
 export { localSlotToUtc } from './availability-time'
 
+// Vietnam-only product: the timezone is fixed, never shown or edited.
+const VN_TIMEZONE = 'Asia/Ho_Chi_Minh'
+
 type FormState = Readonly<{
   date: string
   startTime: string
-  timezone: string
   modality: AvailabilityModality
 }>
 type Filter = 'ALL' | 'AVAILABLE' | 'WITHDRAWN'
@@ -108,7 +108,7 @@ function friendlyError(error: unknown, reloaded = false) {
       case 'AVAILABILITY_SLOT_VERSION_REQUIRED':
         return 'Không thể xác định phiên bản khung giờ. Hãy tải lại danh sách rồi thử lại.'
       case 'VALIDATION_FAILED':
-        return 'Dữ liệu khung giờ không hợp lệ. Hãy kiểm tra ngày, giờ và múi giờ.'
+        return 'Dữ liệu khung giờ không hợp lệ. Hãy kiểm tra ngày và giờ.'
       case 'UNAUTHENTICATED':
         return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'
       case 'CONSULTATION_ROLE_REQUIRED':
@@ -116,12 +116,6 @@ function friendlyError(error: unknown, reloaded = false) {
     }
   }
   return 'Chưa thể kết nối để hoàn tất yêu cầu. Dữ liệu bạn nhập vẫn được giữ lại. Hãy thử lại.'
-}
-
-// Vietnamese label from the UTC offset; never show the raw IANA name.
-function timezoneLabel(timezone: string, instant: string) {
-  const offset = timezoneOffset(timezone, Date.parse(instant)) ?? 'GMT'
-  return offset === 'GMT+7' ? 'Giờ Việt Nam (GMT+7)' : offset
 }
 
 function slotDate(slot: AvailabilitySlot) {
@@ -144,7 +138,6 @@ export default function SpecialistAvailabilityManager() {
   const [form, setForm] = useState<FormState>({
     date: '',
     startTime: '',
-    timezone: 'Asia/Ho_Chi_Minh',
     modality: 'IN_APP_CHAT',
   })
   const [now, setNow] = useState(0)
@@ -236,12 +229,7 @@ export default function SpecialistAvailabilityManager() {
     mounted.current = true
     const frame = window.requestAnimationFrame(() => {
       setNow(Date.now())
-      const detected = Intl.DateTimeFormat().resolvedOptions().timeZone
-      const timezone =
-        detected === 'Asia/Saigon' ? 'Asia/Ho_Chi_Minh' : detected
-      if (timezone && validTimezone(timezone))
-        setForm((current) => ({ ...current, timezone }))
-      void load(dateInTimezone(Date.now(), timezone || 'Asia/Ho_Chi_Minh'))
+      void load(dateInTimezone(Date.now(), VN_TIMEZONE))
     })
     const timer = window.setInterval(() => setNow(Date.now()), 30_000)
     return () => {
@@ -252,10 +240,7 @@ export default function SpecialistAvailabilityManager() {
     }
   }, [load])
 
-  const safeTimezone = validTimezone(form.timezone)
-    ? form.timezone
-    : 'Asia/Ho_Chi_Minh'
-  const minDate = now ? dateInTimezone(now, safeTimezone) : '1970-01-01'
+  const minDate = now ? dateInTimezone(now, VN_TIMEZONE) : '1970-01-01'
   const quickDays = now
     ? Array.from({ length: 5 }, (_, index) => addDays(minDate, index))
     : []
@@ -290,14 +275,8 @@ export default function SpecialistAvailabilityManager() {
   const selection = useMemo(() => {
     if (!form.date || !form.startTime)
       return { range: null, issue: '', overlap: false }
-    if (!validTimezone(form.timezone))
-      return {
-        range: null,
-        issue: 'Múi giờ chưa hợp lệ. Ví dụ: Asia/Ho_Chi_Minh.',
-        overlap: false,
-      }
     try {
-      const range = localSlotToUtc(form.date, form.startTime, form.timezone)
+      const range = localSlotToUtc(form.date, form.startTime, VN_TIMEZONE)
       if (Date.parse(range.endAt) <= now)
         return {
           range,
@@ -320,11 +299,11 @@ export default function SpecialistAvailabilityManager() {
     } catch {
       return {
         range: null,
-        issue: 'Ngày hoặc giờ không tồn tại trong múi giờ đã chọn.',
+        issue: 'Ngày hoặc giờ này không hợp lệ.',
         overlap: false,
       }
     }
-  }, [form.date, form.startTime, form.timezone, now, slots])
+  }, [form.date, form.startTime, now, slots])
 
   const updateForm = <Key extends keyof FormState>(
     key: Key,
@@ -379,7 +358,7 @@ export default function SpecialistAvailabilityManager() {
     try {
       const body = {
         ...selection.range,
-        timezone: form.timezone,
+        timezone: VN_TIMEZONE,
         modality: form.modality,
       }
       const fingerprint = JSON.stringify(body)
@@ -485,9 +464,8 @@ export default function SpecialistAvailabilityManager() {
   }
   const suggestIssue = (time: string) => {
     if (!form.date) return 'Chọn ngày trước'
-    if (!validTimezone(form.timezone)) return 'Múi giờ chưa hợp lệ'
     try {
-      const range = localSlotToUtc(form.date, time, safeTimezone)
+      const range = localSlotToUtc(form.date, time, VN_TIMEZONE)
       if (Date.parse(range.endAt) <= now) return 'Khung giờ đã kết thúc'
       if (
         slots.some(
@@ -500,7 +478,7 @@ export default function SpecialistAvailabilityManager() {
         return 'Trùng khung giờ đã lưu'
       return ''
     } catch {
-      return 'Giờ không tồn tại trong múi giờ này'
+      return 'Giờ này không hợp lệ'
     }
   }
 
@@ -556,7 +534,6 @@ export default function SpecialistAvailabilityManager() {
             60 phút
           </span>
         </div>
-        <small>{timezoneLabel(slot.timezone, slot.startAt)}</small>
       </div>
       {slot.status === 'ACTIVE' && slot.readiness !== 'STARTED' && (
         <button
@@ -769,41 +746,6 @@ export default function SpecialistAvailabilityManager() {
                 />
               </div>
               <div className={styles.formDetails}>
-                <div className={styles.timezoneField}>
-                  <label htmlFor="availability-timezone">
-                    Múi giờ hiển thị
-                  </label>
-                  <div className={styles.inputShell}>
-                    <Globe2 size={16} />
-                    <input
-                      id="availability-timezone"
-                      required
-                      maxLength={64}
-                      list="availability-timezones"
-                      value={form.timezone}
-                      onChange={(event) =>
-                        updateForm('timezone', event.target.value)
-                      }
-                      aria-describedby="availability-timezone-help"
-                      aria-invalid={!validTimezone(form.timezone)}
-                    />
-                  </div>
-                  <datalist id="availability-timezones">
-                    {[
-                      'Asia/Ho_Chi_Minh',
-                      'Asia/Bangkok',
-                      'Asia/Singapore',
-                      'Europe/London',
-                      'America/New_York',
-                    ].map((zone) => (
-                      <option key={zone} value={zone} />
-                    ))}
-                  </datalist>
-                  <small id="availability-timezone-help">
-                    Tên múi giờ IANA ·{' '}
-                    {now ? timezoneOffset(safeTimezone, now) : 'GMT+7'}
-                  </small>
-                </div>
                 <fieldset className={styles.modalityGroup}>
                   <legend>Hình thức tư vấn</legend>
                   <div className={styles.modalities}>
@@ -879,7 +821,7 @@ export default function SpecialistAvailabilityManager() {
                       {selection.range
                         ? slotRange({
                             ...selection.range,
-                            timezone: form.timezone,
+                            timezone: VN_TIMEZONE,
                           })
                         : 'Chọn ngày và giờ bắt đầu'}
                     </strong>
@@ -1075,11 +1017,11 @@ export default function SpecialistAvailabilityManager() {
               </div>
             ) : view === 'calendar' ? (
               <AvailabilityCalendar
-                key={`${loadedAnchor}:${safeTimezone}`}
+                key={`${loadedAnchor}:${VN_TIMEZONE}`}
                 slots={visibleSlots}
                 anchor={loadedAnchor || rangeAnchor || minDate}
                 today={minDate}
-                timezone={safeTimezone}
+                timezone={VN_TIMEZONE}
                 busy={reading || !!pending}
                 readinessLabels={READINESS_LABELS}
                 onNavigate={(date) => void load(date)}
@@ -1152,10 +1094,10 @@ export default function SpecialistAvailabilityManager() {
                 <Clock3 size={13} />
                 {loadedAnchor && loaded
                   ? `Lịch đã tải: ${formatDate(addDays(loadedAnchor, -7), { day: '2-digit', month: '2-digit', year: 'numeric' })} – ${formatDate(addDays(loadedAnchor, 89), { day: '2-digit', month: '2-digit', year: 'numeric' })}`
-                  : 'Mỗi khung 60 phút · Giờ theo múi giờ đã lưu'}
+                  : 'Mỗi khung 60 phút'}
               </span>
               {updatedAt && loaded && (
-                <span>Cập nhật {formatTime(updatedAt, safeTimezone)}</span>
+                <span>Cập nhật {formatTime(updatedAt, VN_TIMEZONE)}</span>
               )}
             </footer>
           </section>
@@ -1223,11 +1165,6 @@ export default function SpecialistAvailabilityManager() {
                   })}
                 </span>
                 <small>
-                  {timezoneLabel(
-                    withdrawTarget.timezone,
-                    withdrawTarget.startAt,
-                  )}{' '}
-                  ·{' '}
                   {withdrawTarget.modality === 'IN_APP_CHAT' ? 'Chat' : 'Video'}
                 </small>
               </div>

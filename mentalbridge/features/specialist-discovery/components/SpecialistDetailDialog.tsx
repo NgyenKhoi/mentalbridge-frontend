@@ -34,12 +34,6 @@ const areaLabels: Record<string, string> = {
   ANXIETY_SYMPTOMS: 'Lo âu',
   DEPRESSIVE_SYMPTOMS: 'Khí sắc và trầm buồn',
 }
-const languageLabels: Record<string, string> = {
-  vi: 'Tiếng Việt',
-  en: 'English',
-  zh: '中文',
-  fr: 'Français',
-}
 const timezone = 'Asia/Ho_Chi_Minh'
 
 function initials(name: string) {
@@ -95,10 +89,6 @@ function explanationText(explanation: DiscoveryExplanation) {
     )
   if (explanation.compatibility === 'NEUTRAL')
     messages.push('Thứ tự chung không sử dụng nội dung bài sàng lọc.')
-  if (explanation.languageMatched === true)
-    messages.push('Có ngôn ngữ bạn ưu tiên.')
-  if (explanation.languageMatched === false)
-    messages.push('Chưa có ngôn ngữ bạn ưu tiên.')
   messages.push(
     explanation.hasSelectableSlot
       ? 'Có khung giờ 60 phút đang chọn được.'
@@ -541,14 +531,6 @@ export default function SpecialistDetailDialog({
                   <div>
                     <dt>Kinh nghiệm</dt>
                     <dd>{item.yearsOfExperience} năm</dd>
-                  </div>
-                  <div>
-                    <dt>Ngôn ngữ trao đổi</dt>
-                    <dd>
-                      {item.languages
-                        .map((value) => languageLabels[value] ?? value)
-                        .join(', ')}
-                    </dd>
                   </div>
                   <div>
                     <dt>Hình thức</dt>

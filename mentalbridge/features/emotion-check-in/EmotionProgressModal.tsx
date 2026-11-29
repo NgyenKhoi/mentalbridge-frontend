@@ -571,7 +571,7 @@ export default function EmotionProgressModal({ isOpen, onClose }: Props) {
             <h2 id="emotion-progress-title">Tiến trình cảm xúc</h2>
             <p id="emotion-progress-description">
               {ready
-                ? `Dữ liệu tính đến ${formatRangeDate(ready.progress.asOfLocalDate)} · Múi giờ ${ready.progress.timezone}`
+                ? `Dữ liệu tính đến ${formatRangeDate(ready.progress.asOfLocalDate)}`
                 : 'Nhìn lại những cảm xúc bạn đã tự ghi nhận.'}
             </p>
           </div>

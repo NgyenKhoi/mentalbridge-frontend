@@ -476,7 +476,6 @@ export default function SpecialistClientsManager({
                     {formatAppointment(selectedAppointment).time} ·{' '}
                     {statusLabel(selectedAppointment.status)}
                   </p>
-                  <small>Múi giờ hiển thị: {VN_ZONE}</small>
                 </div>
                 <div
                   className={styles.versionChoices}

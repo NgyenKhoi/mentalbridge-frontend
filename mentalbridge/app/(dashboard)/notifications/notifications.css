@@ -577,7 +577,7 @@
 }
 .notification-time-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr 1.25fr;
+  grid-template-columns: 1fr 1fr;
   gap: 10px;
 }
 .notification-time-grid label {
@@ -956,9 +956,6 @@
   .notification-time-grid {
     grid-template-columns: 1fr 1fr;
   }
-  .notification-time-grid label:last-child {
-    grid-column: 1/-1;
-  }
   .notification-savebar {
     align-items: flex-start;
     flex-direction: column;
@@ -994,9 +991,6 @@
   }
   .notification-time-grid {
     grid-template-columns: 1fr;
-  }
-  .notification-time-grid label:last-child {
-    grid-column: auto;
   }
 }
 @media (prefers-reduced-motion: reduce) {
