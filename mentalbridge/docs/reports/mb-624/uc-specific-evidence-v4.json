@@ -676,8 +676,8 @@
       "web": {
         "state": "CODE_READY",
         "source": "mentalbridge/features/specialist-discovery/components/SpecialistDiscovery.test.tsx",
-        "scenario": "applies the selected support-area and language filters to discovery",
-        "assertions": ["supportArea: 'ANXIETY_SYMPTOMS'", "language: 'vi'"]
+        "scenario": "applies the selected support-area filters to discovery without a language filter",
+        "assertions": ["supportArea: 'ANXIETY_SYMPTOMS'"]
       },
       "mobile": {
         "state": "E2E_AUTHORED_NOT_RUN",
@@ -2470,9 +2470,9 @@
       "web": {
         "state": "CODE_READY",
         "source": "mentalbridge/features/appointments/components/AdminAppointmentMonitor.test.tsx",
-        "scenario": "renders authoritative operational facts without private content",
+        "scenario": "renders only authoritative facts with Vietnamese labels",
         "assertions": [
-          "expect(await screen.findByText('#11111111')).toBeVisible()"
+          "expect(within(queue).getByText('Đã xác nhận')).toBeVisible()"
         ]
       }
     },

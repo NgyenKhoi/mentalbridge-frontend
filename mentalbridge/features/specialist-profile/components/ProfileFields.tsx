@@ -3,10 +3,10 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import {
   BookOpen,
+  Briefcase,
   Brain,
   Check,
   CloudRain,
-  Languages,
   List,
   Maximize2,
   Minimize2,
@@ -22,10 +22,6 @@ export const profileAreaLabels = {
   DEPRESSIVE_SYMPTOMS: 'Cảm xúc trầm buồn',
   ANXIETY_SYMPTOMS: 'Lo âu',
 } as const
-export const profileLanguageLabels: Record<string, string> = {
-  vi: 'Tiếng Việt',
-  en: 'Tiếng Anh',
-}
 export const amendmentReasonLabels = {
   PROFILE_INFORMATION_INCOMPLETE: 'Thông tin hồ sơ chưa đầy đủ',
   PROFILE_CONTENT_NOT_APPROVED: 'Nội dung hồ sơ chưa phù hợp để công khai',
@@ -298,54 +294,13 @@ export default function ProfileFields({
       <section className={styles.section}>
         <header className={styles.sectionHeading}>
           <span>
-            <Languages size={19} aria-hidden="true" />
+            <Briefcase size={19} aria-hidden="true" />
           </span>
           <div>
-            <h3>Ngôn ngữ và kinh nghiệm</h3>
+            <h3>Kinh nghiệm</h3>
             <p>Thông tin giúp người dùng lựa chọn phù hợp.</p>
           </div>
         </header>
-        <fieldset
-          id="profile-languages"
-          className={styles.optionGrid}
-          disabled={disabled}
-          {...errorProps('languages')}
-        >
-          <legend className={styles.legend}>Ngôn ngữ tư vấn</legend>
-          {Object.entries(profileLanguageLabels).map(([language, label]) => {
-            const selected = value.languages.includes(language)
-            return (
-              <label className={styles.choice} key={language}>
-                <input
-                  type="checkbox"
-                  aria-label={label}
-                  checked={selected}
-                  onChange={() =>
-                    onChange({
-                      ...value,
-                      languages: selected
-                        ? value.languages.filter((item) => item !== language)
-                        : [...value.languages, language],
-                    })
-                  }
-                />
-                <span className={styles.choiceBody}>
-                  <span className={styles.flag} aria-hidden="true">
-                    {language === 'vi' ? '🇻🇳' : '🇬🇧'}
-                  </span>
-                  <span className={styles.choiceText}>
-                    <strong>{label}</strong>
-                    <small>{selected ? 'Đã chọn' : 'Chọn ngôn ngữ này'}</small>
-                  </span>
-                  <span className={styles.selectedIcon} aria-hidden="true">
-                    {selected && <Check size={13} />}
-                  </span>
-                </span>
-              </label>
-            )
-          })}
-        </fieldset>
-        {error('languages')}
         <div className={styles.field}>
           <label htmlFor="profile-yearsOfExperience">
             <span id="profile-yearsOfExperience-label">Số năm kinh nghiệm</span>{' '}
@@ -428,29 +383,6 @@ export default function ProfileFields({
             </small>
           </div>
           {error('yearsOfExperience')}
-        </div>
-        <div className={styles.field}>
-          <label htmlFor="profile-timezone">
-            <span id="profile-timezone-label">Múi giờ</span>{' '}
-            <span aria-hidden="true">*</span>
-          </label>
-          <input
-            id="profile-timezone"
-            aria-labelledby="profile-timezone-label"
-            required
-            disabled={disabled}
-            maxLength={64}
-            value={value.timezone}
-            {...errorProps('timezone', 'profile-timezone-help')}
-            onChange={(event) =>
-              onChange({ ...value, timezone: event.target.value })
-            }
-          />
-          <small id="profile-timezone-help">
-            Ví dụ Asia/Ho_Chi_Minh. Thay đổi không làm đổi giờ của lịch hẹn đã
-            tạo.
-          </small>
-          {error('timezone')}
         </div>
       </section>
     </div>

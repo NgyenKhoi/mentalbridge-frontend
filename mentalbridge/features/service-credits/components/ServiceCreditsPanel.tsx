@@ -4,7 +4,7 @@ import {
   CalendarCheck2,
   CalendarX2,
   CircleCheck,
-  History,
+  ChevronDown,
   Hourglass,
   RotateCw,
   ShieldCheck,
@@ -59,7 +59,6 @@ export default function ServiceCreditsPanel() {
   const [account, setAccount] = useState<ServiceCreditAccount | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [showDetails, setShowDetails] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -140,14 +139,6 @@ export default function ServiceCreditsPanel() {
           </p>
         </div>
         <div className={styles.actions}>
-          <button
-            type="button"
-            onClick={() => setShowDetails((visible) => !visible)}
-            aria-expanded={showDetails}
-            aria-controls="service-credit-details"
-          >
-            <History size={16} aria-hidden="true" /> Lịch sử buổi tư vấn
-          </button>
           <button type="button" onClick={() => void load()}>
             <RotateCw size={16} aria-hidden="true" /> Tải lại
           </button>
@@ -169,11 +160,11 @@ export default function ServiceCreditsPanel() {
         ))}
       </div>
 
-      <div
-        id="service-credit-details"
-        className={styles.details}
-        hidden={!showDetails}
-      >
+      <details className={styles.details}>
+        <summary>
+          Xem lịch sử buổi tư vấn
+          <ChevronDown size={16} aria-hidden="true" />
+        </summary>
         <section className={styles.capacity} aria-labelledby="capacity-title">
           <div>
             <span className={styles.eyebrow}>Giới hạn lịch đang giữ</span>
@@ -247,7 +238,7 @@ export default function ServiceCreditsPanel() {
             </ul>
           )}
         </div>
-      </div>
+      </details>
     </section>
   )
 }

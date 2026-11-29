@@ -592,10 +592,58 @@ describe('SpecialistChatView', () => {
     )
 
     expect(
-      await screen.findByText(
-        'Chưa có kế hoạch chăm sóc tiếp theo được ghi nhận cho phiên này.',
-      ),
+      await screen.findByText('Chuyên gia chưa gửi tóm tắt cho buổi này.'),
     ).toBeVisible()
+    expect(screen.getByText('Tóm tắt phiên')).toBeVisible()
+    expect(screen.getByText('Chưa có bước tiếp theo.')).toBeVisible()
+  })
+
+  it('toggles the info drawer from the read-only banner and focuses its heading', async () => {
+    const original = window.matchMedia
+    window.matchMedia = vi.fn((query: string) => ({
+      matches: true,
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })) as unknown as typeof window.matchMedia
+    try {
+      render(
+        <SpecialistChatView
+          initialAppointmentId={testAppointment.id}
+          viewerRole="USER"
+        />,
+      )
+      const open = await screen.findByRole('button', {
+        name: 'Xem thông tin buổi hẹn',
+      })
+      expect(open).toHaveAttribute('aria-expanded', 'false')
+      expect(open).toHaveAttribute('aria-controls', 'appointment-info-drawer')
+
+      fireEvent.click(open)
+
+      const close = screen.getByRole('button', {
+        name: 'Ẩn thông tin buổi hẹn',
+      })
+      expect(close).toHaveAttribute('aria-expanded', 'true')
+      expect(
+        document.getElementById('appointment-info-drawer')?.className,
+      ).not.toContain('emrDrawerHidden')
+      await waitFor(() =>
+        expect(
+          within(document.getElementById('appointment-info-drawer')!).getByRole(
+            'heading',
+            { name: 'Thông tin buổi hẹn' },
+          ),
+        ).toHaveFocus(),
+      )
+
+      fireEvent.click(close)
+      expect(
+        screen.getByRole('button', { name: 'Xem thông tin buổi hẹn' }),
+      ).toHaveAttribute('aria-expanded', 'false')
+    } finally {
+      window.matchMedia = original
+    }
   })
   it('hands an active session to the realtime chat panel instead of a dead composer', async () => {
     appointmentApi.list.mockResolvedValue({

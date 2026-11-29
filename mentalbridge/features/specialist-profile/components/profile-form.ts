@@ -1,8 +1,13 @@
 import {
-  ConsultationInputError,
   parseProfileInput,
   type SpecialistProfileInput,
 } from '@/lib/consultation/consultation-validation'
+
+// Vietnam-only product: language and timezone are not user-editable.
+export const VN_PROFILE_DEFAULTS = {
+  languages: ['vi'],
+  timezone: 'Asia/Ho_Chi_Minh',
+} as const
 
 export function profileFormValue(
   value: SpecialistProfileInput,
@@ -11,9 +16,9 @@ export function profileFormValue(
     displayName: value.displayName,
     bio: value.bio,
     supportAreas: [...value.supportAreas],
-    languages: [...value.languages],
+    languages: [...VN_PROFILE_DEFAULTS.languages],
     yearsOfExperience: value.yearsOfExperience,
-    timezone: value.timezone,
+    timezone: VN_PROFILE_DEFAULTS.timezone,
   }
 }
 
@@ -22,19 +27,13 @@ export const profileFieldErrors: Record<keyof SpecialistProfileInput, string> =
     displayName: 'Nhập tên hiển thị (tối đa 120 ký tự).',
     bio: 'Viết giới thiệu từ 1 đến 2.000 ký tự.',
     supportAreas: 'Chọn ít nhất một lĩnh vực hỗ trợ.',
-    languages: 'Chọn ít nhất một ngôn ngữ.',
+    languages: 'Thông tin hồ sơ chưa hợp lệ.',
     yearsOfExperience: 'Nhập số năm từ 0 đến 80.',
-    timezone: 'Nhập múi giờ IANA hợp lệ.',
+    timezone: 'Thông tin hồ sơ chưa hợp lệ.',
   }
 
 export function validateProfileForm(value: SpecialistProfileInput) {
-  const input = parseProfileInput(value)
-  try {
-    new Intl.DateTimeFormat('vi-VN', { timeZone: input.timezone }).format()
-  } catch {
-    throw new ConsultationInputError('timezone')
-  }
-  return input
+  return parseProfileInput(profileFormValue(value))
 }
 
 export function focusProfileError(

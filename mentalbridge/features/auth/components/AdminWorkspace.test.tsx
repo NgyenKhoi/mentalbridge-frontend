@@ -34,10 +34,6 @@ vi.mock('./AdminContentSection', () => ({
   default: () => <section aria-label="content-authority" />,
 }))
 
-vi.mock('@/features/benchmarks/AdminBenchmarkGovernance', () => ({
-  default: () => <section aria-label="benchmarks-authority" />,
-}))
-
 vi.mock(
   '@/features/community/components/AdminCommunityModerationSection',
   () => ({
@@ -93,7 +89,7 @@ describe('AdminWorkspace', () => {
       name: 'Điều hướng quản trị',
     })
 
-    expect(within(navigation).getAllByRole('link')).toHaveLength(9)
+    expect(within(navigation).getAllByRole('link')).toHaveLength(8)
     expect(
       within(navigation)
         .getAllByRole('link')
@@ -103,7 +99,6 @@ describe('AdminWorkspace', () => {
       '/admin/accounts',
       '/admin/specialists',
       '/admin/content',
-      '/admin/benchmarks',
       '/admin/moderation',
       '/admin/appointments',
       '/admin/payments',
@@ -130,9 +125,6 @@ describe('AdminWorkspace', () => {
     expect(
       within(navigation).getByRole('link', { name: 'Chi trả chuyên gia' }),
     ).toHaveAttribute('href', '/admin/payouts')
-    expect(
-      within(navigation).getByRole('link', { name: 'Benchmark AI' }),
-    ).toHaveAttribute('href', '/admin/benchmarks')
   })
 
   it('combines the authoritative operations and journey projections on the dashboard', () => {
@@ -151,7 +143,6 @@ describe('AdminWorkspace', () => {
     ['retention', 'retention-authority'],
     ['specialists', 'specialists-authority'],
     ['content', 'content-authority'],
-    ['benchmarks', 'benchmarks-authority'],
     ['moderation', 'moderation-authority'],
     ['appointments', 'appointments-authority'],
     ['audit', 'audit-authority'],

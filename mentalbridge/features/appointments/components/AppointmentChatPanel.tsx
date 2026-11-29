@@ -656,9 +656,6 @@ export default function AppointmentChatPanel({
           <span className={styles.detailsEyebrow}>Thời gian tư vấn</span>
           <strong className={styles.sessionTime}>{session.range}</strong>
           <p className={styles.sessionDate}>{session.date}</p>
-          {isSpecialist && (
-            <p className={styles.timezone}>Múi giờ: {timezone}</p>
-          )}
           <div
             className={styles.progress}
             role="progressbar"

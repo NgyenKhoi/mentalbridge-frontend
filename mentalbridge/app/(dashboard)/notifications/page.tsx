@@ -157,14 +157,6 @@ const reminderMotion = {
   exit: { opacity: 0 },
 }
 
-const timeZones = [
-  'Asia/Ho_Chi_Minh',
-  'Asia/Bangkok',
-  'UTC',
-  'Europe/Paris',
-  'America/New_York',
-]
-
 function Toggle({
   checked,
   onChange,
@@ -606,7 +598,7 @@ export default function NotificationsPage() {
             <header>
               <div>
                 <span>03</span>
-                <h2>Giờ nhắc, giờ yên tĩnh và múi giờ</h2>
+                <h2>Giờ nhắc và giờ yên tĩnh</h2>
               </div>
               <p>Khoảng giờ có thể đi qua nửa đêm.</p>
             </header>
@@ -634,7 +626,7 @@ export default function NotificationsPage() {
               id="notification-reminder-help"
               className="notification-reminder-help"
             >
-              {`Nhắc viết nhật ký, ghi cảm xúc và kế hoạch hỗ trợ vào giờ này, theo múi giờ ${preferences.quietHours.timeZone}.`}
+              Nhắc viết nhật ký, ghi cảm xúc và kế hoạch hỗ trợ vào giờ này.
             </small>
             <div className="notification-reminder-feedback">
               <AnimatePresence initial={false}>
@@ -710,28 +702,6 @@ export default function NotificationsPage() {
                   }
                   disabled={disabled || !preferences.quietHours.enabled}
                 />
-              </label>
-              <label>
-                <span>Múi giờ</span>
-                <select
-                  aria-label="Múi giờ"
-                  value={preferences.quietHours.timeZone}
-                  onChange={(event) =>
-                    change({
-                      ...preferences,
-                      quietHours: {
-                        ...preferences.quietHours,
-                        timeZone: event.target.value,
-                      },
-                    })
-                  }
-                >
-                  {timeZones.map((zone) => (
-                    <option value={zone} key={zone}>
-                      {zone}
-                    </option>
-                  ))}
-                </select>
               </label>
             </div>
           </section>
@@ -928,10 +898,7 @@ export default function NotificationsPage() {
                 </ul>
               )}
               {digestPreview && (
-                <small>
-                  Lịch gửi {digestPreview.scheduledTime} ·{' '}
-                  {digestPreview.timeZone}
-                </small>
+                <small>Lịch gửi {digestPreview.scheduledTime}</small>
               )}
             </section>
           </section>
@@ -965,10 +932,6 @@ export default function NotificationsPage() {
                   ? `${preferences.quietHours.start}–${preferences.quietHours.end}`
                   : 'Không dùng'}
               </dd>
-            </div>
-            <div>
-              <dt>Múi giờ</dt>
-              <dd>{preferences.quietHours.timeZone}</dd>
             </div>
           </dl>
           <div className="notification-safety-note">

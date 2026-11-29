@@ -343,7 +343,7 @@ export default function SpecialistOperationalDashboard() {
             <small>
               {dashboard.todayConfirmedSessions.state === 'EMPTY'
                 ? 'Chưa có phiên nào hôm nay'
-                : 'Theo ngày tại múi giờ hồ sơ'}
+                : 'Tính theo ngày hôm nay'}
             </small>
           </div>
         </div>
