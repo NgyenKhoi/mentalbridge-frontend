@@ -41,12 +41,6 @@ const supportAreaLabels: Record<string, string> = {
   DEPRESSIVE_SYMPTOMS: 'Khí sắc và trầm buồn',
   ANXIETY_SYMPTOMS: 'Lo âu',
 }
-const LANGUAGE_LABELS: Record<string, string> = {
-  vi: 'Tiếng Việt',
-  en: 'English',
-  zh: '中文',
-  fr: 'Français',
-}
 const VIETNAM_TIME_ZONE = 'Asia/Ho_Chi_Minh'
 
 const TOPICS = [
@@ -168,9 +162,6 @@ export default function SpecialistDiscovery({
   const [supportArea, setSupportArea] = useState<
     DiscoveryFilters['supportArea'] | ''
   >('')
-  const [language, setLanguage] = useState<DiscoveryFilters['language'] | ''>(
-    '',
-  )
   const [modality, setModality] = useState<DiscoveryFilters['modality'] | ''>(
     '',
   )
@@ -233,11 +224,10 @@ export default function SpecialistDiscovery({
   const filters = useMemo<DiscoveryFilters>(
     () => ({
       ...(supportArea ? { supportArea } : {}),
-      ...(language ? { language } : {}),
       ...(modality ? { modality } : {}),
       timezone,
     }),
-    [language, modality, supportArea, timezone],
+    [modality, supportArea, timezone],
   )
 
   const load = useCallback(
@@ -302,7 +292,6 @@ export default function SpecialistDiscovery({
       try {
         const [profile, badges] = await Promise.all([
           specialistDiscoveryBrowserClient.detail(id, {
-            ...(language ? { language } : {}),
             ...(modality ? { modality } : {}),
             timezone,
           }),
@@ -320,7 +309,7 @@ export default function SpecialistDiscovery({
         setDetailLoading(false)
       }
     },
-    [language, modality, timezone],
+    [modality, timezone],
   )
 
   useEffect(() => {
@@ -383,7 +372,6 @@ export default function SpecialistDiscovery({
 
   const activeFilters = [
     ...(supportArea ? [supportAreaLabels[supportArea] ?? supportArea] : []),
-    ...(language ? [`ưu tiên ${LANGUAGE_LABELS[language] ?? language}`] : []),
     ...(modality ? [modality === 'IN_APP_VIDEO' ? 'Video' : 'Chat'] : []),
     ...(searchQuery.trim() ? [`từ khóa "${searchQuery.trim()}"`] : []),
   ]
@@ -391,7 +379,6 @@ export default function SpecialistDiscovery({
   function resetFilters() {
     setSelectedTopicId('all')
     setSupportArea('')
-    setLanguage('')
     setModality('')
     setSearchQuery('')
     setSortBy('recommended')
@@ -527,27 +514,9 @@ export default function SpecialistDiscovery({
           </div>
         </div>
 
-        {/* Row 2: Languages, Modality, Reload */}
+        {/* Row 2: Modality, Reload */}
         <div className={styles.filterRow2}>
           <div className={styles.filterRow2Left}>
-            <label className={styles.langLabel}>
-              <span>Ưu tiên ngôn ngữ:</span>
-              <select
-                value={language}
-                disabled={loading}
-                onChange={(event) =>
-                  setLanguage(event.target.value as typeof language)
-                }
-                className={styles.langSelect}
-              >
-                <option value="">Không ưu tiên</option>
-                <option value="vi">Tiếng Việt</option>
-                <option value="en">English</option>
-                <option value="zh">中文</option>
-                <option value="fr">Français</option>
-              </select>
-            </label>
-
             <div className={styles.modalityGroup}>
               <button
                 type="button"

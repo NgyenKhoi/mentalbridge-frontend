@@ -1015,12 +1015,6 @@
   margin: 8px 0;
   font-size: 12px;
 }
-.timezone {
-  margin: 0 0 14px;
-  color: var(--ink-soft);
-  font-size: 11px;
-  overflow-wrap: anywhere;
-}
 .specialist .sessionFacts {
   margin-top: 20px;
 }

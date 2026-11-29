@@ -380,7 +380,6 @@ describe('Notification preferences page', () => {
       preferences: {
         ...preferences,
         channels: { ...preferences.channels, email: true, push: true },
-        quietHours: { ...preferences.quietHours, timeZone: 'Europe/Paris' },
         version: 1,
       },
       etag: '"1"',
@@ -393,7 +392,7 @@ describe('Notification preferences page', () => {
     ).toHaveAttribute('aria-checked', 'false')
     await user.click(screen.getByRole('switch', { name: 'Email' }))
     await user.click(screen.getByRole('switch', { name: 'Thông báo đẩy' }))
-    await user.selectOptions(screen.getByLabelText('Múi giờ'), 'Europe/Paris')
+    expect(screen.queryByLabelText('Múi giờ')).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Lưu cài đặt' }))
 
     await waitFor(() => expect(api.save).toHaveBeenCalledTimes(1))
@@ -404,7 +403,7 @@ describe('Notification preferences page', () => {
           resourceSystem: true,
           communityInteraction: true,
         }),
-        quietHours: expect.objectContaining({ timeZone: 'Europe/Paris' }),
+        quietHours: expect.objectContaining({ timeZone: 'Asia/Ho_Chi_Minh' }),
         email: expect.objectContaining({ cadence: 'IMMEDIATE' }),
       }),
       '"0"',
@@ -439,7 +438,7 @@ describe('Notification preferences page', () => {
     )
   })
 
-  it('saves the separate appointment reminder opt-in with timezone and quiet hours', async () => {
+  it('saves the separate appointment reminder opt-in with quiet hours', async () => {
     const user = userEvent.setup()
     api.save.mockImplementation(async (patch) => ({
       preferences: { ...preferences, ...patch, version: 1 },
@@ -451,7 +450,6 @@ describe('Notification preferences page', () => {
     await user.click(
       screen.getByRole('switch', { name: 'Nhắc lịch hẹn qua email' }),
     )
-    await user.selectOptions(screen.getByLabelText('Múi giờ'), 'Europe/Paris')
     await user.click(screen.getByRole('button', { name: 'Lưu cài đặt' }))
 
     await waitFor(() => expect(api.save).toHaveBeenCalledTimes(1))
@@ -463,7 +461,7 @@ describe('Notification preferences page', () => {
         }),
         quietHours: expect.objectContaining({
           enabled: true,
-          timeZone: 'Europe/Paris',
+          timeZone: 'Asia/Ho_Chi_Minh',
         }),
       }),
       '"0"',
@@ -581,7 +579,7 @@ describe('Notification preferences page', () => {
     expect(field).toHaveValue('20:00')
     expect(
       screen.getByText(
-        'Nhắc viết nhật ký, ghi cảm xúc và kế hoạch hỗ trợ vào giờ này, theo múi giờ Asia/Ho_Chi_Minh.',
+        'Nhắc viết nhật ký, ghi cảm xúc và kế hoạch hỗ trợ vào giờ này.',
       ),
     ).toBeVisible()
     expect(screen.queryByText(/Đã lưu giờ nhắc/)).not.toBeInTheDocument()

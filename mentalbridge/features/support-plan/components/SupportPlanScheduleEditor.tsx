@@ -95,13 +95,12 @@ function addDays(value: string, count: number) {
   return date.toISOString().slice(0, 10)
 }
 
-function browserTimezone() {
-  return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Ho_Chi_Minh'
-}
+// Vietnam-only product: schedule timezone is fixed and never shown.
+const VN_TIMEZONE = 'Asia/Ho_Chi_Minh'
 
 function initialForm(action: PlanAction, planStatus: SupportPlanV3['status']) {
   const schedule = currentSchedule(action)
-  const timezone = schedule?.timezone ?? browserTimezone()
+  const timezone = VN_TIMEZONE
   const today = localDate(timezone)
   const minimum = planStatus === 'ACTIVE' ? addDays(today, 1) : today
   const isoDay = new Date(`${today}T00:00:00Z`).getUTCDay() || 7
@@ -315,19 +314,6 @@ function SupportPlanScheduleEditorState({
       return
     }
     if (form.enabled) {
-      try {
-        new Intl.DateTimeFormat('vi-VN', { timeZone: form.timezone.trim() })
-      } catch {
-        invalid(
-          'timezone',
-          'Hãy nhập múi giờ IANA hợp lệ, ví dụ Asia/Ho_Chi_Minh.',
-        )
-        return
-      }
-      if (!form.timezone.trim()) {
-        invalid('timezone', 'Hãy nhập múi giờ cho lịch hoạt động.')
-        return
-      }
       if (!form.effectiveFrom) {
         invalid('starts', 'Hãy chọn ngày bắt đầu.')
         return
@@ -618,30 +604,6 @@ function SupportPlanScheduleEditorState({
                     />
                   </label>
                   <label>
-                    Múi giờ
-                    <input
-                      id={fieldId(action.actionId, 'timezone')}
-                      aria-invalid={
-                        validationFields[action.actionId] === 'timezone' ||
-                        undefined
-                      }
-                      aria-describedby={
-                        validationFields[action.actionId] === 'timezone'
-                          ? fieldId(action.actionId, 'message')
-                          : undefined
-                      }
-                      type="text"
-                      list="support-plan-timezones"
-                      value={form.timezone}
-                      disabled={disabled}
-                      onChange={(event) =>
-                        update(action.actionId, {
-                          timezone: event.target.value,
-                        })
-                      }
-                    />
-                  </label>
-                  <label>
                     Bắt đầu từ
                     <input
                       id={fieldId(action.actionId, 'starts')}
@@ -810,12 +772,6 @@ function SupportPlanScheduleEditorState({
           )
         })}
       </div>
-      <datalist id="support-plan-timezones">
-        <option value="Asia/Ho_Chi_Minh" />
-        <option value="Asia/Bangkok" />
-        <option value="Asia/Singapore" />
-        <option value="UTC" />
-      </datalist>
     </section>
   )
 }

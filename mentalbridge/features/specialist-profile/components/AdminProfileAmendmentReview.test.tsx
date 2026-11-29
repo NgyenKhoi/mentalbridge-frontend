@@ -38,7 +38,7 @@ describe('admin amendment queue', () => {
       data: { ...pending, status: 'APPROVED' },
     })
   })
-  it('compares all six fields and approves only the reviewed version', async () => {
+  it('compares all four fields and approves only the reviewed version', async () => {
     const user = userEvent.setup()
     render(<AdminProfileAmendmentReview />)
     await user.click(
@@ -48,7 +48,7 @@ describe('admin amendment queue', () => {
       await screen.findByText('Chuyên gia An', { selector: 'h2' }),
     ).toBeVisible()
     expect(screen.getByText('Tên hiển thị')).toBeVisible()
-    expect(screen.getAllByText('Đang công khai')).toHaveLength(6)
+    expect(screen.getAllByText('Đang công khai')).toHaveLength(4)
     await user.click(
       screen.getByRole('button', { name: 'Phê duyệt và công khai' }),
     )

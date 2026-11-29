@@ -27,14 +27,6 @@ import { loadGuideMeaning, loadGuideScores } from './load-guide-scores'
 import styles from './support-guide-overview.module.css'
 import './support-guide.css'
 
-function guideDate(value: string) {
-  return new Intl.DateTimeFormat('vi-VN', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  }).format(new Date(value))
-}
-
 async function currentGuide(
   journey: GuidedJourney,
   history: readonly SupportGuide[],
@@ -50,10 +42,6 @@ async function currentGuide(
 
 export default function SupportGuideOverview() {
   const [guide, setGuide] = useState<SupportGuide | null>(null)
-  const [history, setHistory] = useState<SupportGuide[]>([])
-  const [cursor, setCursor] = useState<string | null>(null)
-  const [hasMore, setHasMore] = useState(false)
-  const [historyLoading, setHistoryLoading] = useState(false)
   const [scores, setScores] = useState<SupportGuideScorePair | null>(null)
   const [meaning, setMeaning] = useState<CombinedScreeningMeaning | null>(null)
   const [journey, setJourney] = useState<GuidedJourney | null>(null)
@@ -115,18 +103,6 @@ export default function SupportGuideOverview() {
         ])
       : [null, null]
     setJourney(currentJourney)
-    setHistory(
-      shown
-        ? [
-            shown,
-            ...historyResult.value.items.filter(
-              (item) => item.supportGuideId !== shown.supportGuideId,
-            ),
-          ]
-        : historyResult.value.items,
-    )
-    setCursor(historyResult.value.nextCursor ?? null)
-    setHasMore(historyResult.value.hasMore)
     setError(null)
     setGuide(shown)
     setScores(pair)
@@ -139,29 +115,6 @@ export default function SupportGuideOverview() {
     const timeout = window.setTimeout(() => void load(), 0)
     return () => window.clearTimeout(timeout)
   }, [load])
-
-  const loadMoreHistory = async () => {
-    if (!cursor || historyLoading) return
-    setHistoryLoading(true)
-    try {
-      const next = await getSupportGuideHistory(cursor)
-      setHistory((current) => [
-        ...current,
-        ...next.items.filter(
-          (item) =>
-            !current.some(
-              (existing) => existing.supportGuideId === item.supportGuideId,
-            ),
-        ),
-      ])
-      setCursor(next.nextCursor ?? null)
-      setHasMore(next.hasMore)
-    } catch {
-      setError('Chưa thể tải thêm lịch sử gợi ý. Vui lòng thử lại.')
-    } finally {
-      setHistoryLoading(false)
-    }
-  }
 
   const isCurrent = guide !== null && isCurrentJourneyGuide(journey, guide)
   const resumeLabel = journey?.assessmentInProgress
@@ -228,29 +181,12 @@ export default function SupportGuideOverview() {
                     : undefined
                 }
               />
-              <details className={styles.history}>
-                <summary>Lịch sử gợi ý hỗ trợ</summary>
-                <ul>
-                  {history.map((item) => (
-                    <li key={item.supportGuideId}>
-                      <Link
-                        href={`/support-guides/${item.supportGuideId}?from=screening-history`}
-                      >
-                        Gợi ý ngày {guideDate(item.generatedAt)}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-                {hasMore && (
-                  <button
-                    type="button"
-                    disabled={historyLoading}
-                    onClick={() => void loadMoreHistory()}
-                  >
-                    {historyLoading ? 'Đang tải…' : 'Tải thêm lịch sử'}
-                  </button>
-                )}
-              </details>
+              <Link
+                className={styles.historyLink}
+                href="/support-guides/history"
+              >
+                Lịch sử gợi ý hỗ trợ
+              </Link>
             </>
           ) : (
             !error && (

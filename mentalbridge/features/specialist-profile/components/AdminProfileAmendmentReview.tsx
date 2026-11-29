@@ -13,20 +13,14 @@ import {
   browserConsultation,
   BrowserConsultationError,
 } from '../api/browser-client'
-import {
-  amendmentReasonLabels,
-  profileAreaLabels,
-  profileLanguageLabels,
-} from './ProfileFields'
+import { amendmentReasonLabels, profileAreaLabels } from './ProfileFields'
 import styles from './ProfileAmendment.module.css'
 
 const fields: { key: keyof SpecialistProfileInput; label: string }[] = [
   { key: 'displayName', label: 'Tên hiển thị' },
   { key: 'bio', label: 'Giới thiệu' },
   { key: 'supportAreas', label: 'Lĩnh vực hỗ trợ' },
-  { key: 'languages', label: 'Ngôn ngữ' },
   { key: 'yearsOfExperience', label: 'Kinh nghiệm' },
-  { key: 'timezone', label: 'Múi giờ' },
 ]
 
 function display(
@@ -35,10 +29,6 @@ function display(
 ) {
   if (key === 'supportAreas')
     return value.supportAreas.map((area) => profileAreaLabels[area]).join(', ')
-  if (key === 'languages')
-    return value.languages
-      .map((language) => profileLanguageLabels[language] ?? language)
-      .join(', ')
   if (key === 'yearsOfExperience') return `${value.yearsOfExperience} năm`
   return String(value[key])
 }

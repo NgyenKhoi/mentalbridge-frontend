@@ -394,9 +394,9 @@ export function DailyEmotionCheckIn({
               Date.parse(persisted.createdAt) <
                 Date.parse(planOrigin.activatedAt)) && (
               <p>
-                Ghi nhận đã có dùng múi giờ khác hoặc được tạo trước khi hoạt
-                động bắt đầu, nên có thể không được tính cho lần thực hiện này.
-                Nội dung đã lưu vẫn được giữ nguyên.
+                Ghi nhận đã có không khớp ngày thực hiện hoặc được tạo trước khi
+                hoạt động bắt đầu, nên có thể không được tính cho lần thực hiện
+                này. Nội dung đã lưu vẫn được giữ nguyên.
               </p>
             )}
           <Link

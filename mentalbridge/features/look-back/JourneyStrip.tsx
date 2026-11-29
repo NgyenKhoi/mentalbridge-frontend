@@ -1,4 +1,12 @@
-import { ArrowDown, ArrowUp, Equal } from 'lucide-react'
+import {
+  ArrowDown,
+  ArrowUp,
+  CircleCheck,
+  Equal,
+  Flag,
+  Smile,
+  Timeline,
+} from 'lucide-react'
 import type { CSSProperties } from 'react'
 
 import type { Instrument } from '@/features/assessment/api/care-contract'
@@ -48,7 +56,9 @@ function Bands({
               {dimensionLabel[instrument].plain}
             </dt>
             <dd className={styles.stripLevel}>
-              {now ? levelLabels[now.level] : 'Chưa có'}
+              <div className={styles.stripPill}>
+                {now ? levelLabels[now.level] : 'Chưa có'}
+              </div>
               {change && (
                 <>
                   <change.Icon size={14} aria-hidden="true" />
@@ -61,6 +71,30 @@ function Bands({
           </div>
         )
       })}
+    </dl>
+  )
+}
+
+function Facts({
+  goodDays,
+  done,
+}: Readonly<{ goodDays: number | null; done: number | null }>) {
+  return (
+    <dl className={styles.stripFacts}>
+      <div>
+        <dt>
+          <Smile size={16} aria-hidden="true" />
+          Ngày tốt
+        </dt>
+        <dd>{count(goodDays)}</dd>
+      </div>
+      <div>
+        <dt>
+          <CircleCheck size={16} aria-hidden="true" />
+          Việc đã làm
+        </dt>
+        <dd>{count(done)}</dd>
+      </div>
     </dl>
   )
 }
@@ -79,6 +113,7 @@ export function JourneyStrip({
   const start = byInstrument(baseline)
   // Stagger by column position (pure, so a StrictMode double render keeps the same delays).
   const offset = baseline.length > 0 ? 1 : 0
+  const total = offset + chapters.length + (running ? 1 : 0)
   const rise = (column: number) =>
     ({ '--d': `${column * 70}ms` }) as CSSProperties
   return (
@@ -87,20 +122,37 @@ export function JourneyStrip({
       style={{ '--d': '120ms' } as CSSProperties}
       aria-labelledby="look-back-strip"
     >
-      <h2 id="look-back-strip" className={styles.h2}>
-        Hành trình của bạn
-      </h2>
+      <div className={styles.stripHead}>
+        <Timeline size={20} aria-hidden="true" />
+        <h2 id="look-back-strip" className={styles.h2}>
+          Hành trình của bạn
+        </h2>
+        {chapters.length > 0 && (
+          <div className={styles.stripRange}>
+            {dateRange(
+              chapters[0].startLocalDate,
+              chapters[chapters.length - 1].endLocalDate,
+            )}
+          </div>
+        )}
+      </div>
       <div
         className={styles.stripScroll}
         tabIndex={0}
         role="region"
         aria-label="Các chặng, từ cũ đến mới"
+        data-scroll={total > 2 ? '' : undefined}
       >
-        <ol className={styles.strip}>
+        <ol className={styles.strip} data-fit={total <= 2 ? '' : undefined}>
           {baseline.length > 0 && (
             <li className={`${styles.stripCol} ${styles.rise}`} style={rise(0)}>
               <div className={styles.stripTitle}>Lúc bắt đầu</div>
+              <div className={styles.stripMeta}>Mốc nền</div>
               <Bands bands={start} />
+              <div className={styles.stripNote}>
+                <Flag size={16} aria-hidden="true" />
+                Điểm khởi đầu hành trình 14 ngày
+              </div>
             </li>
           )}
           {chapters.map((chapter, position) => (
@@ -110,7 +162,7 @@ export function JourneyStrip({
               style={rise(offset + position)}
             >
               <div className={styles.stripTitle}>Chặng {chapter.number}</div>
-              <div className={styles.stripDates}>
+              <div className={styles.stripMeta}>
                 {dateRange(chapter.startLocalDate, chapter.endLocalDate)}
               </div>
               <Bands
@@ -118,16 +170,10 @@ export function JourneyStrip({
                 before={position === 0 ? start : columns[position - 1]}
                 against={position === 0 ? 'lúc bắt đầu' : undefined}
               />
-              <dl className={styles.stripFacts}>
-                <div>
-                  <dt>Ngày tốt</dt>
-                  <dd>{count(chapter.goodDays)}</dd>
-                </div>
-                <div>
-                  <dt>Việc đã làm</dt>
-                  <dd>{count(chapter.support.completed)}</dd>
-                </div>
-              </dl>
+              <Facts
+                goodDays={chapter.goodDays}
+                done={chapter.support.completed}
+              />
             </li>
           ))}
           {running && (
@@ -136,19 +182,16 @@ export function JourneyStrip({
               style={rise(offset + chapters.length)}
               data-running="true"
             >
-              <div className={styles.stripTitle}>Chặng {running.number}</div>
-              <div className={styles.stripDates}>Đang diễn ra</div>
+              <div className={styles.stripTitle}>
+                Chặng {running.number}
+                <i className={styles.stripDot} aria-hidden="true" />
+              </div>
+              <div className={styles.stripMeta}>Đang diễn ra</div>
               <div className={styles.note}>Chưa đánh giá lại</div>
-              <dl className={styles.stripFacts}>
-                <div>
-                  <dt>Ngày tốt</dt>
-                  <dd>{count(running.goodDays)}</dd>
-                </div>
-                <div>
-                  <dt>Việc đã làm</dt>
-                  <dd>{count(running.supportCompleted)}</dd>
-                </div>
-              </dl>
+              <Facts
+                goodDays={running.goodDays}
+                done={running.supportCompleted}
+              />
             </li>
           )}
         </ol>

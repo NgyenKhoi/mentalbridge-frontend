@@ -547,18 +547,56 @@ describe('AppointmentRequestPanel', () => {
       screen.getByRole('button', { name: 'Đóng chi tiết lịch hẹn' }),
     )
 
-    await user.click(screen.getByRole('button', { name: 'Hồ sơ phiên' }))
     expect(
-      screen.getByRole('dialog', { name: 'Hồ sơ phiên' }),
-    ).toBeInTheDocument()
+      screen.queryByRole('button', { name: 'Hồ sơ phiên' }),
+    ).not.toBeInTheDocument()
+    await user.click(
+      screen.getByRole('button', {
+        name: /Xem chi tiết lịch hẹn với Appointment specialist/,
+      }),
+    )
     expect(
-      screen.getByTestId(`session-summary-${completed.id}`),
+      screen.getByRole('dialog', { name: 'Chi tiết lịch hẹn' }),
     ).toBeInTheDocument()
     // Settled sessions keep their path to the dispute panel on the detail route.
     expect(
       screen.getByRole('link', { name: 'Xem chi tiết và phản hồi kết quả' }),
     ).toHaveAttribute('href', `/appointments/${completed.id}`)
   })
+
+  it.each([
+    ['IN_APP_CHAT', true],
+    ['IN_APP_VIDEO', false],
+  ] as const)(
+    'gives a completed %s row details and a rating, with messages only for chat',
+    async (modality, hasMessages) => {
+      appointmentClient.slots.mockResolvedValue({
+        items: [],
+        count: 0,
+        generatedAt: '2099-01-01T00:00:00Z',
+        videoEnabled: false,
+      })
+      appointmentClient.list.mockResolvedValue({
+        items: [{ ...appointment, status: 'COMPLETED', modality }],
+        count: 1,
+        generatedAt: '2099-01-01T00:00:00Z',
+      })
+      render(<AppointmentRequestPanel />)
+
+      expect(
+        await screen.findByRole('button', {
+          name: /Xem chi tiết lịch hẹn với Appointment specialist/,
+        }),
+      ).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /Đánh giá/ })).toBeVisible()
+      expect(
+        screen.queryByRole('button', { name: 'Hồ sơ phiên' }),
+      ).not.toBeInTheDocument()
+      expect(
+        screen.queryAllByRole('link', { name: 'Mở tin nhắn' }),
+      ).toHaveLength(hasMessages ? 1 : 0)
+    },
+  )
 
   it('keeps appointments usable when available slots fail to load', async () => {
     appointmentClient.slots.mockRejectedValue(new Error('slots unavailable'))

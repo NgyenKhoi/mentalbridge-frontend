@@ -525,7 +525,6 @@ export default function SpecialistContinuityManager({
                       ? 'Chat trong ứng dụng'
                       : 'Video trong ứng dụng'}
                   </p>
-                  <small>Múi giờ: {selectedAppointment.timezone}</small>
                 </div>
                 <div className={styles.detailActions}>
                   {selectedAppointment.modality === 'IN_APP_CHAT' && (

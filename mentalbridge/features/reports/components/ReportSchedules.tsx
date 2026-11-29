@@ -34,7 +34,7 @@ function scope(
   return {
     reportType: schedule.reportType,
     cadence: schedule.cadence,
-    timezone: schedule.timezone,
+    timezone: initial.timezone,
     localTime: schedule.localTime,
     periodDays: schedule.periodDays,
     recipientGroup: schedule.recipientGroup,
@@ -257,19 +257,6 @@ export function ReportSchedules({
           />
         </label>
         <label>
-          Múi giờ
-          <input
-            required
-            maxLength={64}
-            value={draft.timezone}
-            disabled={busy}
-            onChange={(event) =>
-              setDraft({ ...draft, timezone: event.target.value })
-            }
-            aria-describedby="schedule-timezone-help"
-          />
-        </label>
-        <label>
           Số ngày tổng hợp
           <input
             type="number"
@@ -306,9 +293,9 @@ export function ReportSchedules({
           )}
         </div>
       </form>
-      <p id="schedule-timezone-help" className={styles.help}>
-        Múi giờ dạng Asia/Ho_Chi_Minh. Tổng hợp 1–366 ngày UTC đã kết thúc trước
-        ngày chạy. Khi tiếp tục, lịch bắt đầu từ lần chạy sắp tới.
+      <p className={styles.help}>
+        Tổng hợp 1–366 ngày UTC đã kết thúc trước ngày chạy. Khi tiếp tục, lịch
+        bắt đầu từ lần chạy sắp tới.
       </p>
       <p className={styles.help}>
         Nhóm nhận: quản trị viên · Nơi nhận: kho báo cáo quản trị.
@@ -326,7 +313,7 @@ export function ReportSchedules({
                   {CADENCES[item.cadence]} · {item.localTime.slice(0, 5)}
                 </strong>
                 <p>
-                  {item.timezone} · {item.periodDays} ngày ·{' '}
+                  {item.periodDays} ngày ·{' '}
                   {item.status === 'ACTIVE' ? 'Đang hoạt động' : 'Tạm dừng'}
                 </p>
                 {item.status === 'ACTIVE' && (

@@ -579,10 +579,6 @@ function Ready({
       {journey && journey.chapters.length > 0 && (
         <JourneyStrip journey={journey} />
       )}
-      <p className={styles.note}>
-        Số liệu do bạn tự ghi lại; xu hướng và điều cùng xuất hiện không phải
-        chẩn đoán hay nguyên nhân.
-      </p>
     </>
   )
 }
