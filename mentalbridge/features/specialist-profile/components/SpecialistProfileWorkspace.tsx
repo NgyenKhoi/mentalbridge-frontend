@@ -42,6 +42,7 @@ import type { CredentialDocument } from '../api/credential-validation'
 import type { ProfileAmendment } from '../api/amendment-validation'
 import SpecialistCredentialViewer from './SpecialistCredentialViewer'
 import SpecialistCredentialUploadDialog from './SpecialistCredentialUploadDialog'
+import { profileFormValue } from './profile-form'
 import styles from './SpecialistProfileWorkspace.module.css'
 
 const empty: SpecialistProfileInput = {
@@ -216,8 +217,7 @@ export default function SpecialistProfileWorkspace() {
     dirty &&
     form.displayName.trim().length > 0 &&
     form.bio.trim().length > 0 &&
-    form.supportAreas.length > 0 &&
-    form.languages.length > 0
+    form.supportAreas.length > 0
 
   const missingFields = [
     !form.displayName.trim() && 'tên hiển thị',
@@ -311,7 +311,7 @@ export default function SpecialistProfileWorkspace() {
         if (!currentEtag) throw new Error('Không có phiên bản bản chỉnh sửa.')
         const result = await browserConsultation.saveAmendment(
           current.id,
-          form,
+          profileFormValue(form),
           currentEtag,
         )
         setAmendment(result.data)
@@ -324,7 +324,10 @@ export default function SpecialistProfileWorkspace() {
         showActionToast({ title: message, tone: 'success' })
         return
       }
-      const result = await browserConsultation.save(form, etag)
+      const result = await browserConsultation.save(
+        profileFormValue(form),
+        etag,
+      )
       setForm(result.data)
       setSavedForm(result.data)
       setProfile(result.data)

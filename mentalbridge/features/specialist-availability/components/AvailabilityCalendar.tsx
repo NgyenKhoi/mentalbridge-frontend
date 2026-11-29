@@ -119,7 +119,6 @@ export function AvailabilityCalendar({
       <div className={styles.toolbar}>
         <div>
           <h3 aria-live="polite">{title}</h3>
-          <p>Giờ hiển thị: {timezone}</p>
         </div>
         <div className={styles.navigation}>
           <button

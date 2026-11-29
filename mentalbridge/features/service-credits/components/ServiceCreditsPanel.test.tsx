@@ -55,9 +55,16 @@ describe('ServiceCreditsPanel', () => {
     render(<ServiceCreditsPanel />)
     expect(await screen.findByText('Gói Plus dùng thử')).toBeInTheDocument()
     expect(screen.getByText('Còn lại').nextSibling).toHaveTextContent('4')
-    await user.click(
-      screen.getByRole('button', { name: 'Lịch sử buổi tư vấn' }),
-    )
+    expect(screen.getByRole('button', { name: /Tải lại/ })).toBeInTheDocument()
+    // The history is a quiet disclosure under the cards, not a header action.
+    const summary = screen.getByText('Xem lịch sử buổi tư vấn', {
+      selector: 'summary',
+    })
+    await user.click(summary)
+    expect(summary.closest('details')).toHaveAttribute('open')
+    expect(
+      screen.getByRole('heading', { name: 'Lịch sử buổi tư vấn' }),
+    ).toBeVisible()
     expect(
       screen.getByRole('heading', { name: '2/2 lịch' }),
     ).toBeInTheDocument()
@@ -118,7 +125,9 @@ describe('ServiceCreditsPanel', () => {
     const user = userEvent.setup()
     render(<ServiceCreditsPanel />)
     await user.click(
-      await screen.findByRole('button', { name: 'Lịch sử buổi tư vấn' }),
+      await screen.findByText('Xem lịch sử buổi tư vấn', {
+        selector: 'summary',
+      }),
     )
     expect(screen.getByText('Đã thu hồi khi hủy gói')).toBeInTheDocument()
   })

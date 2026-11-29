@@ -165,14 +165,13 @@ describe('LookBackPage', () => {
     expect(screen.queryByText(/chưa tải được/)).toBeNull()
   })
 
-  it('keeps raw scores behind details and says once it is not a diagnosis', async () => {
+  it('keeps raw scores behind details', async () => {
     api.getLookBack.mockResolvedValue(improving())
     render(<LookBackPage />)
     await screen.findByText(narrativeCopy.IMPROVING)
     const details = screen.getByText('Xem chi tiết điểm').closest('details')
     expect(details).not.toHaveAttribute('open')
     expect(details).toHaveTextContent('Trầm cảm (PHQ-9): 12 → 7 điểm')
-    expect(screen.getAllByText(/không phải chẩn đoán/)).toHaveLength(1)
   })
 
   it('HARDER with a moderate band: gentle copy, professional pointer, support as next step, still result', async () => {
@@ -205,11 +204,6 @@ describe('LookBackPage', () => {
     expect(section).toHaveTextContent(
       '5 ngày bạn làm ít nhất một việc trong kế hoạch, cảm xúc bạn ghi thường ở mức tốt. 9 ngày không làm: không tốt.',
     )
-    expect(
-      screen.getByText(
-        'Số liệu do bạn tự ghi lại; xu hướng và điều cùng xuất hiện không phải chẩn đoán hay nguyên nhân.',
-      ),
-    ).toBeVisible()
     expect(screen.queryByText(/nhờ|vì|do việc/i)).toBeNull()
   })
 
@@ -805,11 +799,24 @@ describe('LookBackPage', () => {
       expect(screen.getByText('Đang hiển thị toàn cảnh 10 ngày')).toBeVisible()
     })
 
-    it('says the note about self-reported data once, however many chapters', async () => {
-      api.getLookBack.mockResolvedValue(withJourney(twoChapters()))
+    it('keeps the screen-reader direction text and the strip structure', async () => {
+      api.getLookBack.mockResolvedValue(withJourney(twoChapters(), cycle()))
       render(<LookBackPage />)
-      await screen.findByRole('heading', { name: 'Hành trình của bạn' })
-      expect(screen.getAllByText(/không phải chẩn đoán/)).toHaveLength(1)
+      const strip = (
+        await screen.findByRole('heading', { name: 'Hành trình của bạn' })
+      ).closest('section')!
+      const columns = within(strip).getAllByRole('listitem')
+      expect(columns[0]).toHaveTextContent('Mốc nền')
+      expect(columns[0]).toHaveTextContent('Điểm khởi đầu hành trình 14 ngày')
+      expect(columns[1]).toHaveTextContent(
+        /(cao hơn|thấp hơn|giữ nguyên) so với lúc bắt đầu/,
+      )
+      expect(columns[2]).toHaveTextContent(
+        /(cao hơn|thấp hơn|giữ nguyên) so với chặng trước/,
+      )
+      expect(columns[1]).toHaveTextContent('Ngày tốt')
+      expect(columns[1]).toHaveTextContent('Việc đã làm')
+      expect(screen.queryByText(/không phải chẩn đoán/)).toBeNull()
     })
 
     it('keeps Mầm quiet when the chặng shown ends at a moderate band', async () => {

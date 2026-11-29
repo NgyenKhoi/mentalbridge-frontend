@@ -260,10 +260,6 @@
   opacity: 0.7;
   cursor: not-allowed;
 }
-.flag {
-  font-size: 22px;
-  line-height: 1;
-}
 .experience {
   display: flex;
   align-items: center;

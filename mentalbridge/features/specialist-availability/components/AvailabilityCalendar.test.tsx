@@ -64,9 +64,7 @@ describe('AvailabilityCalendar', () => {
     )
 
     expect(screen.getByText(/Tháng 10 năm 2026/i)).toBeInTheDocument()
-    expect(
-      screen.getByText('Giờ hiển thị: Asia/Ho_Chi_Minh'),
-    ).toBeInTheDocument()
+    expect(screen.queryByText(/Giờ hiển thị/)).not.toBeInTheDocument()
   })
 
   it('navigates previous and next month', async () => {
