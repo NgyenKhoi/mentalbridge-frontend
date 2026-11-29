@@ -171,14 +171,6 @@ export default function SpecialistProfileModal({ specialist, onClose }: Props) {
 
                   <aside className="specialist-profile-aside">
                     <section>
-                      <span>Ngôn ngữ tư vấn</span>
-                      <div>
-                        {specialist.languages.map((item) => (
-                          <b key={item}>{item}</b>
-                        ))}
-                      </div>
-                    </section>
-                    <section>
                       <span>Hình thức</span>
                       <ul>
                         {specialist.formats.map((item) => (

@@ -338,9 +338,9 @@ export default function AppointmentRequestPanel({
   const [detailAppointmentId, setDetailAppointmentId] = useState<string | null>(
     null,
   )
-  const [detailView, setDetailView] = useState<
-    'details' | 'notes' | 'record' | 'rating'
-  >('details')
+  const [detailView, setDetailView] = useState<'details' | 'notes' | 'rating'>(
+    'details',
+  )
   const [bookingOpen, setBookingOpen] = useState(false)
   const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null)
 
@@ -721,7 +721,7 @@ export default function AppointmentRequestPanel({
 
   function openDetail(
     appointmentId: string,
-    view: 'details' | 'notes' | 'record' | 'rating',
+    view: 'details' | 'notes' | 'rating',
   ) {
     setDetailAppointmentId(appointmentId)
     setDetailView(view)
@@ -1357,7 +1357,7 @@ export default function AppointmentRequestPanel({
 
                     <div className={styles.rowActions}>
                       {(isConfirmed ||
-                        (isCompleted && item.modality === 'IN_APP_CHAT') ||
+                        isCompleted ||
                         (!isEnding && !isCompleted)) && (
                         <button
                           type="button"
@@ -1401,6 +1401,23 @@ export default function AppointmentRequestPanel({
                         </button>
                       )}
 
+                      {isCompleted &&
+                        (item.appointment ? (
+                          <AppointmentRatingDialog
+                            appointment={item.appointment}
+                            triggerLabel="Đánh giá"
+                            triggerClassName={styles.textActionBtn}
+                          />
+                        ) : (
+                          <button
+                            type="button"
+                            className={styles.textActionBtn}
+                            onClick={() => openDetail(item.id, 'rating')}
+                          >
+                            Đánh giá
+                          </button>
+                        ))}
+
                       {isCompleted && item.modality === 'IN_APP_CHAT' && (
                         <Link
                           href={
@@ -1412,33 +1429,6 @@ export default function AppointmentRequestPanel({
                         >
                           <MessageSquare size={14} /> Mở tin nhắn
                         </Link>
-                      )}
-
-                      {isCompleted && item.modality !== 'IN_APP_CHAT' && (
-                        <>
-                          <button
-                            type="button"
-                            className={styles.outlineBtn}
-                            onClick={() => openDetail(item.id, 'record')}
-                          >
-                            Hồ sơ phiên
-                          </button>
-                          {item.appointment ? (
-                            <AppointmentRatingDialog
-                              appointment={item.appointment}
-                              triggerLabel="Đánh giá"
-                              triggerClassName={styles.textActionBtn}
-                            />
-                          ) : (
-                            <button
-                              type="button"
-                              className={styles.textActionBtn}
-                              onClick={() => openDetail(item.id, 'rating')}
-                            >
-                              Đánh giá
-                            </button>
-                          )}
-                        </>
                       )}
                     </div>
                   </article>
@@ -1692,11 +1682,9 @@ export default function AppointmentRequestPanel({
                 <h2 id="appointment-detail-title">
                   {detailView === 'rating'
                     ? 'Đánh giá'
-                    : detailView === 'record'
-                      ? 'Hồ sơ phiên'
-                      : detailView === 'notes'
-                        ? 'Ghi chú phiên'
-                        : 'Chi tiết lịch hẹn'}
+                    : detailView === 'notes'
+                      ? 'Ghi chú phiên'
+                      : 'Chi tiết lịch hẹn'}
                 </h2>
                 <p>
                   {detailItem.specialistDisplayName} ·{' '}
@@ -1764,15 +1752,6 @@ export default function AppointmentRequestPanel({
               ) : (
                 <p>{detailItem.guidance}</p>
               ))}
-            {detailView === 'record' && detailAppointment && (
-              <SessionSummaryPanel
-                appointmentId={detailAppointment.id}
-                viewer="USER"
-              />
-            )}
-            {detailView === 'record' && !detailAppointment && (
-              <p>{detailItem.guidance}</p>
-            )}
             {actionError && (
               <p className={styles.dialogError} role="alert">
                 {actionError}

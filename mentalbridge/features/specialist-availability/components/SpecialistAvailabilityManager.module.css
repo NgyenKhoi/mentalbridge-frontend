@@ -301,8 +301,7 @@
   position: relative;
   min-width: 0;
 }
-.picker > label,
-.timezoneField > label {
+.picker > label {
   display: block;
   font-size: 11px;
   font-weight: 500;
@@ -406,12 +405,6 @@
 .timeSuggestions button[aria-pressed='true'] {
   background: var(--teal-deep);
   color: var(--primary-foreground);
-}
-.timezoneField > small {
-  display: block;
-  color: var(--ink-soft);
-  font-size: 9px;
-  margin-top: 5px;
 }
 .inputShell:has(input[aria-invalid='true']) {
   border-color: var(--terracotta);

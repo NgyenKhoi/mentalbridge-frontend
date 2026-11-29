@@ -21,7 +21,7 @@ import { Dialog } from '@/components/ui/Dialog'
 import { useFeedback } from '@/components/ui/FeedbackProvider'
 import { Skeleton } from '@/components/ui/Skeleton'
 import type { SpecialistProfileInput } from '@/lib/consultation/consultation-validation'
-import { profileAreaLabels, profileLanguageLabels } from './ProfileFields'
+import { profileAreaLabels } from './ProfileFields'
 import ProfileSnapshot from './ProfileSnapshot'
 import styles from './ProfilePage.module.css'
 
@@ -171,11 +171,6 @@ export function ProfilePreviewCard({
           {value.supportAreas.map((area) => (
             <span key={area}>{profileAreaLabels[area]}</span>
           ))}
-          {value.languages.map((language) => (
-            <span className={styles.languageTag} key={language}>
-              {profileLanguageLabels[language] ?? language}
-            </span>
-          ))}
         </div>
         <p className={styles.previewExperience}>
           <CalendarDays size={15} aria-hidden="true" />
@@ -211,15 +206,6 @@ export function ProfilePreviewCard({
 }
 
 export function ProfileChecklist({ value }: { value: SpecialistProfileInput }) {
-  let validTimezone = false
-  try {
-    if (value.timezone.trim()) {
-      new Intl.DateTimeFormat('vi-VN', { timeZone: value.timezone })
-      validTimezone = true
-    }
-  } catch {
-    validTimezone = false
-  }
   const checks = [
     {
       label: 'Tên hiển thị',
@@ -231,7 +217,6 @@ export function ProfileChecklist({ value }: { value: SpecialistProfileInput }) {
       done: value.bio.trim().length > 0 && value.bio.length <= 2000,
     },
     { label: 'Lĩnh vực hỗ trợ', done: value.supportAreas.length > 0 },
-    { label: 'Ngôn ngữ tư vấn', done: value.languages.length > 0 },
     {
       label: 'Số năm kinh nghiệm',
       done:
@@ -239,7 +224,6 @@ export function ProfileChecklist({ value }: { value: SpecialistProfileInput }) {
         value.yearsOfExperience >= 0 &&
         value.yearsOfExperience <= 80,
     },
-    { label: 'Múi giờ', done: validTimezone },
   ]
   const done = checks.filter((check) => check.done).length
   const percentage = Math.round((done / checks.length) * 100)

@@ -1,6 +1,7 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
+import { Dialog } from '@/components/ui/Dialog'
 import { ApiError } from '@/lib/api/api-error'
 import type {
   Appointment,
@@ -10,21 +11,63 @@ import type {
 import { appointmentBrowserClient } from '../api/browser-client'
 import styles from './AppointmentDisputePanel.module.css'
 
-const REASONS: ReadonlyArray<{
-  value: OpenAppointmentDisputeInput['reasonCode']
-  label: string
-}> = [
-  { value: 'OUTCOME_INCORRECT', label: 'Kết quả phiên chưa đúng' },
+type Reason = OpenAppointmentDisputeInput['reasonCode']
+type EvidenceType = NonNullable<OpenAppointmentDisputeInput['evidenceType']>
+
+const REASONS: ReadonlyArray<{ value: Reason; label: string; hint: string }> = [
+  {
+    value: 'OUTCOME_INCORRECT',
+    label: 'Kết quả phiên chưa đúng',
+    hint: 'Phiên đã diễn ra nhưng kết quả ghi nhận chưa phản ánh đúng.',
+  },
   {
     value: 'PARTICIPATION_EVIDENCE_INCORRECT',
     label: 'Thông tin tham gia chưa đúng',
+    hint: 'Việc có mặt trong phiên được ghi nhận chưa đúng.',
   },
   {
     value: 'SESSION_DELIVERY_NOT_RECOGNIZED',
     label: 'Không nhận ra phiên tư vấn này',
+    hint: 'Buổi tư vấn này không khớp với những gì bạn đã tham gia.',
   },
-  { value: 'TECHNICAL_FAILURE', label: 'Có sự cố kỹ thuật' },
+  {
+    value: 'TECHNICAL_FAILURE',
+    label: 'Có sự cố kỹ thuật',
+    hint: 'Cuộc gọi hoặc tin nhắn bị gián đoạn do lỗi kỹ thuật.',
+  },
 ]
+
+const EVIDENCE: ReadonlyArray<{ value: EvidenceType; label: string }> = [
+  { value: 'ACCESS_LOG', label: 'Không truy cập được phòng' },
+  { value: 'CONNECTION_INCIDENT', label: 'Mất kết nối' },
+  { value: 'PROVIDER_INCIDENT', label: 'Lỗi từ hệ thống gọi' },
+]
+
+const TIME_ERROR = 'Hãy chọn thời điểm trong giờ diễn ra buổi tư vấn.'
+
+// datetime-local values carry no zone: read and write them in the appointment's own zone.
+function wallClock(instant: number, timezone: string) {
+  const part = Object.fromEntries(
+    new Intl.DateTimeFormat('en-CA', {
+      timeZone: timezone,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    })
+      .formatToParts(new Date(instant))
+      .map((item) => [item.type, item.value]),
+  )
+  return `${part.year}-${part.month}-${part.day}T${part.hour}:${part.minute}`
+}
+
+function toInstant(local: string, timezone: string) {
+  const asUtc = Date.parse(`${local}:00Z`)
+  const wall = Date.parse(`${wallClock(asUtc, timezone)}:00Z`)
+  return asUtc - (wall - asUtc)
+}
 
 function format(value: string, timezone: string) {
   return new Intl.DateTimeFormat('vi-VN', {
@@ -79,10 +122,16 @@ export function AppointmentDisputePanel({
 }>) {
   const [dispute, setDispute] = useState<AppointmentDispute | null>(null)
   const [loading, setLoading] = useState(true)
-  const [reasonCode, setReasonCode] =
-    useState<OpenAppointmentDisputeInput['reasonCode']>('OUTCOME_INCORRECT')
+  const [open, setOpen] = useState(false)
+  const [reasonCode, setReasonCode] = useState<Reason | null>(null)
+  const [evidenceType, setEvidenceType] = useState<EvidenceType | ''>('')
+  const [occurredAt, setOccurredAt] = useState('')
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const statusRef = useRef<HTMLElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const timeRef = useRef<HTMLInputElement>(null)
+  const ids = useId()
   const command = useRef<{ signature: string; key: string } | null>(null)
   const withinWindow = Boolean(
     appointment.sessionSettledAt &&
@@ -118,11 +167,27 @@ export function AppointmentDisputePanel({
     )
   if (!dispute && !withinWindow && !error) return null
 
+  const windowStart = Date.parse(appointment.scheduledStartAt)
+  const windowEnd = Date.parse(appointment.scheduledEndAt)
+
   async function submit() {
+    if (!reasonCode) return
+    let evidenceOccurredAt: string | null = null
+    if (evidenceType) {
+      const instant = occurredAt
+        ? toInstant(occurredAt, appointment.timezone)
+        : Number.NaN
+      if (!(instant >= windowStart && instant <= windowEnd)) {
+        setError(TIME_ERROR)
+        timeRef.current?.focus()
+        return
+      }
+      evidenceOccurredAt = new Date(instant).toISOString()
+    }
     const body: OpenAppointmentDisputeInput = {
       reasonCode,
-      evidenceType: null,
-      evidenceOccurredAt: null,
+      evidenceType: evidenceType || null,
+      evidenceOccurredAt,
     }
     const signature = JSON.stringify(body)
     if (!command.current || command.current.signature !== signature)
@@ -150,63 +215,151 @@ export function AppointmentDisputePanel({
     }
   }
 
-  if (dispute) {
-    const copy = statusCopy(dispute)
-    return (
-      <section
-        className={styles.status}
-        aria-label="Trạng thái yêu cầu xem xét"
-      >
-        <span data-state={dispute.status}>{copy.title}</span>
-        <p>{copy.description}</p>
-        <small>
-          {dispute.status === 'OPEN' ? 'Đã gửi' : 'Đã xử lý'}{' '}
-          {format(dispute.resolvedAt ?? dispute.openedAt, appointment.timezone)}
-        </small>
-      </section>
-    )
-  }
+  const copy = dispute ? statusCopy(dispute) : null
 
   return (
-    <details className={styles.panel}>
-      <summary>Yêu cầu xem xét kết quả phiên</summary>
-      <div className={styles.body}>
-        <p>
-          Chọn lý do phù hợp. Không nhập nội dung sức khỏe, tin nhắn riêng hay
-          thông tin nhận dạng vào yêu cầu này.
-        </p>
-        <label>
-          Lý do
-          <select
-            value={reasonCode}
-            disabled={submitting}
-            onChange={(event) => {
-              setReasonCode(
-                event.target.value as OpenAppointmentDisputeInput['reasonCode'],
-              )
-              setError('')
-            }}
-          >
-            {REASONS.map((reason) => (
-              <option key={reason.value} value={reason.value}>
-                {reason.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        {error && (
-          <p className={styles.error} role="alert">
-            {error}
-          </p>
-        )}
-        <button
-          type="button"
-          disabled={submitting}
-          onClick={() => void submit()}
+    <>
+      {dispute && copy ? (
+        <section
+          ref={statusRef}
+          tabIndex={-1}
+          className={styles.status}
+          aria-label="Trạng thái yêu cầu xem xét"
         >
-          {submitting ? 'Đang gửi…' : 'Gửi yêu cầu xem xét'}
-        </button>
-      </div>
-    </details>
+          <span data-state={dispute.status}>{copy.title}</span>
+          <p>{copy.description}</p>
+          <small>
+            {dispute.status === 'OPEN' ? 'Đã gửi' : 'Đã xử lý'}{' '}
+            {format(
+              dispute.resolvedAt ?? dispute.openedAt,
+              appointment.timezone,
+            )}
+          </small>
+        </section>
+      ) : (
+        <div className={styles.entry}>
+          <button
+            ref={triggerRef}
+            type="button"
+            className={styles.trigger}
+            onClick={() => setOpen(true)}
+          >
+            Báo lỗi buổi tư vấn
+          </button>
+        </div>
+      )}
+      <Dialog
+        open={open}
+        onOpenChange={setOpen}
+        labelledBy={`${ids}-title`}
+        describedBy={`${ids}-privacy`}
+        restoreFocusTo={() => statusRef.current ?? triggerRef.current}
+        className={styles.dialog}
+      >
+        <div className={styles.content}>
+          <header>
+            <h2 id={`${ids}-title`}>Báo lỗi buổi tư vấn</h2>
+            <p id={`${ids}-privacy`}>
+              Chọn lý do phù hợp. Không nhập nội dung sức khỏe, tin nhắn riêng
+              hay thông tin nhận dạng vào yêu cầu này.
+            </p>
+          </header>
+
+          <fieldset className={styles.reasons} disabled={submitting}>
+            <legend>Vấn đề gặp phải</legend>
+            {REASONS.map((reason) => (
+              <label key={reason.value} className={styles.reason}>
+                <input
+                  type="radio"
+                  name={`${ids}-reason`}
+                  value={reason.value}
+                  checked={reasonCode === reason.value}
+                  onChange={() => {
+                    setReasonCode(reason.value)
+                    setError('')
+                  }}
+                />
+                <span className={styles.reasonText}>
+                  <strong>{reason.label}</strong>
+                  <small>{reason.hint}</small>
+                </span>
+              </label>
+            ))}
+          </fieldset>
+
+          <div className={styles.field}>
+            <label htmlFor={`${ids}-evidence`}>
+              Loại sự cố (không bắt buộc)
+            </label>
+            <select
+              id={`${ids}-evidence`}
+              value={evidenceType}
+              disabled={submitting}
+              onChange={(event) => {
+                setEvidenceType(event.target.value as EvidenceType | '')
+                setOccurredAt('')
+                setError('')
+              }}
+            >
+              <option value="">Không chọn</option>
+              {EVIDENCE.map((item) => (
+                <option key={item.value} value={item.value}>
+                  {item.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {evidenceType && (
+            <div className={styles.field} data-enter>
+              <label htmlFor={`${ids}-time`}>Thời điểm xảy ra</label>
+              <input
+                ref={timeRef}
+                id={`${ids}-time`}
+                type="datetime-local"
+                aria-invalid={error === TIME_ERROR || undefined}
+                aria-describedby={
+                  error === TIME_ERROR ? `${ids}-error` : undefined
+                }
+                value={occurredAt}
+                min={wallClock(windowStart, appointment.timezone)}
+                max={wallClock(windowEnd, appointment.timezone)}
+                required
+                disabled={submitting}
+                onChange={(event) => {
+                  setOccurredAt(event.target.value)
+                  setError('')
+                }}
+              />
+            </div>
+          )}
+
+          {error && (
+            <p id={`${ids}-error`} className={styles.error} role="alert">
+              {error}
+            </p>
+          )}
+
+          <footer>
+            <button
+              type="button"
+              className={styles.cancel}
+              onClick={() => setOpen(false)}
+              disabled={submitting}
+            >
+              Để sau
+            </button>
+            <button
+              type="button"
+              className={styles.submit}
+              disabled={submitting || !reasonCode}
+              onClick={() => void submit()}
+            >
+              {submitting ? 'Đang gửi…' : 'Gửi yêu cầu xem xét'}
+            </button>
+          </footer>
+        </div>
+      </Dialog>
+    </>
   )
 }

@@ -51,6 +51,26 @@ async function confirmCancellation(user: ReturnType<typeof userEvent.setup>) {
 describe('SubscriptionCancellationPanel', () => {
   beforeEach(() => vi.clearAllMocks())
 
+  it('lists the current plan as labelled rows with the cancellation note beside the button', async () => {
+    vi.mocked(browserSubscription.current).mockResolvedValue(active)
+    render(<SubscriptionCancellationPanel />)
+
+    const section = (
+      await screen.findByRole('heading', { name: 'Gói hiện tại' })
+    ).closest('section')!
+    const terms = Array.from(section.querySelectorAll('dt')).map(
+      (term) => term.textContent,
+    )
+    expect(terms).toEqual(['Gói', 'Trạng thái', 'Bắt đầu', 'Hiệu lực đến'])
+    expect(section.querySelector('dd')).toHaveTextContent('Plus')
+    expect(screen.getByText('Đang hoạt động')).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'Hủy ngay: không hoàn tiền, buổi chưa dùng hết hiệu lực.',
+      ),
+    ).toBeInTheDocument()
+  })
+
   it('requires confirmation and shows the authoritative cancelled state', async () => {
     vi.mocked(browserSubscription.current)
       .mockResolvedValueOnce(active)

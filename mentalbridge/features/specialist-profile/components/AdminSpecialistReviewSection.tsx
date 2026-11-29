@@ -48,12 +48,7 @@ const suspensionLabels: Record<SpecialistSuspensionReason, string> = {
 
 type ProfileFields = Pick<
   SpecialistProfile,
-  | 'displayName'
-  | 'bio'
-  | 'supportAreas'
-  | 'languages'
-  | 'yearsOfExperience'
-  | 'timezone'
+  'displayName' | 'bio' | 'supportAreas' | 'yearsOfExperience'
 >
 
 const amendmentFields: ReadonlyArray<{
@@ -66,9 +61,7 @@ const amendmentFields: ReadonlyArray<{
     label: 'Lĩnh vực hỗ trợ',
     value: (p) => p.supportAreas.map((area) => supportLabels[area]).join(', '),
   },
-  { label: 'Ngôn ngữ', value: (p) => p.languages.join(', ').toUpperCase() },
   { label: 'Kinh nghiệm', value: (p) => `${p.yearsOfExperience} năm` },
-  { label: 'Múi giờ', value: (p) => p.timezone },
 ]
 
 const initialsOf = (name: string) =>
@@ -731,16 +724,8 @@ export default function AdminSpecialistReviewSection() {
                     </dd>
                   </div>
                   <div className={styles.metaCard}>
-                    <dt>Ngôn ngữ</dt>
-                    <dd>{selected.languages.join(', ').toUpperCase()}</dd>
-                  </div>
-                  <div className={styles.metaCard}>
                     <dt>Kinh nghiệm</dt>
                     <dd>{selected.yearsOfExperience} năm</dd>
-                  </div>
-                  <div className={styles.metaCard}>
-                    <dt>Múi giờ</dt>
-                    <dd>{selected.timezone}</dd>
                   </div>
                 </dl>
 

@@ -22,6 +22,13 @@ const date = (value: string | null) =>
       }).format(new Date(value))
     : ''
 
+const day = (value: string | null) =>
+  value
+    ? new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium' }).format(
+        new Date(value),
+      )
+    : ''
+
 function definitiveErrorCopy(error: unknown) {
   if (error instanceof SubscriptionBrowserError) {
     if (error.code === 'SUBSCRIPTION_CANCELLATION_INVALID_STATE')
@@ -240,29 +247,40 @@ export default function SubscriptionCancellationPanel({
       className={styles.panel}
       aria-labelledby="current-subscription-title"
     >
-      <div className={styles.heading}>
+      <h2 id="current-subscription-title">Gói hiện tại</h2>
+      <dl className={styles.facts}>
         <div>
-          <span>GÓI HIỆN TẠI</span>
-          <h2 id="current-subscription-title">
-            {SERVICE_PACKAGE_LABELS[subscription.planCode]}
-          </h2>
+          <dt>Gói</dt>
+          <dd>{SERVICE_PACKAGE_LABELS[subscription.planCode]}</dd>
         </div>
-        <strong data-state={subscription.status}>
-          {cancelled
-            ? 'Đã hủy'
-            : finishing
-              ? 'Đang kết thúc'
-              : 'Đang hoạt động'}
-        </strong>
-      </div>
+        <div>
+          <dt>Trạng thái</dt>
+          <dd>
+            <strong className={styles.pill} data-state={subscription.status}>
+              {cancelled
+                ? 'Đã hủy'
+                : finishing
+                  ? 'Đang kết thúc'
+                  : 'Đang hoạt động'}
+            </strong>
+          </dd>
+        </div>
+        {subscription.currentPeriodStart && (
+          <div>
+            <dt>Bắt đầu</dt>
+            <dd>{day(subscription.currentPeriodStart)}</dd>
+          </div>
+        )}
+        {subscription.currentPeriodEnd && (
+          <div>
+            <dt>Hiệu lực đến</dt>
+            <dd>{day(subscription.currentPeriodEnd)}</dd>
+          </div>
+        )}
+      </dl>
 
       {subscription.status === 'ACTIVE' && (
-        <>
-          <p>
-            Gói có hiệu lực đến {date(subscription.currentPeriodEnd)}. Bạn có
-            thể hủy ngay; hệ thống không hoàn tiền và các buổi chưa dùng sẽ
-            không còn hiệu lực.
-          </p>
+        <div className={styles.cancelRow}>
           <button
             type="button"
             className={styles.cancel}
@@ -271,7 +289,8 @@ export default function SubscriptionCancellationPanel({
           >
             {pending ? 'Đang hủy gói…' : 'Hủy gói hiện tại'}
           </button>
-        </>
+          <p>Hủy ngay: không hoàn tiền, buổi chưa dùng hết hiệu lực.</p>
+        </div>
       )}
 
       {finishing && (

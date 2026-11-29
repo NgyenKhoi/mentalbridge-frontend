@@ -183,6 +183,7 @@ function resolveContextLabel(pathname: string) {
 
   if (pathname.startsWith('/resources/')) return 'Chi tiết tài nguyên'
   if (pathname.startsWith('/specialists/')) return 'Hồ sơ chuyên gia'
+  if (pathname === '/support-guides/history') return 'Lịch sử gợi ý hỗ trợ'
   if (pathname.startsWith('/support-guides/')) return 'Chi tiết gợi ý hỗ trợ'
   if (pathname.startsWith('/appointments/')) return 'Chi tiết lịch hẹn'
 

@@ -424,10 +424,6 @@
     opacity: 1;
   }
 }
-.previewTags > .languageTag {
-  background: var(--teal-pale);
-  color: var(--teal-deep);
-}
 .previewExperience {
   display: flex;
   justify-content: center;

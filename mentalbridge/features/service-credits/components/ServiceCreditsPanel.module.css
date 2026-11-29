@@ -198,7 +198,7 @@
 .statusCopy .eyebrow {
   color: #2d6958;
   font-size: 11px;
-  letter-spacing: .08em;
+  letter-spacing: 0.08em;
 }
 
 .statusCopy p {
@@ -253,7 +253,7 @@
   border: 1px solid #ebe8e0;
   border-radius: 18px;
   background: #fffdf9;
-  box-shadow: 0 9px 24px -23px rgba(38, 60, 55, .22);
+  box-shadow: 0 9px 24px -23px rgba(38, 60, 55, 0.22);
 }
 
 .balance .metric > span:first-child {
@@ -296,14 +296,55 @@
 
 .details {
   margin-top: 14px;
-  padding: 22px;
-  border: 1px solid #e7ece8;
-  border-radius: 18px;
-  background: #fff;
 }
 
-.details[hidden] {
+.details summary {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 6px;
+  color: #2d6958;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+
+.details summary::-webkit-details-marker {
   display: none;
+}
+
+.details summary svg {
+  transition: transform var(--motion-fast) var(--ease-standard);
+}
+
+.details[open] summary svg {
+  transform: rotate(180deg);
+}
+
+.details summary:focus-visible {
+  outline: 3px solid #cfe5db;
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+.details[open] > :not(summary) {
+  animation: detailsIn var(--motion-base) var(--ease-standard) backwards;
+}
+
+@keyframes detailsIn {
+  from {
+    opacity: 0;
+    transform: translateY(var(--motion-distance-sm));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .details summary svg,
+  .details[open] > :not(summary) {
+    animation: none;
+    transition: none;
+  }
 }
 
 .details .capacity {

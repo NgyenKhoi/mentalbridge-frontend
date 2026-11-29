@@ -315,29 +315,6 @@
   flex-wrap: wrap;
 }
 
-.langLabel {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  color: #4b5563;
-}
-
-.langSelect {
-  border: 1px solid #e2eae5;
-  border-radius: 9999px;
-  padding: 5px 14px;
-  font-size: 13px;
-  color: #111827;
-  background: #ffffff;
-  outline: none;
-  cursor: pointer;
-}
-
-.langSelect:focus-visible {
-  border-color: #165b44;
-}
-
 .modalityGroup {
   display: inline-flex;
   align-items: center;

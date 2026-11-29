@@ -385,7 +385,6 @@ export default function SpecialistDashboardManager() {
                   )}{' '}
                   phút
                 </p>
-                <small>Múi giờ: {next.timezone}</small>
               </div>
             ) : (
               <div className={styles.empty}>
