@@ -120,6 +120,7 @@
 
 .list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
   margin: 0;
   padding: 0;
@@ -128,6 +129,7 @@
 
 .case {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
   border: 1px solid var(--line);
   border-radius: var(--radius-panel);
