@@ -51,10 +51,18 @@ const RETRY_MARGIN_MS = 50
 
 /**
  * Where Mầm may speak. She answers what the user just did on any route she is shown on (FULL or QUIET):
- * comfort, listening and encouragement play where it happened. Only a celebration needs a FULL route.
+ * comfort, listening and encouragement play where it happened. Only a celebration needs a FULL route, except
+ * one marked `quiet` (a good journal mood, on the journal page).
  */
-export function mamSpeaks(mode: MamRouteMode, intent: MamIntent) {
-  return mode === 'full' || (mode === 'quiet' && intent !== 'CELEBRATE')
+export function mamSpeaks(
+  mode: MamRouteMode,
+  intent: MamIntent,
+  quiet?: boolean,
+) {
+  return (
+    mode === 'full' ||
+    (mode === 'quiet' && (intent !== 'CELEBRATE' || quiet === true))
+  )
 }
 
 export type MamReaction = Readonly<{
@@ -62,6 +70,10 @@ export type MamReaction = Readonly<{
   key: string
   intent: MamIntent
   grade?: MamGrade
+  /** Looks to favour (`MamPlayOptions.prefer`). */
+  prefer?: readonly string[]
+  /** A celebration allowed on a QUIET route. */
+  quiet?: true
   text: string
 }>
 
@@ -139,7 +151,7 @@ export function useMamTrajectory({
     shown &&
     (shown.accountId !== accountId ||
       hard ||
-      !mamSpeaks(mode, shown.reaction.intent))
+      !mamSpeaks(mode, shown.reaction.intent, shown.reaction.quiet))
   )
     setShown(null)
 
@@ -182,7 +194,8 @@ export function useMamTrajectory({
       pending.current = null
       return
     }
-    if (!mamSpeaks(mode, next.reaction.intent) || !ready) return
+    if (!mamSpeaks(mode, next.reaction.intent, next.reaction.quiet) || !ready)
+      return
     const countKey = mamDailyKey('bubbles', accountId, today)
     if (
       mamBubbleCapped(
@@ -213,9 +226,22 @@ export function useMamTrajectory({
     const controller = new AbortController()
     const answer = async (event: MamEventDetail, supportToday: number) => {
       if (event.type === 'checkin-saved') {
+        // The picked emotion always answers with a look and a line; the series, when it can be read, may give
+        // its own reaction instead (same delivery, gates and caps).
+        const own = mamEventReaction(event, {
+          calm: null,
+          supportToday: 0,
+          daysSinceJournal: null,
+        })!
+        const fallback = () => ({
+          intent: own.intent,
+          ...(own.prefer ? { prefer: own.prefer } : {}),
+          text: pickMamLine(own.line, accountId),
+        })
         // The series is read after Care confirmed the save; today's level is also set from the event.
         const view = await loadView(controller.signal)
-        if (controller.signal.aborted || !view) return
+        if (controller.signal.aborted) return
+        if (!view) return offer(fallback())
         const level = MAM_EMOTION_LEVEL[event.emotion]
         const days = view.days.map((day) => ({
           localDate: day.localDate,
@@ -226,7 +252,18 @@ export function useMamTrajectory({
         cheering.current = mamCheerable(view)
         const state = mamTrajectory(days, event.localDate)
         steady.current = state === 'STEADY_GOOD'
-        offer(stateReaction(state, view, accountId))
+        const reaction = stateReaction(state, view, accountId)
+        offer(
+          reaction
+            ? {
+                ...reaction,
+                // Its own line may differ, but the emotion's look still goes with an intent it shares.
+                ...(reaction.intent === own.intent && own.prefer
+                  ? { prefer: own.prefer }
+                  : {}),
+              }
+            : fallback(),
+        )
         return
       }
       let daysSinceJournal: number | null = null
@@ -255,12 +292,10 @@ export function useMamTrajectory({
         daysSinceJournal,
         previousJournalMood,
       }
-      // A celebration needs a known calm. A reassessment always asks again (the band may just have changed);
-      // a support step uses what this page load knows, else asks. A failed read is "not calm", never a guess.
-      if (
-        mamEventReaction(event, { ...context, calm: true })?.intent ===
-        'CELEBRATE'
-      ) {
+      // A graded celebration needs a known calm (the journal's good-mood cheer has no grade: it only yields to a
+      // known harder look-back). A reassessment always asks again (the band may just have changed); a support
+      // step uses what this page load knows, else asks. A failed read is "not calm", never a guess.
+      if (mamEventReaction(event, { ...context, calm: true })?.grade) {
         if (event.type === 'reassessment-done' || context.calm === null) {
           const view = await loadView(controller.signal)
           if (controller.signal.aborted) return
@@ -273,6 +308,8 @@ export function useMamTrajectory({
         offer({
           intent: reaction.intent,
           ...(reaction.grade ? { grade: reaction.grade } : {}),
+          ...(reaction.prefer ? { prefer: reaction.prefer } : {}),
+          ...(reaction.quiet ? { quiet: true as const } : {}),
           text: pickMamLine(reaction.line, accountId),
         })
     }

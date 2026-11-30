@@ -8,7 +8,7 @@ import { useReactiveReducedMotion } from '@/lib/animations/use-reduced-motion'
 import type { Expression } from './media'
 import styles from './Voice.module.css'
 
-export type VoiceMamBehavior = 'idle' | 'thinking' | 'speaking'
+export type VoiceMamBehavior = 'idle' | 'listening' | 'thinking' | 'speaking'
 
 // Same query as the compact rules in Voice.module.css: under 480 px wide or 760 px tall.
 const COMPACT = '(max-width: 479.98px), (max-height: 759.98px)'

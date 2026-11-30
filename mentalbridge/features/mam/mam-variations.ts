@@ -1,7 +1,7 @@
 // The variation catalogue of the Mầm orchestrator (MB-896, docs/ADR_MAM_RIVE_V2_CONTRACT.md "Orchestrator"): which
 // looks an intent can take, where they may play, and what each one does, step by step. Existing behaviours keep their
 // timing (`celebrate_soft`, `nod`, the idle actions, the welcome airplane); the new ones need the v0.8 asset
-// (`minAsset: 'v08'`) or draw a host prop. Tiers bound length: micro up to 2 s, expressive up to 5 s, cinematic 5 to 9 s.
+// (`minAsset: 'v08'`, and `'v09'` for `moonwalk` and `kpop_cheer`) or draw a host prop. Tiers bound length: micro up to 2 s, expressive up to 5 s, cinematic 5 to 9 s.
 import { MAM_ONE_SHOT_MS, type MamLoopingBehavior } from './mam-contract'
 import type { MamStep, MamVariation } from './mam-orchestrator'
 import { BUTTERFLY_MS, butterflyAt, gazeToward } from './mam-scenes'
@@ -97,7 +97,7 @@ export const MAM_VARIATIONS: readonly MamVariation[] = [
     minAsset: 'v07',
     gate: 'touch',
     weight: 3,
-    durationMs: 1600,
+    durationMs: 3200,
     steps: loop('happy'),
   },
   {
@@ -131,6 +131,38 @@ export const MAM_VARIATIONS: readonly MamVariation[] = [
       { at: 0, scene: 'dance' },
     ],
   },
+  {
+    // The 4-count cheer (v0.9): point right, point left, wave overhead, arms over the head in a heart.
+    id: 'kpop_cheer_happy',
+    intent: 'HAPPY',
+    tier: 'expressive',
+    modes: BOTH,
+    minViewport: 0,
+    minAsset: 'v09',
+    gate: 'touch',
+    weight: 3,
+    durationMs: MAM_ONE_SHOT_MS.kpop_cheer,
+    steps: shot('kpop_cheer'),
+  },
+
+  {
+    // Welcome back after a few days away: happy, a wave, then a pop up. Only that trigger asks for it.
+    id: 'welcome_back',
+    intent: 'HAPPY',
+    tier: 'expressive',
+    modes: FULL,
+    minViewport: 0,
+    minAsset: 'v08',
+    gate: 'touch',
+    exclusive: true,
+    weight: 1,
+    durationMs: MAM_ONE_SHOT_MS.wave + 100 + MAM_ONE_SHOT_MS.pop_up,
+    steps: [
+      { at: 0, loop: 'happy' },
+      { at: 0, oneShot: 'wave' },
+      { at: MAM_ONE_SHOT_MS.wave + 100, oneShot: 'pop_up' },
+    ],
+  },
 
   // ---- CELEBRATE: FULL routes, by the celebration's tier ----
   {
@@ -150,7 +182,7 @@ export const MAM_VARIATIONS: readonly MamVariation[] = [
     id: 'celebrate_soft',
     intent: 'CELEBRATE',
     tier: 'expressive',
-    modes: FULL,
+    modes: BOTH,
     minViewport: 0,
     minAsset: 'v07',
     gate: 'festive',
@@ -163,7 +195,7 @@ export const MAM_VARIATIONS: readonly MamVariation[] = [
     id: 'clap',
     intent: 'CELEBRATE',
     tier: 'expressive',
-    modes: FULL,
+    modes: BOTH,
     minViewport: 0,
     minAsset: 'v08',
     gate: 'festive',
@@ -186,11 +218,39 @@ export const MAM_VARIATIONS: readonly MamVariation[] = [
     steps: shot('celebrate_hero'),
   },
   {
+    // A moonwalk glide across the artboard, a spin back to the centre and a wink (v0.9). Cinematic: the one CELEBRATE look over 5 s.
+    // Owner, 2026-11-30: out of the hero pool until the art is redone (weight 0 switches a look off; the asset and this entry stay).
+    id: 'moonwalk',
+    intent: 'CELEBRATE',
+    tier: 'cinematic',
+    modes: FULL,
+    minViewport: 0,
+    minAsset: 'v09',
+    gate: 'festive',
+    grade: 'hero',
+    weight: 2,
+    durationMs: MAM_ONE_SHOT_MS.moonwalk,
+    steps: shot('moonwalk'),
+  },
+  {
+    id: 'kpop_cheer',
+    intent: 'CELEBRATE',
+    tier: 'expressive',
+    modes: BOTH,
+    minViewport: 0,
+    minAsset: 'v09',
+    gate: 'festive',
+    grade: 'soft',
+    weight: 3,
+    durationMs: MAM_ONE_SHOT_MS.kpop_cheer,
+    steps: shot('kpop_cheer'),
+  },
+  {
     // On a narrow screen the sign is bigger so its text stays at 12 px or more.
     id: 'cheer_sign',
     intent: 'CELEBRATE',
     tier: 'micro',
-    modes: FULL,
+    modes: BOTH,
     minViewport: 0,
     minAsset: 'v08',
     gate: 'festive',
@@ -268,10 +328,27 @@ export const MAM_VARIATIONS: readonly MamVariation[] = [
     steps: loop('sit_hug'),
   },
   {
+    // The very low check-in: she sits and hugs her belly, then softens into the gentle look. Only that trigger asks for it.
+    id: 'sit_hug_gentle',
+    intent: 'COMFORT',
+    tier: 'expressive',
+    modes: BOTH,
+    minViewport: 0,
+    minAsset: 'v08',
+    gate: 'touch',
+    exclusive: true,
+    weight: 1,
+    durationMs: 3600,
+    steps: [
+      { at: 0, loop: 'sit_hug' },
+      { at: 2000, loop: 'gentle' },
+    ],
+  },
+  {
     id: 'umbrella',
     intent: 'COMFORT',
     tier: 'expressive',
-    modes: FULL,
+    modes: BOTH,
     minViewport: 0,
     minAsset: 'v07',
     gate: 'touch',
@@ -298,6 +375,7 @@ export const MAM_VARIATIONS: readonly MamVariation[] = [
     steps: loop('listening'),
   },
   {
+    // The listening loop with a nod on top of it.
     id: 'listen_nod',
     intent: 'LISTEN',
     tier: 'micro',
@@ -306,8 +384,11 @@ export const MAM_VARIATIONS: readonly MamVariation[] = [
     minAsset: 'v07',
     gate: 'touch',
     weight: 2,
-    durationMs: MAM_ONE_SHOT_MS.nod,
-    steps: shot('nod'),
+    durationMs: 1800,
+    steps: [
+      { at: 0, loop: 'listening' },
+      { at: 0, oneShot: 'nod' },
+    ],
   },
   {
     id: 'thinking',
@@ -334,7 +415,7 @@ export const MAM_VARIATIONS: readonly MamVariation[] = [
     steps: shot('point'),
   },
 
-  // ---- IDLE: the three MB-818 actions keep their cadence; the butterfly is rarer. Catalogue order only fixes how a roll
+  // ---- IDLE: the three MB-818 actions keep their cadence; the butterfly is a little rarer (2 against 3). Catalogue order only fixes how a roll
   // maps to a look in tests (a roll of 0.5 gives look_around, the longest of the three). ----
   {
     id: 'stretch',
@@ -382,7 +463,7 @@ export const MAM_VARIATIONS: readonly MamVariation[] = [
     minViewport: 0,
     minAsset: 'v07',
     gate: 'autonomous',
-    weight: 1,
+    weight: 2,
     durationMs: BUTTERFLY_MS + 100,
     steps: [
       { at: 0, loop: 'curious' },
@@ -419,10 +500,10 @@ export const MAM_VARIATIONS: readonly MamVariation[] = [
     gate: 'calm',
     weight: 2,
     grow: false,
-    durationMs: 4700,
+    durationMs: 4900,
     steps: [
       { at: 0, oneShot: 'drowsy' },
-      { at: 2600, loop: 'sleep' },
+      { at: 2900, loop: 'sleep' },
       { at: 3300, loop: null },
       { at: 3300, oneShot: 'wake' },
     ],

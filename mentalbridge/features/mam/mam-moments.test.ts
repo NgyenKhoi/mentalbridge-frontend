@@ -100,10 +100,35 @@ describe('Mầm moments copy (owner 2026-11-27)', () => {
     expect(momentSpec({ kind: 'screening-half', key: 'k' })).toMatchObject({
       kind: 'story',
       text: 'Xong nửa rồi nè. Còn 7 câu nữa thôi, cứ chọn cái gần nhất với bạn.',
+      // Owner, 2026-11-30: the half-way moment gives a thumbs up.
+      motion: { loop: 'happy', shot: 'thumbs_up' },
     })
     expect(momentSpec({ kind: 'screening-half', key: 'k' })).not.toHaveProperty(
       'actions',
     )
+  })
+
+  // Owner animation map (2026-11-30), moment rows.
+  it.each([
+    ['booking-requested', 'sit_hug', undefined], // #73
+    ['booking-confirmed', 'happy', 'thumbs_up'], // #74
+    ['booking-declined', 'gentle', 'pop_up'], // #75
+    ['session-soon', 'explaining', 'point'], // #76
+    ['session-done', 'gentle', 'nod'], // #77
+    ['session-rating', 'listening', 'point'], // #78
+    ['guide-open', 'explaining', 'wave'], // #32
+    ['guide-pick', 'explaining', 'point'], // #33
+    ['plan-skipped', 'sit_hug', undefined], // #61
+    ['plan-missed-days', 'sit_hug', 'nod'], // #62
+    ['plan-reminder', 'gentle', 'wave'], // #63
+    ['plan-reask', 'curious', 'look_around'], // #64
+    ['screening-half', 'happy', 'thumbs_up'], // #53
+    ['result-professional', 'gentle', 'point'], // #54
+  ] as const)('%s plays %s with %s', (kind, loop, shot) => {
+    const spec = momentSpec({ kind, key: 'k' })
+    expect(
+      (spec as { motion?: { loop: string; shot?: string } }).motion,
+    ).toEqual(shot ? { loop, shot } : { loop })
   })
 
   it('result-professional keeps the specialist as the main path and the chat as the quiet one, no cheer', () => {
@@ -124,10 +149,11 @@ describe('Mầm moments copy (owner 2026-11-27)', () => {
         },
       ],
     })
-    // No celebration shot on a result that points to a specialist.
-    expect(
-      (spec as { motion?: { shot?: string } }).motion?.shot,
-    ).toBeUndefined()
+    // No celebration on a result that points to a specialist; owner animation map #54: gentle, and a point to the next step.
+    expect((spec as { motion?: unknown }).motion).toEqual({
+      loop: 'gentle',
+      shot: 'point',
+    })
   })
 })
 

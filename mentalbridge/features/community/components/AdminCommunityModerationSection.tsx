@@ -95,11 +95,19 @@ function CaseRow({
         {item.evidence.content}
       </blockquote>
       {item.reportContexts.length > 0 && (
-        <ul className={styles.contexts} aria-label="Ghi chú từ người báo cáo">
-          {item.reportContexts.map((context, index) => (
-            <li key={index}>{context}</li>
-          ))}
-        </ul>
+        <div className={styles.contextBlock}>
+          <p className={styles.contextLabel} id={`notes-${item.caseId}`}>
+            Ghi chú người báo cáo tự viết ({item.reportContexts.length})
+          </p>
+          <ul
+            className={styles.contexts}
+            aria-labelledby={`notes-${item.caseId}`}
+          >
+            {item.reportContexts.map((context, index) => (
+              <li key={index}>{context}</li>
+            ))}
+          </ul>
+        </div>
       )}
 
       {resolved ? (

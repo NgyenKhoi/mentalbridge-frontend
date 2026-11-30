@@ -5,7 +5,11 @@
 // or starting another sequence cancels the old one. Nothing runs while idle.
 import { motionValue } from 'framer-motion'
 
-import type { MamLoopingBehavior, MamOneShot } from './mam-contract'
+import {
+  MAM_ONE_SHOT_MS,
+  type MamLoopingBehavior,
+  type MamOneShot,
+} from './mam-contract'
 import {
   climbRoom,
   ease,
@@ -709,12 +713,12 @@ export function createMamTravel(hooks: MamTravelHooks) {
     await tween('rot', -78, 800, ease.inOut, t)
   }
 
-  /** Input during the yawn: Mầm perks up instead of falling asleep. */
+  /** Input during the yawn: Mầm perks up (the `wake` one-shot) instead of falling asleep. */
   function stir() {
     if (!drowsing) return
     token += 1
     drowsing = false
-    hooks.oneShot(null)
+    hooks.oneShot('wake')
   }
 
   async function wake(quick = false) {
@@ -735,12 +739,16 @@ export function createMamTravel(hooks: MamTravelHooks) {
     render()
   }
 
+  /** The one-time tip: the hop with `hop_down`, then a `point` once it has landed (owner animation map #16). */
   async function tipHop() {
     if (st.mode !== 'dock' || asleep) return
     const t = (token += 1)
+    hooks.oneShot('hop_down')
     await tween('dockOff', -26, 200, ease.out, t)
     if (!alive(t)) return
     await tween('dockOff', 0, 300, ease.back, t)
+    await wait(MAM_ONE_SHOT_MS.hop_down - 500)
+    if (alive(t)) hooks.oneShot('point')
   }
 
   // ---- Drag, throw, hop home (design §C) ----------------------------------
@@ -849,6 +857,7 @@ export function createMamTravel(hooks: MamTravelHooks) {
     }
     if (!alive(t)) return
     hooks.behavior('happy')
+    hooks.oneShot('hop_down')
     for (const step of hopSteps(st.x, origin.left)) {
       if (!alive(t)) return
       const direction = Math.sign(step)

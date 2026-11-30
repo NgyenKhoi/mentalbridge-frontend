@@ -11,12 +11,17 @@ export type DiscoveryFilters = Readonly<{
   timezone?: string
   modality?: 'IN_APP_CHAT' | 'IN_APP_VIDEO'
   cursor?: string
+  /** One exact owned evaluation; the server explains support-area matches (never ranks by rating). */
+  supportEvaluationId?: string
+  from?: string
+  to?: string
+  limit?: number
 }>
 
 function query(filters: DiscoveryFilters) {
   const params = new URLSearchParams()
   for (const [key, value] of Object.entries(filters))
-    if (value) params.set(key, value)
+    if (value) params.set(key, String(value))
   return params.size ? `?${params.toString()}` : ''
 }
 
@@ -37,7 +42,7 @@ export const specialistDiscoveryBrowserClient = {
   },
   async detail(
     specialistAccountId: string,
-    filters: Omit<DiscoveryFilters, 'supportArea' | 'cursor'> = {},
+    filters: Omit<DiscoveryFilters, 'supportArea' | 'cursor' | 'limit'> = {},
   ) {
     return (
       await browserApiClient.get<SpecialistDiscoveryItem>(

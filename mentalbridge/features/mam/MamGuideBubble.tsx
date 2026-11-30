@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect, useId, useRef, useState, type RefObject } from 'react'
 
+import { AssistBody } from './assist/AssistBody'
 import bubble from './MamBubble.module.css'
 import styles from './MamGuideBubble.module.css'
 import {
@@ -92,7 +93,7 @@ export function MamGuideBubble({
     ? context && spec.withContext
       ? spec.withContext
       : spec.text
-    : spec.kind === 'ask'
+    : spec.kind === 'ask' || spec.kind === 'assist'
       ? spec.text
       : ''
 
@@ -144,6 +145,10 @@ export function MamGuideBubble({
       data-mam-bubble="guide"
       data-anchor="dock"
       tabIndex={-1}
+      // An assist offer is a question the user may leave: Esc is "Để sau". The guide's own steps ignore keys.
+      onKeyDown={(event) => {
+        if (spec.kind === 'assist' && event.key === 'Escape') onClose()
+      }}
       onPointerEnter={() => setHeld(true)}
       onPointerLeave={() => setHeld(false)}
       onFocus={() => {
@@ -206,6 +211,13 @@ export function MamGuideBubble({
               {text}
             </div>
           )}
+          {spec.kind === 'assist' ? (
+            <AssistBody
+              body={spec.body}
+              reduced={reduced}
+              takeFocus={step > 0}
+            />
+          ) : null}
           {spec.kind === 'ask' ? (
             // The question reads first; the choices follow a beat later.
             <motion.div

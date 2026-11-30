@@ -707,6 +707,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
   padding-top: 16px;
   border-top: 1px solid #f3f4f6;
   margin-top: 4px;
@@ -724,6 +726,7 @@
 }
 
 .pageBtn {
+  min-height: 44px;
   border: 1px solid #e5e7eb !important;
   border-radius: 8px;
   padding: 5px 14px;
@@ -735,13 +738,41 @@
   transition: all 0.15s ease;
 }
 
-.pageBtn:hover:not(:disabled) {
+.pageBtn:hover:not(:disabled):not([aria-disabled='true']) {
   background: #f9fafb;
 }
 
-.pageBtn:disabled {
+.pageBtn:disabled,
+.pageBtn[aria-disabled='true'] {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.pageBtn:focus-visible,
+.dateFilter input:focus-visible {
+  outline: 3px solid var(--teal-pale);
+  outline-offset: 2px;
+}
+
+.dateFilter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #374151;
+}
+
+.dateFilter input {
+  min-height: 44px;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  padding: 0 10px;
+  background: #ffffff;
+  color: #111827;
+  font: inherit;
+  font-weight: 500;
 }
 
 /* Quick Booking Widget (Card 1) */
@@ -864,8 +895,8 @@
 }
 
 .calDaySelected {
-  background: #12382c !important;
-  color: #ffffff !important;
+  background: var(--color-primary) !important;
+  color: var(--color-on-primary) !important;
   font-weight: 700 !important;
 }
 
@@ -929,7 +960,7 @@
 }
 
 .slotOptionSelected {
-  border-color: #12382c !important;
+  border-color: var(--color-primary) !important;
   background: #f6faf8 !important;
 }
 
@@ -945,14 +976,14 @@
 }
 
 .radioCircleSelected {
-  border-color: #12382c !important;
+  border-color: var(--color-primary) !important;
 }
 
 .radioDot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #12382c !important;
+  background: var(--color-primary) !important;
 }
 
 .slotOptionInfo {
@@ -1023,8 +1054,8 @@
 .confirmSlotBtn {
   width: 100%;
   border: none;
-  background: #12382c !important;
-  color: #ffffff !important;
+  background: var(--color-primary) !important;
+  color: var(--color-on-primary) !important;
   font-size: 13.5px !important;
   font-weight: 600 !important;
   border-radius: 10px;
@@ -1038,11 +1069,11 @@
 }
 
 .confirmSlotBtn :is(span, strong, small, svg) {
-  color: #ffffff !important;
+  color: var(--color-on-primary) !important;
 }
 
 .confirmSlotBtn:hover:not(:disabled) {
-  background: #0d2a21 !important;
+  background: var(--color-primary-hover) !important;
 }
 
 .confirmSlotBtn:disabled {

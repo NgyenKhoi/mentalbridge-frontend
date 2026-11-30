@@ -210,6 +210,8 @@ describe('createMamControls', () => {
       'sit_hug',
       'hang',
       'pop_up',
+      'moonwalk',
+      'kpop_cheer',
     ])
   })
 })

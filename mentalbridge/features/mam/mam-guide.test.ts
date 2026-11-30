@@ -323,3 +323,85 @@ describe('mam guide sequences', () => {
     expect(guideHoldMs('x'.repeat(400))).toBe(9000)
   })
 })
+
+// Owner animation map (2026-11-30), guide rows #18 to #31: what each bubble does, as `loop[+shot[>then]]`.
+describe('guide motions follow the owner animation map', () => {
+  const motions = (
+    pending: MamGuidePending,
+    plan: MamGuidePlan | null,
+    planCreatedAt: string | null = null,
+  ) =>
+    sequenceFor(pending, { plan, unwindKind: null, planCreatedAt }).map((b) => {
+      if (b.kind === 'consent') return 'consent'
+      const m = b.motion
+      return m
+        ? `${m.loop}${m.shot ? `+${m.shot}` : ''}${m.then ? `>${m.then}` : ''}`
+        : 'none'
+    })
+
+  it('#18 to #19: curious and a nod, gentle and a wave, listening; then the invite explains and points', () => {
+    expect(motions({ after: 'result', next: 'journal' }, 'PLUS')).toEqual([
+      'curious+nod',
+      'gentle+wave',
+      'listening',
+      'explaining+point',
+    ])
+  })
+
+  it('#20 to #22: consent, listening and a nod, clapping, then the chat invite listens', () => {
+    expect(motions({ after: 'journal', next: 'chat' }, 'PLUS')).toEqual([
+      'consent',
+      'listening+nod',
+      'happy+clap',
+      'listening',
+    ])
+  })
+
+  it('#24 to #26: the voice and relax invites listen; a call ends happy with a stretch, a relax happy with a wave', () => {
+    expect(motions({ after: 'chat', next: 'unwind' }, 'PLUS').at(-1)).toBe(
+      'listening',
+    )
+    expect(motions({ after: 'chat', next: 'unwind' }, 'FREE').at(-1)).toBe(
+      'listening',
+    )
+    expect(motions({ after: 'call', next: null }, 'PLUS')).toEqual([
+      'happy+stretch',
+    ])
+    expect(motions({ after: 'relax', next: null }, 'PLUS')).toEqual([
+      'happy+wave',
+    ])
+  })
+
+  it('#27: the plan invite (Plus) and the first Plus teaser line (Free) pop up, explain and point', () => {
+    expect(motions({ after: 'call', next: 'plan' }, 'PLUS').at(-1)).toBe(
+      'explaining+pop_up>point',
+    )
+    expect(motions({ after: 'relax', next: 'plan' }, 'FREE').slice(-3)).toEqual(
+      ['explaining+pop_up>point', 'explaining', 'curious+look_around'],
+    )
+  })
+
+  it('#28: a plan created waves, then gives a thumbs up', () => {
+    expect(
+      motions({ after: 'plan-created', next: 'plan' }, 'PLUS', T1).at(-1),
+    ).toBe('happy+wave>thumbs_up')
+  })
+
+  it('#29: graduation pops up, explains, waves, and ends idle with no wave', () => {
+    expect(
+      motions({ after: 'plan', next: 'graduate' }, 'PLUS').slice(-4),
+    ).toEqual(['happy+pop_up', 'explaining', 'gentle+wave', 'idle'])
+    expect(
+      motions({ after: 'plus', next: 'graduate' }, 'FREE').slice(-3),
+    ).toEqual(['happy+pop_up', 'explaining+wave', 'idle'])
+  })
+
+  it('#30 and #31: "Để sau" is gentle with a wave; the re-ask is curious and looks around', () => {
+    expect(motions({ after: 'plan-later', next: null }, 'FREE')).toEqual([
+      'gentle+wave',
+    ])
+    expect(motions({ after: 'reoffer', next: null }, 'FREE')).toEqual([
+      'curious+look_around',
+    ])
+  })
+})

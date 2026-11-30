@@ -89,7 +89,15 @@ export function EarlierSessionSummaries({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ids, attempt])
 
-  if (!ids) return null
+  if (!ids)
+    return (
+      <section className={styles.region} aria-labelledby={headingId}>
+        <h5 id={headingId}>Từ các buổi trước</h5>
+        <p className={styles.state}>
+          Đây là buổi đầu tiên của bạn, chưa có tóm tắt buổi trước để đưa vào.
+        </p>
+      </section>
+    )
 
   async function updateConsent(item: Item, approved: boolean) {
     setPending(item.summary.id)
@@ -141,7 +149,16 @@ export function EarlierSessionSummaries({
       </p>
     )
 
-  if (items.length === 0) return null
+  if (items.length === 0)
+    return (
+      <section className={styles.region} aria-labelledby={headingId}>
+        <h5 id={headingId}>Từ các buổi trước</h5>
+        <p className={styles.state}>
+          Các buổi trước chưa có tóm tắt do chuyên gia xuất bản. Khi có, bạn có
+          thể đưa vào phần chuẩn bị tại đây.
+        </p>
+      </section>
+    )
 
   return (
     <section className={styles.region} aria-labelledby={headingId}>
