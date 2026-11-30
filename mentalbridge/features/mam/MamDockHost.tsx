@@ -600,6 +600,13 @@ export function MamDockHost({ pathname }: Readonly<{ pathname: string }>) {
     answered: guideShown,
   })
   const trajectoryText = trajectory.reaction?.text ?? null
+  // The answer to what the user just did (check-in, journal, a step done) stays its few seconds even beside a page action.
+  const answering = useRef(false)
+  const answeringNow =
+    trajectory.reaction?.direct === true && celebration.bubbleText === null
+  useEffect(() => {
+    answering.current = answeringNow
+  })
   if (trajectoryOpen !== (trajectoryText !== null))
     setTrajectoryOpen(trajectoryText !== null)
   const dismissTrajectory = trajectory.dismiss
@@ -1100,7 +1107,12 @@ export function MamDockHost({ pathname }: Readonly<{ pathname: string }>) {
       const overlapping = Array.from(
         content?.querySelectorAll(PAGE_ACTIONS) ?? [],
       ).some((element) => overlaps(element, true))
-      // An automatic bubble never covers a page action: it steps aside.
+      // An automatic bubble never covers a page action: it steps aside. An answer to the user's own save is not
+      // automatic: it stays its few seconds (owner 2026-11-30: comfort and praise must be read), then closes itself.
+      if (overlapping && bubble && answering.current) {
+        setYielding('none')
+        return
+      }
       if (overlapping && bubble) {
         dismissCelebration.current()
         return
