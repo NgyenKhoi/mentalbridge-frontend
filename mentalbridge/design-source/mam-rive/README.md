@@ -208,7 +208,7 @@ Không cần npm dependency để build:
 
 ```powershell
 node build.mjs                      # ghi rig/scene.rml + capture/scene.rml
-..\..\.artifacts\tools\rive\rive.exe .\rig --once   # rig/build/mam-v10.riv, unsigned, không đăng nhập; chép sang public/mam/mam-v10.riv
+..\..\.artifacts\tools\rive\rive.exe .\rig --once   # rig/build/mam-v11.riv, unsigned, không đăng nhập; chép sang public/mam/mam-v11.riv
 node capture.mjs                    # previews/*.png từ project capture (nền kem)
 ```
 

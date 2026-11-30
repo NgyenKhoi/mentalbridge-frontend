@@ -922,8 +922,10 @@ describe('useMamTrajectory', () => {
       )
       const { result } = mount()
       expect(await answer(result, 'resource-done', '09:00:00')).not.toBeNull()
+      act(() => result.current.dismiss())
       vi.setSystemTime(new Date(`${TODAY}T09:00:20`))
-      fire({ type: 'journal-saved' })
+      // An event the user did not just save (a finished resource) keeps the spacing.
+      fire({ type: 'resource-done' })
       await flush()
       expect(result.current.reaction).toBeNull()
       await act(async () => {
@@ -933,10 +935,10 @@ describe('useMamTrajectory', () => {
       await act(async () => {
         await vi.advanceTimersByTimeAsync(2_000)
       })
-      expect(result.current.reaction).toMatchObject({ intent: 'LISTEN' })
+      expect(result.current.reaction).not.toBeNull()
     })
 
-    it('a daily line followed by a check-in inside the minute still answers the check-in (acceptance: low after good days)', async () => {
+    it('a daily line followed by a check-in inside the minute answers the check-in at once (acceptance: low after good days)', async () => {
       vi.useRealTimers()
       vi.useFakeTimers()
       vi.setSystemTime(new Date(`${TODAY}T09:00:00`))
@@ -949,10 +951,7 @@ describe('useMamTrajectory', () => {
       lookBack.mockResolvedValue(view([4, 4, 4, 1]))
       fire({ type: 'checkin-saved', emotion: 'VERY_LOW', intensity: 3 })
       await flush()
-      expect(result.current.reaction).toBeNull()
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(51_000)
-      })
+      // The answer to the user's own save does not wait for the 60 s spacing (owner 2026-11-30).
       expect(result.current.reaction).toMatchObject({ intent: 'COMFORT' })
       expect(MAM_LINES.DIP_AFTER_GOOD).toContain(result.current.reaction?.text)
     })
@@ -968,6 +967,8 @@ describe('useMamTrajectory', () => {
       )
       const { result } = mount()
       expect(await answer(result, 'resource-done', '09:00:00')).toBeNull()
+      // A journal or check-in save is answered past the cap: comfort and praise always come in words.
+      expect(await answer(result, 'journal-saved', '09:02:00')).not.toBeNull()
     })
 
     it('shows at most 3 a day, and the daily line counts', async () => {

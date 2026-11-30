@@ -182,7 +182,7 @@ test.describe('MB-894 Mầm welcome airplane', () => {
   test('is skipped without the asset: static fallback, no scene', async ({
     page,
   }) => {
-    await page.route('**/mam/mam-v10.riv', (route) => route.abort('failed'))
+    await page.route('**/mam/mam-v11.riv', (route) => route.abort('failed'))
     await open(page)
     await expect(dockRoot(page)).toHaveAttribute('data-mam-dizzy', 'true')
     await page.waitForTimeout(2_500)

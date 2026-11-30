@@ -44,14 +44,17 @@ describe('Mầm committed assets', () => {
 
   it('derives the asset generation from the served file, so a half rollback cannot send ids 28 and up to v0.7', () => {
     expect(MAM_ASSET.src).toContain(`mam-${MAM_ASSET_VERSION}.riv`)
-    expect(MAM_ASSET_VERSION).toBe('v10')
+    expect(MAM_ASSET_VERSION).toBe('v11')
   })
 
-  it('serves v0.10 inside the V2 budget and keeps v0.9, v0.8, v0.7 and v0.6 for rollback', () => {
-    expect(MAM_ASSET.src).toBe('/mam/mam-v10.riv')
+  it('serves v0.11 inside the V2 budget and keeps v0.10, v0.9, v0.8, v0.7 and v0.6 for rollback', () => {
+    expect(MAM_ASSET.src).toBe('/mam/mam-v11.riv')
     // V1 froze 160 KB; V2 (docs/ADR_MAM_RIVE_V2_CONTRACT.md) raised it to 180 KB for v0.7, 240 KB for the eight v0.8 states, 300 KB for the v0.9 dances and 500 KB for the v0.10 anime keys.
     expect(statSync(publicFile(MAM_ASSET.src)).size).toBeLessThanOrEqual(
       500 * 1024,
+    )
+    expect(sha256(publicFile('/mam/mam-v10.riv'))).toBe(
+      'b0cdfba17e0c6b8bf75c0f2798bc6a29012b4ac773a532b01c033ba238abb617',
     )
     expect(sha256(publicFile('/mam/mam-v09.riv'))).toBe(
       '95633cb575ad5002782a3bbc0108d4975f62a46d6d7f90ca9f4618e06db5d6c5',
