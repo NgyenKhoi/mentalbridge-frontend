@@ -119,11 +119,14 @@ export function useMamTrajectory({
   mode,
   hard,
   ready,
+  answered = false,
 }: Readonly<{
   accountId: string | null
   mode: MamRouteMode
   hard: boolean
   ready: boolean
+  /** Mầm's first-run guide is speaking: it answers what was just done itself, so a waiting reaction is dropped, not repeated. */
+  answered?: boolean
 }>): { reaction: MamReaction | null; dismiss(): void } {
   const [shown, setShown] = useState<{
     reaction: MamReaction
@@ -192,7 +195,7 @@ export function useMamTrajectory({
     const next = pending.current
     if (!next || shown || !accountId) return
     const now = Date.now()
-    if (hard || now - next.at > PENDING_MS) {
+    if (hard || answered || now - next.at > PENDING_MS) {
       pending.current = null
       return
     }
@@ -224,7 +227,7 @@ export function useMamTrajectory({
     lastShownAt.current = now
     next.onShown?.()
     setShown({ reaction: next.reaction, accountId })
-  }, [wake, shown, hard, mode, ready, accountId, today])
+  }, [wake, shown, hard, answered, mode, ready, accountId, today])
 
   useEffect(() => {
     if (!accountId) return
