@@ -444,16 +444,99 @@ describe('useMamTrajectory', () => {
       expect(result.current.reaction).toMatchObject({ intent: 'COMFORT' })
     })
 
-    it('a failed read after a save shows nothing', async () => {
+    it.each([
+      ['GREAT', 'HAPPY', MAM_LINES.CHECKIN_GOOD, undefined],
+      ['GOOD', 'HAPPY', MAM_LINES.CHECKIN_GOOD, undefined],
+      ['OKAY', 'LISTEN', MAM_LINES.CHECKIN_OKAY, ['listen_nod']],
+      ['LOW', 'COMFORT', MAM_LINES.FIRST_LOW, ['umbrella', 'gentle']],
+      ['VERY_LOW', 'COMFORT', MAM_LINES.FIRST_LOW, ['sit_hug_gentle']],
+    ])(
+      'a check-in of %s still answers with a look (%s) and a line when the series cannot be read',
+      async (emotion, intent, lines, prefer) => {
+        window.localStorage.setItem(
+          `mentalbridge_mam_daily:${ACCOUNT}:${TODAY}`,
+          '1',
+        )
+        lookBack.mockRejectedValue(new Error('down'))
+        const { result } = mount()
+        fire({ type: 'checkin-saved', emotion, intensity: 2 })
+        await flush()
+        expect(result.current.reaction).toMatchObject({ intent })
+        expect(result.current.reaction?.prefer).toEqual(prefer)
+        expect(lines).toContain(result.current.reaction?.text)
+      },
+    )
+
+    it('a good check-in whose celebratory state is held back (a harder look-back) still plays a happy look, never a celebration', async () => {
+      window.localStorage.setItem(
+        `mentalbridge_mam_daily:${ACCOUNT}:${TODAY}`,
+        '1',
+      )
+      lookBack.mockResolvedValue(view([2, 2, 2, 2], { narrative: 'HARDER' }))
+      const { result } = mount()
+      fire({ type: 'checkin-saved', emotion: 'GOOD', intensity: 4 })
+      await flush()
+      expect(result.current.reaction).toMatchObject({ intent: 'HAPPY' })
+      expect(MAM_LINES.CHECKIN_GOOD).toContain(result.current.reaction?.text)
+    })
+
+    it('a check-in whose series has its own reaction keeps that line and look, and the preferred look of the emotion when the intent matches', async () => {
+      window.localStorage.setItem(
+        `mentalbridge_mam_daily:${ACCOUNT}:${TODAY}`,
+        '1',
+      )
+      lookBack.mockResolvedValue(view([4, 5, 4, 2]))
+      const { result } = mount()
+      fire({ type: 'checkin-saved', emotion: 'VERY_LOW', intensity: 3 })
+      await flush()
+      expect(result.current.reaction).toMatchObject({
+        intent: 'COMFORT',
+        prefer: ['sit_hug_gentle'],
+      })
+      expect(MAM_LINES.DIP_AFTER_GOOD).toContain(result.current.reaction?.text)
+    })
+
+    it('a check-in reaction respects safety and hide gates and plays a duplicate once', async () => {
       window.localStorage.setItem(
         `mentalbridge_mam_daily:${ACCOUNT}:${TODAY}`,
         '1',
       )
       lookBack.mockRejectedValue(new Error('down'))
-      const { result } = mount()
-      fire({ type: 'checkin-saved', emotion: 'LOW', intensity: 2 })
+      const hard = mount({ hard: true })
+      fire({ type: 'checkin-saved', emotion: 'GOOD', intensity: 4 })
       await flush()
-      expect(result.current.reaction).toBeNull()
+      expect(hard.result.current.reaction).toBeNull()
+      hard.unmount()
+      const { result } = mount()
+      fire({ type: 'checkin-saved', emotion: 'GOOD', intensity: 4 })
+      fire({ type: 'checkin-saved', emotion: 'GOOD', intensity: 4 })
+      await flush()
+      expect(result.current.reaction).toMatchObject({ intent: 'HAPPY' })
+      expect(lookBack).toHaveBeenCalledTimes(1)
+    })
+
+    it('a good journal mood cheers on the QUIET journal page without reading the series; a low one still comforts', async () => {
+      window.localStorage.setItem(
+        `mentalbridge_mam_daily:${ACCOUNT}:${TODAY}`,
+        '1',
+      )
+      const { result } = mount({ mode: 'quiet' })
+      fire({ type: 'journal-saved', mood: 'GREAT' })
+      await flush()
+      expect(result.current.reaction).toMatchObject({
+        intent: 'CELEBRATE',
+        quiet: true,
+        prefer: ['cheer_sign', 'clap', 'light_success', 'kpop_cheer'],
+      })
+      expect(MAM_LINES.JOURNAL_GOOD).toContain(result.current.reaction?.text)
+      expect(lookBack).not.toHaveBeenCalled()
+      // Any other celebration still waits for a FULL route.
+      const other = mount({ mode: 'quiet' })
+      fire({ type: 'support-done' }, { localDate: '2026-11-21' })
+      await flush()
+      expect(other.result.current.reaction).toMatchObject({
+        intent: 'ENCOURAGE',
+      })
     })
 
     it.each([

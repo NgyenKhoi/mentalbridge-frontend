@@ -201,7 +201,9 @@ export default function VoiceDialog({
   const mamBehavior: VoiceMamBehavior =
     view.phase !== 'connected' || preparing
       ? 'idle'
-      : view.hint === 'thinking' || view.hint === 'speaking'
+      : view.hint === 'listening' ||
+          view.hint === 'thinking' ||
+          view.hint === 'speaking'
         ? view.hint
         : 'idle'
   const status = preparing

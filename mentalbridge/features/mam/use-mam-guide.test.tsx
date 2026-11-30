@@ -52,6 +52,14 @@ describe('useMamGuide', () => {
     expect(result.current.key).toBe('result:1')
   })
 
+  it('#20: the AI consent bubble holds the gentle look with no one-shot while the user reads', () => {
+    seed({ after: 'journal', next: 'chat' })
+    const { result } = renderHook(() => useMamGuide(ACCOUNT, true))
+    act(() => vi.advanceTimersByTime(10))
+    expect(result.current.bubble?.kind).toBe('consent')
+    expect(result.current.motion).toEqual({ loop: 'gentle' })
+  })
+
   it('resumes at the stored bubble after a reload', () => {
     seed({ after: 'result', next: 'journal' })
     const first = renderHook(() => useMamGuide(ACCOUNT, true))

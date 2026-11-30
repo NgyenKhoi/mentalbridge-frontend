@@ -1,0 +1,294 @@
+/* The body of a Mầm assist bubble. Buttons reuse MamGuideBubble.module.css (.act, .main, .later); only the parts
+   unique to assist live here. Every target is at least 44 px. Transform and opacity only. */
+.body {
+  display: grid;
+  gap: 10px;
+}
+
+/* Heard when it appears (loading, results, errors); the bubble text above is what the eye reads. */
+.status {
+  position: absolute;
+  width: 1px;
+  height: 1px; /* taste-skill-ignore: visually hidden live region, not a rule */
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.status:focus {
+  outline: none;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    transform var(--motion-fast) var(--ease-standard);
+}
+
+.chip:hover {
+  background: var(--teal-pale);
+}
+
+.chip:active {
+  transform: scale(0.97);
+}
+
+.dateField {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  color: var(--ink);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.dateField input {
+  flex: 1;
+  min-height: 44px;
+  min-width: 0;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 500;
+}
+
+.chip:focus-visible,
+.dateField input:focus-visible,
+.slot:focus-visible,
+.star:focus-visible {
+  outline: 2px solid var(--teal-deep);
+  outline-offset: 2px;
+}
+
+.slots {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.slot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 10px;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    transform var(--motion-fast) var(--ease-standard);
+}
+
+.slot:hover {
+  background: var(--teal-pale);
+}
+
+.slot:active {
+  transform: scale(0.98);
+}
+
+.slotName {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.slotTime {
+  grid-column: 1;
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+  line-height: 1.3;
+}
+
+.slotIcon {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  color: var(--teal-deep);
+}
+
+.card {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-control);
+  background: var(--surface-soft);
+}
+
+.card > div {
+  display: grid;
+  grid-template-columns: minmax(84px, 36%) minmax(0, 1fr);
+  overflow-wrap: anywhere;
+  gap: 8px;
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+.card dt {
+  color: var(--ink-soft);
+}
+
+.card dd {
+  margin: 0;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.suggest {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: var(--radius-control);
+  background: var(--surface-soft);
+}
+
+.suggestTitle {
+  color: var(--ink);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.suggestDetail {
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+.warn,
+.fail {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.warn {
+  color: var(--ink);
+}
+
+.fail {
+  color: var(--color-danger);
+}
+
+.stars {
+  display: flex;
+  gap: 4px;
+}
+
+.star {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-soft);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    color var(--motion-fast) var(--ease-standard),
+    transform var(--motion-fast) var(--ease-standard);
+}
+
+.star[data-on] {
+  color: var(--teal-deep);
+}
+
+.star[data-on] svg {
+  fill: currentColor;
+}
+
+.star:hover {
+  transform: scale(1.08);
+}
+
+.star:active {
+  transform: scale(0.94);
+}
+
+.skeleton {
+  display: grid;
+  gap: 8px;
+}
+
+.skeleton span {
+  height: 44px;
+  border-radius: var(--radius-control);
+  background: var(--surface-soft);
+  animation: assist-pulse 1.1s var(--ease-standard) infinite alternate;
+}
+
+.skeleton span:nth-child(2) {
+  animation-delay: 120ms;
+}
+
+.skeleton span:nth-child(3) {
+  animation-delay: 240ms;
+}
+
+@keyframes assist-pulse {
+  from {
+    opacity: 0.45;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Busy or not yet allowed: still focusable and read out, but flat. */
+.body [aria-disabled='true'] {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chip,
+  .slot,
+  .star {
+    transition: none;
+  }
+
+  .chip:active,
+  .slot:active,
+  .star:hover,
+  .star:active {
+    transform: none;
+  }
+
+  .skeleton span {
+    animation: none;
+  }
+}

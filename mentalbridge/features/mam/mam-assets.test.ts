@@ -44,14 +44,21 @@ describe('Mầm committed assets', () => {
 
   it('derives the asset generation from the served file, so a half rollback cannot send ids 28 and up to v0.7', () => {
     expect(MAM_ASSET.src).toContain(`mam-${MAM_ASSET_VERSION}.riv`)
-    expect(MAM_ASSET_VERSION).toBe('v08')
+    expect(MAM_ASSET_VERSION).toBe('v10')
   })
 
-  it('serves v0.8 inside the V2 budget and keeps v0.7 and v0.6 for rollback', () => {
-    expect(MAM_ASSET.src).toBe('/mam/mam-v08.riv')
-    // V1 froze 160 KB; V2 (docs/ADR_MAM_RIVE_V2_CONTRACT.md) raised it to 180 KB for v0.7 and to 240 KB for the eight v0.8 states.
+  it('serves v0.10 inside the V2 budget and keeps v0.9, v0.8, v0.7 and v0.6 for rollback', () => {
+    expect(MAM_ASSET.src).toBe('/mam/mam-v10.riv')
+    // V1 froze 160 KB; V2 (docs/ADR_MAM_RIVE_V2_CONTRACT.md) raised it to 180 KB for v0.7, 240 KB for the eight v0.8 states, 300 KB for the v0.9 dances and 500 KB for the v0.10 anime keys.
     expect(statSync(publicFile(MAM_ASSET.src)).size).toBeLessThanOrEqual(
-      240 * 1024,
+      500 * 1024,
+    )
+    expect(sha256(publicFile('/mam/mam-v09.riv'))).toBe(
+      '95633cb575ad5002782a3bbc0108d4975f62a46d6d7f90ca9f4618e06db5d6c5',
+    )
+    expect(existsSync(publicFile('/mam/mam-v08.riv'))).toBe(true)
+    expect(sha256(publicFile('/mam/mam-v08.riv'))).toBe(
+      'e54ddc955c0f4fc1b7a190a06b33e1e8e7eeb050409c083f9e56b5a4fb86b021',
     )
     expect(existsSync(publicFile('/mam/mam-v07.riv'))).toBe(true)
     expect(sha256(publicFile('/mam/mam-v07.riv'))).toBe(
@@ -77,20 +84,20 @@ describe('Mầm committed assets', () => {
     expect(MAM_LOOPING_BEHAVIORS).toEqual(
       expect.arrayContaining(['pilot', 'pilot_wave']),
     )
-    expect(MAM_ONE_SHOTS.slice(-8, -6)).toEqual(['hop_down', 'wave'])
+    expect(MAM_ONE_SHOTS.slice(-10, -8)).toEqual(['hop_down', 'wave'])
     expect(MAM_ONE_SHOT_MS.hop_down).toBeGreaterThanOrEqual(900)
     expect(MAM_ONE_SHOT_MS.wave).toBeGreaterThanOrEqual(1400)
   })
 
   it('appends the v0.8 states after the unchanged 28 ids', () => {
-    expect(MAM_BEHAVIORS).toHaveLength(36)
+    expect(MAM_BEHAVIORS.slice(0, 36)).toHaveLength(36)
     expect(MAM_BEHAVIORS.slice(24, 28)).toEqual([
       'pilot',
       'pilot_wave',
       'hop_down',
       'wave',
     ])
-    expect(MAM_BEHAVIORS.slice(28)).toEqual([
+    expect(MAM_BEHAVIORS.slice(28, 36)).toEqual([
       'spin',
       'dance',
       'clap',
@@ -104,7 +111,7 @@ describe('Mầm committed assets', () => {
     expect(MAM_LOOPING_BEHAVIORS).toEqual(
       expect.arrayContaining(['sit_hug', 'hang']),
     )
-    expect(MAM_ONE_SHOTS.slice(-6)).toEqual([
+    expect(MAM_ONE_SHOTS.slice(-8, -2)).toEqual([
       'spin',
       'dance',
       'clap',
@@ -112,8 +119,26 @@ describe('Mầm committed assets', () => {
       'fist_pump',
       'pop_up',
     ])
-    for (const kind of MAM_ONE_SHOTS.slice(-6))
+    for (const kind of MAM_ONE_SHOTS.slice(-8, -2))
       expect(MAM_ONE_SHOT_MS[kind]).toBeGreaterThanOrEqual(1000)
+  })
+
+  it('appends moonwalk and kpop_cheer as ids 36 and 37, both one-shots, after the unchanged 36 ids', () => {
+    expect(MAM_BEHAVIORS).toHaveLength(38)
+    expect(MAM_BEHAVIORS.slice(36)).toEqual(['moonwalk', 'kpop_cheer'])
+    expect(MAM_ONE_SHOTS.slice(-2)).toEqual(['moonwalk', 'kpop_cheer'])
+    for (const kind of ['moonwalk', 'kpop_cheer'] as const)
+      expect(MAM_LOOPING_BEHAVIORS).not.toContain(kind)
+    // v0.10: 408 frames (6.8 s) and 228 frames (3.8 s) at 60 fps, plus the 100 ms margin the other one-shots carry.
+    expect(MAM_ONE_SHOT_MS.moonwalk).toBe(6900)
+    expect(MAM_ONE_SHOT_MS.kpop_cheer).toBe(3900)
+    // v0.10: celebrate_soft 150 frames, celebrate_hero 118 (kept at the 2 s micro limit), dance 240, clap 132.
+    expect([
+      MAM_ONE_SHOT_MS.celebrate_soft,
+      MAM_ONE_SHOT_MS.celebrate_hero,
+      MAM_ONE_SHOT_MS.dance,
+      MAM_ONE_SHOT_MS.clap,
+    ]).toEqual([2600, 2000, 4100, 2300])
   })
 
   it('appends the v0.6 states in the documented order after the unchanged v0.5 IDs', () => {

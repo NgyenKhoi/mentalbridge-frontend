@@ -78,6 +78,26 @@ export const MAM_LINES = {
     'Viết xong rồi nè. Bạn muốn nghỉ một chút không?',
     'Cảm ơn bạn đã viết. Mình cứ chậm rãi thôi nha.',
   ],
+  JOURNAL_GOOD: [
+    'Hôm nay bạn thấy ổn nè. Tớ vui cùng bạn đó, giỏi lắm.',
+    'Viết xong lại còn vui nữa, tớ mừng cho bạn nè.',
+    'Một trang nhật ký tươi sáng nè. Tớ vỗ tay cho bạn nha.',
+    'Hôm nay tâm trạng bạn tốt, tớ thích lắm. Cảm ơn bạn đã viết nha.',
+    'Tớ vui lắm khi thấy bạn ổn. Giữ cảm giác này nha.',
+  ],
+  // A check-in answered at once, by the picked emotion alone (the trajectory's line replaces it when it has one).
+  CHECKIN_GOOD: [
+    'Hôm nay bạn thấy tốt nè. Tớ vui lắm đó.',
+    'Ghi nhận xong rồi nè. Tâm trạng tốt thế này, tớ mừng cho bạn.',
+    'Nghe bạn thấy ổn, tớ vui cùng bạn nè.',
+    'Cảm ơn bạn đã ghé ghi lại. Hôm nay tươi tắn ghê nha.',
+  ],
+  CHECKIN_OKAY: [
+    'Ghi nhận xong rồi nè. Hôm nay cứ đi nhẹ nhàng nha.',
+    'Cảm ơn bạn đã ghi lại. Tớ ở đây nếu bạn muốn kể thêm.',
+    'Tớ nghe rồi nè. Một ngày vừa vừa cũng là một ngày của bạn.',
+    'Đã ghi lại rồi nè. Có gì muốn kể, tớ nghe nha.',
+  ],
   JOURNAL_RETURN: [
     'Lâu rồi bạn mới viết nhật ký nè. Tớ vui khi bạn quay lại.',
     'Bạn viết lại rồi nè, sau mấy ngày nghỉ. Hay quá đó.',

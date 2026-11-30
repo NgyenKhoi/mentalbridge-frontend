@@ -1,6 +1,11 @@
 'use client'
 
-import { useEffect, useState, type RefObject } from 'react'
+import {
+  useEffect,
+  useState,
+  useSyncExternalStore,
+  type RefObject,
+} from 'react'
 
 import type { MamGazeSource } from './MamCharacter'
 
@@ -36,6 +41,9 @@ export function isTypingTarget(element: Element | null) {
 export type MamGaze = MamGazeSource & {
   /** Where the dock centre is, read once per animation frame while the eyes move. */
   bind(center: () => { x: number; y: number } | null): void
+  /** The pointer is within the radius of the dock (owner animation map #7: she looks curious while it is). */
+  near(): boolean
+  subscribeNear(listener: () => void): () => void
   move(x: number, y: number): void
   /** Back to the centre: eased after 2 s without moves, at once (`snap`) on disable. */
   reset(snap?: boolean): void
@@ -51,6 +59,13 @@ export function createMamGaze(
 ): MamGaze {
   let center = initialCenter
   const listeners = new Set<() => void>()
+  const nearListeners = new Set<() => void>()
+  let near = false
+  const setNear = (next: boolean) => {
+    if (next === near) return
+    near = next
+    nearListeners.forEach((listener) => listener())
+  }
   let value = 0
   let target = 0
   let point: { x: number; y: number } | null = null
@@ -62,6 +77,7 @@ export function createMamGaze(
     if (point) {
       const c = center()
       target = c ? gazeTarget(point.x - c.x, point.y - c.y) : 0
+      setNear(!!c && Math.hypot(point.x - c.x, point.y - c.y) <= GAZE_RADIUS_PX)
       point = null
     }
     const next =
@@ -81,6 +97,7 @@ export function createMamGaze(
     clearTimeout(timer)
     point = null
     target = 0
+    setNear(false)
     if (!snap) return schedule()
     if (frame) cancelAnimationFrame(frame)
     frame = 0
@@ -99,6 +116,11 @@ export function createMamGaze(
       listeners.add(listener)
       return () => void listeners.delete(listener)
     },
+    near: () => near,
+    subscribeNear(listener) {
+      nearListeners.add(listener)
+      return () => void nearListeners.delete(listener)
+    },
     move(x, y) {
       point = { x, y }
       clearTimeout(timer)
@@ -111,6 +133,7 @@ export function createMamGaze(
       if (frame) cancelAnimationFrame(frame)
       frame = 0
       listeners.clear()
+      nearListeners.clear()
     },
   }
 }
@@ -148,3 +171,7 @@ export function useMamGaze(
   }, [enabled, gaze])
   return gaze
 }
+
+/** Whether the pointer is near the dock; re-renders only when that flips. */
+export const useMamGazeNear = (gaze: MamGaze) =>
+  useSyncExternalStore(gaze.subscribeNear, gaze.near, () => false)

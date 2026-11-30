@@ -212,7 +212,23 @@ export type MamEventReaction = Readonly<{
   intent: MamIntent
   grade?: MamGrade
   line: MamLineKey
+  /** Looks to favour for the intent (`MamPlayOptions.prefer`). */
+  prefer?: readonly string[]
+  /** A celebration the owner allows on a QUIET route (a good journal mood). */
+  quiet?: true
 }>
+
+// Owner animation map 2026-11-30: the cheers of a good journal mood, the comfort and the encouragement each trigger may take.
+const JOURNAL_CHEER = [
+  'cheer_sign',
+  'clap',
+  'light_success',
+  'kpop_cheer',
+] as const
+const SOFT_CHEER = ['celebrate_soft', 'clap'] as const
+const NOD_OR_THUMB = ['nod', 'thumbs_up'] as const
+const GENTLE_OR_HUG = ['gentle', 'sit_hug'] as const
+const LISTENING = ['listening'] as const
 
 export const MAM_RETURN_DAYS = 3
 export const MAM_SUPPORT_CELEBRATE_EVERY = 3
@@ -243,6 +259,19 @@ export function mamEventReaction(
           ? { intent: 'COMFORT', line: 'DIP_AFTER_GOOD' }
           : { intent: 'COMFORT', line: 'FIRST_LOW' }
       }
+      // A good picked mood cheers where it was picked (owner, 2026-11-30) unless the look-back is known to be
+      // harder or moderate-or-higher; an unknown one does not hold it back.
+      if (
+        event.mood &&
+        MAM_EMOTION_LEVEL[event.mood] >= 4 &&
+        context.calm !== false
+      )
+        return {
+          intent: 'CELEBRATE',
+          line: 'JOURNAL_GOOD',
+          prefer: JOURNAL_CHEER,
+          quiet: true,
+        }
       return context.daysSinceJournal !== null &&
         context.daysSinceJournal >= MAM_RETURN_DAYS
         ? { intent: 'ENCOURAGE', line: 'JOURNAL_RETURN' }
@@ -251,29 +280,64 @@ export function mamEventReaction(
       return context.calm === true &&
         context.supportToday > 0 &&
         context.supportToday % MAM_SUPPORT_CELEBRATE_EVERY === 0
-        ? { intent: 'CELEBRATE', grade: 'soft', line: 'SUPPORT_THIRD' }
-        : { intent: 'ENCOURAGE', line: 'SUPPORT_DONE' }
+        ? {
+            intent: 'CELEBRATE',
+            grade: 'soft',
+            line: 'SUPPORT_THIRD',
+            prefer: SOFT_CHEER,
+          }
+        : { intent: 'ENCOURAGE', line: 'SUPPORT_DONE', prefer: NOD_OR_THUMB }
     case 'resource-done':
       return { intent: 'ENCOURAGE', line: 'RESOURCE_DONE' }
     case 'commitment-done':
-      return { intent: 'ENCOURAGE', line: 'COMMITMENT_DONE' }
+      return {
+        intent: 'ENCOURAGE',
+        line: 'COMMITMENT_DONE',
+        prefer: NOD_OR_THUMB,
+      }
     case 'reassessment-done':
       if (event.moderatePlus || event.band === 'HIGHER')
-        return { intent: 'COMFORT', line: 'REASSESSMENT_CARE' }
+        return {
+          intent: 'COMFORT',
+          line: 'REASSESSMENT_CARE',
+          prefer: GENTLE_OR_HUG,
+        }
       return event.band === 'LOWER' && context.calm === true
-        ? { intent: 'CELEBRATE', grade: 'soft', line: 'REASSESSMENT_LOWER' }
-        : { intent: 'LISTEN', line: 'REASSESSMENT_SAME' }
+        ? {
+            intent: 'CELEBRATE',
+            grade: 'soft',
+            line: 'REASSESSMENT_LOWER',
+            prefer: ['celebrate_soft'],
+          }
+        : { intent: 'LISTEN', line: 'REASSESSMENT_SAME', prefer: LISTENING }
     case 'lookback-answer':
       // Never a celebration: a lighter chặng gets a soft happy only when no band is moderate or higher.
       if (event.kind === 'rating' && event.value === 'HEAVIER')
-        return { intent: 'COMFORT', line: 'LOOKBACK_HEAVIER' }
+        return {
+          intent: 'COMFORT',
+          line: 'LOOKBACK_HEAVIER',
+          prefer: GENTLE_OR_HUG,
+        }
       return event.kind === 'rating' &&
         event.value === 'LIGHTER' &&
         !event.moderatePlus
-        ? { intent: 'HAPPY', line: 'LOOKBACK_LIGHTER' }
-        : { intent: 'LISTEN', line: 'LOOKBACK_LISTEN' }
-    case 'checkin-saved':
-      // Answered from the trajectory, which needs the series.
-      return null
+        ? { intent: 'HAPPY', line: 'LOOKBACK_LIGHTER', prefer: ['happy'] }
+        : { intent: 'LISTEN', line: 'LOOKBACK_LISTEN', prefer: LISTENING }
+    case 'checkin-saved': {
+      // What the picked emotion alone answers; the trajectory's own reaction replaces it when there is one.
+      const level = MAM_EMOTION_LEVEL[event.emotion]
+      if (level >= 4) return { intent: 'HAPPY', line: 'CHECKIN_GOOD' }
+      if (level === 3)
+        return {
+          intent: 'LISTEN',
+          line: 'CHECKIN_OKAY',
+          prefer: ['listen_nod'],
+        }
+      return {
+        intent: 'COMFORT',
+        line: 'FIRST_LOW',
+        prefer: level === 2 ? ['umbrella', 'gentle'] : ['sit_hug_gentle'],
+      }
+    }
   }
 }

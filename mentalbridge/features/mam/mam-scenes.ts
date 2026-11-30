@@ -78,16 +78,16 @@ export const gazeToward = (x: number) => Math.max(-1, Math.min(1, x * 2.2))
 
 // The Rive hops of `dance` and `spin` are a few canvas units: about a pixel at the 96 px dock. The host adds the
 // travel that makes them readable, on the same beat. `k` is the dock size over 96.
-export const DANCE_MS = 2500
-const BEAT_MS = 1000 / 3
-const DANCE_LEAD_MS = 200
+export const DANCE_MS = 3500
+const BEAT_MS = 500
+const DANCE_LEAD_MS = 300
 const DANCE_BEATS = 6
 const smooth = (t: number) => {
   const c = Math.min(1, Math.max(0, t))
   return c * c * (3 - 2 * c)
 }
 
-/** A hop on every beat (ground at a quarter of the beat, the top at three quarters, like the asset) and a side sway every two. */
+/** A hop on every beat (ground at a quarter of the beat, the top at three quarters, like the asset: 120 bpm since v0.9) and a side sway every two. */
 export function danceMotion(ms: number, k = 1): MamSceneFrame {
   const t = ms - DANCE_LEAD_MS
   const live = t >= 0 && t <= DANCE_BEATS * BEAT_MS
