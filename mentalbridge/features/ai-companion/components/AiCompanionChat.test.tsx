@@ -102,6 +102,54 @@ describe('AiCompanionChat', () => {
     )
   })
 
+  it('shows Mầm reading the journal while she writes the opening, then her opening', async () => {
+    let resolve!: (value: CompanionConversation) => void
+    vi.mocked(companionBrowserClient.create).mockReturnValue(
+      new Promise((done) => (resolve = done)),
+    )
+    window.history.replaceState(null, '', '/ai-companion?opening=FROM_JOURNAL')
+    render(
+      <FeedbackProvider>
+        <AiCompanionChat accountId={accountId} />
+      </FeedbackProvider>,
+    )
+
+    expect(
+      (await screen.findByText('Mầm đang đọc nhật ký của bạn')).closest(
+        '[role="status"]',
+      ),
+    ).toBeVisible()
+    expect(companionBrowserClient.create).toHaveBeenCalledWith({
+      opening: 'FROM_JOURNAL',
+    })
+    expect(window.location.search).toBe('')
+
+    await act(async () =>
+      resolve({
+        ...conversation,
+        conversationId: '66666666-6666-4666-8666-666666666666',
+        messages: [
+          {
+            messageId: '77777777-7777-4777-8777-777777777777',
+            role: 'ASSISTANT',
+            content: 'Tớ đọc nhật ký của bạn rồi.',
+            createdAt: '2026-09-20T08:02:00Z',
+            contextKinds: [],
+          },
+        ],
+      }),
+    )
+
+    expect(
+      screen.queryByText('Mầm đang đọc nhật ký của bạn'),
+    ).not.toBeInTheDocument()
+    expect(
+      await screen.findByText('Tớ đọc nhật ký của bạn rồi.', undefined, {
+        timeout: 5000,
+      }),
+    ).toBeVisible()
+  })
+
   it('marks messages spoken in a voice call, and only those', async () => {
     vi.mocked(companionBrowserClient.get).mockResolvedValue({
       ...conversation,
