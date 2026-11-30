@@ -284,6 +284,15 @@ The owner approved an anime-style prototype (pose-to-pose keys, holds, smears, s
 - **QA:** frame strips of each reworked state are in `.artifacts/mam-v10-frames/` (outside the repository). The owner reviewed every state side by side with v0.9 before wiring.
 - **Rollback:** point `MAM_ASSET.src` and `sha256` at `mam-v09.riv`. The ids are the same, so no look drops out; the v0.9 motion plays under the v0.10 timeouts, which only delays the host's drop of a finished command.
 
+## v0.11 amendment (behind-head arm fix, 2026-11-30)
+
+Owner report from the demo recording: an extra arm stuck out beside Mầm in the comfort looks.
+
+- **Cause:** the behind-head arm copies (`armLb`, `armRb`) had a rest opacity of 1. Every state that does not key them (`gentle`, `sit_hug` and others) showed one beside the body, and a blend into those states faded it in. The swap to the copies was also decided only at keys, so a falling arm could still be drawn as the copy between a raised key and a low one.
+- **Fix (build.mjs):** the copies rest at opacity 0, and the swap frame is found on the played curve, frame by frame. There are no new states and no motion changes.
+- **Asset:** `public/mam/mam-v11.riv` (473,723 bytes), SHA-256 `c1f74e6598586c0fca0e1f1a56c347163e2d93a3870e763f8ba84e855195d80a`, rig name `mam-v11`. `mam-v10.riv` stays for rollback.
+- **Rollback:** point `MAM_ASSET.src` and `sha256` back at `mam-v10.riv`. The ids are the same, so nothing else changes.
+
 ## Orchestrator and variations (MB-896, Phase C)
 
 One behaviour, many looks. A caller asks for a semantic **intent**; the orchestrator picks one **variation** and runs its steps. Code: `features/mam/mam-orchestrator.ts` (pure core), `mam-variations.ts` (the catalogue), `use-mam-stage.ts` (the host adapter), `MamProps.tsx` (host SVG props), `mam-scenes.ts` (pure scene motion).
@@ -400,6 +409,7 @@ Mầm notices what the user really does and how their days are going. It reacts 
 
 - The daily moment: the first FULL-route visit of each local day, once per account, reads the series and answers its state. It is read again for the new day on FULL-to-FULL navigation across midnight.
 - At most 3 bubbles a day, shared by the daily line and the events (awards keep their own caps). A reaction past the cap is dropped.
+- Exception (owner, 2026-11-30): the answer to what the user just did (every verified event: a check-in or journal save, a plan step, a resource or the day's commitment done, a look-back reflection) always speaks. Only the line Mầm starts herself (the daily line) is held to the cap. It is not dropped by the cap and does not wait for the 60 s spacing, so comfort and praise come in words, not only as a look (`MamReaction.direct`, `use-mam-trajectory.ts`). It still counts toward the cap for the other reactions.
 - At least 60 s between two bubbles. A reaction inside the spacing is deferred (kept, and shown when it has passed), not dropped; a check-in made right after the daily line is therefore still answered.
 - Owner decision 2026-11-25: Mầm answers what the user just did where it happened. A comfort, listen or encourage reaction plays on FULL and QUIET routes; only a celebration waits for the next FULL route (dropped after 10 minutes).
 - `journal-saved` carries the mood the user picked (`GREAT`…`VERY_LOW`, never text). A low pick (level 2 or less) comforts: `DIP_AFTER_GOOD` when the previous entry within 14 days was good (level 4 or more, kept per device as `date|MOOD`), else `FIRST_LOW`.
