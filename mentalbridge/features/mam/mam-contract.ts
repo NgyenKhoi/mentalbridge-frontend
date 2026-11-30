@@ -6,14 +6,15 @@
 // ADR V2, "v0.8 amendment"); mam-v07.riv is still shipped for rollback to the MB-894 states. v0.9 appends ids 36-37
 // (`moonwalk`, `kpop_cheer`) and reworks happy, celebrate_soft, celebrate_hero, dance and clap (ADR V2, "v0.9 amendment");
 // mam-v08.riv is still shipped for rollback. v0.10 re-animates the same 38 ids in an anime pose-to-pose style (ADR V2,
-// "v0.10 amendment"); mam-v09.riv is still shipped for rollback.
+// "v0.10 amendment"); mam-v09.riv is still shipped for rollback. v0.11 fixes the behind-head arm copies (ADR V2, "v0.11
+// amendment"); mam-v10.riv is still shipped for rollback.
 
 /** The welcome flight uses the v0.7 ids; with v0.6 served this must be false. */
 export const MAM_WELCOME_ENABLED = true
 
 export const MAM_ASSET = {
-  src: '/mam/mam-v10.riv',
-  sha256: 'b0cdfba17e0c6b8bf75c0f2798bc6a29012b4ac773a532b01c033ba238abb617',
+  src: '/mam/mam-v11.riv',
+  sha256: 'c1f74e6598586c0fca0e1f1a56c347163e2d93a3870e763f8ba84e855195d80a',
   wasmUrl: '/mam/rive-lite-2.47.1.wasm',
   fallbackSrc: '/mam/mam-v03-idle.svg',
   artboard: 'companion_main',
@@ -21,7 +22,7 @@ export const MAM_ASSET = {
 } as const
 
 /** The served asset's generation. A variation that needs ids 28 and up declares `minAsset: 'v08'`, one that needs ids 36 and up `'v09'`; each drops out of the catalogue while the served file is older (rollback). */
-const MAM_ASSET_VERSIONS = ['v07', 'v08', 'v09', 'v10'] as const
+const MAM_ASSET_VERSIONS = ['v07', 'v08', 'v09', 'v10', 'v11'] as const
 export type MamAssetVersion = (typeof MAM_ASSET_VERSIONS)[number]
 /** Read from the served file, so a rollback that only repoints `src` also drops the newer looks. */
 export const MAM_ASSET_VERSION: MamAssetVersion =
