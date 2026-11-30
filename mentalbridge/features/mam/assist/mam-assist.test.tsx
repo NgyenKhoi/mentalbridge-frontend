@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { SpecialistDiscoveryItem } from '@/lib/consultation/consultation-validation'
 import { dayBounds, flattenSlots, slotTimeLabel } from './assist-slot-flow'
@@ -10,7 +10,10 @@ import {
   type MamAssistSpec,
 } from './mam-assist'
 
-afterEach(() => resetMamAssistForTests())
+afterEach(() => {
+  resetMamAssistForTests()
+  vi.useRealTimers()
+})
 
 const spec = (kind: 'loading' | 'note'): MamAssistSpec => ({
   key: 'p',
@@ -105,6 +108,8 @@ describe('slots', () => {
 
   it('bounds a day from now (today) or from its start, ending at the next midnight', () => {
     const now = new Date(2026, 10, 30, 10, 0)
+    vi.useFakeTimers()
+    vi.setSystemTime(now)
     const today = dayBounds('today', now)
     expect(new Date(today.from).getTime()).toBe(now.getTime())
     expect(new Date(today.to).getTime()).toBe(new Date(2026, 11, 1).getTime())
