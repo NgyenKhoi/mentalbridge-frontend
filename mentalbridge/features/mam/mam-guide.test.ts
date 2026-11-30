@@ -339,20 +339,20 @@ describe('guide motions follow the owner animation map', () => {
         : 'none'
     })
 
-  it('#18 to #19: curious and a nod, gentle and a wave, listening; then the invite explains and points', () => {
+  it('#18 to #19: gentle and a nod, gentle and a wave, listening; then the invite explains and points', () => {
     expect(motions({ after: 'result', next: 'journal' }, 'PLUS')).toEqual([
-      'curious+nod',
+      'gentle+nod',
       'gentle+wave',
       'listening',
       'explaining+point',
     ])
   })
 
-  it('#20 to #22: consent, listening and a nod, clapping, then the chat invite listens', () => {
+  it('#20 to #22: consent, gentle, gentle and a thumbs up, then the chat invite listens', () => {
     expect(motions({ after: 'journal', next: 'chat' }, 'PLUS')).toEqual([
       'consent',
-      'listening+nod',
-      'happy+clap',
+      'gentle',
+      'gentle+thumbs_up',
       'listening',
     ])
   })
