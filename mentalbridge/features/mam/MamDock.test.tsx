@@ -1198,7 +1198,7 @@ describe('MamDock', () => {
         act(() => vi.advanceTimersByTime(10))
         const guide = () => document.querySelector('[data-mam-bubble="guide"]')
         expect(guide()).toHaveTextContent('Mầm đọc kết quả của bạn rồi nè.')
-        expect(behavior()).toBe('curious')
+        expect(behavior()).toBe('gentle')
         expect(
           screen.getByTestId('mam-character').getAttribute('data-one-shot'),
         ).toBe('nod')
