@@ -228,7 +228,7 @@ describe('useMamTrajectory', () => {
       expect(safety.result.current.reaction).toBeNull()
     })
 
-    it('speaks once on a steady-good day, but comfort keeps its full allowance', async () => {
+    it('on a steady-good day Mầm starts one line herself, and still answers what the user does', async () => {
       vi.useRealTimers()
       vi.useFakeTimers()
       vi.setSystemTime(new Date(`${TODAY}T09:00:00`))
@@ -238,11 +238,12 @@ describe('useMamTrajectory', () => {
       expect(result.current.reaction).toMatchObject({ intent: 'HAPPY' })
       act(() => result.current.dismiss())
 
-      // 61 s later: an ordinary reaction is past the one-a-day cap and is dropped...
+      // 61 s later: a finished resource is still answered (what the user did always speaks)...
       vi.setSystemTime(new Date(`${TODAY}T09:01:01`))
       fire({ type: 'resource-done' })
       await flush()
-      expect(result.current.reaction).toBeNull()
+      expect(result.current.reaction).not.toBeNull()
+      act(() => result.current.dismiss())
 
       // ...a low journal mood still gets its comfort.
       vi.setSystemTime(new Date(`${TODAY}T09:03:00`))
@@ -912,30 +913,19 @@ describe('useMamTrajectory', () => {
       return reaction
     }
 
-    it('a reaction inside the 60 s spacing waits for it and then shows, never two at once', async () => {
-      vi.useRealTimers()
-      vi.useFakeTimers()
-      vi.setSystemTime(new Date(`${TODAY}T09:00:00`))
+    it('answers each thing the user does at once: inside the minute and past the daily cap (owner 2026-11-30)', async () => {
       window.localStorage.setItem(
         `mentalbridge_mam_daily:${ACCOUNT}:${TODAY}`,
         '1',
       )
+      window.localStorage.setItem(
+        `mentalbridge_mam_bubbles:${ACCOUNT}:${TODAY}`,
+        '3',
+      )
       const { result } = mount()
       expect(await answer(result, 'resource-done', '09:00:00')).not.toBeNull()
-      act(() => result.current.dismiss())
-      vi.setSystemTime(new Date(`${TODAY}T09:00:20`))
-      // An event the user did not just save (a finished resource) keeps the spacing.
-      fire({ type: 'resource-done' })
-      await flush()
-      expect(result.current.reaction).toBeNull()
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(39_000)
-      })
-      expect(result.current.reaction).toBeNull()
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(2_000)
-      })
-      expect(result.current.reaction).not.toBeNull()
+      expect(await answer(result, 'support-done', '09:00:20')).not.toBeNull()
+      expect(await answer(result, 'journal-saved', '09:00:40')).not.toBeNull()
     })
 
     it('a daily line followed by a check-in inside the minute answers the check-in at once (acceptance: low after good days)', async () => {
@@ -956,47 +946,29 @@ describe('useMamTrajectory', () => {
       expect(MAM_LINES.DIP_AFTER_GOOD).toContain(result.current.reaction?.text)
     })
 
-    it('drops a reaction past the daily cap instead of deferring it', async () => {
-      window.localStorage.setItem(
-        `mentalbridge_mam_daily:${ACCOUNT}:${TODAY}`,
-        '1',
-      )
+    it('drops the daily line past the cap; the line Mầm starts herself is the one the cap limits', async () => {
       window.localStorage.setItem(
         `mentalbridge_mam_bubbles:${ACCOUNT}:${TODAY}`,
         '3',
       )
+      lookBack.mockResolvedValue(view([4, 5, 4, 2]))
       const { result } = mount()
-      expect(await answer(result, 'resource-done', '09:00:00')).toBeNull()
-      // A journal or check-in save is answered past the cap: comfort and praise always come in words.
-      expect(await answer(result, 'journal-saved', '09:02:00')).not.toBeNull()
+      await flush()
+      expect(result.current.reaction).toBeNull()
     })
 
-    it('shows at most 3 a day, and the daily line counts', async () => {
+    it('counts the daily line and the answers toward the day', async () => {
       lookBack.mockResolvedValue(view([4, 5, 4, 2]))
       const { result } = mount()
       await flush()
       expect(result.current.reaction).not.toBeNull()
       act(() => result.current.dismiss())
       expect(await answer(result, 'resource-done', '09:02:00')).not.toBeNull()
-      expect(await answer(result, 'journal-saved', '09:04:00')).not.toBeNull()
-      expect(await answer(result, 'support-done', '09:06:00')).toBeNull()
-    })
-
-    it('a new day starts the count again', async () => {
-      window.localStorage.setItem(
-        `mentalbridge_mam_bubbles:${ACCOUNT}:${TODAY}`,
-        '3',
-      )
-      window.localStorage.setItem(
-        `mentalbridge_mam_daily:${ACCOUNT}:${TODAY}`,
-        '1',
-      )
-      const { result } = mount()
-      expect(await answer(result, 'resource-done', '09:00:00')).toBeNull()
-      vi.setSystemTime(new Date('2026-11-21T09:00:00'))
-      fire({ type: 'resource-done' }, { localDate: '2026-11-21' })
-      await flush()
-      expect(result.current.reaction).not.toBeNull()
+      expect(
+        window.localStorage.getItem(
+          `mentalbridge_mam_bubbles:${ACCOUNT}:${TODAY}`,
+        ),
+      ).toBe('2')
     })
   })
 

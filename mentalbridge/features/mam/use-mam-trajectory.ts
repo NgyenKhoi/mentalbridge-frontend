@@ -74,7 +74,7 @@ export type MamReaction = Readonly<{
   prefer?: readonly string[]
   /** A celebration allowed on a QUIET route. */
   quiet?: true
-  /** The answer to what the user just saved (a check-in, a journal): it always speaks, past the daily cap and the 60 s spacing (owner 2026-11-30). */
+  /** The answer to what the user just did (a check-in, a journal, a plan step or resource done): it always speaks, past the daily cap and the 60 s spacing (owner 2026-11-30). */
   direct?: true
   text: string
 }>
@@ -316,7 +316,8 @@ export function useMamTrajectory({
           ...(reaction.grade ? { grade: reaction.grade } : {}),
           ...(reaction.prefer ? { prefer: reaction.prefer } : {}),
           ...(reaction.quiet ? { quiet: true as const } : {}),
-          ...(event.type === 'journal-saved' ? { direct: true as const } : {}),
+          // Every verified event is something the user just did (a save, a step done): its praise or comfort speaks.
+          direct: true,
           text: pickMamLine(reaction.line, accountId),
         })
     }
