@@ -7,12 +7,10 @@ import {
   ChevronLeft,
   ChevronRight,
   MessageSquare,
-  MoreVertical,
   Video,
 } from 'lucide-react'
 import { Dialog } from '@/components/ui/Dialog'
 import { useFeedback } from '@/components/ui/FeedbackProvider'
-import { ApiError } from '@/lib/api/api-error'
 import type {
   Appointment,
   BookableSlot,
@@ -22,18 +20,21 @@ import {
   appointmentModalityLabel,
   appointmentStatusLabel,
   appointmentTimingCopy,
-  canOpenChat,
   nextAppointment,
   orderAppointmentsForDisplay,
 } from '../model/appointment-view'
-import { ConsultationBriefEditor } from './ConsultationBriefEditor'
-import { AppointmentDisputePanel } from './AppointmentDisputePanel'
+import {
+  errorMessage,
+  isChangeable,
+  isLateConfirmed,
+} from '../model/appointment-errors'
+import { useAppointmentAssist } from '@/features/mam/assist/use-appointment-assist'
+import { AppointmentDetailView } from './AppointmentDetailView'
 import { AppointmentRatingDialog } from './AppointmentRatingDialog'
 import {
   appointmentMoments,
   dispatchMamMoment,
 } from '@/features/mam/mam-moments'
-import { SessionSummaryPanel } from './SessionSummaryPanel'
 import styles from './AppointmentRequestPanel.module.css'
 
 function format(value: string, timezone: string) {
@@ -62,6 +63,15 @@ function formatSlotRange(start: string, end: string, timezone: string) {
   return `${date} · ${formatTimeRange(start, end, timezone)}`
 }
 
+const PAGE_SIZE = 10
+
+// YYYY-MM-DD in the appointment's zone, the format <input type="date"> uses.
+function localDayKey(dateStr: string, timezone = 'Asia/Ho_Chi_Minh') {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: timezone }).format(
+    new Date(dateStr),
+  )
+}
+
 function getRowDateInfo(dateStr: string, timezone = 'Asia/Ho_Chi_Minh') {
   const date = new Date(dateStr)
   const weekday = new Intl.DateTimeFormat('vi-VN', {
@@ -83,15 +93,6 @@ function getRowDateInfo(dateStr: string, timezone = 'Asia/Ho_Chi_Minh') {
   return { weekday, day, month }
 }
 
-function isLateConfirmed(appointment: Appointment, generatedAt: string) {
-  return (
-    appointment.status === 'CONFIRMED' &&
-    generatedAt.length > 0 &&
-    Date.parse(appointment.scheduledStartAt) - Date.parse(generatedAt) <
-      24 * 60 * 60 * 1000
-  )
-}
-
 /** Up to three ended sessions before `current`, newest first: their summaries feed the next prep. */
 function earlierSessions(
   appointments: readonly Appointment[],
@@ -110,12 +111,6 @@ function earlierSessions(
         Date.parse(right.scheduledStartAt) - Date.parse(left.scheduledStartAt),
     )
     .slice(0, 3)
-}
-
-function isChangeable(appointment: Appointment | undefined) {
-  return (
-    appointment?.status === 'REQUESTED' || appointment?.status === 'CONFIRMED'
-  )
 }
 
 function cancellationOutcomeMessage(
@@ -204,108 +199,6 @@ function appointmentGuidance(appointment: Appointment) {
   }
 }
 
-// Saved old/new link of a reschedule (consultation-specialist-policy-v2 §221–234).
-function replacementText(item: Appointment, appointments: Appointment[]) {
-  if (item.replacesAppointmentId) {
-    const previous = appointments.find(
-      (candidate) => candidate.id === item.replacesAppointmentId,
-    )
-    return previous
-      ? `Lịch thay thế cho ${format(previous.scheduledStartAt, previous.timezone)}`
-      : 'Lịch thay thế'
-  }
-  if (item.replacedByAppointmentId) {
-    const replacement = appointments.find(
-      (candidate) => candidate.id === item.replacedByAppointmentId,
-    )
-    return replacement
-      ? `Đã đổi sang ${format(replacement.scheduledStartAt, replacement.timezone)}`
-      : 'Đã được đổi sang lịch mới'
-  }
-  return null
-}
-
-function AppointmentCancellationInfo({
-  appointment,
-  appointments,
-}: {
-  appointment: Appointment
-  appointments: Appointment[]
-}) {
-  const relation = replacementText(appointment, appointments)
-  if (appointment.status !== 'CANCELLED')
-    return relation ? (
-      <p className={styles.cancellationInfo}>{relation}</p>
-    ) : null
-
-  const creditLabel =
-    appointment.cancellationCreditOutcome === 'TRANSFERRED_TO_REPLACEMENT'
-      ? 'Buổi tư vấn đã chuyển sang lịch mới'
-      : appointment.cancellationCreditOutcome === 'RELEASED'
-        ? 'Đã được hoàn lại'
-        : appointment.cancellationCreditOutcome === 'FORFEITED'
-          ? 'Không được hoàn lại'
-          : 'Buổi tư vấn đã được cập nhật'
-  const reasonLabel =
-    appointment.cancellationReason === 'USER_CANCELLED'
-      ? 'Lý do: bạn yêu cầu hủy'
-      : appointment.cancellationReason === 'USER_RESCHEDULED'
-        ? 'Lý do: bạn đã đổi lịch'
-        : 'Lịch hẹn đã hủy'
-
-  return (
-    <section
-      className={styles.cancellationInfo}
-      aria-label="Thông tin hủy lịch"
-    >
-      <h3>Thông tin hủy lịch</h3>
-      <p>{creditLabel}</p>
-      {relation && <p>{relation}</p>}
-      <p>{reasonLabel}</p>
-      {appointment.history.length > 0 && (
-        <details>
-          <summary>Lịch sử thay đổi</summary>
-          <ol>
-            {appointment.history.map((event) => (
-              <li key={event.eventId}>
-                {appointmentStatusLabel({ status: event.toStatus })}
-              </li>
-            ))}
-          </ol>
-        </details>
-      )}
-    </section>
-  )
-}
-
-function errorMessage(
-  error: unknown,
-  fallback = 'Không thể gửi yêu cầu. Vui lòng thử lại.',
-) {
-  if (!(error instanceof ApiError)) return fallback
-  const messages: Record<string, string> = {
-    PAID_PLAN_REQUIRED: 'Bạn cần gói Plus hoặc Premium để đặt lịch.',
-    APPOINTMENT_CREDIT_UNAVAILABLE:
-      'Không còn buổi tư vấn phù hợp cho khung giờ này.',
-    APPOINTMENT_RESERVATION_LIMIT_REACHED:
-      'Bạn đã đạt giới hạn lịch đang chờ, đã xác nhận hoặc đang diễn ra. Hãy hoàn tất, hủy hoặc đổi một lịch hiện có trước khi đặt thêm.',
-    APPOINTMENT_SLOT_UNAVAILABLE:
-      'Khung giờ vừa được người khác giữ. Hãy chọn khung giờ khác.',
-    APPOINTMENT_SLOT_STALE: 'Khung giờ này không còn khả dụng.',
-    APPOINTMENT_VIDEO_DISABLED:
-      'Tư vấn video hiện chưa được bật. Hãy chọn chat trong ứng dụng.',
-    APPOINTMENT_MODALITY_MISMATCH:
-      'Hình thức tư vấn không khớp với khung giờ đã chọn.',
-    APPOINTMENT_VERSION_MISMATCH:
-      'Lịch hẹn vừa được cập nhật. Hãy tải lại trước khi tiếp tục.',
-    APPOINTMENT_NOT_CANCELLATION_ELIGIBLE: 'Lịch hẹn này không còn có thể hủy.',
-    APPOINTMENT_REPLACEMENT_NOT_ACTIVE: 'Lịch hẹn này không còn có thể đổi.',
-    APPOINTMENT_CHANGE_WINDOW_CLOSED:
-      'Không thể hủy hoặc đổi lịch sau khi buổi tư vấn đã bắt đầu.',
-  }
-  return messages[error.code] ?? fallback
-}
-
 const sayAppointmentMoments = (
   items: readonly Appointment[],
   withRating = false,
@@ -324,6 +217,9 @@ export default function AppointmentRequestPanel({
   const [appointments, setAppointments] = useState<Appointment[]>([])
   const [generatedAt, setGeneratedAt] = useState('')
   const [filter, setFilter] = useState<'all' | 'upcoming' | 'completed'>('all')
+  const [dateFilter, setDateFilter] = useState('')
+  const [listPage, setListPage] = useState(0)
+  const listTitleId = useId()
   const [monthOffset, setMonthOffset] = useState(0)
   const [selectedDayKey, setSelectedDayKey] = useState('')
   // Day whose full slot list is open; a different active day shows the short list again.
@@ -335,12 +231,6 @@ export default function AppointmentRequestPanel({
   const [appointmentError, setAppointmentError] = useState('')
   const [slotError, setSlotError] = useState('')
   const [actionError, setActionError] = useState('')
-  const [detailAppointmentId, setDetailAppointmentId] = useState<string | null>(
-    null,
-  )
-  const [detailView, setDetailView] = useState<'details' | 'notes' | 'rating'>(
-    'details',
-  )
   const [bookingOpen, setBookingOpen] = useState(false)
   const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null)
 
@@ -384,7 +274,6 @@ export default function AppointmentRequestPanel({
 
   useEffect(() => {
     const openFromHeader = () => {
-      setDetailAppointmentId(null)
       setRescheduling(null)
       setSelectedSlotId(null)
       setActionError('')
@@ -598,7 +487,6 @@ export default function AppointmentRequestPanel({
           cancelled.cancellationCreditOutcome,
         ),
       })
-      setDetailAppointmentId(null)
     } catch (caught) {
       setActionError(errorMessage(caught))
     } finally {
@@ -663,12 +551,15 @@ export default function AppointmentRequestPanel({
     [appointments],
   )
   const filteredItems = useMemo(() => {
-    const items = displayItems.filter((item) =>
-      filter === 'all'
-        ? true
-        : filter === 'upcoming'
-          ? ['REQUESTED', 'CONFIRMED', 'IN_PROGRESS'].includes(item.status)
-          : ['SESSION_ENDED', 'COMPLETED'].includes(item.status),
+    const items = displayItems.filter(
+      (item) =>
+        (filter === 'all'
+          ? true
+          : filter === 'upcoming'
+            ? ['REQUESTED', 'CONFIRMED', 'IN_PROGRESS'].includes(item.status)
+            : ['SESSION_ENDED', 'COMPLETED'].includes(item.status)) &&
+        (!dateFilter ||
+          localDayKey(item.scheduledStartAt, item.timezone) === dateFilter),
     )
     return filter === 'completed'
       ? [...items].sort(
@@ -677,13 +568,19 @@ export default function AppointmentRequestPanel({
             Date.parse(left.scheduledStartAt),
         )
       : items
-  }, [displayItems, filter])
-  const detailAppointment = detailAppointmentId
-    ? appointments.find((item) => item.id === detailAppointmentId)
-    : undefined
-  const detailItem = detailAppointmentId
-    ? displayItems.find((item) => item.id === detailAppointmentId)
-    : undefined
+  }, [displayItems, filter, dateFilter])
+  const pageCount = Math.max(1, Math.ceil(filteredItems.length / PAGE_SIZE))
+  const currentPage = Math.min(listPage, pageCount - 1)
+  const pagedItems = filteredItems.slice(
+    currentPage * PAGE_SIZE,
+    (currentPage + 1) * PAGE_SIZE,
+  )
+  const goToPage = (next: number) => {
+    setListPage(next)
+    document
+      .getElementById(listTitleId)
+      ?.scrollIntoView?.({ block: 'start', behavior: 'auto' })
+  }
   const selectedSlot = slots.find((slot) => slot.id === selectedSlotId)
   const calendarAnchor = generatedAt ? new Date(generatedAt) : new Date()
   const calendarStart = new Date(
@@ -719,19 +616,10 @@ export default function AppointmentRequestPanel({
     : daySlots.filter((slot, index) => index < 5 || slot.id === selectedSlotId)
   const slotListId = useId()
 
-  function openDetail(
-    appointmentId: string,
-    view: 'details' | 'notes' | 'rating',
-  ) {
-    setDetailAppointmentId(appointmentId)
-    setDetailView(view)
-  }
-
   function openBooking(
     appointment?: Appointment,
     slotId: string | null = null,
   ) {
-    setDetailAppointmentId(null)
     setRescheduling(appointment ?? null)
     setSelectedSlotId(slotId)
     setActionError('')
@@ -742,6 +630,14 @@ export default function AppointmentRequestPanel({
   const focusedAppointment = focusAppointmentId
     ? appointments.find((item) => item.id === focusAppointmentId)
     : undefined
+
+  // Mầm assist: prep before a near session (list), a different time or a quick rating (detail).
+  useAppointmentAssist({
+    appointments,
+    focused: focusedAppointment,
+    loaded: !appointmentLoading && !appointmentError,
+    onChanged: () => void load(),
+  })
 
   // If focusAppointmentId is present, render the appointment detail subpage
   const bookingDialog = (
@@ -872,25 +768,6 @@ export default function AppointmentRequestPanel({
     return (
       <>
         <main className={styles.page} data-appointments-ui="">
-          <header
-            className={styles.header}
-            data-user-page-header
-            data-user-page-heading
-          >
-            <span className={styles.eyebrow} data-user-page-kicker>
-              TƯ VẤN SỨC KHỎE TÂM LÝ
-            </span>
-            <h1 className={styles.title}>Chi tiết lịch hẹn</h1>
-            <p className={styles.subtitle}>
-              Xem trạng thái, chuẩn bị cho buổi tư vấn và quản lý lịch hẹn này.
-            </p>
-            <div style={{ marginTop: '12px' }}>
-              <Link className={styles.outlineBtn} href="/appointments">
-                ← Tất cả lịch hẹn
-              </Link>
-            </div>
-          </header>
-
           {actionError && (
             <div className={styles.pageError} role="alert">
               <p>{actionError}</p>
@@ -901,164 +778,20 @@ export default function AppointmentRequestPanel({
           )}
 
           {focusedAppointment ? (
-            <div className={styles.detailPanel} id="appointment-from-reminder">
-              <div className={styles.detailSummary}>
-                <div className={styles.heroAvatar}>
-                  {focusedAppointment.specialistDisplayName
-                    .split(' ')
-                    .pop()?.[0] || 'BS'}
-                </div>
-                <div className={styles.detailLead}>
-                  <h2>{focusedAppointment.specialistDisplayName}</h2>
-                  <span
-                    className={
-                      focusedAppointment.status === 'CONFIRMED'
-                        ? styles.badgeGreen
-                        : styles.badgeAmber
-                    }
-                  >
-                    {appointmentStatusLabel(focusedAppointment)}
-                  </span>
-                  <p
-                    style={{
-                      marginTop: '6px',
-                      color: '#6b7280',
-                      fontSize: '13px',
-                    }}
-                  >
-                    {appointmentGuidance(focusedAppointment)}
-                  </p>
-                </div>
-              </div>
-
-              <dl className={styles.detailFacts}>
-                <div>
-                  <dt>Thời gian</dt>
-                  <dd>
-                    {format(
-                      focusedAppointment.scheduledStartAt,
-                      focusedAppointment.timezone,
-                    )}
-                  </dd>
-                </div>
-                <div>
-                  <dt>Hình thức</dt>
-                  <dd>
-                    {focusedAppointment.modality === 'IN_APP_CHAT'
-                      ? 'Chat trong ứng dụng'
-                      : 'Video trong ứng dụng'}
-                  </dd>
-                </div>
-                <div>
-                  <dt>Trạng thái</dt>
-                  <dd>{appointmentStatusLabel(focusedAppointment)}</dd>
-                </div>
-              </dl>
-
-              <AppointmentCancellationInfo
-                appointment={focusedAppointment}
-                appointments={appointments}
-              />
-
-              <div className={styles.detailActions}>
-                {focusedAppointment.modality === 'IN_APP_VIDEO' &&
-                  [
-                    'CONFIRMED',
-                    'IN_PROGRESS',
-                    'SESSION_ENDED',
-                    'COMPLETED',
-                  ].includes(focusedAppointment.status) && (
-                    <Link
-                      className={
-                        ['CONFIRMED', 'IN_PROGRESS'].includes(
-                          focusedAppointment.status,
-                        )
-                          ? styles.primaryAction
-                          : styles.secondaryAction
-                      }
-                      href={`/appointments/${encodeURIComponent(focusedAppointment.id)}/video`}
-                      aria-label={`${['CONFIRMED', 'IN_PROGRESS'].includes(focusedAppointment.status) ? 'Mở phòng tư vấn' : 'Xem phiên tư vấn video'} với ${focusedAppointment.specialistDisplayName}, buổi ${format(focusedAppointment.scheduledStartAt, focusedAppointment.timezone)}`}
-                    >
-                      {['CONFIRMED', 'IN_PROGRESS'].includes(
-                        focusedAppointment.status,
-                      )
-                        ? 'Mở phòng tư vấn'
-                        : 'Xem phiên tư vấn video'}
-                    </Link>
-                  )}
-                {canOpenChat(focusedAppointment) && (
-                  <Link
-                    className={styles.mintBtn}
-                    href={`/messages?appointmentId=${encodeURIComponent(focusedAppointment.id)}`}
-                  >
-                    <MessageSquare size={16} /> Mở tin nhắn
-                  </Link>
-                )}
-                {(focusedAppointment.status === 'REQUESTED' ||
-                  focusedAppointment.status === 'CONFIRMED') && (
-                  <>
-                    {/* aria-disabled, not disabled, so keyboard focus stays on the button during a cancel. */}
-                    <button
-                      type="button"
-                      className={styles.secondaryAction}
-                      onClick={() =>
-                        submitting === null && openBooking(focusedAppointment)
-                      }
-                      aria-disabled={submitting !== null}
-                    >
-                      Đổi lịch
-                    </button>
-                    <button
-                      type="button"
-                      className={styles.dangerAction}
-                      onClick={() =>
-                        submitting === null &&
-                        void cancelAppointment(focusedAppointment)
-                      }
-                      aria-disabled={submitting !== null}
-                      aria-busy={submitting === focusedAppointment.id}
-                    >
-                      Hủy lịch
-                    </button>
-                  </>
-                )}
-                {focusedAppointment.status === 'COMPLETED' && (
-                  <AppointmentRatingDialog appointment={focusedAppointment} />
-                )}
-              </div>
-
-              {focusedAppointment.status === 'CONFIRMED' && (
-                <div style={{ marginTop: '20px' }}>
-                  <ConsultationBriefEditor
-                    key={focusedAppointment.id}
-                    appointmentId={focusedAppointment.id}
-                    scheduledStartAt={focusedAppointment.scheduledStartAt}
-                    earlierAppointments={earlierSessions(
-                      appointments,
-                      focusedAppointment,
-                    )}
-                  />
-                </div>
+            <AppointmentDetailView
+              appointment={focusedAppointment}
+              guidance={appointmentGuidance(focusedAppointment)}
+              earlierAppointments={earlierSessions(
+                appointments,
+                focusedAppointment,
               )}
-
-              {focusedAppointment.status === 'COMPLETED' && (
-                <SessionSummaryPanel
-                  appointmentId={focusedAppointment.id}
-                  viewer="USER"
-                />
-              )}
-
-              {focusedAppointment.sessionSettledAt &&
-                ['SESSION_ENDED', 'COMPLETED'].includes(
-                  focusedAppointment.status,
-                ) && (
-                  <AppointmentDisputePanel
-                    appointment={focusedAppointment}
-                    role="USER"
-                    generatedAt={generatedAt}
-                  />
-                )}
-            </div>
+              generatedAt={generatedAt}
+              lateConfirmed={isLateConfirmed(focusedAppointment, generatedAt)}
+              busy={submitting !== null}
+              cancelling={submitting === focusedAppointment.id}
+              onReschedule={() => openBooking(focusedAppointment)}
+              onCancel={() => void cancelAppointment(focusedAppointment)}
+            />
           ) : (
             <div className={styles.detailPanel}>
               {appointmentLoading ? (
@@ -1072,7 +805,7 @@ export default function AppointmentRequestPanel({
                 </div>
               ) : (
                 <section role="status">
-                  <h2>Không tìm thấy lịch hẹn này</h2>
+                  <h1>Không tìm thấy lịch hẹn này</h1>
                   <p>
                     Lịch hẹn không còn trong tài khoản hoặc đường dẫn đã cũ. Hãy
                     mở danh sách mới nhất để tiếp tục.
@@ -1216,7 +949,9 @@ export default function AppointmentRequestPanel({
           >
             <div className={styles.listHeader}>
               <div className={styles.listHeaderLeft}>
-                <h2 className={styles.listTitle}>Danh sách các cuộc hẹn</h2>
+                <h2 id={listTitleId} className={styles.listTitle}>
+                  Danh sách các cuộc hẹn
+                </h2>
                 <p className={styles.listSubtitle}>
                   Theo dõi phiên đang đợi duyệt, sắp tới và lịch sử ghi chú
                 </p>
@@ -1232,7 +967,10 @@ export default function AppointmentRequestPanel({
                   role="tab"
                   aria-selected={filter === 'all'}
                   className={`${styles.filterTab} ${filter === 'all' ? styles.filterTabActive : ''}`}
-                  onClick={() => setFilter('all')}
+                  onClick={() => {
+                    setFilter('all')
+                    setListPage(0)
+                  }}
                 >
                   Tất cả ({displayItems.length})
                 </button>
@@ -1241,7 +979,10 @@ export default function AppointmentRequestPanel({
                   role="tab"
                   aria-selected={filter === 'upcoming'}
                   className={`${styles.filterTab} ${filter === 'upcoming' ? styles.filterTabActive : ''}`}
-                  onClick={() => setFilter('upcoming')}
+                  onClick={() => {
+                    setFilter('upcoming')
+                    setListPage(0)
+                  }}
                 >
                   Sắp tới (
                   {
@@ -1258,7 +999,10 @@ export default function AppointmentRequestPanel({
                   role="tab"
                   aria-selected={filter === 'completed'}
                   className={`${styles.filterTab} ${filter === 'completed' ? styles.filterTabActive : ''}`}
-                  onClick={() => setFilter('completed')}
+                  onClick={() => {
+                    setFilter('completed')
+                    setListPage(0)
+                  }}
                 >
                   Đã kết thúc (
                   {
@@ -1269,10 +1013,34 @@ export default function AppointmentRequestPanel({
                   )
                 </button>
               </div>
+              <div className={styles.dateFilter}>
+                <label htmlFor={`${listTitleId}-date`}>Ngày hẹn</label>
+                <input
+                  id={`${listTitleId}-date`}
+                  type="date"
+                  value={dateFilter}
+                  onChange={(event) => {
+                    setDateFilter(event.target.value)
+                    setListPage(0)
+                  }}
+                />
+                {dateFilter && (
+                  <button
+                    type="button"
+                    className={styles.pageBtn}
+                    onClick={() => {
+                      setDateFilter('')
+                      setListPage(0)
+                    }}
+                  >
+                    Bỏ lọc ngày
+                  </button>
+                )}
+              </div>
             </div>
 
             <div className={styles.rowsList}>
-              {filteredItems.map((item) => {
+              {pagedItems.map((item) => {
                 const dateInfo = getRowDateInfo(
                   item.scheduledStartAt,
                   item.timezone,
@@ -1282,10 +1050,6 @@ export default function AppointmentRequestPanel({
                   item.status === 'SESSION_ENDED' ||
                   item.status === 'IN_PROGRESS'
                 const isCompleted = item.status === 'COMPLETED'
-                const hasNoSummaryOutcome =
-                  item.status === 'SESSION_ENDED' &&
-                  !!item.sessionOutcome &&
-                  item.sessionOutcome !== 'COMPLETED'
 
                 const dateBlockClass = isConfirmed
                   ? styles.dateBlockGreen
@@ -1356,29 +1120,13 @@ export default function AppointmentRequestPanel({
                     </div>
 
                     <div className={styles.rowActions}>
-                      {(isConfirmed ||
-                        isCompleted ||
-                        (!isEnding && !isCompleted)) && (
-                        <button
-                          type="button"
-                          className={styles.detailLink}
-                          onClick={() => openDetail(item.id, 'details')}
-                          aria-label={`Xem chi tiết lịch hẹn với ${item.specialistDisplayName}`}
-                        >
-                          Xem chi tiết
-                        </button>
-                      )}
-
-                      {isConfirmed && (
-                        <button
-                          type="button"
-                          className={styles.textActionBtn}
-                          onClick={() => openDetail(item.id, 'details')}
-                          aria-label={`Thêm thao tác với ${item.specialistDisplayName}`}
-                        >
-                          <MoreVertical size={16} aria-hidden="true" />
-                        </button>
-                      )}
+                      <Link
+                        href={`/appointments/${encodeURIComponent(item.id)}`}
+                        className={styles.detailLink}
+                        aria-label={`Xem chi tiết lịch hẹn với ${item.specialistDisplayName}`}
+                      >
+                        Xem chi tiết
+                      </Link>
 
                       {(item.status === 'EXPIRED' ||
                         item.status === 'REJECTED') &&
@@ -1391,32 +1139,13 @@ export default function AppointmentRequestPanel({
                           </Link>
                         )}
 
-                      {isEnding && !hasNoSummaryOutcome && (
-                        <button
-                          type="button"
-                          className={styles.outlineBtn}
-                          onClick={() => openDetail(item.id, 'notes')}
-                        >
-                          Xem ghi chú sơ bộ
-                        </button>
+                      {isCompleted && item.appointment && (
+                        <AppointmentRatingDialog
+                          appointment={item.appointment}
+                          triggerLabel="Đánh giá"
+                          triggerClassName={styles.textActionBtn}
+                        />
                       )}
-
-                      {isCompleted &&
-                        (item.appointment ? (
-                          <AppointmentRatingDialog
-                            appointment={item.appointment}
-                            triggerLabel="Đánh giá"
-                            triggerClassName={styles.textActionBtn}
-                          />
-                        ) : (
-                          <button
-                            type="button"
-                            className={styles.textActionBtn}
-                            onClick={() => openDetail(item.id, 'rating')}
-                          >
-                            Đánh giá
-                          </button>
-                        ))}
 
                       {isCompleted && item.modality === 'IN_APP_CHAT' && (
                         <Link
@@ -1446,6 +1175,8 @@ export default function AppointmentRequestPanel({
                         </Link>
                         .
                       </>
+                    ) : dateFilter ? (
+                      'Không có lịch hẹn vào ngày này.'
                     ) : (
                       'Không có lịch hẹn trong nhóm này.'
                     )}
@@ -1462,18 +1193,39 @@ export default function AppointmentRequestPanel({
             </div>
 
             <div className={styles.listFooter}>
-              <span className={styles.listFooterCount}>
-                Hiển thị {filteredItems.length} trên tổng số{' '}
-                {displayItems.length} cuộc hẹn
+              <span className={styles.listFooterCount} aria-live="polite">
+                {filteredItems.length === 0
+                  ? `0 trên tổng số ${displayItems.length} cuộc hẹn`
+                  : `Hiển thị ${currentPage * PAGE_SIZE + 1}–${currentPage * PAGE_SIZE + pagedItems.length} trên ${filteredItems.length} cuộc hẹn`}
               </span>
-              <div className={styles.paginationBtns}>
-                <button type="button" className={styles.pageBtn} disabled>
-                  Trước
-                </button>
-                <button type="button" className={styles.pageBtn} disabled>
-                  Sau
-                </button>
-              </div>
+              {pageCount > 1 && (
+                <nav
+                  className={styles.paginationBtns}
+                  aria-label="Phân trang lịch hẹn"
+                >
+                  <button
+                    type="button"
+                    className={styles.pageBtn}
+                    aria-disabled={currentPage === 0}
+                    onClick={() => currentPage > 0 && goToPage(currentPage - 1)}
+                  >
+                    Trước
+                  </button>
+                  <span className={styles.listFooterCount}>
+                    Trang {currentPage + 1}/{pageCount}
+                  </span>
+                  <button
+                    type="button"
+                    className={styles.pageBtn}
+                    aria-disabled={currentPage >= pageCount - 1}
+                    onClick={() =>
+                      currentPage < pageCount - 1 && goToPage(currentPage + 1)
+                    }
+                  >
+                    Sau
+                  </button>
+                </nav>
+              )}
             </div>
           </section>
         </div>
@@ -1665,167 +1417,6 @@ export default function AppointmentRequestPanel({
           </section>
         </div>
       </div>
-
-      <Dialog
-        open={Boolean(detailItem)}
-        onOpenChange={(open) => {
-          if (!open) setDetailAppointmentId(null)
-        }}
-        labelledBy="appointment-detail-title"
-        className={styles.appointmentDialog}
-      >
-        {detailItem && (
-          <div className={styles.dialogContent}>
-            <div className={styles.dialogHeading}>
-              <div>
-                <span className={styles.eyebrow}>CUỘC HẸN CỦA BẠN</span>
-                <h2 id="appointment-detail-title">
-                  {detailView === 'rating'
-                    ? 'Đánh giá'
-                    : detailView === 'notes'
-                      ? 'Ghi chú phiên'
-                      : 'Chi tiết lịch hẹn'}
-                </h2>
-                <p>
-                  {detailItem.specialistDisplayName} ·{' '}
-                  {appointmentStatusLabel(detailItem)}
-                </p>
-              </div>
-              <button
-                type="button"
-                className={styles.dialogClose}
-                onClick={() => setDetailAppointmentId(null)}
-                aria-label="Đóng chi tiết lịch hẹn"
-              >
-                ×
-              </button>
-            </div>
-            <dl className={styles.detailFacts}>
-              <div>
-                <dt>Thời gian</dt>
-                <dd>
-                  {formatSlotRange(
-                    detailItem.scheduledStartAt,
-                    detailItem.scheduledEndAt,
-                    detailItem.timezone,
-                  )}
-                </dd>
-              </div>
-              <div>
-                <dt>Hình thức</dt>
-                <dd>
-                  {detailItem.modality === 'IN_APP_CHAT'
-                    ? 'Chat trong ứng dụng'
-                    : 'Video trong ứng dụng'}
-                </dd>
-              </div>
-              <div>
-                <dt>Trạng thái</dt>
-                <dd>{appointmentStatusLabel(detailItem)}</dd>
-              </div>
-            </dl>
-            {detailAppointment && (
-              <AppointmentCancellationInfo
-                appointment={detailAppointment}
-                appointments={appointments}
-              />
-            )}
-            {detailView === 'details' && <p>{detailItem.guidance}</p>}
-            {detailView === 'notes' &&
-              (detailAppointment ? (
-                detailAppointment.status === 'CONFIRMED' ? (
-                  <ConsultationBriefEditor
-                    key={detailAppointment.id}
-                    appointmentId={detailAppointment.id}
-                    scheduledStartAt={detailAppointment.scheduledStartAt}
-                    earlierAppointments={earlierSessions(
-                      appointments,
-                      detailAppointment,
-                    )}
-                  />
-                ) : (
-                  <SessionSummaryPanel
-                    appointmentId={detailAppointment.id}
-                    viewer="USER"
-                  />
-                )
-              ) : (
-                <p>{detailItem.guidance}</p>
-              ))}
-            {actionError && (
-              <p className={styles.dialogError} role="alert">
-                {actionError}
-              </p>
-            )}
-            <div className={styles.dialogActions}>
-              {detailAppointment && canOpenChat(detailAppointment) && (
-                <Link
-                  className={styles.mintBtn}
-                  href={`/messages?appointmentId=${encodeURIComponent(detailAppointment.id)}`}
-                >
-                  Mở tin nhắn
-                </Link>
-              )}
-              {detailAppointment?.modality === 'IN_APP_VIDEO' &&
-                detailAppointment.status === 'CONFIRMED' && (
-                  <Link
-                    className={styles.outlineBtn}
-                    href={`/appointments/${encodeURIComponent(detailAppointment.id)}`}
-                  >
-                    Vào phòng tư vấn
-                  </Link>
-                )}
-              {detailAppointment?.modality !== 'IN_APP_VIDEO' &&
-                detailAppointment?.status === 'CONFIRMED' && (
-                  // The consultation brief editor lives on the detail route.
-                  <Link
-                    className={styles.outlineBtn}
-                    href={`/appointments/${encodeURIComponent(detailAppointment.id)}`}
-                  >
-                    Chuẩn bị cho buổi tư vấn
-                  </Link>
-                )}
-              {detailAppointment && isChangeable(detailAppointment) && (
-                <>
-                  <button
-                    type="button"
-                    className={styles.outlineBtn}
-                    onClick={() => openBooking(detailAppointment)}
-                  >
-                    Đổi lịch
-                  </button>
-                  <button
-                    type="button"
-                    className={styles.dangerAction}
-                    onClick={() => void cancelAppointment(detailAppointment)}
-                    disabled={Boolean(submitting)}
-                  >
-                    Hủy lịch
-                  </button>
-                </>
-              )}
-              {detailAppointment?.status === 'COMPLETED' && (
-                <AppointmentRatingDialog
-                  appointment={detailAppointment}
-                  triggerLabel="Đánh giá"
-                />
-              )}
-              {detailAppointment?.sessionSettledAt &&
-                ['SESSION_ENDED', 'COMPLETED'].includes(
-                  detailAppointment.status,
-                ) && (
-                  // Disputes live on the detail route (AppointmentDisputePanel).
-                  <Link
-                    className={styles.outlineBtn}
-                    href={`/appointments/${encodeURIComponent(detailAppointment.id)}`}
-                  >
-                    Xem chi tiết và phản hồi kết quả
-                  </Link>
-                )}
-            </div>
-          </div>
-        )}
-      </Dialog>
 
       {bookingDialog}
     </main>

@@ -82,7 +82,7 @@ describe('useMamStage (host adapter)', () => {
       variation: 'nod',
     })
     expect(result.current.lastVariation).toBe('nod')
-    act(() => void vi.advanceTimersByTime(900))
+    act(() => void vi.advanceTimersByTime(1000))
     expect(result.current.current).toBeNull()
     expect(result.current.shot).toBeNull()
     expect(result.current.lastVariation).toBe('nod')
@@ -210,8 +210,8 @@ describe('useMamStage (host adapter)', () => {
       number,
       (ms: number) => { y: number },
     ]
-    expect(danceMs).toBe(2500)
-    expect(dance(450).y).toBeLessThan(-6)
+    expect(danceMs).toBe(3500)
+    expect(dance(675).y).toBeLessThan(-6)
     act(() => void result.current.orchestrator.cancel('route'))
     act(
       () =>

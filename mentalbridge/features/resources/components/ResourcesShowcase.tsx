@@ -5,6 +5,7 @@ import Image from 'next/image'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { TodayEmotionSummary } from '@/features/emotion-check-in/TodayEmotionSummary'
 import { publishMamResources } from '@/features/mam/mam-resources'
+import { useResourceAssist } from '@/features/mam/assist/use-resource-assist'
 import { useMamPageTarget, useMamTarget } from '@/features/mam/use-mam-target'
 
 import {
@@ -91,6 +92,8 @@ function MamResourceTarget({
 
 export default function ResourcesShowcase() {
   useMamPageTarget({ kind: 'resources.page' })
+  // Mầm picks one resource for the minutes the user has (Plus and Premium); it only opens it.
+  useResourceAssist()
   const today = useMemo(() => localDate(), [])
   const dates = useMemo(() => recentDates(today), [today])
   const bookmarks = useResourceBookmarks()

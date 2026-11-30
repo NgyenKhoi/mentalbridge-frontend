@@ -174,7 +174,7 @@ export function momentSpec(moment: MamMoment): MamBubbleSpec {
       return {
         kind: 'story',
         text: 'Xong nửa rồi nè. Còn 7 câu nữa thôi, cứ chọn cái gần nhất với bạn.',
-        motion: { loop: 'gentle', shot: 'nod' },
+        motion: { loop: 'happy', shot: 'thumbs_up' },
       }
     case 'result-professional':
       // A result that points to a specialist: no celebration, the specialist stays the main path (care-support:47).
@@ -190,7 +190,7 @@ export function momentSpec(moment: MamMoment): MamBubbleSpec {
             '/ai-companion?opening=FROM_RESULT',
           ),
         ],
-        motion: { loop: 'gentle' },
+        motion: { loop: 'gentle', shot: 'point' },
       }
   }
 }

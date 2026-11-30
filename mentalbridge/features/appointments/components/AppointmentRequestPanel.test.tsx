@@ -1,4 +1,11 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import {
   afterAll,
@@ -15,7 +22,9 @@ import AppointmentRequestPanel from './AppointmentRequestPanel'
 
 const appointmentClient = vi.hoisted(() => ({
   cancel: vi.fn(),
+  dispute: vi.fn(() => Promise.resolve(null)),
   list: vi.fn(),
+  rating: vi.fn(() => Promise.reject(new Error('no rating'))),
   request: vi.fn(),
   slots: vi.fn(),
 }))
@@ -398,19 +407,80 @@ describe('AppointmentRequestPanel', () => {
     await user.click(historyFilter)
 
     expect(historyFilter).toHaveAttribute('aria-selected', 'true')
-    expect(
-      screen.getByText('Hiển thị 1 trên tổng số 2 cuộc hẹn'),
-    ).toBeInTheDocument()
+    expect(screen.getByText('Hiển thị 1–1 trên 1 cuộc hẹn')).toBeInTheDocument()
     expect(screen.getByText('Historical specialist')).toBeInTheDocument()
-    await user.click(
-      screen.getByRole('button', {
+    expect(
+      screen.getByRole('link', {
         name: /Xem chi tiết lịch hẹn với Historical specialist/,
       }),
-    )
-    expect(
-      screen.getByRole('dialog', { name: 'Chi tiết lịch hẹn' }),
-    ).toHaveTextContent('Historical specialist')
+    ).toHaveAttribute('href', `/appointments/${historicalAppointment.id}`)
     expect(screen.getByRole('tab', { name: 'Sắp tới (1)' })).toBeInTheDocument()
+  })
+
+  it('pages the list ten at a time and filters it by appointment day', async () => {
+    const day = (index: number) =>
+      new Date(Date.parse('2099-03-01T03:00:00Z') + index * 86_400_000)
+    const items = Array.from({ length: 12 }, (_, index) => ({
+      ...appointment,
+      id: `723e4567-e89b-42d3-a456-4266141740${String(index).padStart(2, '0')}`,
+      specialistDisplayName: `Specialist ${index + 1}`,
+      status: 'COMPLETED' as const,
+      creditState: 'CONSUMED' as const,
+      timezone: 'Asia/Ho_Chi_Minh',
+      scheduledStartAt: day(index).toISOString(),
+      scheduledEndAt: new Date(day(index).getTime() + 3_600_000).toISOString(),
+    }))
+    appointmentClient.slots.mockResolvedValue({
+      items: [],
+      count: 0,
+      generatedAt: '2099-01-01T00:00:00Z',
+      videoEnabled: false,
+    })
+    appointmentClient.list.mockResolvedValue({
+      items,
+      count: items.length,
+      generatedAt: '2099-01-01T00:00:00Z',
+    })
+    const user = userEvent.setup()
+
+    render(<AppointmentRequestPanel />)
+
+    expect(
+      await screen.findByText('Hiển thị 1–10 trên 12 cuộc hẹn'),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Trang 1/2')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Trước' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    )
+    await user.click(screen.getByRole('button', { name: 'Sau' }))
+    expect(
+      screen.getByText('Hiển thị 11–12 trên 12 cuộc hẹn'),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Sau' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    )
+
+    fireEvent.change(screen.getByLabelText('Ngày hẹn'), {
+      target: { value: '2099-03-05' },
+    })
+    expect(screen.getByText('Specialist 5')).toBeInTheDocument()
+    expect(screen.getByText('Hiển thị 1–1 trên 1 cuộc hẹn')).toBeInTheDocument()
+    expect(
+      screen.queryByRole('navigation', { name: 'Phân trang lịch hẹn' }),
+    ).toBeNull()
+
+    fireEvent.change(screen.getByLabelText('Ngày hẹn'), {
+      target: { value: '2098-01-01' },
+    })
+    expect(
+      screen.getByText('Không có lịch hẹn vào ngày này.'),
+    ).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Bỏ lọc ngày' }))
+    expect(
+      screen.getByText('Hiển thị 1–10 trên 12 cuộc hẹn'),
+    ).toBeInTheDocument()
   })
 
   it('keeps the consultation brief route reachable for a confirmed chat appointment', async () => {
@@ -426,17 +496,17 @@ describe('AppointmentRequestPanel', () => {
       count: 1,
       generatedAt: '2099-01-01T00:00:00Z',
     })
-    const user = userEvent.setup()
-    render(<AppointmentRequestPanel />)
-
-    const [openDetails] = await screen.findAllByRole('button', {
-      name: /Xem chi tiết lịch hẹn với Appointment specialist/,
-    })
-    await user.click(openDetails)
+    render(<AppointmentRequestPanel focusAppointmentId={confirmed.id} />)
 
     expect(
-      screen.getByRole('link', { name: 'Chuẩn bị cho buổi tư vấn' }),
-    ).toHaveAttribute('href', `/appointments/${confirmed.id}`)
+      await screen.findByTestId(`consultation-brief-${confirmed.id}`),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Mở tin nhắn' })).toHaveAttribute(
+      'href',
+      `/messages?appointmentId=${confirmed.id}`,
+    )
+    expect(screen.getByRole('button', { name: 'Đổi lịch' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Hủy lịch' })).toBeVisible()
   })
 
   it('books an available slot from a popup without navigating away', async () => {
@@ -507,18 +577,11 @@ describe('AppointmentRequestPanel', () => {
     expect(appointmentClient.slots).toHaveBeenCalled()
   })
 
-  it('opens appointment notes and completed records in dialogs', async () => {
+  it('links every row to its own detail page instead of a dialog', async () => {
     const ended = {
       ...appointment,
       id: '523e4567-e89b-42d3-a456-426614174003',
       status: 'SESSION_ENDED' as const,
-    }
-    const completed = {
-      ...appointment,
-      id: '623e4567-e89b-42d3-a456-426614174003',
-      status: 'COMPLETED' as const,
-      modality: 'IN_APP_VIDEO' as const,
-      sessionSettledAt: '2099-01-03T06:00:00Z',
     }
     appointmentClient.slots.mockResolvedValue({
       items: [],
@@ -527,41 +590,89 @@ describe('AppointmentRequestPanel', () => {
       videoEnabled: false,
     })
     appointmentClient.list.mockResolvedValue({
-      items: [ended, completed],
-      count: 2,
+      items: [ended],
+      count: 1,
       generatedAt: '2099-01-01T00:00:00Z',
     })
-    const user = userEvent.setup()
     render(<AppointmentRequestPanel />)
 
-    await user.click(
-      await screen.findByRole('button', { name: 'Xem ghi chú sơ bộ' }),
-    )
     expect(
-      screen.getByRole('dialog', { name: 'Ghi chú phiên' }),
-    ).toBeInTheDocument()
-    expect(
-      screen.getByTestId(`session-summary-${ended.id}`),
-    ).toBeInTheDocument()
-    await user.click(
-      screen.getByRole('button', { name: 'Đóng chi tiết lịch hẹn' }),
-    )
-
-    expect(
-      screen.queryByRole('button', { name: 'Hồ sơ phiên' }),
-    ).not.toBeInTheDocument()
-    await user.click(
-      screen.getByRole('button', {
+      await screen.findByRole('link', {
         name: /Xem chi tiết lịch hẹn với Appointment specialist/,
       }),
-    )
+    ).toHaveAttribute('href', `/appointments/${ended.id}`)
     expect(
-      screen.getByRole('dialog', { name: 'Chi tiết lịch hẹn' }),
+      screen.queryByRole('button', { name: 'Xem ghi chú sơ bộ' }),
+    ).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('shows a completed appointment with its summary, rating, dispute and timeline on one page', async () => {
+    const completed = {
+      ...appointment,
+      id: '623e4567-e89b-42d3-a456-426614174003',
+      status: 'COMPLETED' as const,
+      modality: 'IN_APP_VIDEO' as const,
+      creditState: 'CONSUMED' as const,
+      sessionSettledAt: '2099-01-03T06:00:00Z',
+      history: [
+        {
+          eventId: '923e4567-e89b-42d3-a456-426614174001',
+          fromStatus: null,
+          toStatus: 'REQUESTED' as const,
+          actorType: 'USER' as const,
+          actorId: null,
+          reason: 'APPOINTMENT_REQUESTED' as const,
+          creditOutcome: null,
+          occurredAt: '2099-01-01T01:00:00Z',
+        },
+        {
+          eventId: '923e4567-e89b-42d3-a456-426614174002',
+          fromStatus: 'REQUESTED' as const,
+          toStatus: 'CONFIRMED' as const,
+          actorType: 'SPECIALIST' as const,
+          actorId: null,
+          reason: 'SPECIALIST_ACCEPTED' as const,
+          creditOutcome: null,
+          occurredAt: '2099-01-01T02:00:00Z',
+        },
+      ],
+    }
+    appointmentClient.slots.mockResolvedValue({
+      items: [],
+      count: 0,
+      generatedAt: '2099-01-01T00:00:00Z',
+      videoEnabled: true,
+    })
+    appointmentClient.list.mockResolvedValue({
+      items: [completed],
+      count: 1,
+      generatedAt: '2099-01-03T07:00:00Z',
+    })
+    render(<AppointmentRequestPanel focusAppointmentId={completed.id} />)
+
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'Appointment specialist',
+      }),
     ).toBeInTheDocument()
-    // Settled sessions keep their path to the dispute panel on the detail route.
+    expect(screen.getByText('Đã dùng')).toBeVisible()
     expect(
-      screen.getByRole('link', { name: 'Xem chi tiết và phản hồi kết quả' }),
-    ).toHaveAttribute('href', `/appointments/${completed.id}`)
+      screen.getByTestId(`session-summary-${completed.id}`),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: 'Đánh giá chuyên gia' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: 'Báo lỗi buổi tư vấn' }),
+    ).toBeInTheDocument()
+    const timeline = screen.getByRole('complementary', {
+      name: 'Dòng thời gian',
+    })
+    expect(within(timeline).getByText('2 sự kiện')).toBeVisible()
+    expect(within(timeline).getByText('Chuyên gia nhận lịch')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Hủy lịch' })).toBeNull()
   })
 
   it.each([
@@ -584,10 +695,10 @@ describe('AppointmentRequestPanel', () => {
       render(<AppointmentRequestPanel />)
 
       expect(
-        await screen.findByRole('button', {
+        await screen.findByRole('link', {
           name: /Xem chi tiết lịch hẹn với Appointment specialist/,
         }),
-      ).toBeInTheDocument()
+      ).toHaveAttribute('href', `/appointments/${appointment.id}`)
       expect(screen.getByRole('button', { name: /Đánh giá/ })).toBeVisible()
       expect(
         screen.queryByRole('button', { name: 'Hồ sơ phiên' }),
@@ -766,9 +877,11 @@ describe('AppointmentRequestPanel', () => {
         expect.stringMatching(/^appointment-cancel-/),
       ),
     )
-    expect(await screen.findByText('Thông tin hủy lịch')).toBeInTheDocument()
-    expect(screen.getByText('Đã được hoàn lại')).toBeInTheDocument()
-    expect(screen.getByText('Lý do: bạn yêu cầu hủy')).toBeInTheDocument()
+    const info = await screen.findByRole('region', {
+      name: 'Thông tin hủy lịch',
+    })
+    expect(within(info).getByText('Đã hoàn lại vào gói')).toBeInTheDocument()
+    expect(within(info).getByText('Bạn')).toBeInTheDocument()
   })
 
   it('shows the saved credit transfer and replacement link on a rescheduled original', async () => {
@@ -808,15 +921,11 @@ describe('AppointmentRequestPanel', () => {
     const info = await screen.findByRole('region', {
       name: 'Thông tin hủy lịch',
     })
+    expect(within(info).getByText('Chuyển sang lịch mới')).toBeInTheDocument()
+    expect(within(info).getByText('Bạn (đổi lịch)')).toBeInTheDocument()
     expect(
-      within(info).getByText('Buổi tư vấn đã chuyển sang lịch mới'),
-    ).toBeInTheDocument()
-    expect(
-      within(info).getByText(
-        `Đã đổi sang ${formatInSnapshotTimezone(replacementStart)}`,
-      ),
-    ).toBeInTheDocument()
-    expect(within(info).getByText('Lý do: bạn đã đổi lịch')).toBeInTheDocument()
+      screen.getByRole('link', { name: /Xem lịch thay thế/ }),
+    ).toHaveAttribute('href', `/appointments/${replacementId}`)
     expect(
       screen.queryByText('Buổi tư vấn đã được cập nhật'),
     ).not.toBeInTheDocument()
