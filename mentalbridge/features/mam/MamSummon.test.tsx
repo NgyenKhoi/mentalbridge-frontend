@@ -1738,6 +1738,25 @@ describe('Mầm summon', () => {
           expect(shot()).toBe('')
         })
 
+        it('points once at a card answer too (owner map #85, #87): she is perched at the asked card', async () => {
+          navigation.pathname = '/support-plan'
+          render(
+            <PlanApp
+              resolver={async () => ({ text: 'Mẫu có sẵn từ kế hoạch.' })}
+            />,
+          )
+          const button = screen.getByRole('button', {
+            name: 'Mầm giải thích: Viết vài dòng',
+          })
+          fireEvent.pointerDown(button, { button: 0, pointerType: 'mouse' })
+          fireEvent.click(button)
+          await advance(1800)
+          expect(mode()).toBe('perch')
+          expect(shot()).toBe('point')
+          await advance(3000)
+          expect(shot()).toBe('')
+        })
+
         it('points on the SupportPlan page at the mounted Today card', async () => {
           navigation.pathname = '/support-plan'
           render(<PlanApp resolver={async () => null} />)

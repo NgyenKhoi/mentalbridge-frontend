@@ -1955,6 +1955,8 @@ describe('MamDock', () => {
           fireEvent.click(dockButton(), { detail: 1 })
           expect(isOpen()).toBe(true)
           expect(shot()).toBe('giggle')
+          // Owner map #1: curious while the menu is open.
+          expect(behavior()).toBe('curious')
           await advance(300)
           // An open menu closes on the next click at once, inside the window, with no poke.
           const before = character.plays
@@ -2189,6 +2191,44 @@ describe('MamDock', () => {
           expect(screen.getByTestId('mam-character')).toBeInTheDocument()
         })
 
+        it('#7: a pointer near her makes her curious, only while the gaze is on, and she is idle again when it rests', async () => {
+          render(living())
+          expect(behavior()).toBe('idle')
+          fireEvent.pointerMove(window, { clientX: 20, clientY: 20 })
+          await advance(50)
+          expect(behavior()).toBe('curious')
+          // Beyond the radius she is not curious.
+          fireEvent.pointerMove(window, { clientX: 900, clientY: 900 })
+          await advance(50)
+          expect(behavior()).toBe('idle')
+          fireEvent.pointerMove(window, { clientX: 20, clientY: 20 })
+          await advance(50)
+          expect(behavior()).toBe('curious')
+          await advance(2100)
+          expect(behavior()).toBe('idle')
+        })
+
+        it('#7: no curiosity where the gaze is off (muted, or a touch pointer)', async () => {
+          window.sessionStorage.setItem(
+            'mentalbridge_mam_session_muted',
+            'true',
+          )
+          const { unmount } = render(living())
+          fireEvent.pointerMove(window, { clientX: 20, clientY: 20 })
+          await advance(50)
+          expect(behavior()).toBe('idle')
+          unmount()
+          window.sessionStorage.clear()
+          render(living())
+          fireEvent.pointerMove(window, {
+            clientX: 20,
+            clientY: 20,
+            pointerType: 'touch',
+          })
+          await advance(50)
+          expect(behavior()).toBe('idle')
+        })
+
         it('is off while a drag or a throw runs and back on at the dock', async () => {
           render(living())
           press('pointerDown', 50, 700)
@@ -2198,6 +2238,60 @@ describe('MamDock', () => {
           await advance(20_000)
           expect(root()).toHaveAttribute('data-mam-travel', 'dock')
           expect(gaze()).toBe('on')
+        })
+      })
+
+      describe('first card tip (owner map #16)', () => {
+        it('hops down and then points, both as Rive one-shots, once the tip opens', async () => {
+          window.localStorage.removeItem('mentalbridge_mam_tip_seen')
+          render(living())
+          await advance(1400)
+          expect(shot()).toBe('hop_down')
+          await advance(1400)
+          expect(shot()).toBe('point')
+          await advance(1800)
+          expect(shot()).toBe('')
+        })
+      })
+
+      describe('guide one-shot pairs (owner map #28)', () => {
+        const ACCOUNT = '11111111-1111-4111-8111-111111111111'
+        afterEach(() => {
+          window.localStorage.clear()
+          window.sessionStorage.clear()
+        })
+
+        it('waves as the plan-created bubble opens, then gives the thumbs up', async () => {
+          window.localStorage.setItem(
+            `mb:mam-guide:v1:${ACCOUNT}`,
+            JSON.stringify({
+              version: 1,
+              startedAt: '2026-11-26T00:00:00.000Z',
+              done: {},
+              declined: {},
+              pending: { after: 'plan-created', next: 'plan' },
+              unwindKind: null,
+              plan: 'PLUS',
+              planCreatedAt: '2026-11-27T00:00:00.000Z',
+              graduatedAt: null,
+            }),
+          )
+          render(
+            <>
+              <Cards />
+              <MamDockSlot accountId={ACCOUNT} />
+              <MamDock />
+            </>,
+          )
+          await advance(50)
+          expect(
+            document.querySelector('[data-mam-bubble="guide"]'),
+          ).toHaveTextContent('Tạo xong rồi nè.')
+          expect(behavior()).toBe('happy')
+          expect(shot()).toBe('wave')
+          await advance(1700)
+          // The command keeps its key, so the asset plays it once and never again.
+          expect(shot()).toBe('thumbs_up')
         })
       })
 
@@ -2406,13 +2500,13 @@ describe('MamDock', () => {
           ],
           ['a scroll', () => fireEvent.scroll(window)],
         ])(
-          '%s during the yawn cancels it: Mầm stays up',
+          '%s during the yawn cancels it: Mầm stays up and plays wake',
           async (_name, input) => {
             render(living())
             await advance(60_000)
             expect(shot()).toBe('drowsy')
             input()
-            expect(shot()).toBe('')
+            expect(shot()).toBe('wake')
             await advance(5000)
             expect(root()).toHaveAttribute('data-mam-sleep', 'false')
             expect(behavior()).not.toBe('sleep')
@@ -2424,8 +2518,10 @@ describe('MamDock', () => {
           await advance(60_000)
           expect(shot()).toBe('drowsy')
           fireEvent.keyDown(document.body, { key: 'a' })
-          expect(shot()).toBe('')
+          // Owner animation map #13: the stir plays the wake one-shot.
+          expect(shot()).toBe('wake')
           await advance(5000)
+          expect(shot()).toBe('')
           expect(root()).toHaveAttribute('data-mam-sleep', 'false')
           // The input restarted the 60 s wait: it yawns again after another minute.
           await advance(55_000)
@@ -2600,7 +2696,7 @@ describe('MamDock', () => {
           await advance(60_000)
           expect(shot()).toBe('drowsy')
           fireEvent.click(anyDock(), { detail: 0 })
-          expect(shot()).toBe('')
+          expect(shot()).toBe('wake')
           expect(isOpen()).toBe(true)
           await advance(5000)
           expect(root()).toHaveAttribute('data-mam-sleep', 'false')

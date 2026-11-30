@@ -28,6 +28,7 @@ import {
   type CommunityAvatarSummary,
 } from '@/features/community/api/browser-community'
 import { browserServiceCredits } from '@/features/service-credits/api/browser-client'
+import { useSpecialistAssist } from '@/features/mam/assist/use-specialist-assist'
 import type { VerifiedCredentialBadge } from '@/features/specialist-profile/api/credential-validation'
 import {
   specialistDiscoveryBrowserClient,
@@ -335,6 +336,12 @@ export default function SpecialistDiscovery({
     await load()
     refreshCredits()
   }
+
+  // Mầm can find free slots and book one after the user's confirm (Plus and Premium).
+  useSpecialistAssist({
+    originatingPlanActionId,
+    onBooked: () => void booked(),
+  })
 
   const avatarOf = (entry: SpecialistDiscoveryItem) => {
     const row = avatars[entry.specialistAccountId]

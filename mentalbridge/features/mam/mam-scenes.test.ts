@@ -78,14 +78,14 @@ describe('butterfly path', () => {
 
 describe('dance and spin travel', () => {
   it('hops on every beat with the top three quarters in, and rests at both ends', () => {
-    const ground = danceMotion(200 + 83.3)
-    const top = danceMotion(200 + 250)
+    const ground = danceMotion(300 + 125)
+    const top = danceMotion(300 + 375)
     expect(ground.y).toBeCloseTo(0, 0)
     expect(top.y).toBeLessThan(-6)
     expect(danceMotion(0).y).toBe(0)
     expect(danceMotion(DANCE_MS).y).toBe(0)
     expect(danceMotion(DANCE_MS).x).toBe(0)
-    const xs = Array.from({ length: 25 }, (_, i) => danceMotion(i * 100).x)
+    const xs = Array.from({ length: 25 }, (_, i) => danceMotion(i * 150).x)
     expect(Math.max(...xs)).toBeGreaterThan(6)
     expect(Math.min(...xs)).toBeLessThan(-6)
     // It scales with the dock size and never turns or squashes the character itself.

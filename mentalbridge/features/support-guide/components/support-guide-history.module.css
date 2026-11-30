@@ -3,9 +3,9 @@
   align-content: start;
   gap: var(--space-5);
   width: 100%;
-  max-width: 880px;
+  max-width: 1340px;
   margin-inline: auto;
-  padding: 24px 32px 56px;
+  padding: 24px 28px 56px;
   color: var(--ink);
 }
 

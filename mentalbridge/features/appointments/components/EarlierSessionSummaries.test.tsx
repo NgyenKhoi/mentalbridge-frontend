@@ -48,15 +48,17 @@ describe('EarlierSessionSummaries', () => {
     api.list.mockResolvedValue({ items: [summary], count: 1 })
   })
 
-  it('renders nothing when there is no earlier session', () => {
-    const { container } = render(
+  it('says there is nothing to reuse yet when there is no earlier session', () => {
+    render(
       <EarlierSessionSummaries
         appointments={[]}
         disabled={false}
         onUse={vi.fn()}
       />,
     )
-    expect(container).toBeEmptyDOMElement()
+    expect(
+      screen.getByText(/chưa có tóm tắt buổi trước để đưa vào/),
+    ).toBeInTheDocument()
     expect(api.list).not.toHaveBeenCalled()
   })
 

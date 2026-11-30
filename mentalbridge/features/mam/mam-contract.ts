@@ -3,32 +3,35 @@
 // needs a new asset hash and QA pass. Rollback: set `MAM_WELCOME_ENABLED` to false and point
 // `src`/`sha256` back at mam-v06.riv (still shipped); the host never reads the v0.7 ids then.
 // Reverting the MB-894 change removes them for good. v0.8 (MB-896) appends ids 28-35 (see
-// ADR V2, "v0.8 amendment"); mam-v07.riv is still shipped for rollback to the MB-894 states.
+// ADR V2, "v0.8 amendment"); mam-v07.riv is still shipped for rollback to the MB-894 states. v0.9 appends ids 36-37
+// (`moonwalk`, `kpop_cheer`) and reworks happy, celebrate_soft, celebrate_hero, dance and clap (ADR V2, "v0.9 amendment");
+// mam-v08.riv is still shipped for rollback. v0.10 re-animates the same 38 ids in an anime pose-to-pose style (ADR V2,
+// "v0.10 amendment"); mam-v09.riv is still shipped for rollback.
 
 /** The welcome flight uses the v0.7 ids; with v0.6 served this must be false. */
 export const MAM_WELCOME_ENABLED = true
 
 export const MAM_ASSET = {
-  src: '/mam/mam-v08.riv',
-  sha256: 'e54ddc955c0f4fc1b7a190a06b33e1e8e7eeb050409c083f9e56b5a4fb86b021',
+  src: '/mam/mam-v10.riv',
+  sha256: 'b0cdfba17e0c6b8bf75c0f2798bc6a29012b4ac773a532b01c033ba238abb617',
   wasmUrl: '/mam/rive-lite-2.47.1.wasm',
   fallbackSrc: '/mam/mam-v03-idle.svg',
   artboard: 'companion_main',
   stateMachine: 'MamBehaviorController',
 } as const
 
-/** The served asset's generation. A variation that needs ids 28 and up declares `minAsset: 'v08'` and drops out of the catalogue while this is 'v07' (rollback). */
-export type MamAssetVersion = 'v07' | 'v08'
-/** Read from the served file, so a rollback that only repoints `src` also drops the v0.8 looks. */
-export const MAM_ASSET_VERSION: MamAssetVersion = MAM_ASSET.src.endsWith(
-  '/mam-v08.riv',
-)
-  ? 'v08'
-  : 'v07'
+/** The served asset's generation. A variation that needs ids 28 and up declares `minAsset: 'v08'`, one that needs ids 36 and up `'v09'`; each drops out of the catalogue while the served file is older (rollback). */
+const MAM_ASSET_VERSIONS = ['v07', 'v08', 'v09', 'v10'] as const
+export type MamAssetVersion = (typeof MAM_ASSET_VERSIONS)[number]
+/** Read from the served file, so a rollback that only repoints `src` also drops the newer looks. */
+export const MAM_ASSET_VERSION: MamAssetVersion =
+  MAM_ASSET_VERSIONS.find((version) =>
+    MAM_ASSET.src.endsWith(`/mam-${version}.riv`),
+  ) ?? 'v07'
 export const mamAssetServes = (
   minAsset: MamAssetVersion,
   served: MamAssetVersion = MAM_ASSET_VERSION,
-) => minAsset === 'v07' || served === 'v08'
+) => MAM_ASSET_VERSIONS.indexOf(served) >= MAM_ASSET_VERSIONS.indexOf(minAsset)
 
 /** Enum order is the asset's ID order; do not reorder. */
 export const MAM_BEHAVIORS = [
@@ -71,6 +74,9 @@ export const MAM_BEHAVIORS = [
   'sit_hug',
   'hang',
   'pop_up',
+  // v0.9: appended in this order.
+  'moonwalk',
+  'kpop_cheer',
 ] as const
 
 export type MamBehavior = (typeof MAM_BEHAVIORS)[number]
@@ -117,32 +123,36 @@ export const MAM_ONE_SHOTS = [
   'thumbs_up',
   'fist_pump',
   'pop_up',
+  'moonwalk',
+  'kpop_cheer',
 ] as const satisfies readonly MamBehavior[]
 
 export type MamOneShot = (typeof MAM_ONE_SHOTS)[number]
 
-/** The asset's length per one-shot, in ms, plus a margin: when the host may drop the command. */
+/** The asset's length per one-shot, in ms, plus a margin: when the host may drop the command. `celebrate_hero` (118 frames) keeps 2000 so it stays a micro look. */
 export const MAM_ONE_SHOT_MS = {
   light_success: 1400,
-  celebrate_soft: 1100,
-  celebrate_hero: 1700,
-  drowsy: 2600,
-  wake: 1300,
-  giggle: 900,
-  tickled: 1700,
-  nod: 800,
-  stretch: 1900,
-  look_around: 2300,
-  scratch: 1700,
-  point: 1700,
-  hop_down: 1000,
-  wave: 1500,
-  spin: 1200,
-  dance: 2500,
-  clap: 1700,
-  thumbs_up: 1400,
-  fist_pump: 1300,
-  pop_up: 1200,
+  celebrate_soft: 2600,
+  celebrate_hero: 2000,
+  drowsy: 3100,
+  wake: 1700,
+  giggle: 1100,
+  tickled: 1900,
+  nod: 1000,
+  stretch: 2000,
+  look_around: 2600,
+  scratch: 1900,
+  point: 1600,
+  hop_down: 1200,
+  wave: 1700,
+  spin: 1400,
+  dance: 4100,
+  clap: 2300,
+  thumbs_up: 1600,
+  fist_pump: 1500,
+  pop_up: 1300,
+  moonwalk: 6900,
+  kpop_cheer: 3900,
 } as const satisfies Record<MamOneShot, number>
 
 export const MAM_VIEW_MODEL = {
