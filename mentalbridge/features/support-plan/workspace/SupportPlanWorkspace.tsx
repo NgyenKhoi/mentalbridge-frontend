@@ -30,6 +30,7 @@ import {
   proposeNativeSupportPlanDraft,
   reconcileEmotionCheckInOccurrence,
   reconcileJournalOccurrence,
+  reconcileResourceOccurrence,
   replaceNativeOccurrenceEngagement,
   replaceWithNativeSupportPlan,
   reviewNativeSupportPlanReplacement,
@@ -887,6 +888,31 @@ export default function SupportPlanWorkspace({
     [],
   )
 
+  // Retries the resource page's own reconcile, so a completion it missed is still counted on return.
+  const reconcileResourceReturn = useCallback(
+    (item: PlannedOccurrence) =>
+      rowCommand(item, async () => {
+        const { occurrence } = item
+        try {
+          const result = await reconcileResourceOccurrence(
+            occurrence.occurrenceId,
+            occurrence.version,
+          )
+          if (result.occurrenceId !== occurrence.occurrenceId)
+            throw new Error('Wrong activity')
+          updateOccurrence(result)
+          return `Đã ghi nhận: ${item.action.presentation.title}.`
+        } catch (error) {
+          // 409: no completion yet (the user may only have looked), never a failure.
+          if (error instanceof ApiError && error.status === 409)
+            return 'Chưa thấy ghi nhận cho hoạt động này. Bạn có thể làm lại rồi quay về đây.'
+          throw error
+        }
+      }),
+    // rowCommand and updateOccurrence only read refs and stable setters.
+    [],
+  )
+
   // One automatic check after returning from the owning feature; never a fabricated done.
   useEffect(() => {
     if (
@@ -931,12 +957,14 @@ export default function SupportPlanWorkspace({
     if (returnOrigin.kind === 'emotion') void reconcileReturn(item)
     if (returnOrigin.kind === 'journal' && returnOrigin.journalId)
       void reconcileReturn(item, returnOrigin.journalId)
+    if (returnOrigin.kind === 'resource') void reconcileResourceReturn(item)
   }, [
     current,
     occurrences,
     occurrencesLoading,
     occurrencesReady,
     reconcileReturn,
+    reconcileResourceReturn,
     returnOrigin,
     today,
   ])
@@ -1345,14 +1373,13 @@ export default function SupportPlanWorkspace({
       : undefined
   const planForCopy = current ?? draft
   const safetyFirst = planForCopy?.safety?.status === 'POSITIVE_SAFETY_SCREEN'
-  // Inline safety support is a no-interrupt zone, with or without a plan: no
-  // visible character on a safety path.
+  // Inline safety support is a no-interrupt zone, with or without a plan: Mầm stays in her corner, still and
+  // silent (no lines, offers or looks), like a safety Home, instead of vanishing (owner 2026-12-01).
   useMamSuppress(
     mamEnabled &&
       (safetyFirst ||
         proposal === 'safety' ||
         loaded?.journey?.nextAction === 'REVIEW_SAFETY_SUPPORT'),
-    'hide',
   )
 
   function header(subtitle?: string) {

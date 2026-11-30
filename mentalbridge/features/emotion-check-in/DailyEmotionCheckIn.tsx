@@ -380,8 +380,8 @@ export function DailyEmotionCheckIn({
             <strong>{planOrigin.title}</strong> · {planOrigin.localDate}
           </p>
           <p>
-            Lưu cảm xúc không tự đánh dấu hoàn thành kế hoạch. Quay lại đúng
-            hoạt động và chọn “Kiểm tra ghi nhận”.
+            Lưu xong, chọn “Quay lại hoạt động trong kế hoạch” bên dưới: kế
+            hoạch sẽ tự kiểm tra và ghi nhận hoạt động hôm nay.
           </p>
           {originDayChanged && (
             <p role="alert">
