@@ -115,7 +115,10 @@ export function HomeHub() {
   const home = state.phase === 'ready' ? state.home : null
   const safety = home?.journey.nextAction === 'REVIEW_SAFETY_SUPPORT'
   const loading = state.phase === 'loading'
-  useMamSuppress(safety, 'hide')
+  // A safety Home keeps Mầm in her corner, still and silent (no lines, offers or looks), so she does not vanish
+  // from the user's day; the crisis button and the safety card stay uncovered (owner 2026-11-30). The safety
+  // result screen itself still hides her.
+  useMamSuppress(safety)
   // Safety support and the emotion check-in are no-interrupt zones (ADR).
   useMamPageTarget(safety || planEmotion ? null : { kind: 'dashboard.page' })
 
