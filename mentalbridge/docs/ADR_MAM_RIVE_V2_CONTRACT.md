@@ -177,9 +177,9 @@ Gate A is a visual decision, not a test count: it stays open while the art or th
   `/dashboard`. It never plays on a QUIET route. Going QUIET to FULL plays it only if it has not played, and never
   replays after. Any input that ends the wait also marks the session, so a later FULL route does not surprise the user.
   The `?mamWelcome=1` replay works on any FULL route.
-- **Safety:** unchanged. A modal (the voice dialog, a tour, the crisis panel), or a SupportPlan or HomeHub safety
+- **Safety:** A modal (the voice dialog, a tour, the crisis panel), or a SupportPlan safety
   zone, still removes Mầm (`away`), so the AI voice dialog keeps its own Mầm face and there is never a second
-  character on `/ai-companion`. The crisis button (z 120000) is never covered.
+  character on `/ai-companion`. The crisis button (z 120000) is never covered. A HomeHub safety Home (owner, 2026-11-30) no longer removes her: she stays in her corner, still and silent (a `suppress` zone: no lines, offers, moments or looks), so she does not vanish from the user's day; the safety result screen itself still hides her.
 - **Journal editor exception (owner, 2026-11-22):** the editor dialog (create and edit, not the reader) opts in with
   `data-mam-companion="quiet"` (`Dialog` prop `companion="quiet"`). Only a dialog that carries it is exempt from
   the modal rule, and only while all of these hold:
