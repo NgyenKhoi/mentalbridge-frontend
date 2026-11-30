@@ -43,10 +43,10 @@ describe('useMamGuide', () => {
     expect(result.current.bubble).toMatchObject({
       kind: 'story',
       text: expect.stringContaining('Mầm đọc kết quả của bạn rồi nè.'),
-      motion: { loop: 'curious', shot: 'nod' },
+      motion: { loop: 'gentle', shot: 'nod' },
     })
     expect(result.current.progress).toEqual({ at: 0, total: 4 })
-    expect(result.current.motion).toEqual({ loop: 'curious', shot: 'nod' })
+    expect(result.current.motion).toEqual({ loop: 'gentle', shot: 'nod' })
     act(() => result.current.next())
     expect(result.current.bubble?.kind).toBe('story')
     expect(result.current.key).toBe('result:1')

@@ -596,7 +596,8 @@ const REACTIONS: Record<MamGuidePending['after'], readonly MamBubbleSpec[]> = {
     {
       kind: 'story',
       text: 'Mầm đọc kết quả của bạn rồi nè. Cảm ơn bạn vì đã làm hết bài, lúc mệt mà làm hết được như vậy là cố lắm rồi đó.',
-      motion: { loop: 'curious', shot: 'nod' },
+      // Thanks and comfort: the soft loop and a nod, not the curious head tilt.
+      motion: { loop: 'gentle', shot: 'nod' },
     },
     {
       kind: 'story',
@@ -616,12 +617,14 @@ const REACTIONS: Record<MamGuidePending['after'], readonly MamBubbleSpec[]> = {
       text: 'Mầm thấy bạn vừa viết xong rồi nè. Viết xong chắc trong người cũng nhẹ hơn được 1 chút rồi đúng không?',
       withContext:
         'Ê, Mầm đọc rồi nè. Hôm nay của bạn đúng là 1 ngày oải thật sự luôn á, Mầm đọc mà cũng thấy nặng lòng theo bạn.',
-      motion: { loop: 'listening', shot: 'nod' },
+      // A heavy day: Mầm stays soft and still (the nod closes its eyes in a smile, wrong for this line).
+      motion: { loop: 'gentle' },
     },
     {
       kind: 'story',
       text: 'Dám viết ra hết như vậy là dũng cảm lắm rồi đó. Nhiều người mệt mà còn không dám viết ra đâu, bạn làm được rồi nè.',
-      motion: { loop: 'happy', shot: 'clap' },
+      // Praise after a hard entry: a quiet thumbs up, no clapping.
+      motion: { loop: 'gentle', shot: 'thumbs_up' },
     },
   ],
   chat: [
