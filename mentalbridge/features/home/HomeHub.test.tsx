@@ -1,6 +1,10 @@
 ﻿import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { HomeNextStep } from '@/features/assessment/api/care-contract'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  isMamFeatureHiding,
+  isMamFeatureSuppressed,
+} from '@/features/mam/mam-suppression'
 import { getMamPageTarget } from '@/features/mam/use-mam-target'
 import { HomeHub } from './HomeHub'
 import { getHomeNextStep } from './browser-home-next-step'
@@ -215,6 +219,9 @@ describe('HomeHub', () => {
       )
       const { container } = render(<HomeHub />)
       await screen.findByRole('link', { name: 'Xem nơi hỗ trợ' })
+      // Mầm stays in her corner, still and silent: suppressed, not hidden (owner 2026-11-30).
+      expect(isMamFeatureSuppressed()).toBe(true)
+      expect(isMamFeatureHiding()).toBe(false)
       expect(container.querySelector('.home-hub')).toHaveAttribute(
         'data-home-motion',
         'off',
