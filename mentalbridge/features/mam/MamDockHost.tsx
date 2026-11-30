@@ -281,6 +281,8 @@ export function MamDockHost({ pathname }: Readonly<{ pathname: string }>) {
     summon && 'summon',
     menuOpen && 'menu',
     notice && 'notice',
+    // An answer to what the user just did (check-in, journal) speaks first; the guide's next line waits for it.
+    trajectoryOpen && 'answer',
   ].filter(Boolean)
   const guide = useMamGuide(accountId, guideHeld.length === 0)
   const guideShown = guide.bubble !== null
@@ -592,7 +594,10 @@ export function MamDockHost({ pathname }: Readonly<{ pathname: string }>) {
       celebration.bubbleText === null &&
       celebration.oneShot === null &&
       saved === null &&
-      !guiding,
+      // Only a guide line on screen holds an answer: a guide sequence that waits unseen (a later re-ask) must not
+      // silence comfort and praise for the rest of the day (owner 2026-11-30).
+      !guideShown,
+    answered: guideShown,
   })
   const trajectoryText = trajectory.reaction?.text ?? null
   if (trajectoryOpen !== (trajectoryText !== null))
