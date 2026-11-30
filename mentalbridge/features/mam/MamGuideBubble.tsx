@@ -105,17 +105,20 @@ export function MamGuideBubble({
     return () => window.clearTimeout(timer)
   }, [story, text])
 
-  // A click elsewhere pauses the story; a click on the bubble resumes it. No key closes the guide: a stray
-  // keystroke (Escape included) must not lose the first-run walk (owner 2026-11-26); only the close button does.
+  // A click elsewhere pauses a multi-step story; a click on the bubble resumes it. A one-line story (a moment such
+  // as the screening half-way line) never pauses: the user keeps working and the line steps out of the way.
+  // No key closes the guide: a stray keystroke (Escape included) must not lose the first-run walk (owner
+  // 2026-11-26); only the close button does.
+  const multiStep = progress.total > 1
   useEffect(() => {
     const onPointerDown = (event: PointerEvent) => {
       const node = event.target as Node
       if (bubbleRef.current?.contains(node)) setPaused(false)
-      else if (!dockRef.current?.contains(node)) setPaused(true)
+      else if (multiStep && !dockRef.current?.contains(node)) setPaused(true)
     }
     document.addEventListener('pointerdown', onPointerDown)
     return () => document.removeEventListener('pointerdown', onPointerDown)
-  }, [bubbleRef, dockRef])
+  }, [bubbleRef, dockRef, multiStep])
 
   useEffect(() => {
     if (!story || paused || held) return
@@ -151,9 +154,10 @@ export function MamGuideBubble({
       }}
       onPointerEnter={() => setHeld(true)}
       onPointerLeave={() => setHeld(false)}
-      onFocus={() => {
+      onFocus={(event) => {
         focusInside.current = true
-        setHeld(true)
+        // Keyboard focus holds the story so it can be read; focus left by a mouse click (a pressed button) does not.
+        if (event.target.matches(':focus-visible')) setHeld(true)
       }}
       onBlur={(event) => {
         const next = event.relatedTarget as Node | null
