@@ -117,7 +117,7 @@ const lid = (key, left, right, lineL, lineR) => node(key, [120, 124], [
 
 // v0.8 (MB-896): the arms carry a fist (right: also a thumb), opacity 0 elsewhere, for thumbs_up, fist_pump and hang.
 const hand = { fill: C.shell, stroke: C.line, w: 3 }
-const arm = (key, x, deg, extra = []) => node(key, [x, 186], [ell('arm', x, 204, 9.5, 20, { fill: C.shell, stroke: C.line, w: 3 }), ...extra], { rot: deg })
+const arm = (key, x, deg, extra = [], base = {}) => node(key, [x, 186], [ell('arm', x, 204, 9.5, 20, { fill: C.shell, stroke: C.line, w: 3 }), ...extra], { rot: deg, ...base })
 
 // Sleep-only blanket: drawn above body and arms, hidden (opacity 0) in every other state.
 const BLANKET = 'M80 186 L160 186 Q174 186 174 200 L174 238 Q174 252 160 252 L80 252 Q66 252 66 238 L66 200 Q66 186 80 186 Z'
@@ -234,8 +234,9 @@ const art = [
     // v0.10 smear: a translucent stretched ghost of the body, shown for 2-4 frames on fast moves.
     node('smear', [120, 244], [ell('ghost', 120, 212, 42, 46, fill(C.shell, 0.35)), pth('streak1', 'M96 196 L96 262', stroke(C.shell, 5, 0.3)), pth('streak2', 'M144 196 L144 258', stroke(C.shell, 5, 0.3))], { op: 0 }),
     // v0.10: raised-arm copies behind the head (`armLb/armRb`); armSet() swaps to them above RAISED deg so a raised arm reads as an arm, not an ear.
-    arm('armLb', 74, 18, [node('fistLb', [74, 186], [ell('fist', 74, 225, 11.5, 10.5, hand)], { op: 0 })]),
-    arm('armRb', 166, -18, [node('fistRb', [166, 186], [ell('fist', 166, 225, 11.5, 10.5, hand)], { op: 0 })]),
+    // v0.11: hidden at rest. Without it every state that does not key these copies (gentle, sit_hug, ...) showed one beside the body.
+    arm('armLb', 74, 18, [node('fistLb', [74, 186], [ell('fist', 74, 225, 11.5, 10.5, hand)], { op: 0 })], { op: 0 }),
+    arm('armRb', 166, -18, [node('fistRb', [166, 186], [ell('fist', 166, 225, 11.5, 10.5, hand)], { op: 0 })], { op: 0 }),
     // v0.10: two-part feet; the toe pivots at the ball so a heel lift keeps the toe flat.
     node('foot_left', [100, 244], [ell('heel', 96, 244, 13, 9, fill(C.line)), node('toe_left', [106, 244], [ell('toe', 108, 244, 9, 8.5, fill(C.line))])]),
     node('foot_right', [140, 244], [ell('heel', 136, 244, 13, 9, fill(C.line)), node('toe_right', [146, 244], [ell('toe', 148, 244, 9, 8.5, fill(C.line))])]),
@@ -541,7 +542,25 @@ const raiseOffset = (rot, side) => {
   return side === 'L' ? [-22 * k, -28 * k] : [22 * k, -28 * k]
 }
 const RAISED = 125
-// extra = { dx, dy } tracks added on top of the raise offset (hands at the mouth, eyes, head).
+// The value a track plays at frame f: the key's own interpolation to the next key ('hold', 'lin', else the cubic ease keys() writes).
+const easeY = (x) => {
+  // cubic-bezier(0.33, 0, 0.2, 1): solve x(t) = x by bisection, return y(t).
+  const bx = (t) => 3 * (1 - t) ** 2 * t * 0.33 + 3 * (1 - t) * t ** 2 * 0.2 + t ** 3
+  const by = (t) => 3 * (1 - t) * t ** 2 + t ** 3
+  let lo = 0, hi = 1
+  for (let i = 0; i < 30; i++) { const mid = (lo + hi) / 2; if (bx(mid) < x) lo = mid; else hi = mid }
+  return by((lo + hi) / 2)
+}
+const trackAt = (track, f) => {
+  const next = track.findIndex(([ff]) => ff > f)
+  if (next === -1) return track.at(-1)[1]
+  if (next === 0) return track[0][1]
+  const [f0, v0, mode] = track[next - 1], [f1, v1] = track[next]
+  if (mode === 'hold') return v0
+  const x = (f - f0) / (f1 - f0)
+  return v0 + (v1 - v0) * (mode === 'lin' ? x : easeY(x))
+}
+// extra ={ dx, dy } tracks added on top of the raise offset (hands at the mouth, eyes, head).
 const armSet = (side, rot, sy, fist, extra = {}) => {
   const out = {}
   const dx = map(rot, (v) => raiseOffset(v, side)[0]), dy = map(rot, (v) => raiseOffset(v, side)[1])
@@ -550,8 +569,14 @@ const armSet = (side, rot, sy, fist, extra = {}) => {
   const dxBack = map(rot, (v) => raiseOffset(v, side)[0] * 1.4)
   Object.assign(out, { [`arm${side}b.rot`]: rot, [`arm${side}b.dx`]: extra.dx ? plus(dxBack, extra.dx) : dxBack, [`arm${side}b.dy`]: extra.dy ? plus(dy, extra.dy) : dy,
     [`arm${side}b.sy`]: sy ? map(sy, (v) => v * 1.15) : [[0, 1.15, 'lin']] })
-  // Visibility flips (hold keys) where the arm crosses RAISED.
-  const flips = rot.reduce((acc, [f, v]) => { const up = upAngle(v, side) > RAISED ? 1 : 0; return acc.length && acc.at(-1)[1] === up ? acc : [...acc, [f, up, 'hold']] }, [])
+  // Visibility flips (hold keys) on the frame where the interpolated arm crosses RAISED. v0.11: sampled every frame on the
+  // curve the runtime plays, not only at keys: a raised key followed by a low one used to keep the behind-head copy until the
+  // low key, so the falling arm showed as a stub beside the body (owner report 2026-11-30, the declined-booking pop_up).
+  const flips = []
+  for (let f = 0; f <= rot.at(-1)[0]; f++) {
+    const up = upAngle(trackAt(rot, f), side) > RAISED ? 1 : 0
+    if (!flips.length || flips.at(-1)[1] !== up) flips.push([f, up, 'hold'])
+  }
   if (flips[0][0] !== 0) flips.unshift([0, 0, 'hold'])
   out[`arm${side}b.op`] = flips
   // The behind-head copy is hidden while the arm is down: keep only its keys around the raised spans (size).
@@ -1481,7 +1506,7 @@ if (nodeIds.size + 10 >= 1000) throw Error('Node IDs overlap shape IDs')
 await mkdir(join(directory, 'rig'), { recursive: true })
 await mkdir(join(directory, 'capture'), { recursive: true })
 await writeFile(join(directory, 'rig', 'scene.rml'), buildScene())
-await writeFile(join(directory, 'rig', 'rive.yaml'), 'name: mam-v10\nmain: companion_main\nlogs:\n  file: build/rive.log\n  problems: build/problems.log\n')
+await writeFile(join(directory, 'rig', 'rive.yaml'), 'name: mam-v11\nmain: companion_main\nlogs:\n  file: build/rive.log\n  problems: build/problems.log\n')
 await writeFile(join(directory, 'capture', 'scene.rml'), buildScene('#F1F4EB'))
-await writeFile(join(directory, 'capture', 'rive.yaml'), 'name: mam-v10-capture\nmain: companion_main\n')
+await writeFile(join(directory, 'capture', 'rive.yaml'), 'name: mam-v11-capture\nmain: companion_main\n')
 console.log(JSON.stringify({ artboard: 'companion_main', nodes: nodeIds.size, shapes: shapeId - 1000, states: allStates.length }))
