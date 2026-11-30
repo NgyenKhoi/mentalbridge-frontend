@@ -84,6 +84,26 @@ describe('MamGuideBubble', () => {
     expect(props.onNext).toHaveBeenCalledTimes(1)
   })
 
+  it('a one-line story (a moment) is not paused by a click elsewhere: the user keeps working, the line steps away', () => {
+    const { props } = renderBubble(story, { progress: { at: 0, total: 1 } })
+    fireEvent.pointerDown(document.body)
+    act(() => vi.advanceTimersByTime(5100))
+    expect(props.onNext).toHaveBeenCalledTimes(1)
+  })
+
+  it('focus left by a mouse click does not hold the story; keyboard focus does', () => {
+    const { props } = renderBubble(story)
+    const bubble = screen.getByRole('group')
+    const visible = vi.spyOn(bubble, 'matches').mockReturnValue(false)
+    fireEvent.focus(bubble)
+    act(() => vi.advanceTimersByTime(5100))
+    expect(props.onNext).toHaveBeenCalledTimes(1)
+    visible.mockReturnValue(true)
+    fireEvent.focus(bubble)
+    act(() => vi.advanceTimersByTime(10_000))
+    expect(props.onNext).toHaveBeenCalledTimes(1)
+  })
+
   it('shows the context line only when Mầm may use it', () => {
     const spec: MamBubbleSpec = {
       kind: 'story',

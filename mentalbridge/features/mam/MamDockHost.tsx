@@ -1002,6 +1002,9 @@ export function MamDockHost({ pathname }: Readonly<{ pathname: string }>) {
     !celebrating &&
     !shot &&
     !guiding &&
+    // A feeling answer (check-in, journal) and its look go first; the tip waits until both are over.
+    !trajectoryText &&
+    stage.current === null &&
     yielding === 'none'
   useEffect(() => {
     if (!tipDue) return
