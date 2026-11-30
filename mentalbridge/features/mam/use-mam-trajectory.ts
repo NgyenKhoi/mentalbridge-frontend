@@ -74,6 +74,8 @@ export type MamReaction = Readonly<{
   prefer?: readonly string[]
   /** A celebration allowed on a QUIET route. */
   quiet?: true
+  /** The answer to what the user just did (a check-in, a journal, a plan step or resource done): it always speaks, past the daily cap and the 60 s spacing (owner 2026-11-30). */
+  direct?: true
   text: string
 }>
 
@@ -197,7 +199,10 @@ export function useMamTrajectory({
     if (!mamSpeaks(mode, next.reaction.intent, next.reaction.quiet) || !ready)
       return
     const countKey = mamDailyKey('bubbles', accountId, today)
+    // The answer to the user's own save always speaks: comfort or praise in words, not only a look.
+    const direct = next.reaction.direct === true
     if (
+      !direct &&
       mamBubbleCapped(
         readMamCount(countKey),
         steady.current && next.reaction.intent !== 'COMFORT',
@@ -206,7 +211,7 @@ export function useMamTrajectory({
       pending.current = null
       return
     }
-    const wait = mamSpacingWaitMs(lastShownAt.current, now)
+    const wait = direct ? 0 : mamSpacingWaitMs(lastShownAt.current, now)
     if (wait > 0) {
       const timer = setTimeout(
         () => setWake((value) => value + 1),
@@ -241,7 +246,7 @@ export function useMamTrajectory({
         // The series is read after Care confirmed the save; today's level is also set from the event.
         const view = await loadView(controller.signal)
         if (controller.signal.aborted) return
-        if (!view) return offer(fallback())
+        if (!view) return offer({ ...fallback(), direct: true })
         const level = MAM_EMOTION_LEVEL[event.emotion]
         const days = view.days.map((day) => ({
           localDate: day.localDate,
@@ -253,8 +258,9 @@ export function useMamTrajectory({
         const state = mamTrajectory(days, event.localDate)
         steady.current = state === 'STEADY_GOOD'
         const reaction = stateReaction(state, view, accountId)
-        offer(
-          reaction
+        offer({
+          direct: true,
+          ...(reaction
             ? {
                 ...reaction,
                 // Its own line may differ, but the emotion's look still goes with an intent it shares.
@@ -262,8 +268,8 @@ export function useMamTrajectory({
                   ? { prefer: own.prefer }
                   : {}),
               }
-            : fallback(),
-        )
+            : fallback()),
+        })
         return
       }
       let daysSinceJournal: number | null = null
@@ -310,6 +316,8 @@ export function useMamTrajectory({
           ...(reaction.grade ? { grade: reaction.grade } : {}),
           ...(reaction.prefer ? { prefer: reaction.prefer } : {}),
           ...(reaction.quiet ? { quiet: true as const } : {}),
+          // Every verified event is something the user just did (a save, a step done): its praise or comfort speaks.
+          direct: true,
           text: pickMamLine(reaction.line, accountId),
         })
     }
