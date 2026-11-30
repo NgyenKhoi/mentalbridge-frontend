@@ -240,11 +240,12 @@ describe('Mầm travel', () => {
     void travel.sleep()
     await run(1000)
     travel.stir()
-    expect(calls).toEqual(['shot:drowsy', 'shot:null'])
+    // Owner animation map #13: Mầm perks up with the wake one-shot.
+    expect(calls).toEqual(['shot:drowsy', 'shot:wake'])
     await run(4000)
     expect(travel.isAsleep()).toBe(false)
     expect(travel.values.rotate.get()).toBe(0)
-    expect(calls).toEqual(['shot:drowsy', 'shot:null'])
+    expect(calls).toEqual(['shot:drowsy', 'shot:wake'])
     // Nothing to stir once it is not yawning.
     travel.stir()
     expect(calls).toHaveLength(2)
@@ -313,6 +314,31 @@ describe('Mầm travel', () => {
     expect(travel.values.x.get()).toBeCloseTo(0, 0)
     expect(travel.values.y.get()).toBeCloseTo(0, 0)
     expect(calls.at(-1)).toBe('behavior:null')
+  })
+
+  it('owner map #5: no one-shot while she flies, then hop_down as she hops home', async () => {
+    const { travel, calls } = setup()
+    travel.dragStart(70, 750)
+    travel.dragMove(400, 300)
+    travel.dragEnd()
+    expect(calls).not.toContain('shot:hop_down')
+    await run(20_000)
+    expect(calls.filter((c) => c === 'shot:hop_down')).toHaveLength(1)
+    // It starts after the landing's happy look, before the last step home.
+    expect(calls.indexOf('shot:hop_down')).toBeGreaterThan(
+      calls.lastIndexOf('behavior:gentle'),
+    )
+    expect(travel.mode()).toBe('dock')
+  })
+
+  it('owner map #16: the tip hop plays hop_down, then point once it has landed', async () => {
+    const { travel, calls } = setup()
+    void travel.tipHop()
+    expect(calls).toEqual(['shot:hop_down'])
+    await run(400)
+    expect(calls).toEqual(['shot:hop_down'])
+    await run(1200)
+    expect(calls).toEqual(['shot:hop_down', 'shot:point'])
   })
 
   it('a fast throw lands harder and shakes off, a slow one does not', async () => {

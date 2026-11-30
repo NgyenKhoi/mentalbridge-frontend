@@ -92,6 +92,8 @@ export interface MamVariation {
   grow?: boolean
   /** CELEBRATE only: the celebration it answers (`light` is a Bingo, `soft` and `hero` an achievement). */
   grade?: MamGrade
+  /** Joins no random pool: only a play that names it (`variation` or `prefer`) can pick it (a look composed for one trigger). */
+  exclusive?: boolean
   /** Declared length; the sequence ends then, once any scene has finished. */
   durationMs: number
   steps: readonly MamStep[]
@@ -134,6 +136,8 @@ export interface MamPlayOptions {
   grade?: MamGrade
   /** Force one variation (a trigger with a fixed look, or QA); every gate still applies. */
   variation?: string
+  /** Looks to favour: when any of them qualifies the pick is among them, else the whole pool. */
+  prefer?: readonly string[]
 }
 
 /** What the host knows right now. The orchestrator reads it on every `play` and `refresh`. */
@@ -243,8 +247,20 @@ export function createMamOrchestrator(config: MamOrchestratorConfig) {
     const mode = ctx.routeMode
     let pool = catalogue.filter((v) => v.intent === intent)
     if (options.variation) pool = pool.filter((v) => v.id === options.variation)
+    // A look named in `prefer` may cross grades (a bounce back asks for a Bingo's light success).
     if (options.grade)
-      pool = pool.filter((v) => !v.grade || v.grade === options.grade)
+      pool = pool.filter(
+        (v) =>
+          !v.grade ||
+          v.grade === options.grade ||
+          options.prefer?.includes(v.id),
+      )
+    pool = pool.filter(
+      (v) =>
+        !v.exclusive ||
+        options.variation === v.id ||
+        options.prefer?.includes(v.id),
+    )
     pool = pool.filter((v) => mamAssetServes(v.minAsset, config.asset))
     if (!pool.length) return 'none'
     pool = pool.filter((v) => v.modes.includes(mode))
@@ -256,6 +272,10 @@ export function createMamOrchestrator(config: MamOrchestratorConfig) {
     // A weight of 0 switches a look off.
     pool = pool.filter((v) => v.weight > 0)
     if (!pool.length) return 'none'
+    if (options.prefer) {
+      const liked = pool.filter((v) => options.prefer!.includes(v.id))
+      if (liked.length) pool = liked
+    }
     // Never the same variation twice in a row while another one qualifies.
     const previous = last.get(intent)
     const fresh = pool.filter((v) => v.id !== previous)
@@ -427,6 +447,7 @@ export function createMamOrchestrator(config: MamOrchestratorConfig) {
       return catalogue.filter(
         (v) =>
           v.intent === intent &&
+          !v.exclusive &&
           mamAssetServes(v.minAsset, config.asset) &&
           v.modes.includes(ctx.routeMode as 'full' | 'quiet') &&
           ctx.viewportWidth >= v.minViewport,

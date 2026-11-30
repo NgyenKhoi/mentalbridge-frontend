@@ -73,7 +73,11 @@ const quietHost: MamStageHost = {
 
 function setup(
   overrides: Partial<MamPlayContext> = {},
-  options: { catalogue?: readonly MamVariation[]; asset?: 'v07' | 'v08' } = {},
+  options: {
+    catalogue?: readonly MamVariation[]
+    asset?: 'v07' | 'v08' | 'v09'
+    rolls?: () => number
+  } = {},
 ) {
   const clock = fakeClock()
   const log: string[] = []
@@ -112,9 +116,9 @@ function setup(
     catalogue: options.catalogue ?? MAM_VARIATIONS,
     host,
     context: () => ctx,
-    random: seededRandom(7),
+    random: options.rolls ?? seededRandom(7),
     clock,
-    asset: options.asset ?? 'v08',
+    asset: options.asset ?? 'v09',
     onCancel: (reason) => cancels.push(reason),
   })
   return {
@@ -183,6 +187,108 @@ describe('mam orchestrator: selection', () => {
     expect(new Set(run).size).toBeGreaterThan(1)
   })
 
+  it('prefer narrows the pick to the favoured looks that qualify, still never repeating back to back, and falls back to the pool', () => {
+    const t = setup({ routeMode: 'quiet' })
+    const picks: string[] = []
+    for (let i = 0; i < 10; i++) {
+      const r = t.orchestrator.play('CELEBRATE', {
+        source: 'test',
+        prefer: ['cheer_sign', 'clap', 'celebrate_soft'],
+      })
+      expect(r.status).toBe('played')
+      if (r.status === 'played') picks.push(r.variation)
+      t.clock.advance(10_000)
+    }
+    for (const id of picks)
+      expect(['cheer_sign', 'clap', 'celebrate_soft']).toContain(id)
+    for (let i = 1; i < picks.length; i++)
+      expect(picks[i]).not.toBe(picks[i - 1])
+    expect(new Set(picks).size).toBeGreaterThan(1)
+    // A favoured look that does not qualify (v0.7 asset: no sign, no clap) leaves the rest of the pool.
+    const old = setup({ routeMode: 'quiet' }, { asset: 'v07' })
+    expect(
+      old.orchestrator.play('CELEBRATE', { source: 'test', prefer: ['clap'] }),
+    ).toMatchObject({ status: 'played', variation: 'celebrate_soft' })
+    // Nothing favoured qualifies at all: the whole pool, not a skip.
+    const none = setup()
+    expect(
+      none.orchestrator.play('COMFORT', { source: 'test', prefer: ['nope'] }),
+    ).toMatchObject({ status: 'played' })
+  })
+
+  it('picks the redone moonwalk only for a hero celebration, never for soft or light', () => {
+    const seen = new Set<string>()
+    for (let seed = 1; seed <= 40; seed++) {
+      const t = setup({}, { rolls: seededRandom(seed) })
+      for (const grade of ['hero', 'soft', 'light'] as const) {
+        const r = t.orchestrator.play('CELEBRATE', { source: 'test', grade })
+        const variation = (r as { variation?: string }).variation
+        if (grade !== 'hero') expect(variation).not.toBe('moonwalk')
+        else if (variation) seen.add(variation)
+        t.clock.advance(10_000)
+      }
+    }
+    expect(seen).toContain('moonwalk')
+  })
+
+  it('an exclusive look joins no pool and plays only when it is named (prefer or variation)', async () => {
+    const t = setup()
+    expect(t.orchestrator.candidates('COMFORT').map((v) => v.id)).not.toContain(
+      'sit_hug_gentle',
+    )
+    expect(t.orchestrator.candidates('HAPPY').map((v) => v.id)).not.toContain(
+      'welcome_back',
+    )
+    for (let i = 0; i < 12; i++) {
+      for (const intent of ['COMFORT', 'HAPPY'] as const) {
+        const r = t.orchestrator.play(intent, { source: 'test' })
+        expect(r.status).toBe('played')
+        expect((r as { variation: string }).variation).not.toMatch(
+          /sit_hug_gentle|welcome_back/,
+        )
+        t.clock.advance(10_000)
+        await flush()
+      }
+    }
+    expect(
+      t.orchestrator.play('COMFORT', {
+        source: 'test',
+        prefer: ['sit_hug_gentle'],
+      }),
+    ).toEqual({ status: 'played', variation: 'sit_hug_gentle' })
+    t.clock.advance(10_000)
+    await flush()
+    expect(
+      t.orchestrator.play('HAPPY', {
+        source: 'test',
+        variation: 'welcome_back',
+      }),
+    ).toEqual({ status: 'played', variation: 'welcome_back' })
+  })
+
+  it('a look named in prefer may cross the grade: a bounce back takes the Bingo light success or a clap', () => {
+    const picks = new Set<string>()
+    for (let seed = 1; seed <= 30; seed++) {
+      const t = setup({}, { rolls: seededRandom(seed) })
+      const r = t.orchestrator.play('CELEBRATE', {
+        source: 'test',
+        grade: 'soft',
+        prefer: ['light_success', 'clap'],
+      })
+      picks.add((r as { variation: string }).variation)
+    }
+    expect([...picks].sort()).toEqual(['clap', 'light_success'])
+    // Without the preference a soft grade still never shows the Bingo's look.
+    for (let seed = 1; seed <= 30; seed++) {
+      const t = setup({}, { rolls: seededRandom(seed) })
+      const r = t.orchestrator.play('CELEBRATE', {
+        source: 'test',
+        grade: 'soft',
+      })
+      expect((r as { variation: string }).variation).not.toBe('light_success')
+    }
+  })
+
   it('may repeat when it is the only variation that qualifies', () => {
     const t = setup({}, { catalogue: [variation({})] })
     t.orchestrator.play('HAPPY', { source: 'test' })
@@ -212,7 +318,7 @@ describe('mam orchestrator: selection', () => {
   it('QUIET offers only the variations marked for it; cinematic ones are never QUIET', () => {
     const t = setup({ routeMode: 'quiet' })
     const quiet = t.orchestrator.candidates('HAPPY').map((v) => v.id)
-    expect(quiet).toEqual(['happy'])
+    expect(quiet).toEqual(['happy', 'kpop_cheer_happy'])
     expect(t.orchestrator.candidates('WELCOME')).toEqual([])
     expect(t.orchestrator.play('WELCOME', { source: 'test' })).toEqual({
       status: 'skipped',
@@ -223,7 +329,21 @@ describe('mam orchestrator: selection', () => {
       'happy',
       'spin',
       'tiny_dance',
+      'kpop_cheer_happy',
     ])
+  })
+
+  it('serving the v0.8 asset drops moonwalk and the K-pop cheer (ids 36 and up) but keeps the v0.8 looks', () => {
+    const t = setup({}, { asset: 'v08' })
+    const ids = new Set(
+      (['CELEBRATE', 'HAPPY'] as const).flatMap((intent) =>
+        t.orchestrator.candidates(intent).map((v) => v.id),
+      ),
+    )
+    for (const id of ['moonwalk', 'kpop_cheer', 'kpop_cheer_happy'])
+      expect(ids.has(id), id).toBe(false)
+    for (const id of ['spin', 'clap', 'celebrate_hero'])
+      expect(ids.has(id), id).toBe(true)
   })
 
   it('filters by viewport width: the parachute needs 360 px, and the cheer sign reads on a narrow screen', () => {
@@ -248,7 +368,7 @@ describe('mam orchestrator: selection', () => {
 
   it('serving the v0.7 asset drops every variation that needs ids 28 and up', () => {
     const t = setup({}, { asset: 'v07' })
-    const ids = MAM_VARIATIONS.filter((v) => v.minAsset === 'v08').map(
+    const ids = MAM_VARIATIONS.filter((v) => v.minAsset !== 'v07').map(
       (v) => v.id,
     )
     expect(ids.length).toBeGreaterThanOrEqual(8)
@@ -273,10 +393,21 @@ describe('mam orchestrator: selection', () => {
         source: 'test',
         grade: 'soft',
       })
-      expect(['celebrate_soft', 'clap']).toContain(
+      expect(['celebrate_soft', 'clap', 'kpop_cheer']).toContain(
         (r as { variation: string }).variation,
       )
       t.clock.advance(5000)
+    }
+    // The hero grade is the short jump, the sign and the redone moonwalk.
+    for (let i = 0; i < 6; i++) {
+      const r = t.orchestrator.play('CELEBRATE', {
+        source: 'test',
+        grade: 'hero',
+      })
+      expect(['celebrate_hero', 'cheer_sign', 'moonwalk']).toContain(
+        (r as { variation: string }).variation,
+      )
+      t.clock.advance(10_000)
     }
     expect(
       t.orchestrator.play('ENCOURAGE', { source: 'saved', variation: 'nod' }),
@@ -366,7 +497,7 @@ describe('mam orchestrator: priority and queue', () => {
       reason: 'queue_full',
     })
     expect(t.orchestrator.current()?.source).toBe('a')
-    t.clock.advance(1700)
+    t.clock.advance(3300)
     expect(t.orchestrator.current()?.source).toBe('b')
     t.clock.advance(10_000)
     expect(t.orchestrator.current()).toBeNull()
@@ -677,7 +808,7 @@ describe('mam orchestrator: defaults', () => {
         orchestrator.play('ENCOURAGE', { source: 't', variation: 'nod' })
           .status,
       ).toBe('played')
-      vi.advanceTimersByTime(900)
+      vi.advanceTimersByTime(1000)
       expect(host.settle).toHaveBeenCalledTimes(1)
       expect(host.oneShot).toHaveBeenCalledWith('nod')
     } finally {

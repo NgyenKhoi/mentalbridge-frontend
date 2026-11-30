@@ -8,6 +8,7 @@ import {
   patchCompanionState,
   queueCompanionWrite,
 } from './companion-state'
+import type { MamAssistBody } from './assist/mam-assist'
 import type { MamLoopingBehavior, MamOneShot } from './mam-contract'
 import { slottedMamAccountId } from './MamDockSlot'
 
@@ -83,11 +84,20 @@ export type MamGuideAction = Readonly<{
   href?: string
 }>
 
-/** What Mầm does while a bubble is up: a looping look, and a one-shot as it opens. */
+/** What Mầm does while a bubble is up: a looping look, a one-shot as it opens, and a second one-shot right after it. */
 export type MamGuideMotion = Readonly<{
   loop: MamLoopingBehavior
   shot?: MamOneShot
+  /** Needs `shot`: plays when that one ends. */
+  then?: MamOneShot
 }>
+
+/** Owner animation map #27: she pops up, explains and points; the Plus invite and the first Free teaser bubble share it. */
+const PLAN_INVITE_MOTION: MamGuideMotion = {
+  loop: 'explaining',
+  shot: 'pop_up',
+  then: 'point',
+}
 
 export type MamBubbleSpec =
   | Readonly<{
@@ -103,6 +113,13 @@ export type MamBubbleSpec =
       motion?: MamGuideMotion
     }>
   | Readonly<{ kind: 'consent' }>
+  // Mầm assist v1 (assist/mam-assist.ts): a question and a small typed body; its buttons run the page's own calls.
+  | Readonly<{
+      kind: 'assist'
+      text: string
+      body: MamAssistBody
+      motion?: MamGuideMotion
+    }>
 
 /** "Thở chậm trong 5 phút", a reviewed catalogue item with a fixed seeded id. */
 export const RELAX_RESOURCE_ID = '00000000-0000-4000-8000-000000000201'
@@ -486,7 +503,7 @@ function offer(
       ? {
           kind: 'ask',
           text: 'Tạo xong rồi nè. Hôm nay mình thử luôn 1 việc nhỏ trong kế hoạch này nhé, để bạn thấy nó nhẹ như thế nào.',
-          motion: { loop: 'happy', shot: 'wave' },
+          motion: { loop: 'happy', shot: 'wave', then: 'thumbs_up' },
           actions: [
             { label: 'Thử việc đầu tiên', tone: 'primary', go: 'plan-today' },
             decline('Để mai làm'),
@@ -495,7 +512,7 @@ function offer(
       : {
           kind: 'ask',
           text: 'Mầm nè, giờ Mầm dẫn bạn làm 1 cái hay hơn nè. Là Kế hoạch hỗ trợ, 14 ngày, mỗi ngày chỉ vài việc nhỏ thôi. Mầm sẽ nhắc bạn từng ngày, làm được thì khen, bỏ qua thì Mầm cũng không trách đâu.',
-          motion: { loop: 'explaining', shot: 'pop_up' },
+          motion: PLAN_INVITE_MOTION,
           actions: [
             { label: 'Tạo kế hoạch với Mầm', tone: 'primary', go: 'plan' },
             decline(),
@@ -675,7 +692,7 @@ function planTeaser(unwindKind: MamGuideState['unwindKind']): MamBubbleSpec[] {
     {
       kind: 'story',
       text: `Mầm nè, nãy giờ bạn đã đi hết 1 vòng rồi đó: ${walked(unwindKind)}. Mà còn 1 cái hay hơn nữa, là Kế hoạch hỗ trợ.`,
-      motion: { loop: 'explaining' },
+      motion: PLAN_INVITE_MOTION,
     },
     {
       kind: 'story',
@@ -700,7 +717,7 @@ function freeGraduation(): MamBubbleSpec[] {
     {
       kind: 'ask',
       text: 'Mệt mà muốn xả thì vào Nhật ký, muốn có người nghe thì nhắn Mầm. Muốn có kế hoạch để Mầm nhắc mỗi ngày thì vào Gói Plus nhé. Mầm vẫn ở góc này nè, chịu không?',
-      motion: { loop: 'idle', shot: 'wave' },
+      motion: { loop: 'idle' },
       actions: [{ label: 'Chịu, Mầm ơi', tone: 'primary', go: 'graduate' }],
     },
   ]
@@ -726,7 +743,7 @@ function graduation(unwindKind: MamGuideState['unwindKind']): MamBubbleSpec[] {
     {
       kind: 'ask',
       text: 'Mệt mà muốn xả thì vào Nhật ký, muốn có người nghe thì nhắn Mầm. Mầm vẫn ở góc này nè, cần là gọi Mầm là Mầm chạy ra, chịu không?',
-      motion: { loop: 'idle', shot: 'wave' },
+      motion: { loop: 'idle' },
       actions: [{ label: 'Chịu, Mầm ơi', tone: 'primary', go: 'graduate' }],
     },
   ]

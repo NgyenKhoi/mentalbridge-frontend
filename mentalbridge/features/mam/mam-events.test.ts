@@ -251,6 +251,34 @@ describe('mamEventReaction', () => {
     })
   })
 
+  it('journal: a good picked mood cheers on any route, preferring the sign; "Bình thường" stays a listen', () => {
+    for (const mood of ['GOOD', 'GREAT'] as const)
+      expect(mamEventReaction({ type: 'journal-saved', mood }, ctx)).toEqual({
+        intent: 'CELEBRATE',
+        line: 'JOURNAL_GOOD',
+        // Owner animation map #42: celebrate_soft is out of this pool.
+        prefer: ['cheer_sign', 'clap', 'light_success', 'kpop_cheer'],
+        quiet: true,
+      })
+    // Also as a return after days away, and while the look-back is unknown (null) ...
+    expect(
+      mamEventReaction(
+        { type: 'journal-saved', mood: 'GOOD' },
+        { ...ctx, calm: null, daysSinceJournal: 9 },
+      ),
+    ).toMatchObject({ intent: 'CELEBRATE' })
+    // ... but a look-back known to be harder or moderate-or-higher keeps it a listen.
+    expect(
+      mamEventReaction(
+        { type: 'journal-saved', mood: 'GOOD' },
+        { ...ctx, calm: false },
+      ),
+    ).toEqual({ intent: 'LISTEN', line: 'JOURNAL_SAVED' })
+    expect(
+      mamEventReaction({ type: 'journal-saved', mood: 'OKAY' }, ctx),
+    ).toEqual({ intent: 'LISTEN', line: 'JOURNAL_SAVED' })
+  })
+
   it('journal: a low picked mood comforts, as a dip after a good previous entry', () => {
     const low: MamEvent = { type: 'journal-saved', mood: 'LOW' }
     expect(mamEventReaction(low, ctx)).toEqual({
@@ -274,12 +302,17 @@ describe('mamEventReaction', () => {
   it('support: encouragement, a soft celebration on every 3rd of the day only on a known calm', () => {
     const at = (supportToday: number, calm: boolean | null) =>
       mamEventReaction({ type: 'support-done' }, { ...ctx, supportToday, calm })
-    expect(at(1, true)).toMatchObject({ intent: 'ENCOURAGE' })
+    // #58: one activity nods or gives a thumb; #59: the third celebrates softly or claps.
+    expect(at(1, true)).toMatchObject({
+      intent: 'ENCOURAGE',
+      prefer: ['nod', 'thumbs_up'],
+    })
     expect(at(2, true)).toMatchObject({ intent: 'ENCOURAGE' })
     expect(at(3, true)).toEqual({
       intent: 'CELEBRATE',
       grade: 'soft',
       line: 'SUPPORT_THIRD',
+      prefer: ['celebrate_soft', 'clap'],
     })
     expect(at(6, true)).toMatchObject({ intent: 'CELEBRATE' })
     expect(at(3, false)).toMatchObject({ intent: 'ENCOURAGE' })
@@ -318,24 +351,30 @@ describe('mamEventReaction', () => {
         { type: 'lookback-answer', kind: 'rating', value, moderatePlus },
         ctx,
       )
+    // #70 happy, #72 listening, #71 gentle or the sit hug.
     expect(answer('LIGHTER')).toEqual({
       intent: 'HAPPY',
       line: 'LOOKBACK_LIGHTER',
+      prefer: ['happy'],
     })
     expect(answer('LIGHTER', true)).toEqual({
       intent: 'LISTEN',
       line: 'LOOKBACK_LISTEN',
+      prefer: ['listening'],
     })
     expect(answer('HEAVIER', true)).toEqual({
       intent: 'COMFORT',
       line: 'LOOKBACK_HEAVIER',
+      prefer: ['gentle', 'sit_hug'],
     })
   })
 
   it('lời hẹn done: encouragement, never a celebration', () => {
+    // #69: a nod or a thumbs up.
     expect(mamEventReaction({ type: 'commitment-done' }, ctx)).toEqual({
       intent: 'ENCOURAGE',
       line: 'COMMITMENT_DONE',
+      prefer: ['nod', 'thumbs_up'],
     })
     expect(
       parseMamEvent(
@@ -360,51 +399,76 @@ describe('mamEventReaction', () => {
         { type: 'reassessment-done', band, moderatePlus, id: 's' },
         { ...ctx, calm },
       )
+    // #56 celebrate_soft, #57 listening, #55 gentle or the sit hug.
     expect(at('LOWER', false)).toEqual({
       intent: 'CELEBRATE',
       grade: 'soft',
       line: 'REASSESSMENT_LOWER',
+      prefer: ['celebrate_soft'],
     })
     // An unknown calm never celebrates.
     expect(at('LOWER', false, null)).toEqual({
       intent: 'LISTEN',
       line: 'REASSESSMENT_SAME',
+      prefer: ['listening'],
     })
     expect(at('LOWER', false, false)).toEqual({
       intent: 'LISTEN',
       line: 'REASSESSMENT_SAME',
+      prefer: ['listening'],
     })
     expect(at('SAME', false)).toEqual({
       intent: 'LISTEN',
       line: 'REASSESSMENT_SAME',
+      prefer: ['listening'],
     })
     expect(at('HIGHER', false)).toEqual({
       intent: 'COMFORT',
       line: 'REASSESSMENT_CARE',
+      prefer: ['gentle', 'sit_hug'],
     })
     // Moderate or higher never cheers, even when the band fell.
     expect(at('LOWER', true)).toEqual({
       intent: 'COMFORT',
       line: 'REASSESSMENT_CARE',
+      prefer: ['gentle', 'sit_hug'],
     })
     expect(at('SAME', true)).toEqual({
       intent: 'COMFORT',
       line: 'REASSESSMENT_CARE',
+      prefer: ['gentle', 'sit_hug'],
     })
   })
 
-  it('leaves a check-in to the trajectory', () => {
-    expect(
+  it('a check-in always answers by its emotion: happy, a listening nod, or comfort with the fitting look', () => {
+    const at = (emotion: 'GREAT' | 'GOOD' | 'OKAY' | 'LOW' | 'VERY_LOW') =>
       mamEventReaction(
         {
           type: 'checkin-saved',
-          emotion: 'LOW',
+          emotion,
           intensity: 3,
           localDate: '2026-11-20',
         },
         ctx,
-      ),
-    ).toBeNull()
+      )
+    expect(at('GREAT')).toEqual({ intent: 'HAPPY', line: 'CHECKIN_GOOD' })
+    expect(at('GOOD')).toEqual({ intent: 'HAPPY', line: 'CHECKIN_GOOD' })
+    expect(at('OKAY')).toEqual({
+      intent: 'LISTEN',
+      line: 'CHECKIN_OKAY',
+      prefer: ['listen_nod'],
+    })
+    expect(at('LOW')).toEqual({
+      intent: 'COMFORT',
+      line: 'FIRST_LOW',
+      prefer: ['umbrella', 'gentle'],
+    })
+    expect(at('VERY_LOW')).toEqual({
+      intent: 'COMFORT',
+      line: 'FIRST_LOW',
+      // #34: the sit hug that softens into gentle.
+      prefer: ['sit_hug_gentle'],
+    })
   })
 })
 
@@ -413,6 +477,9 @@ describe('mamSpeaks', () => {
     expect(mamSpeaks('quiet', 'COMFORT')).toBe(true)
     expect(mamSpeaks('quiet', 'ENCOURAGE')).toBe(true)
     expect(mamSpeaks('quiet', 'CELEBRATE')).toBe(false)
+    // The good journal mood is the one celebration allowed on a QUIET route.
+    expect(mamSpeaks('quiet', 'CELEBRATE', true)).toBe(true)
+    expect(mamSpeaks('hidden', 'CELEBRATE', true)).toBe(false)
     expect(mamSpeaks('full', 'CELEBRATE')).toBe(true)
     expect(mamSpeaks('hidden', 'COMFORT')).toBe(false)
   })

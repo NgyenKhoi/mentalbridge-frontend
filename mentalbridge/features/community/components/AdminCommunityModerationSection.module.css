@@ -188,6 +188,18 @@
   white-space: pre-wrap;
 }
 
+.contextBlock {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.contextLabel {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
 .contexts {
   display: grid;
   gap: var(--space-1);

@@ -26,7 +26,11 @@ import styles from './MamDock.module.css'
 import { useMamAccountId } from './MamDockSlot'
 import { MamDizzy } from './MamDizzy'
 import { hasMamRendererFailed, markMamRendererFailed } from './mam-failure'
-import { MAM_WELCOME_ENABLED, type MamLoopingBehavior } from './mam-contract'
+import {
+  MAM_ONE_SHOT_MS,
+  MAM_WELCOME_ENABLED,
+  type MamLoopingBehavior,
+} from './mam-contract'
 import {
   setMamHidden,
   setMamMotionOff,
@@ -43,7 +47,7 @@ import { MAM_INPUT_EVENTS, useMamIdle } from './use-mam-idle'
 import { useMamIdleActions } from './use-mam-idle-actions'
 import { MAM_PRIORITY, type MamPlayContext } from './mam-orchestrator'
 import { useMamDevIntent, useMamStage } from './use-mam-stage'
-import { isTypingTarget, useMamGaze } from './mam-gaze'
+import { isTypingTarget, useMamGaze, useMamGazeNear } from './mam-gaze'
 import { NO_POKE, pokeClick } from './mam-poke'
 import { useMamShot } from './use-mam-shot'
 import { mamRouteMode } from './mam-routes'
@@ -59,6 +63,7 @@ import { useOnboardingHold } from '@/features/onboarding/onboarding-hold'
 import { useMamDropRing } from './use-mam-drop-ring'
 import { useMamSummon } from './use-mam-summon'
 import { MamGuideBubble } from './MamGuideBubble'
+import { useMamAssist } from './assist/mam-assist'
 import { useMamMoments } from './use-mam-moments'
 import { useMamGuide } from './use-mam-guide'
 import {
@@ -285,8 +290,16 @@ export function MamDockHost({ pathname }: Readonly<{ pathname: string }>) {
     guideHeld.length === 0 && !guideShown && guide.status !== 'pending',
   )
   const momentShown = !guideShown && moments.bubble !== null
+  // Mầm assist (owner 2026-11-30): a page's own offer speaks after the guide and the moments, on the same gates.
+  const assist = useMamAssist()
+  const assistShown =
+    !guideShown &&
+    !momentShown &&
+    assist !== null &&
+    guideHeld.length === 0 &&
+    guide.status !== 'pending'
   // Mầm is saying something on purpose (the guide or a moment): it stays readable and clickable.
-  const talkShown = guideShown || momentShown
+  const talkShown = guideShown || momentShown || assistShown
   if (notice && (summon || menuOpen)) setNotice(null)
   // A renderer failure retires what is open: the menu, the summon and its request.
   if (dizzy && open) setOpen(false)
@@ -608,14 +621,11 @@ export function MamDockHost({ pathname }: Readonly<{ pathname: string }>) {
   // reduced motion, no-interrupt zones, hidden and a failed renderer) and never overlap a
   // celebration, a save nod or the answer bubble. The menu and the tip may stay open.
   const calm = canTravel && status === 'ready'
-  // MB-819: a page answer's card is on screen and Mầm is perched there with the bubble open.
+  // MB-819: an answer is open and Mầm is perched at its card (a page answer's card, or the card that was asked about).
   const lead = summon?.lead
-  const pointReady =
-    calm &&
-    lead !== undefined &&
-    summon?.phase === 'answer' &&
-    perched &&
-    perch !== null
+  const answer =
+    summon?.phase === 'answer' && !summon.failed ? summon.answer : undefined
+  const pointReady = calm && answer !== undefined && perched && perch !== null
   const touchOk =
     calm &&
     travelMode === 'dock' &&
@@ -644,7 +654,7 @@ export function MamDockHost({ pathname }: Readonly<{ pathname: string }>) {
     localKind === 'wave'
       ? calm
       : localKind === 'point'
-        ? pointReady
+        ? pointReady || (notice?.kind === 'tip' && calm)
         : touchOk)
       ? local.shot
       : null
@@ -654,14 +664,14 @@ export function MamDockHost({ pathname }: Readonly<{ pathname: string }>) {
   useEffect(() => {
     if (dropShot) cancelLocal()
   }, [dropShot, cancelLocal])
-  // `point` plays once per answer: a later answer is another lead.
-  const pointedAt = useRef<typeof lead>(undefined)
+  // `point` plays once per answer: a later answer is another one.
+  const pointedAt = useRef<typeof answer>(undefined)
   const playLocal = local.play
   useEffect(() => {
-    if (!pointReady || pointedAt.current === lead) return
-    pointedAt.current = lead
+    if (!pointReady || pointedAt.current === answer) return
+    pointedAt.current = answer
     playLocal('point')
-  }, [pointReady, lead, playLocal])
+  }, [pointReady, answer, playLocal])
   // The dock bubble that asked leaves for the card's: until Mầm is perched and the card's
   // bubble takes focus, it waits on the dock, never on <body> (the asking button is gone).
   useEffect(() => {
@@ -749,13 +759,15 @@ export function MamDockHost({ pathname }: Readonly<{ pathname: string }>) {
   const reactionKey = trajectory.reaction?.key ?? null
   const reactionIntent = trajectory.reaction?.intent
   const reactionGrade = trajectory.reaction?.grade
+  const reactionPrefer = trajectory.reaction?.prefer
   useEffect(() => {
     if (reactionKey === null || !reactionIntent) return
     orchestrator.play(reactionIntent, {
       source: 'trajectory',
       grade: reactionGrade,
+      prefer: reactionPrefer,
     })
-  }, [orchestrator, reactionKey, reactionIntent, reactionGrade])
+  }, [orchestrator, reactionKey, reactionIntent, reactionGrade, reactionPrefer])
 
   // An EXPRESSIVE look grows her a little while it plays, so it reads at the dock size (the scale is CSS on the
   // flight box, anchored at her feet). Micro looks, cinematic scenes, looks that opt out (`grow: false`: the idle
@@ -890,14 +902,33 @@ export function MamDockHost({ pathname }: Readonly<{ pathname: string }>) {
   // What the character is told to play now (also read by the E2E specs): the stage's command (a celebration, a save,
   // an idle action, a variation), held while she sleeps, else the host's own.
   // The guide's one-shot plays once as its bubble opens, at the dock and only when nothing else is playing.
-  const guideShotKind = guideShown
-    ? guide.motion?.shot
+  const guideMotion = guideShown
+    ? guide.motion
     : momentShown
-      ? moments.motion?.shot
-      : undefined
-  const guideShotKey = guideShown
+      ? moments.motion
+      : assistShown
+        ? assist?.spec.motion
+        : undefined
+  const guideBaseKey = guideShown
     ? `guide:${guide.key}`
-    : `moment:${moments.key}`
+    : momentShown
+      ? `moment:${moments.key}`
+      : `assist:${assist?.spec.key}:${assist?.step}`
+  // A motion's second one-shot follows the first once it has played.
+  const [thenKey, setThenKey] = useState('')
+  const firstShot = guideMotion?.shot
+  const secondShot = guideMotion?.then
+  useEffect(() => {
+    if (!firstShot || !secondShot) return
+    const timer = setTimeout(
+      () => setThenKey(guideBaseKey),
+      MAM_ONE_SHOT_MS[firstShot],
+    )
+    return () => clearTimeout(timer)
+  }, [firstShot, secondShot, guideBaseKey])
+  const second = !!secondShot && thenKey === guideBaseKey
+  const guideShotKind = second ? secondShot : firstShot
+  const guideShotKey = second ? `${guideBaseKey}:then` : guideBaseKey
   const guideShot = useMemo(
     () => (guideShotKind ? { kind: guideShotKind, key: guideShotKey } : null),
     [guideShotKind, guideShotKey],
@@ -907,6 +938,8 @@ export function MamDockHost({ pathname }: Readonly<{ pathname: string }>) {
     localShot ??
     (calm && travelMode === 'dock' ? guideShot : null)
   const gaze = useMamGaze(lively && !above, dockRef)
+  // The pointer near her (same gates as the gaze) makes her curious; any other look wins over it.
+  const gazing = useMamGazeNear(gaze)
   useMamIdleActions(
     lively,
     () => orchestrator.play('IDLE', { source: 'idle' }),
@@ -1437,12 +1470,14 @@ export function MamDockHost({ pathname }: Readonly<{ pathname: string }>) {
                                 ? guide.motion?.loop
                                 : momentShown
                                   ? moments.motion?.loop
-                                  : moments.staying
-                                    ? 'sit_hug'
-                                    : undefined) ??
+                                  : assistShown
+                                    ? assist?.spec.motion?.loop
+                                    : moments.staying
+                                      ? 'sit_hug'
+                                      : undefined) ??
                               (celebration.bubbleText !== null
                                 ? 'happy'
-                                : menuOpen
+                                : menuOpen || gazing
                                   ? 'curious'
                                   : 'idle'))
                         }
@@ -1691,6 +1726,30 @@ export function MamDockHost({ pathname }: Readonly<{ pathname: string }>) {
             onAct={moments.act}
             onConsented={moments.close}
             onClose={moments.close}
+          />
+        ) : null}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {assistShown && assist ? (
+          <MamGuideBubble
+            key="assist"
+            spec={{
+              kind: 'assist',
+              text: assist.spec.text,
+              body: assist.spec.body,
+              motion: assist.spec.motion,
+            }}
+            step={assist.step}
+            context={false}
+            reduced={reduced}
+            bubbleRef={momentRef}
+            dockRef={dockRef}
+            progress={ONE_LINE}
+            onNext={assist.spec.onLater}
+            onAct={assist.spec.onLater}
+            onConsented={assist.spec.onLater}
+            onClose={assist.spec.onLater}
           />
         ) : null}
       </AnimatePresence>
