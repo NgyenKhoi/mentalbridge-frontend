@@ -281,6 +281,33 @@ describe('DailyEmotionCheckIn Mầm entry', () => {
     await waitFor(() => expect(cardButton()).toBeNull())
   })
 
+  it.each([
+    ['Bình thường', 'OKAY' as const],
+    ['Không tốt', 'LOW' as const],
+  ])(
+    'a saved %s check-in announces its emotion too, so Mầm always has something to answer',
+    async (label, emotion) => {
+      const user = userEvent.setup()
+      get.mockRejectedValue(notFound())
+      create.mockResolvedValue({ ...record(), emotion, note: null })
+      const announced: unknown[] = []
+      const dispatch = window.dispatchEvent.bind(window)
+      vi.spyOn(window, 'dispatchEvent').mockImplementation((event) => {
+        if (event.type === 'mam:checkin-saved')
+          announced.push((event as CustomEvent).detail)
+        return dispatch(event)
+      })
+      render(<App />)
+      await user.click(await screen.findByRole('radio', { name: label }))
+      await user.click(await screen.findByRole('radio', { name: '3' }))
+      await user.click(screen.getByRole('button', { name: 'Lưu ghi nhận' }))
+      await screen.findByTestId('emotion-saved')
+      expect(announced).toEqual([
+        expect.objectContaining({ type: 'checkin-saved', emotion }),
+      ])
+    },
+  )
+
   it('a failed save announces nothing to Mầm', async () => {
     const user = userEvent.setup()
     get.mockRejectedValue(notFound())

@@ -112,20 +112,31 @@ export function mamTrajectory(
   return 'NO_DATA'
 }
 
-/** The animation a state asks the orchestrator for; NO_DATA stays silent. */
+/**
+ * The animation a state asks the orchestrator for; NO_DATA stays silent. `prefer` is the owner's animation map
+ * (2026-11-30): the looks of the intent this state may take (none listed: the whole pool).
+ */
 export const MAM_STATE_REACTION: Record<
   MamTrajectoryState,
-  Readonly<{ intent: MamIntent; grade?: MamGrade }> | null
+  Readonly<{
+    intent: MamIntent
+    grade?: MamGrade
+    prefer?: readonly string[]
+  }> | null
 > = {
-  PERSISTENT_LOW: { intent: 'COMFORT' },
-  DIP_AFTER_GOOD: { intent: 'COMFORT' },
-  FIRST_LOW: { intent: 'COMFORT' },
-  BOUNCE_BACK: { intent: 'CELEBRATE', grade: 'soft' },
+  PERSISTENT_LOW: { intent: 'COMFORT', prefer: ['gentle', 'sit_hug'] },
+  DIP_AFTER_GOOD: { intent: 'COMFORT', prefer: ['gentle', 'sit_hug'] },
+  FIRST_LOW: { intent: 'COMFORT', prefer: ['gentle'] },
+  BOUNCE_BACK: {
+    intent: 'CELEBRATE',
+    grade: 'soft',
+    prefer: ['light_success', 'clap'],
+  },
   IMPROVING: { intent: 'ENCOURAGE' },
-  STEADY_GOOD: { intent: 'HAPPY' },
-  FLAT: { intent: 'LISTEN' },
+  STEADY_GOOD: { intent: 'HAPPY', prefer: ['happy'] },
+  FLAT: { intent: 'LISTEN', prefer: ['listening'] },
   // A short look: the session's welcome (the airplane) is the host's own, once per tab.
-  WELCOME_BACK: { intent: 'HAPPY' },
+  WELCOME_BACK: { intent: 'HAPPY', prefer: ['welcome_back'] },
   NO_DATA: null,
 }
 

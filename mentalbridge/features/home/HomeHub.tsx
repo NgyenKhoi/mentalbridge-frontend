@@ -14,6 +14,7 @@ import { refreshCompanionState } from '@/features/mam/companion-state'
 import HomeNextStepCard from './HomeNextStepCard'
 import { HomeGreeting } from './HomeGreeting'
 import { HomeEmotionSection } from './HomeEmotionSection'
+import { HomeCheckInDialog } from './HomeCheckInDialog'
 import { HomeResources } from './HomeResources'
 import { HomeUpcomingAppointment } from './HomeUpcomingAppointment'
 import { HomeLookBackEntry } from './HomeLookBackEntry'
@@ -84,6 +85,8 @@ export function HomeHub() {
   const [attempt, setAttempt] = useState(0)
   // One journey entry at a time: the reassessment review wins when it exists.
   const [reviewExists, setReviewExists] = useState<boolean | null>(null)
+  // Bumped when the check-in dialog saves, so the page's emotion week reloads.
+  const [checkInVersion, setCheckInVersion] = useState(0)
   const accountId = useMamAccountId()
   // Another tab or device may have changed the focus or a lời hẹn since this tab cached the state.
   useEffect(() => {
@@ -177,7 +180,20 @@ export function HomeHub() {
         <HomeReviewEntry onResolved={setReviewExists} />
       )}
       {!planEmotion && (
-        <HomeEmotionSection onPersisted={reload} motionOff={safety} />
+        <HomeEmotionSection
+          key={checkInVersion}
+          onPersisted={reload}
+          motionOff={safety}
+        />
+      )}
+      {home?.plan && !planEmotion && !safety && (
+        <HomeCheckInDialog
+          accountId={accountId}
+          onPersisted={() => {
+            setCheckInVersion((value) => value + 1)
+            reload()
+          }}
+        />
       )}
       <div className="home-secondary-row" data-page-motion="off">
         <HomeResources

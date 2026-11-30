@@ -62,6 +62,7 @@ import { dispatchMamMoment, missedDayStreak } from '@/features/mam/mam-moments'
 import { dispatchMamSaved } from '@/features/mam/mam-saved'
 import { useMamSuppress } from '@/features/mam/mam-suppression'
 import { useMamPageTarget } from '@/features/mam/use-mam-target'
+import { useSupportPlanAssist } from '@/features/mam/assist/use-plan-assist'
 import SupportPlanPersonalization from '../components/SupportPlanPersonalization'
 import SupportPlanScheduleEditor from '../components/SupportPlanScheduleEditor'
 import AdapterChoices from './AdapterChoices'
@@ -707,6 +708,22 @@ export default function SupportPlanWorkspace({
     }
   }
 
+  /** Mầm assist's one write: the native "đã xong"; a stale version (409) reaches Mầm, which reloads. */
+  async function assistComplete({ occurrence }: PlannedOccurrence) {
+    const result = await changeNativeActionOccurrenceState(
+      occurrence.occurrenceId,
+      occurrence.version,
+      'COMPLETED',
+    )
+    if (result.occurrenceId !== occurrence.occurrenceId)
+      throw new Error('Wrong activity')
+    updateOccurrence(result)
+    if (mounted.current) {
+      dispatchMamSaved()
+      dispatchMamEvent({ type: 'support-done' })
+    }
+  }
+
   function changeState(
     item: PlannedOccurrence,
     state: 'SCHEDULED' | 'COMPLETED' | 'SKIPPED',
@@ -1277,6 +1294,16 @@ export default function SupportPlanWorkspace({
       ? focus.occurrence.occurrenceId
       : (focus?.kind ?? '')
   }`
+  // Mầm assist: the shortest open activity of today; "đã xong" is written only after the user confirms in her bubble.
+  useSupportPlanAssist({
+    status: mamEnabled ? access.status : 'loading',
+    plan: current,
+    occurrences: known,
+    ready: occurrencesReady,
+    today,
+    complete: assistComplete,
+    reload: () => latestLoad.current(),
+  })
   useMamPageTarget(
     mamEnabled && current ? { kind: 'support-plan.page' } : null,
     mamEnabled

@@ -166,12 +166,28 @@ describe('state reactions', () => {
     expect(MAM_STATE_REACTION.FIRST_LOW?.intent).toBe('COMFORT')
     expect(MAM_STATE_REACTION.DIP_AFTER_GOOD?.intent).toBe('COMFORT')
     expect(MAM_STATE_REACTION.PERSISTENT_LOW?.intent).toBe('COMFORT')
+    expect(MAM_STATE_REACTION.BOUNCE_BACK?.intent).toBe('CELEBRATE')
+    expect(MAM_STATE_REACTION.STEADY_GOOD?.intent).toBe('HAPPY')
+    expect(MAM_STATE_REACTION.FLAT?.intent).toBe('LISTEN')
+  })
+
+  it('names the looks each state may take (owner animation map #45 to #52)', () => {
+    const prefer = (state: keyof typeof MAM_STATE_REACTION) =>
+      MAM_STATE_REACTION[state]?.prefer
+    expect(prefer('PERSISTENT_LOW')).toEqual(['gentle', 'sit_hug'])
+    expect(prefer('DIP_AFTER_GOOD')).toEqual(['gentle', 'sit_hug'])
+    // A low today prefers gentle only.
+    expect(prefer('FIRST_LOW')).toEqual(['gentle'])
     expect(MAM_STATE_REACTION.BOUNCE_BACK).toEqual({
       intent: 'CELEBRATE',
       grade: 'soft',
+      prefer: ['light_success', 'clap'],
     })
-    expect(MAM_STATE_REACTION.STEADY_GOOD?.intent).toBe('HAPPY')
-    expect(MAM_STATE_REACTION.FLAT?.intent).toBe('LISTEN')
+    // Improving takes the whole encouragement pool: nod, thumbs up, fist pump.
+    expect(prefer('IMPROVING')).toBeUndefined()
+    expect(prefer('STEADY_GOOD')).toEqual(['happy'])
+    expect(prefer('FLAT')).toEqual(['listening'])
+    expect(prefer('WELCOME_BACK')).toEqual(['welcome_back'])
   })
 
   it('never cheers on a low state', () => {

@@ -508,7 +508,8 @@ describe('Mầm in the AI voice call', () => {
   })
 
   it.each([
-    ['listening', 'idle', 'Mầm đang lắng nghe'],
+    // Owner animation map #82: the listening loop while she listens.
+    ['listening', 'listening', 'Mầm đang lắng nghe'],
     ['thinking', 'thinking', 'Mầm đang nghĩ'],
     ['speaking', 'speaking', 'Mầm đang nói'],
     ['idle', 'idle', 'Đang chờ Mầm'],
@@ -622,7 +623,7 @@ describe('Mầm in the AI voice call', () => {
 
   it.each([
     ['speaking', 'speaking'],
-    ['listening', 'idle'],
+    ['listening', 'listening'],
   ] as const)(
     'keeps following the hint when muted while %s, with a badge',
     async (hint, behavior) => {

@@ -212,6 +212,77 @@ describe('Mầm trajectory at the host', () => {
     await waitFor(() => expect(saysOneOf(MAM_LINES.FIRST_LOW)).toBe(true))
   })
 
+  it('cheers on the journal page after a good journal mood, with the sign, the claps or the K-pop cheer (never the soft celebration)', async () => {
+    window.localStorage.setItem(`mentalbridge_mam_daily:acct-1:${today()}`, '1')
+    navigation.pathname = '/journal'
+    mountDock()
+    await screen.findByTestId('mam-character')
+    act(() => dispatchMamEvent({ type: 'journal-saved', mood: 'GOOD' }))
+    await waitFor(() => expect(saysOneOf(MAM_LINES.JOURNAL_GOOD)).toBe(true))
+    await waitFor(() =>
+      // light_success is FULL-only, so it is not a candidate on this QUIET route.
+      expect(['cheer_sign', 'clap', 'kpop_cheer']).toContain(
+        document
+          .querySelector('[data-mam-last]')
+          ?.getAttribute('data-mam-last'),
+      ),
+    )
+    // Not the old listening look.
+    expect(
+      document.querySelector('[data-mam-last]')?.getAttribute('data-mam-last'),
+    ).not.toBe('listening')
+  })
+
+  it('keeps "Bình thường" a listen on the journal page', async () => {
+    window.localStorage.setItem(`mentalbridge_mam_daily:acct-1:${today()}`, '1')
+    navigation.pathname = '/journal'
+    mountDock()
+    await screen.findByTestId('mam-character')
+    act(() => dispatchMamEvent({ type: 'journal-saved', mood: 'OKAY' }))
+    await waitFor(() => expect(saysOneOf(MAM_LINES.JOURNAL_SAVED)).toBe(true))
+    expect(
+      ['listening', 'listen_nod'].includes(
+        document
+          .querySelector('[data-mam-last]')
+          ?.getAttribute('data-mam-last') ?? '',
+      ),
+    ).toBe(true)
+  })
+
+  it.each([
+    ['GOOD', MAM_LINES.CHECKIN_GOOD, ['happy', 'spin', 'tiny_dance']],
+    ['OKAY', MAM_LINES.CHECKIN_OKAY, ['listen_nod']],
+    ['LOW', MAM_LINES.FIRST_LOW, ['umbrella', 'gentle']],
+    ['VERY_LOW', MAM_LINES.FIRST_LOW, ['sit_hug_gentle']],
+  ])(
+    'a %s check-in plays a visible look and says a line even when the series cannot be read',
+    async (emotion, lines, looks) => {
+      window.localStorage.setItem(
+        `mentalbridge_mam_daily:acct-1:${today()}`,
+        '1',
+      )
+      lookBack.mockRejectedValue(new Error('down'))
+      mountDock()
+      await screen.findByTestId('mam-character')
+      act(() =>
+        dispatchMamEvent({
+          type: 'checkin-saved',
+          emotion: emotion as 'GOOD',
+          intensity: 3,
+          localDate: today(),
+        }),
+      )
+      await waitFor(() => expect(saysOneOf(lines)).toBe(true))
+      await waitFor(() =>
+        expect(looks).toContain(
+          document
+            .querySelector('[data-mam-last]')
+            ?.getAttribute('data-mam-last'),
+        ),
+      )
+    },
+  )
+
   it('shows a COMFORT line after a low check-in, with no celebration look', async () => {
     window.localStorage.setItem(`mentalbridge_mam_daily:acct-1:${today()}`, '1')
     mountDock()
