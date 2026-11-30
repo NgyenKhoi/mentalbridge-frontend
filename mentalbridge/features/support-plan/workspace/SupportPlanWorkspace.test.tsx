@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { StrictMode } from 'react'
 import { nativeSupportPlanReviewFixture } from '../testing/native-support-plan-review-fixture'
 import {
+  isMamFeatureHiding,
   isMamFeatureSuppressed,
   useMamSuppress,
 } from '@/features/mam/mam-suppression'
@@ -55,6 +56,7 @@ const api = vi.hoisted(() => ({
   confirmAdaptiveReviewOption: vi.fn(),
   reconcileEmotionCheckInOccurrence: vi.fn(),
   reconcileJournalOccurrence: vi.fn(),
+  reconcileResourceOccurrence: vi.fn(),
   replaceNativeOccurrenceEngagement: vi.fn(),
   replaceWithNativeSupportPlan: vi.fn(),
   reviewNativeSupportPlanReplacement: vi.fn(),
@@ -447,6 +449,51 @@ describe('SupportPlan workspace', () => {
     expect(api.reconcileEmotionCheckInOccurrence).toHaveBeenCalledWith(
       emotionOccurrenceId,
     )
+  })
+
+  describe('resource return origin', () => {
+    const origin = () => ({
+      kind: 'resource' as const,
+      occurrenceId: emotionOccurrenceId,
+      actionId: emotionActionId,
+      localDate: todayInPlan(),
+    })
+    beforeEach(() => {
+      const plan = nativeSupportPlanFixture()
+      plan.focuses[0].actions[0].actionType = 'RESOURCE'
+      withCurrent(plan, [occurrence({ actionType: 'RESOURCE' })])
+    })
+
+    it('retries the resource reconcile once and counts the completion', async () => {
+      api.reconcileResourceOccurrence.mockResolvedValue({
+        ...occurrence({ actionType: 'RESOURCE' }),
+        state: 'COMPLETED',
+        displayState: 'COMPLETED',
+        version: 2,
+      })
+      render(<SupportPlanWorkspace returnOrigin={origin()} />)
+      expect(await screen.findByText(/^Đã ghi nhận: /)).toBeInTheDocument()
+      expect(api.reconcileResourceOccurrence).toHaveBeenCalledTimes(1)
+      expect(api.reconcileResourceOccurrence).toHaveBeenCalledWith(
+        emotionOccurrenceId,
+        occurrence().version,
+      )
+    })
+
+    it('treats missing evidence as not done yet, never as a failure', async () => {
+      api.reconcileResourceOccurrence.mockRejectedValue(
+        new ApiError({
+          code: 'RESOURCE_EVIDENCE_NOT_FOUND',
+          status: 409,
+          message: 'Missing',
+        }),
+      )
+      render(<SupportPlanWorkspace returnOrigin={origin()} />)
+      expect(
+        await screen.findByText(/^Chưa thấy ghi nhận cho hoạt động này/),
+      ).toBeInTheDocument()
+      expect(screen.queryByRole('alert')).toBeNull()
+    })
   })
 
   it('ignores a return origin that does not match a current occurrence', async () => {
@@ -3018,21 +3065,22 @@ describe('SupportPlan workspace with the global Mầm', () => {
   })
 
   describe('safety-first states', () => {
-    it('removes every Mầm control on an active plan in a positive safety screen, and restores them after', async () => {
+    it('keeps Mầm still and silent on an active plan in a positive safety screen, and restores her after', async () => {
       const plan = resourcePlan()
       plan.safety.status = 'POSITIVE_SAFETY_SCREEN'
       withCurrent(plan, [occurrence({ actionType: 'RESOURCE' })])
       const { unmount } = render(<SupportPlanWorkspace mamEnabled />)
       await waitFor(() => expect(isMamFeatureSuppressed()).toBe(true))
-      // The safety actions stay; no Mầm character remains, so no summon.
+      // She stays in her corner instead of vanishing (owner 2026-12-01), but offers nothing.
+      expect(isMamFeatureHiding()).toBe(false)
       expect(
         screen.getByRole('link', { name: 'Xem số hỗ trợ gần bạn' }),
       ).toHaveAttribute('href', '/safety-directory')
       expect(
-        screen.queryByRole('button', {
+        screen.getByRole('button', {
           name: 'Mầm giải thích: Check-in cảm xúc',
         }),
-      ).toBeNull()
+      ).toHaveAttribute('aria-disabled', 'true')
       expect(
         legacy.requestSupportPlanActionCompanionExplanation,
       ).not.toHaveBeenCalled()

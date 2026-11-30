@@ -52,6 +52,12 @@ const starters = [
   'Giúp mình bắt đầu bằng một bước nhỏ',
 ]
 
+// What Mầm is doing while she writes an opening from the user's own source.
+const openingCopy = {
+  FROM_JOURNAL: 'Mầm đang đọc nhật ký của bạn',
+  FROM_RESULT: 'Mầm đang xem lại kết quả của bạn',
+} as const
+
 const errorCopy: Record<string, string> = {
   AI_CONSENT_REQUIRED:
     'Bạn đã tắt hoặc chưa cấp đồng ý xử lý AI. Hãy cập nhật quyền riêng tư trước khi gửi tiếp.',
@@ -186,6 +192,7 @@ export default function AiCompanionChat({
   const [contextSaving, setContextSaving] = useState(false)
   const [contextNotice, setContextNotice] = useState<Record<string, string>>({})
   const [streamingId, setStreamingId] = useState<string | null>(null)
+  const [opening, setOpening] = useState<keyof typeof openingCopy | null>(null)
   const [showScrollButton, setShowScrollButton] = useState(false)
   const [mobileView, setMobileView] = useState<'list' | 'chat'>('list')
   // One command per conversation; its key is valid only for the exact text it was issued for.
@@ -314,6 +321,12 @@ export default function AiCompanionChat({
   ): Promise<boolean> => {
     if (!(await allowConversationChange())) return false
     setError(null)
+    // An opening takes Mầm a few seconds to write: show her reading in an empty chat meanwhile.
+    if (opening) {
+      setOpening(opening)
+      setActive(null)
+      setMobileView('chat')
+    }
     try {
       const created = await companionBrowserClient.create({ opening })
       setConversations((current) => [
@@ -325,11 +338,19 @@ export default function AiCompanionChat({
       setActive(created)
       setQuota(null)
       setMobileView('chat')
+      // Her opening types out like any reply, instead of appearing all at once.
+      const first = created.messages.find((item) => item.role === 'ASSISTANT')
+      if (opening && first) {
+        setSending(true)
+        setStreamingId(first.messageId)
+      }
       showActionToast({ title: 'Đã tạo cuộc trò chuyện mới' })
       return true
     } catch (cause) {
       setError({ message: friendlyError(cause), retry: 'load' })
       return false
+    } finally {
+      setOpening(null)
     }
   }
 
@@ -881,7 +902,26 @@ export default function AiCompanionChat({
           </div>
         ) : null}
 
-        {!active ? (
+        {opening ? (
+          <div className={styles.messages}>
+            <article className={`${styles.messageRow} ${styles.aiMessage}`}>
+              <span className={styles.avatar} aria-hidden="true">
+                <SparkIcon />
+              </span>
+              <div
+                className={`${styles.messageBubble} ${styles.thinking}`}
+                role="status"
+              >
+                <span>{openingCopy[opening]}</span>
+                <i aria-hidden="true">
+                  <i />
+                  <i />
+                  <i />
+                </i>
+              </div>
+            </article>
+          </div>
+        ) : !active ? (
           <div className={styles.empty}>
             <span className={styles.emptyMascot} aria-hidden="true">
               <SparkIcon />
