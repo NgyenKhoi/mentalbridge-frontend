@@ -53,6 +53,7 @@ type Props = {
   mode: 'full' | 'quiet' | 'hidden'
   hard: boolean
   ready: boolean
+  answered?: boolean
 }
 const FULL: Props = {
   accountId: ACCOUNT,
@@ -944,6 +945,22 @@ describe('useMamTrajectory', () => {
       // The answer to the user's own save does not wait for the 60 s spacing (owner 2026-11-30).
       expect(result.current.reaction).toMatchObject({ intent: 'COMFORT' })
       expect(MAM_LINES.DIP_AFTER_GOOD).toContain(result.current.reaction?.text)
+    })
+
+    it('drops an answer while the guide speaks (it answers the save itself), and answers the next one once it is quiet', async () => {
+      window.localStorage.setItem(
+        `mentalbridge_mam_daily:${ACCOUNT}:${TODAY}`,
+        '1',
+      )
+      const { result, rerender } = mount({ ready: false, answered: true })
+      fire({ type: 'journal-saved' }, { mood: 'LOW' })
+      await flush()
+      rerender({ ...FULL, ready: true, answered: false })
+      await flush()
+      expect(result.current.reaction).toBeNull()
+      fire({ type: 'resource-done' })
+      await flush()
+      expect(result.current.reaction).not.toBeNull()
     })
 
     it('drops the daily line past the cap; the line Mầm starts herself is the one the cap limits', async () => {
