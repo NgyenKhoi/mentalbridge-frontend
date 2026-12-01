@@ -59,6 +59,9 @@ import { VietnameseCaptionedVideo } from './VietnameseCaptionedVideo'
 import styles from './resource-detail.module.css'
 import { ResourcePlanNotice, type ReconcileState } from './ResourcePlanNotice'
 
+// Past the confirmation's close, so Mầm's host is back from "away" before she hears the completion.
+const MAM_AFTER_CONFIRM_MS = 500
+
 function safeHttpUrl(value: string | null | undefined) {
   if (!value) return null
   try {
@@ -254,6 +257,16 @@ export default function ResourceDetail({
   const [completionConfirmation, setCompletionConfirmation] = useState<
     string[] | null
   >(null)
+  // Mầm hears a completion only once its confirmation has closed: an open modal sends her away and drops her answer.
+  const [mamDonePending, setMamDonePending] = useState(false)
+  useEffect(() => {
+    if (!mamDonePending || completionConfirmation) return
+    const timer = window.setTimeout(() => {
+      setMamDonePending(false)
+      dispatchMamEvent({ type: 'resource-done' })
+    }, MAM_AFTER_CONFIRM_MS)
+    return () => window.clearTimeout(timer)
+  }, [mamDonePending, completionConfirmation])
   const [quizAnswers, setQuizAnswers] = useState({ watched: '', next: '' })
   const [quizMessage, setQuizMessage] = useState('')
   const [activeSection, setActiveSection] = useState('summary')
@@ -557,7 +570,7 @@ export default function ResourceDetail({
         window.dispatchEvent(new CustomEvent('mb:resource-progress-updated'))
         if (saved.status === 'COMPLETED') {
           setReward(true)
-          if (!wasCompleted) dispatchMamEvent({ type: 'resource-done' })
+          if (!wasCompleted) setMamDonePending(true)
         }
         if (saved.status === 'COMPLETED' || practice?.practiceDurationSeconds) {
           if (supportPlanOrigin) await reconcilePlanProgress()
