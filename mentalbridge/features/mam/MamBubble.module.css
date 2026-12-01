@@ -170,8 +170,11 @@
 }
 
 .done {
+  display: inline-flex;
+  align-items: center;
   justify-self: start;
   min-height: 44px;
+  text-decoration: none;
   padding: 0 4px;
   border: 0;
   background: transparent;

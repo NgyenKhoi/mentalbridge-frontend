@@ -800,6 +800,7 @@ export default function JournalPage() {
         dispatchMamEvent({
           type: 'journal-saved',
           mood: created.mood ?? undefined,
+          journalId: created.id,
         })
         dispatchMamGuide({ type: 'journal-created' })
       }
@@ -844,6 +845,7 @@ export default function JournalPage() {
         dispatchMamEvent({
           type: 'journal-saved',
           mood: updated.mood ?? undefined,
+          journalId: updated.id,
         })
       setSelected(updated)
       updateMood(updated.mood)
