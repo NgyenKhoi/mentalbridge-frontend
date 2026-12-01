@@ -146,6 +146,13 @@ describe('mamEventIsNew', () => {
     )
   })
 
+  it('answers the finished day even just after another completed step', () => {
+    const seen = new Map<string, number>()
+    expect(mamEventIsNew(seen, event(), 0)).toBe(true)
+    expect(mamEventIsNew(seen, event({ dayDone: true }), 1)).toBe(true)
+    expect(mamEventIsNew(seen, event({ dayDone: true }), 2)).toBe(false)
+  })
+
   it('plays a reassessment id once for good', () => {
     const seen = new Map<string, number>()
     const one = event({

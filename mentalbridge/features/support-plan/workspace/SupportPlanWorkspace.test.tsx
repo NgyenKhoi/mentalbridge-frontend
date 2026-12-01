@@ -434,6 +434,7 @@ describe('SupportPlan workspace', () => {
     })
     render(
       <SupportPlanWorkspace
+        mamEnabled
         returnOrigin={{
           kind: 'emotion',
           occurrenceId: emotionOccurrenceId,
@@ -449,6 +450,10 @@ describe('SupportPlan workspace', () => {
     expect(api.reconcileEmotionCheckInOccurrence).toHaveBeenCalledWith(
       emotionOccurrenceId,
     )
+    expect(mamEvents.dispatch).toHaveBeenCalledWith({
+      type: 'support-done',
+      dayDone: true,
+    })
   })
 
   describe('resource return origin', () => {
@@ -2975,9 +2980,10 @@ describe('SupportPlan workspace with the global Mầm', () => {
         })
       })
       await waitFor(() => expect(saved).toHaveBeenCalledTimes(1))
-      // The same confirmation tells Mầm one verified support step, with no text.
+      // The same confirmation tells Mầm one verified support step, with no text; it was today's last one.
       expect(mamEvents.dispatch).toHaveBeenCalledExactlyOnceWith({
         type: 'support-done',
+        dayDone: true,
       })
     })
 

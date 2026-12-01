@@ -149,6 +149,37 @@ export function PlanResourcesSection({
     access.status === 'loading' ||
     (access.status === 'paid' && state === 'loading')
   const plan = loaded?.plan
+
+  // Mầm's "Làm ngay" on the plan lands here (?planAction=): the card is brought into view and marked once.
+  const [focusAction] = useState(() =>
+    typeof window === 'undefined'
+      ? null
+      : new URLSearchParams(window.location.search).get('planAction'),
+  )
+  const focusIndex = focusAction
+    ? (plan?.actions ?? []).findIndex((item) => item.actionId === focusAction)
+    : -1
+  const focusDone = useRef(false)
+  useEffect(() => {
+    if (focusIndex < 0 || focusDone.current) return
+    if (focusIndex >= 3 && !expanded) {
+      // Past the first three: open the rest first, then come back to scroll.
+      const frame = window.requestAnimationFrame(() => setExpanded(true))
+      return () => window.cancelAnimationFrame(frame)
+    }
+    focusDone.current = true
+    const frame = window.requestAnimationFrame(() => {
+      const card = document.querySelector<HTMLElement>(
+        `[data-plan-action="${CSS.escape(focusAction!)}"]`,
+      )
+      card?.scrollIntoView({
+        behavior: reducedMotion ? 'auto' : 'smooth',
+        block: 'center',
+      })
+      card?.querySelector<HTMLElement>('a')?.focus({ preventScroll: true })
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [focusIndex, focusAction, expanded, reducedMotion])
   const paused = plan?.planState === 'PAUSED'
   const actions = plan?.actions ?? []
   const unavailable = new Set(
@@ -185,6 +216,8 @@ export function PlanResourcesSection({
         layout="position"
         className={`${styles.resource} ${paused ? styles.muted : ''}`}
         key={action.actionId}
+        data-plan-action={action.actionId}
+        data-plan-focus={action.actionId === focusAction ? '' : undefined}
         style={{ animationDelay: `${Math.min(index, 5) * 40}ms` }}
       >
         <h3 id={`plan-resource-${action.actionId}`}>{action.title}</h3>

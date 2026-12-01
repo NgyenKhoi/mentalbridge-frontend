@@ -7,6 +7,15 @@ import { getEmotionCheckIn } from '@/features/emotion-check-in/api/browser-emoti
 import { getResourceCatalogue } from '@/features/resources/api/browser-resources'
 import type { Emotion } from '@/lib/emotion-check-in/contract'
 import { localDate } from '@/features/resources/model/resource-experience'
+import {
+  getCurrentSupportPlanActions,
+  getSupportPlanActionOccurrences,
+} from '@/features/support-plan/api/browser-support-plan-actions'
+import {
+  localDateIn,
+  planTimezone,
+  todayRows,
+} from '@/features/support-plan/workspace/workspace-model'
 import { BUDGETS, rankResources, type ResourcePick } from './assist-resource'
 import { ASK_MOTION, ERROR_MOTION, THINK_MOTION } from './assist-motion'
 import {
@@ -30,8 +39,28 @@ export function useResourceAssist() {
   const [flow, setFlow] = useState<Flow>({ s: 'ask' })
   // Today's emotion level (only the level): null until read, 'none' when there is no check-in yet.
   const [emotion, setEmotion] = useState<Emotion | 'none' | null>(null)
+  // Today's plan already done: Mầm first asks whether the user wants more (owner 2026-12-01). Null until read.
+  const [planDone, setPlanDone] = useState<boolean | null>(null)
+  const [wantsMore, setWantsMore] = useState(false)
+  // Sent here by Mầm for one plan resource (?planAction=): that card is the point, so she offers nothing else.
+  const [focused] = useState(
+    () =>
+      typeof window !== 'undefined' &&
+      new URLSearchParams(window.location.search).has('planAction'),
+  )
 
-  const read = gate.open && plan.status === 'paid'
+  const read = gate.open && plan.status === 'paid' && !focused
+  useEffect(() => {
+    if (!read) return
+    let live = true
+    planDoneToday()
+      .then((done) => live && setPlanDone(done))
+      // An unreadable plan is not a done plan: Mầm offers as before.
+      .catch(() => live && setPlanDone(false))
+    return () => {
+      live = false
+    }
+  }, [read])
   useEffect(() => {
     if (!read) return
     let live = true
@@ -45,7 +74,32 @@ export function useResourceAssist() {
   }, [read])
 
   usePublishMamAssist(
-    build({ gate, plan, closed, setClosed, flow, setFlow, emotion }),
+    build({
+      gate,
+      plan,
+      closed: closed || focused,
+      setClosed,
+      flow,
+      setFlow,
+      emotion,
+      planDone: planDone === null ? null : planDone && !wantsMore,
+      onMore: () => setWantsMore(true),
+    }),
+  )
+}
+
+/** True when today's plan has work and none of it is still open. */
+async function planDoneToday() {
+  const current = await getCurrentSupportPlanActions()
+  if (current.status !== 'ACTIVE') return false
+  const today = localDateIn(planTimezone(current), new Date())
+  const list = await getSupportPlanActionOccurrences(today, today)
+  const rows = todayRows(current, list.occurrences, today).filter(
+    ({ occurrence }) => occurrence.state !== 'CANCELLED',
+  )
+  return (
+    rows.some(({ occurrence }) => occurrence.state === 'COMPLETED') &&
+    rows.every(({ occurrence }) => occurrence.state !== 'SCHEDULED')
   )
 }
 
@@ -57,6 +111,9 @@ type Parts = Readonly<{
   flow: Flow
   setFlow: (value: Flow) => void
   emotion: Emotion | 'none' | null
+  /** Null while today's plan is read. */
+  planDone: boolean | null
+  onMore: () => void
 }>
 
 function build(p: Parts): MamAssistSpec | null {
@@ -87,8 +144,28 @@ function build(p: Parts): MamAssistSpec | null {
         ],
       },
     }
-  if (plan.status !== 'paid' || emotion === null || emotion === 'none')
+  if (
+    plan.status !== 'paid' ||
+    emotion === null ||
+    emotion === 'none' ||
+    p.planDone === null
+  )
     return null
+  if (p.planDone && flow.s === 'ask' && !flow.notice)
+    return {
+      ...base,
+      text: 'Hôm nay bạn làm xong các bài hợp với mình trong kế hoạch rồi nè. Muốn xem thêm bài mới không?',
+      motion: ASK_MOTION,
+      body: {
+        kind: 'note',
+        status: 'Đã xong các việc hôm nay trong kế hoạch',
+        tone: 'plain',
+        buttons: [
+          { label: 'Xem thêm bài mới', tone: 'primary', onClick: p.onMore },
+          { label: 'Không, để sau', tone: 'later', onClick: later },
+        ],
+      },
+    }
 
   const choose = async (budget: number) => {
     setFlow({ s: 'loading' })
