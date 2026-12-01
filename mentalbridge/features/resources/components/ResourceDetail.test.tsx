@@ -387,9 +387,12 @@ describe('ResourceDetail', () => {
     expect(
       screen.getByText(/kết quả hoàn thành đã được ghi nhận/i),
     ).toBeVisible()
-    // Mầm heard the move to completed once; the later re-save of a finished resource is not a completion.
+    // Mầm hears the move to completed once the confirmation has closed (an open modal drops her answer);
+    // the later re-save of a finished resource is not a completion.
+    await waitFor(() =>
+      expect(mam.dispatch).toHaveBeenCalledWith({ type: 'resource-done' }),
+    )
     expect(mam.dispatch).toHaveBeenCalledTimes(1)
-    expect(mam.dispatch).toHaveBeenCalledWith({ type: 'resource-done' })
 
     const firstSession = api.saveResourceProgress.mock.calls[2]?.[2] as {
       practiceSessionId: string
