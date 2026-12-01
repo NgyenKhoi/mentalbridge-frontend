@@ -79,8 +79,8 @@
   background: var(--surface-soft);
 }
 .loadingFace {
-  width: 36px;
-  height: 36px;
+  width: 48px;
+  height: 48px;
   flex-shrink: 0;
   border-radius: var(--radius-pill);
   background: var(--teal-pale);
@@ -103,30 +103,45 @@
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 10px;
 }
+/* Each tile borrows its weather's sky: a hint on hover, the full tint once chosen. */
+.emotionLabel[data-emotion='GREAT'] {
+  --mood-sky: var(--mood-great-sky);
+}
+.emotionLabel[data-emotion='GOOD'] {
+  --mood-sky: var(--mood-good-sky);
+}
+.emotionLabel[data-emotion='OKAY'] {
+  --mood-sky: var(--mood-okay-sky);
+}
+.emotionLabel[data-emotion='LOW'] {
+  --mood-sky: var(--mood-low-sky);
+}
+.emotionLabel[data-emotion='VERY_LOW'] {
+  --mood-sky: var(--mood-very-low-sky);
+}
 .emotionLabel {
   min-width: 0;
-  min-height: 95px;
+  min-height: 112px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 14px 4px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-control);
-  background: color-mix(in srgb, var(--surface-soft) 35%, var(--surface) 65%);
+  /* Top-aligned, so every icon sits on one line even when a label wraps. */
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 16px 4px 12px;
+  border: 2px solid transparent;
+  border-radius: var(--radius-panel);
+  background: color-mix(in srgb, var(--surface-soft) 45%, var(--surface));
   cursor: pointer;
   transition:
     transform var(--motion-fast) var(--ease-standard),
-    background-color var(--motion-fast),
-    border-color var(--motion-fast),
-    opacity var(--motion-fast);
+    background-color var(--motion-base) var(--ease-standard),
+    border-color var(--motion-fast);
   user-select: none;
 }
 .emotionLabel:hover {
   transform: translateY(-2px);
-  border-color: var(--teal);
-  background: var(--surface);
+  background: color-mix(in srgb, var(--mood-sky) 35%, var(--surface));
 }
 .emotionLabel:active {
   transform: scale(var(--motion-scale-enter));
@@ -145,19 +160,26 @@
   outline: 3px solid var(--teal);
   outline-offset: 3px;
 }
-.selected {
+.selected,
+.selected:hover {
   border-color: var(--teal-deep);
-  background: var(--teal-pale);
+  background: color-mix(in srgb, var(--mood-sky) 50%, var(--surface));
 }
 .selected .emotionIcon {
-  transform: scale(1.12);
+  transform: scale(1.08);
 }
-.dimmed {
-  opacity: 0.58;
+.selected .emotionText {
+  font-weight: 650;
+}
+/* Only the icon steps back; the label (the option's name) keeps its contrast. */
+.dimmed .emotionIcon {
+  opacity: 0.55;
 }
 .emotionIcon {
   display: flex;
-  transition: transform var(--motion-base) var(--ease-standard);
+  transition:
+    transform var(--motion-base) var(--ease-standard),
+    opacity var(--motion-base);
 }
 .emotionText {
   font-size: 12px;
@@ -178,9 +200,7 @@
 .intensity {
   border: 0;
   margin: 0;
-  padding: 14px;
-  border-radius: var(--radius-control);
-  background: var(--surface-soft);
+  padding: 0;
   min-width: 0;
 }
 .intensity legend {
@@ -194,32 +214,44 @@
   clear: both;
   margin-bottom: 10px;
 }
+/* One track, one thumb that slides to the chosen level. */
 .intensityRow {
   display: flex;
-  gap: 8px;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--radius-control);
+  background: var(--surface-soft);
 }
 .intensityBtn {
+  position: relative;
   min-height: 44px;
   flex: 1;
   display: grid;
   place-items: center;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-control);
-  background: var(--surface);
+  border-radius: calc(var(--radius-control) - 4px);
   cursor: pointer;
+  font-variant-numeric: tabular-nums;
   transition:
     transform var(--motion-fast) var(--ease-standard),
     background-color var(--motion-fast);
 }
 .intensityBtn:hover {
-  background: var(--teal-pale);
+  background: color-mix(in srgb, var(--surface) 60%, transparent);
 }
 .intensityBtn:active {
   transform: scale(var(--motion-scale-enter));
 }
+.intensityThumb {
+  position: absolute;
+  inset: 0;
+  border: 1.5px solid var(--teal-deep);
+  border-radius: inherit;
+  background: var(--surface);
+}
+.intensityValue {
+  position: relative;
+}
 .intensitySelected {
-  border-color: var(--teal-deep);
-  background: var(--teal-pale);
   font-weight: 700;
 }
 .contextDisclosure {
@@ -514,10 +546,15 @@
   }
   .emotionLabel {
     padding-inline: 2px;
-    min-height: 98px;
+    min-height: 104px;
+    border-radius: var(--radius-control);
   }
   .emotionText {
-    font-size: 10px;
+    font-size: 11px;
+  }
+  .emotionIcon svg {
+    width: 40px;
+    height: 40px;
   }
   .actions {
     gap: 8px 14px;

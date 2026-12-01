@@ -2,7 +2,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ArrowRight, ClipboardCheck, Sun } from 'lucide-react'
-import { MoodFace } from '@/features/emotion-check-in/MoodFace'
+import { MoodIcon } from '@/features/emotion-check-in/MoodIcon'
 import {
   emotionOrder,
   emotionPresentation,
@@ -105,7 +105,7 @@ function DashboardPreview() {
               >
                 {emotionOrder.map((emotion) => (
                   <div className={checkInStyles.emotionLabel} key={emotion}>
-                    <MoodFace emotion={emotion} />
+                    <MoodIcon emotion={emotion} />
                     <div>{emotionPresentation[emotion].label}</div>
                   </div>
                 ))}
