@@ -39,6 +39,20 @@
   background: var(--surface, #fff);
   animation: plan-rise var(--motion-medium) var(--ease-standard) backwards;
 }
+.resource[data-plan-focus] {
+  border-color: var(--primary);
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+  animation:
+    plan-rise var(--motion-medium) var(--ease-standard) backwards,
+    plan-focus 700ms cubic-bezier(0.16, 1, 0.3, 1) 450ms backwards;
+}
+@keyframes plan-focus {
+  from {
+    outline-color: transparent;
+    outline-offset: 12px;
+  }
+}
 .resource h3 {
   font-size: 17px;
   line-height: 1.5;
@@ -396,7 +410,9 @@
   border-radius: 16px;
   background: linear-gradient(135deg, #ffffff 0%, #f4fbf7 100%);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
-  transition: border-color 0.2s, box-shadow 0.2s;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
 }
 .bingoBanner:hover {
   border-color: #bbf7d0;
@@ -470,7 +486,9 @@
   font-weight: 600;
   cursor: pointer;
   box-shadow: 0 2px 6px rgba(28, 74, 60, 0.2);
-  transition: background 0.15s, transform 0.15s;
+  transition:
+    background 0.15s,
+    transform 0.15s;
   white-space: nowrap;
 }
 .bingoTriggerButton:hover {
@@ -524,7 +542,9 @@
   color: var(--ink-soft, #64748b);
   font-size: 14px;
   cursor: pointer;
-  transition: background 0.15s, color 0.15s;
+  transition:
+    background 0.15s,
+    color 0.15s;
 }
 .bingoModalClose:hover {
   background: #e2e8f0;
