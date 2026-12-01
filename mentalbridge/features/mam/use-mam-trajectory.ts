@@ -524,8 +524,17 @@ export function useMamTrajectory({
         today,
       })
       if (!decision) return
-      if (decision.kind === 'state')
-        return offer(stateReaction(state, view, accountId), true)
+      if (decision.kind === 'state') {
+        const reaction = stateReaction(state, view, accountId)
+        // Coming back after days away is answered like a save: the greeting stays its few seconds beside a page
+        // action instead of stepping aside (owner 2026-12-02); every other daily line still steps aside.
+        return offer(
+          reaction && state === 'WELCOME_BACK'
+            ? { ...reaction, direct: true }
+            : reaction,
+          true,
+        )
+      }
       // The invite counts as asked only once the bubble is really shown.
       offer(
         { intent: decision.intent, text: decision.text },
