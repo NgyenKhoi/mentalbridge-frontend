@@ -8,10 +8,26 @@ import { getMamTrajectory } from './browser-mam-trajectory'
 import { resetCompanionStateForTests } from './companion-state'
 import type { MamBandStatus, MamTrajectoryView } from './mam-trajectory-source'
 import { mamDailyKey, readMamDaily, resetMamDailyMemory } from './mam-daily'
-import { MAM_LINES, resetMamLines } from './mam-lines'
+import {
+  MAM_DIP_ASK,
+  MAM_DIP_ASK_ACTION,
+  MAM_JOURNAL_REPLY_ACTIONS,
+  MAM_JOURNAL_REPLY_CLOSE,
+  MAM_JOURNAL_REPLY_STAY,
+  MAM_JOURNAL_SAFETY,
+  MAM_JOURNAL_SAFETY_ACTION,
+  MAM_LINES,
+  resetMamLines,
+} from './mam-lines'
 import { mamEventName, type MamEvent } from './mam-events'
 import { useMamTrajectory } from './use-mam-trajectory'
 
+const consent = vi.hoisted(() => vi.fn())
+const journalReply = vi.hoisted(() => vi.fn())
+vi.mock('./MamGuideConsent', () => ({ readAiConsent: consent }))
+vi.mock('./browser-mam-journal-reply', () => ({
+  getMamJournalReply: journalReply,
+}))
 vi.mock('./browser-mam-trajectory', () => ({
   getMamTrajectory: vi.fn(),
 }))
@@ -68,6 +84,16 @@ const mount = (props: Partial<Props> = {}) =>
   })
 
 const flush = () => act(async () => {})
+// D1: a dip check-in says its DIP_AFTER_GOOD line, then asks why with a way to the journal.
+const expectDipAsk = (
+  reaction: { text: string; actions?: readonly unknown[] } | null,
+) => {
+  expect(reaction?.text.endsWith(` ${MAM_DIP_ASK}`)).toBe(true)
+  expect(MAM_LINES.DIP_AFTER_GOOD).toContain(
+    reaction?.text.slice(0, -MAM_DIP_ASK.length - 1),
+  )
+  expect(reaction?.actions).toEqual([MAM_DIP_ASK_ACTION])
+}
 const fire = (
   event: Omit<MamEvent, never> & Record<string, unknown>,
   over: Record<string, unknown> = {},
@@ -430,7 +456,7 @@ describe('useMamTrajectory', () => {
       await flush()
       expect(lookBack).toHaveBeenCalledTimes(1)
       expect(result.current.reaction).toMatchObject({ intent: 'COMFORT' })
-      expect(MAM_LINES.DIP_AFTER_GOOD).toContain(result.current.reaction?.text)
+      expectDipAsk(result.current.reaction)
     })
 
     it('uses the saved emotion for today when the series has not caught up', async () => {
@@ -495,7 +521,7 @@ describe('useMamTrajectory', () => {
         intent: 'COMFORT',
         prefer: ['sit_hug_gentle'],
       })
-      expect(MAM_LINES.DIP_AFTER_GOOD).toContain(result.current.reaction?.text)
+      expectDipAsk(result.current.reaction)
     })
 
     it('a check-in reaction respects safety and hide gates and plays a duplicate once', async () => {
@@ -967,7 +993,7 @@ describe('useMamTrajectory', () => {
       await flush()
       // The answer to the user's own save does not wait for the 60 s spacing (owner 2026-11-30).
       expect(result.current.reaction).toMatchObject({ intent: 'COMFORT' })
-      expect(MAM_LINES.DIP_AFTER_GOOD).toContain(result.current.reaction?.text)
+      expectDipAsk(result.current.reaction)
     })
 
     it('drops an answer while the guide speaks (it answers the save itself), and answers the next one once it is quiet', async () => {
@@ -1027,5 +1053,127 @@ describe('useMamTrajectory', () => {
     expect(result.current.reaction).toBeNull()
     rerender({ ...FULL })
     expect(result.current.reaction).toBeNull()
+  })
+
+  describe('a hard journal entry (D4) and a lift (D2)', () => {
+    const JOURNAL = '11111111-1111-4111-8111-111111111111'
+    const REPLY = 'Mầm đọc rồi nè. Mầm ở đây với bạn nè.'
+    beforeEach(() => {
+      window.localStorage.setItem(
+        `mentalbridge_mam_daily:${ACCOUNT}:${TODAY}`,
+        '1',
+      )
+      consent.mockReset()
+      journalReply.mockReset()
+    })
+
+    it('with L2, says the read reply with its links and close words, then her one line after the close', async () => {
+      consent.mockResolvedValue({ l1: true, l2: true })
+      journalReply.mockResolvedValue({ delivery: 'GENERATED', text: REPLY })
+      const { result } = mount({ mode: 'quiet' })
+      fire({ type: 'journal-saved', mood: 'VERY_LOW', journalId: JOURNAL })
+      await flush()
+      expect(journalReply).toHaveBeenCalledWith(JOURNAL)
+      expect(result.current.reaction).toMatchObject({
+        intent: 'COMFORT',
+        text: REPLY,
+        prefer: ['sit_hug', 'gentle'],
+        actions: MAM_JOURNAL_REPLY_ACTIONS,
+        close: { label: MAM_JOURNAL_REPLY_CLOSE, then: MAM_JOURNAL_REPLY_STAY },
+      })
+      act(() => result.current.dismiss(true))
+      await flush()
+      expect(result.current.reaction).toMatchObject({
+        text: MAM_JOURNAL_REPLY_STAY,
+      })
+      expect(result.current.reaction?.close).toBeUndefined()
+    })
+
+    it('a crisis cue gets the way to help, never comfort words from the AI', async () => {
+      consent.mockResolvedValue({ l1: true, l2: true })
+      journalReply.mockResolvedValue({ delivery: 'TEMPLATE', reason: 'SAFETY' })
+      const { result } = mount({ mode: 'quiet' })
+      fire({ type: 'journal-saved', mood: 'VERY_LOW', journalId: JOURNAL })
+      await flush()
+      expect(result.current.reaction).toMatchObject({
+        text: MAM_JOURNAL_SAFETY,
+        actions: [MAM_JOURNAL_SAFETY_ACTION],
+      })
+    })
+
+    it('a failed read says the template line', async () => {
+      consent.mockResolvedValue({ l1: true, l2: true })
+      journalReply.mockResolvedValue(null)
+      const { result } = mount({ mode: 'quiet' })
+      fire({ type: 'journal-saved', mood: 'LOW', journalId: JOURNAL })
+      await flush()
+      expect(MAM_LINES.FIRST_LOW).toContain(result.current.reaction?.text)
+      expect(result.current.reaction?.actions).toBeUndefined()
+    })
+
+    it.each([{ delivery: 'GENERATED', text: REPLY }, null])(
+      'discards a pending reply after the account changes: %j',
+      async (reply) => {
+        consent.mockResolvedValue({ l1: true, l2: true })
+        let resolveReply!: (value: typeof reply) => void
+        journalReply.mockReturnValue(
+          new Promise((resolve) => {
+            resolveReply = resolve
+          }),
+        )
+        const { result, rerender } = mount({ mode: 'quiet' })
+        fire({ type: 'journal-saved', mood: 'LOW', journalId: JOURNAL })
+        await flush()
+        expect(journalReply).toHaveBeenCalledWith(JOURNAL)
+        rerender({ ...FULL, mode: 'quiet', accountId: 'acct-2' })
+        await act(async () => resolveReply(reply))
+        expect(result.current.reaction).toBeNull()
+        expect(result.current.consentFor).toBeNull()
+      },
+    )
+
+    it('clears the pending consent question when the account changes', async () => {
+      consent.mockResolvedValue({ l1: true, l2: false })
+      const { result, rerender } = mount({ mode: 'quiet' })
+      fire({ type: 'journal-saved', mood: 'LOW', journalId: JOURNAL })
+      await flush()
+      act(() => result.current.dismiss())
+      expect(result.current.consentFor).toBe(JOURNAL)
+      rerender({ ...FULL, mode: 'quiet', accountId: 'acct-2' })
+      expect(result.current.consentFor).toBeNull()
+      act(() => result.current.answerConsent({ l1: true, l2: true }))
+      await flush()
+      expect(journalReply).not.toHaveBeenCalled()
+    })
+
+    it('without L2, says the template, then asks once a day; a yes reads the entry', async () => {
+      consent.mockResolvedValue({ l1: true, l2: false })
+      journalReply.mockResolvedValue({ delivery: 'GENERATED', text: REPLY })
+      const { result } = mount({ mode: 'quiet' })
+      fire({ type: 'journal-saved', mood: 'LOW', journalId: JOURNAL })
+      await flush()
+      expect(journalReply).not.toHaveBeenCalled()
+      expect(MAM_LINES.FIRST_LOW).toContain(result.current.reaction?.text)
+      expect(result.current.consentFor).toBeNull()
+      act(() => result.current.dismiss())
+      expect(result.current.consentFor).toBe(JOURNAL)
+      act(() => result.current.answerConsent({ l1: true, l2: true }))
+      await flush()
+      expect(result.current.consentFor).toBeNull()
+      expect(result.current.reaction).toMatchObject({ text: REPLY })
+    })
+
+    it('a good entry after a low one encourages the lift', async () => {
+      window.localStorage.setItem(
+        mamDailyKey('journal-mood', ACCOUNT),
+        `${shift(-2)}|LOW`,
+      )
+      const { result } = mount({ mode: 'quiet' })
+      fire({ type: 'journal-saved', mood: 'GOOD', journalId: JOURNAL })
+      await flush()
+      expect(consent).not.toHaveBeenCalled()
+      expect(result.current.reaction).toMatchObject({ intent: 'ENCOURAGE' })
+      expect(MAM_LINES.JOURNAL_LIFT).toContain(result.current.reaction?.text)
+    })
   })
 })

@@ -160,6 +160,7 @@ describe('Journal page', () => {
       expect(mam.dispatch).toHaveBeenCalledExactlyOnceWith({
         type: 'journal-saved',
         mood: 'GOOD',
+        journalId: expect.any(String),
       }),
     )
 

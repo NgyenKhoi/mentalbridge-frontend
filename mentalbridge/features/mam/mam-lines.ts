@@ -1,6 +1,7 @@
 // Mầm's spoken lines for the daily trajectory and for verified events (MB-897). Reviewed copy: Vietnamese,
 // tớ/bạn, soft endings, at most 90 characters, no clinical claim, no "khỏi bệnh". The lines never repeat a
-// diagnosis, a score or the user's own words; they name the pattern, never the cause.
+// diagnosis, a score or the user's own words; they name the pattern, never the cause. One exception (owner
+// 2026-12-02, D4): journal-ai's reply to a hard entry may echo a few of the user's words; that is AI text, not here.
 import type { MamTrajectoryState } from './mam-trajectory'
 
 export const MAM_LINE_MAX = 90
@@ -84,6 +85,13 @@ export const MAM_LINES = {
     'Một trang nhật ký tươi sáng nè. Tớ vỗ tay cho bạn nha.',
     'Hôm nay tâm trạng bạn tốt, tớ thích lắm. Cảm ơn bạn đã viết nha.',
     'Tớ vui lắm khi thấy bạn ổn. Giữ cảm giác này nha.',
+  ],
+  // A good entry after a low one within 14 days (D2). Users call an entry "bài", never "trang".
+  JOURNAL_LIFT: [
+    'Hôm nay bạn viết nhẹ hơn mấy hôm trước rồi nè. Tớ mừng ghê.',
+    'Sau mấy bài nặng, hôm nay khá hơn rồi. Cảm ơn bạn đã viết tiếp nha.',
+    'Bài hôm nay sáng hơn rồi nè. Tớ vui cùng bạn đó.',
+    'Nhẹ hơn mấy bài trước rồi nè. Tớ vui vì bạn vẫn viết tiếp.',
   ],
   // A check-in answered at once, by the picked emotion alone (the trajectory's line replaces it when it has one).
   CHECKIN_GOOD: [
@@ -180,6 +188,32 @@ export const MAM_LINES = {
 } as const satisfies Record<string, readonly string[]>
 
 export type MamLineKey = keyof typeof MAM_LINES
+
+/** A link under a line: the one next step it offers. */
+export type MamLineAction = Readonly<{ href: string; label: string }>
+
+/** D1: after a dip check-in, Mầm asks why once, with a way to the journal. */
+export const MAM_DIP_ASK = 'Hôm nay sao vậy nè? Viết vài dòng cho Mầm xem nhé?'
+export const MAM_DIP_ASK_ACTION: MamLineAction = {
+  href: '/journal',
+  label: 'Viết vài dòng',
+}
+
+/** D4: the links under Mầm's reply to a hard journal entry, and her one line after "Để Mầm ở đây thôi". */
+export const MAM_JOURNAL_REPLY_ACTIONS: readonly MamLineAction[] = [
+  { href: '/ai-companion?opening=FROM_JOURNAL', label: 'Kể cho Mầm nghe thêm' },
+  { href: '/ai-companion?call=1', label: 'Nói chuyện bằng giọng nói' },
+]
+export const MAM_JOURNAL_REPLY_CLOSE = 'Để Mầm ở đây thôi'
+export const MAM_JOURNAL_REPLY_STAY =
+  'Ok, Mầm ở đây thôi, không hỏi gì nữa đâu. Khi nào bạn muốn kể, bạn bấm vào Mầm nhé.'
+/** D4 safety (ADR 0024): a crisis cue in the entry gets no AI comfort, only the way to people who help now. */
+export const MAM_JOURNAL_SAFETY =
+  'Mầm đọc rồi, nghe nặng quá. Có người thật sẵn sàng nghe bạn ngay lúc này nha.'
+export const MAM_JOURNAL_SAFETY_ACTION: MamLineAction = {
+  href: '/safety-directory',
+  label: 'Xem nơi hỗ trợ ngay',
+}
 // A state without lines is silent: NO_DATA.
 export const lineKeyOfState = (state: MamTrajectoryState): MamLineKey | null =>
   state === 'NO_DATA' ? null : state
