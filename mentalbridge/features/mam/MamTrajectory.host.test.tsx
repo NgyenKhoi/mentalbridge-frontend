@@ -17,7 +17,7 @@ import { MamDockSlot } from './MamDockSlot'
 import { dispatchMamEvent } from './mam-events'
 import { resetMamRendererFailure } from './mam-failure'
 import { resetMamDailyMemory } from './mam-daily'
-import { MAM_LINES, resetMamLines } from './mam-lines'
+import { MAM_DIP_ASK, MAM_LINES, resetMamLines } from './mam-lines'
 import { setMamMotionOff, setMamMuted, setMamHidden } from './mam-preferences'
 import { resetMamWelcomeAttempts } from './mam-welcome-attempts'
 import { loadMamDockHost } from './testing/load-mam-dock-host'
@@ -299,8 +299,11 @@ describe('Mầm trajectory at the host', () => {
     expect(screen.getByTestId('mam-character').dataset.behavior).not.toBe(
       'happy',
     )
-    // No link to the achievements: this is not an award.
-    expect(bubble()?.querySelector('a')).toBeNull()
+    // No link to the achievements (this is not an award); the dip asks why, with the way to the journal (D1).
+    const links = [...(bubble()?.querySelectorAll('a') ?? [])]
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/journal'])
+    expect(links[0]).toHaveTextContent('Viết vài dòng')
+    expect(bubble()).toHaveTextContent(MAM_DIP_ASK)
   })
 
   it('shows nothing when muted, hidden or when the series cannot be read', async () => {

@@ -119,6 +119,13 @@ const WELCOME_CANCEL_EVENTS = [
   'touchstart',
 ] as const
 const ONE_LINE = { at: 0, total: 1 } as const
+// A line with choices under it (D1, D4) stays at least this long without hover or focus.
+const ACTION_HOLD_MS = 15_000
+const ACHIEVEMENTS_LINK = [
+  { href: '/achievements', label: 'Xem bộ sưu tập' },
+] as const
+// D4: the guide's own consent bubble, asked about a hard journal entry.
+const CONSENT_SPEC = { kind: 'consent' } as const
 const welcomeKey = (accountId: string) =>
   `mentalbridge_mam_welcome:${accountId}`
 const isFullRoute = (pathname: string) => mamRouteMode(pathname) === 'full'
@@ -600,6 +607,8 @@ export function MamDockHost({ pathname }: Readonly<{ pathname: string }>) {
     answered: guideShown,
   })
   const trajectoryText = trajectory.reaction?.text ?? null
+  const trajectoryActions = trajectory.reaction?.actions
+  const trajectoryClose = trajectory.reaction?.close
   // The answer to what the user just did (check-in, journal, a step done) stays its few seconds even beside a page action.
   const answering = useRef(false)
   const answeringNow =
@@ -1652,18 +1661,36 @@ export function MamDockHost({ pathname }: Readonly<{ pathname: string }>) {
           <MamCelebrationBubble
             key="celebration"
             text={celebration.bubbleText ?? trajectoryText ?? ''}
-            showLink={
-              celebration.bubbleText !== null && pathname !== '/achievements'
+            actions={
+              celebration.bubbleText !== null
+                ? pathname !== '/achievements'
+                  ? ACHIEVEMENTS_LINK
+                  : undefined
+                : trajectoryActions
+            }
+            closeLabel={
+              celebration.bubbleText === null
+                ? trajectoryClose?.label
+                : undefined
             }
             holdMs={
               celebration.bubbleText === null && trajectoryText
-                ? mamHoldMs(trajectoryText)
+                ? // A line with choices stays long enough to pick one.
+                  Math.max(
+                    mamHoldMs(trajectoryText),
+                    trajectoryActions ? ACTION_HOLD_MS : 0,
+                  )
                 : undefined
             }
             reduced={reduced}
             bubbleRef={celebrationRef}
             returnFocusRef={dockRef}
             onClose={closeBubble}
+            onCloseButton={
+              celebration.bubbleText === null && trajectoryClose
+                ? () => trajectory.dismiss(true)
+                : undefined
+            }
           />
         ) : null}
       </AnimatePresence>
@@ -1738,6 +1765,21 @@ export function MamDockHost({ pathname }: Readonly<{ pathname: string }>) {
             onAct={guide.act}
             onConsented={guide.consented}
             onClose={guide.close}
+          />
+        ) : trajectory.consentFor && !trajectoryText ? (
+          <MamGuideBubble
+            key="journal-consent"
+            spec={CONSENT_SPEC}
+            step={0}
+            context={false}
+            reduced={reduced}
+            bubbleRef={guideRef}
+            dockRef={dockRef}
+            progress={ONE_LINE}
+            onNext={() => trajectory.answerConsent('later')}
+            onAct={() => trajectory.answerConsent('later')}
+            onConsented={trajectory.answerConsent}
+            onClose={() => trajectory.answerConsent('later')}
           />
         ) : null}
       </AnimatePresence>

@@ -1,5 +1,6 @@
 import 'server-only'
 
+import type { components } from '@/contracts/journal.generated'
 import { ApiError } from '@/lib/api/api-error'
 import { isProblemDetails } from '@/lib/api/problem-details'
 import { readJournalServerConfig } from '@/lib/config/server'
@@ -39,6 +40,38 @@ const maximumCompanionResponseBytes = 8 * 1024 * 1024
 
 // 4 s above the journal-ai TEXT send deadline (24 s: 2 attempts, each capped at 10 s).
 export const COMPANION_SEND_TIMEOUT_MS = 28_000
+// 1 s above journal-ai's 8 s provider deadline for Mầm's journal reply (D4).
+export const JOURNAL_REPLY_TIMEOUT_MS = 9_000
+
+/** Mầm's reply to a hard journal entry (D4): her two sentences, or why the client shows its own line. */
+export type JournalReply = components['schemas']['JournalReplyResponse']
+
+export function parseJournalReply(value: unknown): JournalReply | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+  const reply = value as Record<string, unknown>
+  if (
+    reply.delivery === 'GENERATED' &&
+    typeof reply.text === 'string' &&
+    reply.text.trim() &&
+    reply.text.length <= 200
+  )
+    return { delivery: 'GENERATED', text: reply.text.trim() }
+  const reason = (
+    [
+      'CONSENT_REQUIRED',
+      'CONSENT_UNAVAILABLE',
+      'NOT_LOW',
+      'SAFETY',
+      'PROVIDER_TIMEOUT',
+      'PROVIDER_QUOTA_LIMITED',
+      'PROVIDER_UNAVAILABLE',
+      'MALFORMED_OUTPUT',
+    ] as const
+  ).find((reason) => reason === reply.reason)
+  if (reply.delivery === 'TEMPLATE' && reason)
+    return { delivery: 'TEMPLATE', reason }
+  return null
+}
 
 async function json(response: Response): Promise<unknown> {
   try {
@@ -189,6 +222,17 @@ export const companionClient = {
       body,
       parse: parseConversation,
     }) as Promise<CompanionConversation>
+  },
+  journalReply(accessToken: string, journalId: string, correlationId: string) {
+    return upstream({
+      method: 'POST',
+      path: '/api/v1/ai-companion/journal-replies',
+      accessToken,
+      correlationId,
+      timeoutMs: JOURNAL_REPLY_TIMEOUT_MS,
+      body: { journalId },
+      parse: parseJournalReply,
+    }) as Promise<JournalReply>
   },
   async remove(accessToken: string, id: string, correlationId: string) {
     await upstream({
