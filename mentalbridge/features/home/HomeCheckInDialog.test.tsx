@@ -2,7 +2,7 @@ import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/lib/api/api-error'
-import { HomeCheckInDialog } from './HomeCheckInDialog'
+import { EmotionCheckInDialog, HomeCheckInDialog } from './HomeCheckInDialog'
 
 const getEmotionCheckIn = vi.hoisted(() => vi.fn())
 
@@ -21,6 +21,24 @@ const notFound = () =>
   new ApiError({ status: 404, code: 'NOT_FOUND', message: 'none' })
 
 describe('HomeCheckInDialog', () => {
+  it('reports a saved check-in once when manually closed before the auto-close', async () => {
+    const onClosedAfterSave = vi.fn()
+    render(
+      <EmotionCheckInDialog
+        open
+        onOpenChange={vi.fn()}
+        onClosedAfterSave={onClosedAfterSave}
+      />,
+    )
+    await screen.findByRole('dialog', { name: 'Check-in hôm nay' })
+    act(() => screen.getByRole('button', { name: 'Lưu ghi nhận' }).click())
+    expect(onClosedAfterSave).not.toHaveBeenCalled()
+    act(() => screen.getByRole('button', { name: 'Đóng' }).click())
+    expect(onClosedAfterSave).toHaveBeenCalledTimes(1)
+    act(() => screen.getByRole('button', { name: 'Đóng' }).click())
+    expect(onClosedAfterSave).toHaveBeenCalledTimes(1)
+  })
+
   beforeEach(() => {
     localStorage.clear()
     getEmotionCheckIn.mockReset()

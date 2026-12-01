@@ -20,7 +20,8 @@ export type MamEvent =
       intensity: number
       localDate: string
     }>
-  | Readonly<{ type: 'support-done' }>
+  /** `dayDone`: this step left nothing open in today's plan. */
+  | Readonly<{ type: 'support-done'; dayDone?: true }>
   | Readonly<{ type: 'resource-done' }>
   /** The user answered "Xong rồi" to a lời hẹn (Home card). */
   | Readonly<{ type: 'commitment-done' }>
@@ -94,6 +95,9 @@ export function parseMamEvent(
         ? { ...base, type, mood: value.mood as MamEmotion }
         : { ...base, type }
     case 'support-done':
+      return value.dayDone === true
+        ? { ...base, type, dayDone: true }
+        : { ...base, type }
     case 'resource-done':
     case 'commitment-done':
       return { ...base, type }
@@ -153,7 +157,7 @@ export function mamEventIsNew(
   now = Date.now(),
 ) {
   const byId = 'id' in event ? `${event.type}:id:${event.id}` : null
-  const byDate = `${event.type}:${event.localDate}`
+  const byDate = `${event.type}:${event.localDate}${event.type === 'support-done' && event.dayDone ? ':day-done' : ''}`
   const last = seen.get(byDate)
   if (
     (byId && seen.has(byId)) ||
@@ -277,6 +281,13 @@ export function mamEventReaction(
         ? { intent: 'ENCOURAGE', line: 'JOURNAL_RETURN' }
         : { intent: 'LISTEN', line: 'JOURNAL_SAVED' }
     case 'support-done':
+      // The last open activity of the day: praise the whole day, in words that also fit a hard day.
+      if (event.dayDone)
+        return {
+          intent: 'ENCOURAGE',
+          line: 'SUPPORT_DAY_DONE',
+          prefer: NOD_OR_THUMB,
+        }
       return context.calm === true &&
         context.supportToday > 0 &&
         context.supportToday % MAM_SUPPORT_CELEBRATE_EVERY === 0

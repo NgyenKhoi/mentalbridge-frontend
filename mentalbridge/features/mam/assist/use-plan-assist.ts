@@ -41,6 +41,11 @@ export function shortestOpenToday(
   )
   const usable = open.flatMap((item) => {
     const href = actionDestination(plan, item, today)?.href
+    // A plan resource opens from its card on /resources, so the user also sees the library (owner 2026-12-01).
+    const via =
+      href && item.action.actionType === 'RESOURCE'
+        ? `/resources?planAction=${encodeURIComponent(item.action.actionId)}#plan-resources`
+        : href
     const canComplete =
       item.occurrence.representationMode === 'NATIVE_V3' &&
       rowCapability(plan, item, false).complete
@@ -54,7 +59,7 @@ export function shortestOpenToday(
         item,
         open: open.length,
         minutes: known.length ? Math.min(...known) : null,
-        href,
+        href: via,
         canComplete,
       },
     ]
@@ -82,6 +87,7 @@ export function useSupportPlanAssist({
   today,
   complete,
   reload,
+  openCheckIn,
 }: Readonly<{
   status: PlanAccessStatus
   plan: SupportPlanV3 | undefined
@@ -92,9 +98,13 @@ export function useSupportPlanAssist({
   /** The page's own write for "đã xong"; throws on failure. */
   complete: (item: PlannedOccurrence) => Promise<void>
   reload: () => Promise<void> | void
+  /** The page opens today's check-in itself (a dialog over the plan). */
+  openCheckIn?: (item: PlannedOccurrence) => void
 }>) {
   const gate = useAssistGate('support-plan')
   const [closed, setClosed] = useState(false)
+  // The activity Mầm just opened in a dialog: she waits quietly until today's next one.
+  const [openedId, setOpenedId] = useState<string | null>(null)
   const [flow, setFlow] = useState<Flow>({ s: 'ask' })
   const build = (): MamAssistSpec | null => {
     if (closed || !gate.open) return null
@@ -125,6 +135,7 @@ export function useSupportPlanAssist({
       }
     if (status !== 'paid' || !plan || !ready) return null
     const task = shortestOpenToday(plan, occurrences, today)
+    if (task && task.item.occurrence.occurrenceId === openedId) return null
     if (!task && flow.s !== 'ended') return null
     return buildPaid({ base, laterButton, task, flow, setFlow, setClosed })
   }
@@ -175,11 +186,21 @@ export function useSupportPlanAssist({
           buttons: [
             ...(task.href
               ? [
-                  {
-                    label: 'Làm ngay',
-                    tone: 'primary' as const,
-                    href: task.href,
-                  },
+                  openCheckIn &&
+                  task.item.action.actionType === 'EMOTION_CHECK_IN'
+                    ? {
+                        label: 'Làm ngay',
+                        tone: 'primary' as const,
+                        onClick: () => {
+                          setOpenedId(task.item.occurrence.occurrenceId)
+                          openCheckIn(task.item)
+                        },
+                      }
+                    : {
+                        label: 'Làm ngay',
+                        tone: 'primary' as const,
+                        href: task.href,
+                      },
                 ]
               : []),
             ...(task.canComplete

@@ -470,6 +470,8 @@ export function startGuideSession(state: MamGuideState): MamGuideState {
     if (Object.keys(state.declined).length) return state
     if (state.pending) return state
     const open = nextStep(state)
+    // A plan made in the walk now leads by itself (Hôm nay, Mầm's plan help); its first activity ends the step.
+    if (open === 'plan' && state.planCreatedAt) return state
     return open && open !== 'graduate'
       ? { ...state, pending: { after: 'reoffer', next: open } }
       : state

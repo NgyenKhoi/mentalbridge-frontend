@@ -189,6 +189,16 @@ describe('mam guide state', () => {
     expect(startGuideSession(again).pending).toBeNull()
   })
 
+  it('a plan made in the walk is not offered again on the next page', () => {
+    const made = {
+      ...started(),
+      done: { journal: T0, chat: T0, unwind: T0 },
+      planCreatedAt: T0,
+      pending: null,
+    }
+    expect(startGuideSession(made).pending).toBeNull()
+  })
+
   it('relax first, then the journal: the walk goes on from the side path', () => {
     const relaxing = actGuide(started(), 'relax', T0)
     expect(relaxing.pending).toBeNull()
