@@ -43,11 +43,10 @@ export function useResourceAssist() {
   const [planDone, setPlanDone] = useState<boolean | null>(null)
   const [wantsMore, setWantsMore] = useState(false)
   // Sent here by Mầm for one plan resource (?planAction=): that card is the point, so she offers nothing else.
-  const [focused] = useState(
-    () =>
-      typeof window !== 'undefined' &&
-      new URLSearchParams(window.location.search).has('planAction'),
-  )
+  // Read on every render: during a client navigation the first render still sees the previous URL.
+  const focused =
+    typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).has('planAction')
 
   const read = gate.open && plan.status === 'paid' && !focused
   useEffect(() => {
