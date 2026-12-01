@@ -16,6 +16,7 @@ import { motion } from 'framer-motion'
 import { ArrowRight, Leaf, X } from 'lucide-react'
 
 import styles from './MamBubble.module.css'
+import type { MamLineAction } from './mam-lines'
 import { perchBubble, perchBubbleWidth } from './mam-motion'
 import { MAM_INTENT_LABELS, type MamIntent } from './mam-targets'
 import { mamContentLeft, mamVisibleTop, type MamPerch } from './mam-travel'
@@ -288,21 +289,28 @@ function SpokenText({ text }: Readonly<{ text: string }>) {
  */
 export function MamCelebrationBubble({
   text,
-  showLink,
+  actions = [],
+  closeLabel = 'Đóng',
   reduced,
   bubbleRef,
   returnFocusRef,
   holdMs = CELEBRATION_MS,
   onClose,
+  onCloseButton = onClose,
 }: Readonly<{
   text: string
-  showLink: boolean
+  /** Links under the line; the first is the primary one. Following one closes the bubble. */
+  actions?: readonly MamLineAction[]
+  /** The close button's words for screen readers and the tooltip (D4 "Để Mầm ở đây thôi"). */
+  closeLabel?: string
   /** How long it stays without hover or focus; an award's 8 s unless the caller shortens it. */
   holdMs?: number
   reduced: boolean
   bubbleRef: RefObject<HTMLDivElement | null>
   returnFocusRef: RefObject<HTMLButtonElement | null>
   onClose: () => void
+  /** The close button itself, when it means more than closing (D4: Mầm then says one line). */
+  onCloseButton?: () => void
 }>) {
   const titleId = useId()
   const [hovered, setHovered] = useState(false)
@@ -323,11 +331,14 @@ export function MamCelebrationBubble({
   }, [paused, onClose, holdMs])
 
   // Closing from inside the bubble hands focus back to the dock, as the menu does.
-  const close = useCallback(() => {
-    const inside = bubbleRef.current?.contains(document.activeElement)
-    onClose()
-    if (inside) returnFocusRef.current?.focus()
-  }, [bubbleRef, returnFocusRef, onClose])
+  const close = useCallback(
+    (end: () => void = onClose) => {
+      const inside = bubbleRef.current?.contains(document.activeElement)
+      end()
+      if (inside) returnFocusRef.current?.focus()
+    },
+    [bubbleRef, returnFocusRef, onClose],
+  )
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -378,8 +389,9 @@ export function MamCelebrationBubble({
         <button
           type="button"
           className={`${styles.close} ${styles.closeLarge}`}
-          aria-label="Đóng"
-          onClick={close}
+          aria-label={closeLabel}
+          title={closeLabel === 'Đóng' ? undefined : closeLabel}
+          onClick={() => close(onCloseButton)}
         >
           <X size={18} strokeWidth={1.8} aria-hidden="true" />
         </button>
@@ -395,10 +407,28 @@ export function MamCelebrationBubble({
           </div>
         ) : null}
       </div>
-      {showLink ? (
-        <Link href="/achievements" className={styles.done}>
-          Xem bộ sưu tập
-        </Link>
+      {actions.length ? (
+        // The choices settle in just after the words, so the line is read first.
+        <motion.div
+          className={styles.actions}
+          initial={{ opacity: 0, y: reduced ? 0 : 4 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.24, delay: reduced ? 0 : 0.12, ease }}
+        >
+          {actions.map((action, index) => (
+            <Link
+              key={action.href}
+              href={action.href}
+              className={index === 0 ? styles.primary : styles.done}
+              onClick={() => close()}
+            >
+              {action.label}
+              {index === 0 ? (
+                <ArrowRight size={16} strokeWidth={1.8} aria-hidden="true" />
+              ) : null}
+            </Link>
+          ))}
+        </motion.div>
       ) : null}
     </motion.div>
   )

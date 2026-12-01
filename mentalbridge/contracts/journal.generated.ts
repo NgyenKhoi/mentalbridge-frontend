@@ -717,6 +717,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ai-companion/journal-replies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request Mầm's ephemeral reply to one owned low-mood journal entry.
+         * @description USER bearer required. Missing, deleted and foreign entries all return 404.
+         *     Only LOW and VERY_LOW moods qualify. Effective L2 consent is checked before
+         *     reading entry text and again before dispatch. Crisis cues return SAFETY
+         *     without a provider call; the client shows crisis support instead of comfort.
+         *     At most 1500 entry characters are sent as untrusted data to the approved
+         *     companion FREE_PLUS_ROUTE, with one call and an eight-second deadline.
+         *     No conversation, reply persistence, plan gating or quota is added.
+         *     TEMPLATE contains only a reason; the client supplies its own fallback copy.
+         */
+        post: operations["createJournalReply"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ai-companion/conversations": {
         parameters: {
             query?: never;
@@ -1562,6 +1589,21 @@ export interface components {
             /** @enum {string|null} */
             fallbackReason: "CONSENT_REQUIRED" | "CONSENT_UNAVAILABLE" | "PROVIDER_DISABLED" | "PROVIDER_TIMEOUT" | "PROVIDER_QUOTA_LIMITED" | "PROVIDER_UNAVAILABLE" | "MALFORMED_OUTPUT" | "POLICY_REJECTED" | null;
         };
+        JournalReplyRequest: {
+            /** Format: uuid */
+            journalId: string;
+        };
+        JournalReplyResponse: {
+            /** @constant */
+            delivery: "GENERATED";
+            /** @description Trimmed plain text, up to two sentences; a third is allowed only with a first lead-in of at most 20 characters. No newline, markup, links, control characters or prohibited wording. */
+            text: string;
+        } | {
+            /** @constant */
+            delivery: "TEMPLATE";
+            /** @enum {string} */
+            reason: "CONSENT_REQUIRED" | "CONSENT_UNAVAILABLE" | "NOT_LOW" | "SAFETY" | "PROVIDER_TIMEOUT" | "PROVIDER_QUOTA_LIMITED" | "PROVIDER_UNAVAILABLE" | "MALFORMED_OUTPUT";
+        };
         CreateAiConversationRequest: {
             /**
              * @description Optional first assistant opener. FROM_JOURNAL selects latest diary entries and FROM_RESULT selects screening only with effective L2 AI context consent; no personal source is selected otherwise. Opener generation uses ordinary chat consent, entitlement and quota checks, and failure never prevents conversation creation.
@@ -1917,7 +1959,7 @@ export interface components {
             goal: components["schemas"]["CompanionFocusGoal"];
             /**
              * Format: date
-             * @description The user's local date when the focus was chosen.
+             * @description The user's local date when the focus was chosen; on write it must lie between 400 days before and 2 days after the server's current UTC date (otherwise 400 VALIDATION_FAILED).
              */
             chosenOn: string;
         };
@@ -1933,7 +1975,7 @@ export interface components {
         CompanionChapterInput: {
             /**
              * Format: date
-             * @description Local start date of the 14-day chặng; the chapter key.
+             * @description Local start date of the 14-day chặng; the chapter key. It must lie between 400 days before and 2 days after the server's current UTC date (otherwise 400 VALIDATION_FAILED).
              */
             startedOn: string;
             goal?: components["schemas"]["CompanionFocusGoal"];
@@ -3983,6 +4025,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AnalysisJob"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createJournalReply: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-correlation-id"?: components["parameters"]["CorrelationId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JournalReplyRequest"];
+            };
+        };
+        responses: {
+            /** @description Validated reply or a deterministic fallback reason. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalReplyResponse"];
                 };
             };
             400: components["responses"]["BadRequest"];
