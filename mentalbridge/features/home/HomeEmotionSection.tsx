@@ -5,7 +5,7 @@ import { motion, useReducedMotion } from 'framer-motion'
 import Link from 'next/link'
 import { Sun } from 'lucide-react'
 import { PlanEmotionCheckIn } from '@/features/emotion-check-in/PlanEmotionCheckIn'
-import { MoodFace } from '@/features/emotion-check-in/MoodFace'
+import { MoodIcon } from '@/features/emotion-check-in/MoodIcon'
 import {
   getEmotionCheckInProgress,
   listEmotionCheckIns,
@@ -159,7 +159,7 @@ export function HomeEmotionWeek({
                   }}
                 >
                   {day.emotion ? (
-                    <MoodFace emotion={day.emotion} size={40} />
+                    <MoodIcon emotion={day.emotion} size={40} />
                   ) : null}
                 </div>
                 <div className={styles.dayLabel}>{day.label}</div>
