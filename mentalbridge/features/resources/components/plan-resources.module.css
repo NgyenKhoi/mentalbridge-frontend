@@ -387,7 +387,8 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .section,
-  .resource {
+  .resource,
+  .resource[data-plan-focus] {
     animation: none;
   }
   .section :is(button, a) {

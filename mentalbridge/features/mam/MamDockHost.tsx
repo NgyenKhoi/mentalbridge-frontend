@@ -1099,12 +1099,13 @@ export function MamDockHost({ pathname }: Readonly<{ pathname: string }>) {
         )
       }
       if (active && active !== document.body && overlaps(active)) {
-        // A page moved focus to a whole section (tabindex -1, e.g. the plan row just recorded), not to a control the
-        // user works in: the answer to their own save still stays its few seconds (owner 2026-12-01).
+        // The plan moved focus to the row it just recorded (tabindex -1), not to a control the user works in: the
+        // answer to their own save still stays its few seconds (owner 2026-12-01).
         if (
           bubble &&
           answering.current &&
-          active.getAttribute('tabindex') === '-1'
+          active.getAttribute('tabindex') === '-1' &&
+          active.hasAttribute('data-support-plan-action-id')
         ) {
           setYielding('none')
           return
