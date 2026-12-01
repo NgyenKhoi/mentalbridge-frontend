@@ -13,7 +13,8 @@ export type MamEmotion = keyof typeof MAM_EMOTION_LEVEL
 export type MamBandChange = 'LOWER' | 'SAME' | 'HIGHER'
 
 export type MamEvent =
-  | Readonly<{ type: 'journal-saved'; mood?: MamEmotion }>
+  /** `journalId`: the saved entry, so Mầm can ask journal-ai to read it (D4); an id, never the text. */
+  | Readonly<{ type: 'journal-saved'; mood?: MamEmotion; journalId?: string }>
   | Readonly<{
       type: 'checkin-saved'
       emotion: MamEmotion
@@ -76,6 +77,7 @@ export function dispatchMamEvent(event: MamEvent) {
 const DATE = /^\d{4}-\d{2}-\d{2}$/
 const BANDS: readonly string[] = ['LOWER', 'SAME', 'HIGHER']
 const ANSWER_VALUE = /^[A-Z_]{1,20}$/
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /** The detail of an event for this account, or null: another account, an unknown shape or a stray field. */
 export function parseMamEvent(
@@ -91,9 +93,16 @@ export function parseMamEvent(
   const base = { accountId, localDate: value.localDate }
   switch (type) {
     case 'journal-saved':
-      return typeof value.mood === 'string' && value.mood in MAM_EMOTION_LEVEL
-        ? { ...base, type, mood: value.mood as MamEmotion }
-        : { ...base, type }
+      return {
+        ...base,
+        type,
+        ...(typeof value.mood === 'string' && value.mood in MAM_EMOTION_LEVEL
+          ? { mood: value.mood as MamEmotion }
+          : {}),
+        ...(typeof value.journalId === 'string' && UUID.test(value.journalId)
+          ? { journalId: value.journalId }
+          : {}),
+      }
     case 'support-done':
       return value.dayDone === true
         ? { ...base, type, dayDone: true }
@@ -265,6 +274,19 @@ export function mamEventReaction(
       }
       // A good picked mood cheers where it was picked (owner, 2026-11-30) unless the look-back is known to be
       // harder or moderate-or-higher; an unknown one does not hold it back.
+      // A good entry after a low one (D2) encourages the lift itself; it is no celebration, so the look-back
+      // does not hold it back.
+      if (
+        event.mood &&
+        MAM_EMOTION_LEVEL[event.mood] >= 4 &&
+        context.previousJournalMood &&
+        MAM_EMOTION_LEVEL[context.previousJournalMood] <= 2
+      )
+        return {
+          intent: 'ENCOURAGE',
+          line: 'JOURNAL_LIFT',
+          prefer: NOD_OR_THUMB,
+        }
       if (
         event.mood &&
         MAM_EMOTION_LEVEL[event.mood] >= 4 &&

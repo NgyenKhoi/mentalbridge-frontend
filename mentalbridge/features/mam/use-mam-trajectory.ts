@@ -29,7 +29,20 @@ import {
   rememberMamId,
   writeMamDaily,
 } from './mam-daily'
-import { lineKeyOfState, pickMamLine } from './mam-lines'
+import { getMamJournalReply } from './browser-mam-journal-reply'
+import {
+  MAM_DIP_ASK,
+  MAM_DIP_ASK_ACTION,
+  MAM_JOURNAL_REPLY_ACTIONS,
+  MAM_JOURNAL_REPLY_CLOSE,
+  MAM_JOURNAL_REPLY_STAY,
+  MAM_JOURNAL_SAFETY,
+  MAM_JOURNAL_SAFETY_ACTION,
+  lineKeyOfState,
+  pickMamLine,
+  type MamLineAction,
+} from './mam-lines'
+import { readAiConsent, type AiConsent } from './MamGuideConsent'
 import type { MamGrade, MamIntent } from './mam-orchestrator'
 import type { MamRouteMode } from './mam-routes'
 import {
@@ -77,6 +90,10 @@ export type MamReaction = Readonly<{
   /** The answer to what the user just did (a check-in, a journal, a plan step or resource done): it always speaks, past the daily cap and the 60 s spacing (owner 2026-11-30). */
   direct?: true
   text: string
+  /** Links under the line, the first one primary (D1 "Viết vài dòng", D4 chat and voice). */
+  actions?: readonly MamLineAction[]
+  /** The close button's own words, and what Mầm says once when the user picks it (D4 "Để Mầm ở đây thôi"). */
+  close?: Readonly<{ label: string; then: string }>
 }>
 
 const browserTimezone = () =>
@@ -127,7 +144,14 @@ export function useMamTrajectory({
   ready: boolean
   /** Mầm's first-run guide is speaking: it answers what was just done itself, so a waiting reaction is dropped, not repeated. */
   answered?: boolean
-}>): { reaction: MamReaction | null; dismiss(): void } {
+}>): {
+  reaction: MamReaction | null
+  /** `byClose`: the user picked the close button, so its `close.then` line plays once. */
+  dismiss(byClose?: boolean): void
+  /** D4: an entry Mầm asks the L2 consent for (the guide's consent bubble), else null. */
+  consentFor: string | null
+  answerConsent(result: AiConsent | 'later'): void
+} {
   const [shown, setShown] = useState<{
     reaction: MamReaction
     accountId: string
@@ -188,6 +212,57 @@ export function useMamTrajectory({
       setWake((value) => value + 1)
     },
     [],
+  )
+
+  // D4: the entry waiting for the consent question, asked once its template line closes; then the open question.
+  const consentAfter = useRef<string | null>(null)
+  const [consentFor, setConsentFor] = useState<string | null>(null)
+  const journalScope = useRef<AbortController | null>(null)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    journalScope.current = controller
+    return () => {
+      controller.abort()
+      consentAfter.current = null
+      setConsentFor(null)
+    }
+  }, [accountId])
+
+  /** D4: Mầm's reply to a hard entry, or the way to crisis help. False when nothing was offered (use the template). */
+  const readJournal = useCallback(
+    async (journalId: string) => {
+      const scope = journalScope.current
+      if (!scope || scope.signal.aborted) return false
+      const reply = await getMamJournalReply(journalId)
+      if (scope.signal.aborted) return false
+      if (reply?.delivery === 'GENERATED') {
+        offer({
+          intent: 'COMFORT',
+          prefer: ['sit_hug', 'gentle'],
+          direct: true,
+          text: reply.text,
+          actions: MAM_JOURNAL_REPLY_ACTIONS,
+          close: {
+            label: MAM_JOURNAL_REPLY_CLOSE,
+            then: MAM_JOURNAL_REPLY_STAY,
+          },
+        })
+        return true
+      }
+      if (reply?.delivery === 'TEMPLATE' && reply.reason === 'SAFETY') {
+        offer({
+          intent: 'COMFORT',
+          prefer: ['gentle'],
+          direct: true,
+          text: MAM_JOURNAL_SAFETY,
+          actions: [MAM_JOURNAL_SAFETY_ACTION],
+        })
+        return true
+      }
+      return false
+    },
+    [offer],
   )
 
   // Delivery: the one place a reaction becomes a bubble. The daily cap drops it; the 60 s spacing only waits.
@@ -266,6 +341,13 @@ export function useMamTrajectory({
           ...(reaction
             ? {
                 ...reaction,
+                // D1: a dip after good days also asks why, once, with a way to the journal.
+                ...(state === 'DIP_AFTER_GOOD'
+                  ? {
+                      text: `${reaction.text} ${MAM_DIP_ASK}`,
+                      actions: [MAM_DIP_ASK_ACTION],
+                    }
+                  : {}),
                 // Its own line may differ, but the emotion's look still goes with an intent it shares.
                 ...(reaction.intent === own.intent && own.prefer
                   ? { prefer: own.prefer }
@@ -313,16 +395,47 @@ export function useMamTrajectory({
         }
       }
       const reaction = mamEventReaction(event, context)
+      let ask: string | null = null
+      // D4: a hard entry is read by journal-ai when the user allowed it (L2); otherwise, or on any failure, the
+      // template below speaks. Without L2 Mầm asks once a day, after her line.
+      if (
+        reaction &&
+        event.type === 'journal-saved' &&
+        event.journalId &&
+        reaction.intent === 'COMFORT'
+      ) {
+        const consent = await readAiConsent().catch(() => null)
+        if (controller.signal.aborted) return
+        if (consent?.l2) {
+          if (await readJournal(event.journalId)) return
+          if (controller.signal.aborted) return
+        } else if (consent) {
+          const askKey = mamDailyKey('journal-consent', accountId)
+          if (readMamDaily(askKey) !== event.localDate) {
+            writeMamDaily(askKey, event.localDate)
+            ask = event.journalId
+          }
+        }
+      }
       if (reaction)
-        offer({
-          intent: reaction.intent,
-          ...(reaction.grade ? { grade: reaction.grade } : {}),
-          ...(reaction.prefer ? { prefer: reaction.prefer } : {}),
-          ...(reaction.quiet ? { quiet: true as const } : {}),
-          // Every verified event is something the user just did (a save, a step done): its praise or comfort speaks.
-          direct: true,
-          text: pickMamLine(reaction.line, accountId),
-        })
+        offer(
+          {
+            intent: reaction.intent,
+            ...(reaction.grade ? { grade: reaction.grade } : {}),
+            ...(reaction.prefer ? { prefer: reaction.prefer } : {}),
+            ...(reaction.quiet ? { quiet: true as const } : {}),
+            // Every verified event is something the user just did (a save, a step done): its praise or comfort speaks.
+            direct: true,
+            text: pickMamLine(reaction.line, accountId),
+          },
+          false,
+          // The consent question follows the line once it was really shown and closed.
+          ask
+            ? () => {
+                consentAfter.current = ask
+              }
+            : undefined,
+        )
     }
 
     const listeners = MAM_EVENT_TYPES.map((type) => {
@@ -369,7 +482,7 @@ export function useMamTrajectory({
       controller.abort()
       listeners.forEach((remove) => remove())
     }
-  }, [accountId, offer])
+  }, [accountId, offer, readJournal])
 
   // The first FULL-route visit of the local day: read the series once. A request cut short by leaving the
   // route is tried again on the next FULL visit; a failed one waits for the next load, never loops.
@@ -428,6 +541,27 @@ export function useMamTrajectory({
 
   return {
     reaction: shown?.reaction ?? null,
-    dismiss: () => setShown(null),
+    dismiss: (byClose = false) => {
+      const close = shown?.reaction.close
+      setShown(null)
+      if (byClose && close)
+        offer({
+          intent: 'COMFORT',
+          prefer: ['sit_hug'],
+          direct: true,
+          text: close.then,
+        })
+      if (consentAfter.current) {
+        setConsentFor(consentAfter.current)
+        consentAfter.current = null
+      }
+    },
+    consentFor,
+    answerConsent: (result) => {
+      const journalId = consentFor
+      setConsentFor(null)
+      if (journalId && result !== 'later' && result.l2)
+        void readJournal(journalId)
+    },
   }
 }
