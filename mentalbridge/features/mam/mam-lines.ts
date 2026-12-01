@@ -114,6 +114,12 @@ export const MAM_LINES = {
     'Bạn chăm chỉ ghê. Nghỉ một nhịp rồi làm tiếp cũng được nè.',
     'Làm xong rồi, giỏi quá. Tớ thấy bạn cố gắng đó.',
   ],
+  SUPPORT_DAY_DONE: [
+    'Xong hết các việc hôm nay rồi nè. Giỏi lắm, mai Mầm nhắc tiếp nha.',
+    'Hôm nay bạn làm đủ các việc trong kế hoạch rồi đó. Nghỉ ngơi nha.',
+    'Xong cả ngày hôm nay rồi nè. Mầm tự hào về bạn lắm.',
+    'Các việc nhỏ hôm nay đã xong hết. Bạn chăm mình tốt lắm đó.',
+  ],
   SUPPORT_THIRD: [
     'Hôm nay bạn làm được kha khá việc nhỏ rồi nè. Tớ vỗ tay cho bạn 👏',
     'Nhiều việc nhỏ trong một ngày, bạn bền bỉ ghê. Tớ mừng lắm.',

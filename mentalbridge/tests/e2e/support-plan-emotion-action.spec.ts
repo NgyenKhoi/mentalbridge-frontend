@@ -19,7 +19,7 @@ test.describe('MB-641 canonical Emotion action', () => {
     'Controlled origin/evidence states must not mutate shared accounts.',
   )
 
-  test('returns to the exact action and checks completion once from owner evidence', async ({
+  test('checks in over the plan and checks completion once from owner evidence', async ({
     page,
     context,
   }, testInfo) => {
@@ -231,11 +231,9 @@ test.describe('MB-641 canonical Emotion action', () => {
     await page.setViewportSize({ width: 1280, height: 800 })
     expect(occurrence.state).toBe('SCHEDULED')
     await activity().getByRole('link', { name: 'Ghi lại cảm xúc' }).click()
-    await expect(page).toHaveURL(
-      new RegExp(
-        `/dashboard\\?occurrenceId=${occurrence.occurrenceId}&actionId=${occurrence.actionId}&localDate=2026-10-13#emotion-check-in`,
-      ),
-    )
+    await expect(page).toHaveURL(/\/support-plan$/)
+    const checkInDialog = page.getByRole('dialog', { name: 'Check-in hôm nay' })
+    await expect(checkInDialog).toBeVisible()
     await expect(
       page
         .locator('#emotion-check-in')
@@ -258,13 +256,6 @@ test.describe('MB-641 canonical Emotion action', () => {
       .locator('label')
       .filter({ has: page.getByRole('radio', { name: '4', exact: true }) })
       .click()
-    await page
-      .getByRole('banner')
-      .getByRole('link', { name: 'Cộng đồng', exact: true })
-      .click()
-    const leave = page.getByRole('dialog', { name: 'Rời trang khi chưa lưu?' })
-    await expect(leave).toBeVisible()
-    await leave.getByRole('button', { name: 'Tiếp tục chỉnh sửa' }).click()
     await expect(
       page.getByRole('radio', { name: 'Tốt', exact: true }),
     ).toBeChecked()
@@ -283,16 +274,12 @@ test.describe('MB-641 canonical Emotion action', () => {
     ).toBeVisible()
     expect(saveKeys[0]).toBeTruthy()
     expect(saveKeys[1]).toBe(saveKeys[0])
-    expect(checks).toBe(0)
-    expect(occurrence.state).toBe('SCHEDULED')
     await page.screenshot({
       path: testInfo.outputPath('canonical-emotion-saved.png'),
       fullPage: true,
       animations: 'disabled',
     })
-    await page
-      .getByRole('link', { name: 'Quay lại hoạt động trong kế hoạch' })
-      .click()
+    await expect(checkInDialog).not.toBeVisible()
     const done = todayRow(page, 'Check-in cảm xúc')
     await expect(done).toContainText(/Đã xong|Xong lúc/)
     expect(checks).toBe(1)

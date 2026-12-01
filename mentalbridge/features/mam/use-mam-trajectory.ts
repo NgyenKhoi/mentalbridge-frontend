@@ -340,6 +340,16 @@ export function useMamTrajectory({
           readMamIds(answered).includes(event.id)
         )
           return
+        // A finished day is praised once, also after a reload of the plan that reports it again.
+        if (event.type === 'support-done' && event.dayDone) {
+          const dayKey = mamDailyKey(
+            'day-done',
+            event.accountId,
+            event.localDate,
+          )
+          if (readMamCount(dayKey) > 0) return
+          bumpMamCount(dayKey)
+        }
         // A step done a moment after another still counts toward the day's third, though it plays no line.
         const supportToday =
           event.type === 'support-done'
