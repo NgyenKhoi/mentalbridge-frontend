@@ -167,8 +167,8 @@ export function PlanResourcesSection({
       const frame = window.requestAnimationFrame(() => setExpanded(true))
       return () => window.cancelAnimationFrame(frame)
     }
-    focusDone.current = true
     const frame = window.requestAnimationFrame(() => {
+      focusDone.current = true
       const card = document.querySelector<HTMLElement>(
         `[data-plan-action="${CSS.escape(focusAction!)}"]`,
       )
