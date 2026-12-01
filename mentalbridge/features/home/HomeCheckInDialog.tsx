@@ -74,8 +74,11 @@ export function EmotionCheckInDialog({
   onOpenChange: setOpen,
   onPersisted,
   onClosedAfterSave,
+  creationTimezone,
 }: Readonly<{
   open: boolean
+  /** The plan's timezone, when the check-in completes a plan activity (Care matches it). */
+  creationTimezone?: string
   onOpenChange: (open: boolean) => void
   onPersisted?: () => void
   /** Runs once the dialog closed itself after a save. */
@@ -118,6 +121,7 @@ export function EmotionCheckInDialog({
         </button>
       </div>
       <DailyEmotionCheckIn
+        creationTimezone={creationTimezone}
         onPersisted={() => {
           saved.current = true
           onPersisted?.()
