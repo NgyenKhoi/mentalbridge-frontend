@@ -2,8 +2,8 @@
 
 import Link from 'next/link'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import { MoodFace } from './MoodFace'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { MoodIcon } from './MoodIcon'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useFeedback } from '@/components/ui/FeedbackProvider'
 import { ApiError } from '@/lib/api/api-error'
 import { MamCardButton } from '@/features/mam/MamCardButton'
@@ -91,6 +91,8 @@ export function DailyEmotionCheckIn({
 }>) {
   const { confirm } = useFeedback()
   const reducedMotion = useReducedMotion()
+  // Home can hold the card and the dialog at once; each thumb slides only within its own row.
+  const intensityId = useId()
   const browserTimezone = useMemo(
     () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
     [],
@@ -495,6 +497,7 @@ export function DailyEmotionCheckIn({
             {emotionOptions.map((item) => (
               <label
                 key={item.value}
+                data-emotion={item.value}
                 className={`${styles.emotionLabel} ${draft.emotion === item.value ? styles.selected : draft.emotion ? styles.dimmed : ''}`}
               >
                 <input
@@ -507,7 +510,11 @@ export function DailyEmotionCheckIn({
                   }
                 />
                 <span className={styles.emotionIcon} aria-hidden="true">
-                  <MoodFace emotion={item.value} />
+                  <MoodIcon
+                    emotion={item.value}
+                    size={48}
+                    active={draft.emotion === item.value}
+                  />
                 </span>
                 <small className={styles.emotionText}>{item.label}</small>
               </label>
@@ -552,7 +559,20 @@ export function DailyEmotionCheckIn({
                             }))
                           }
                         />
-                        <span>{value}</span>
+                        {draft.intensity === value && (
+                          // The thumb slides to the chosen level.
+                          <motion.span
+                            layoutId={`intensity-thumb-${intensityId}`}
+                            className={styles.intensityThumb}
+                            aria-hidden="true"
+                            transition={
+                              reducedMotion
+                                ? { duration: 0 }
+                                : { duration: 0.22, ease: [0.16, 1, 0.3, 1] }
+                            }
+                          />
+                        )}
+                        <span className={styles.intensityValue}>{value}</span>
                       </label>
                     ))}
                   </div>

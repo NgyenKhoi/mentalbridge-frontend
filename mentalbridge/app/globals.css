@@ -39,6 +39,12 @@
   --terracotta-soft: #f0dacc;
   --lavender: #9a8cae;
   --lavender-pale: #eae5f0;
+  /* Mood weather skies (MoodIcon): dawn, clearing, overcast, drizzle, rain. */
+  --mood-great-sky: #f8e6bf;
+  --mood-good-sky: #e8eed6;
+  --mood-okay-sky: #dce6d6;
+  --mood-low-sky: #e9e5f1;
+  --mood-very-low-sky: #dcd5e8;
   --primary: var(--teal);
   --primary-strong: #1e4a43;
   --primary-foreground: #ffffff;
