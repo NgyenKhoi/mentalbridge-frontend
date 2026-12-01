@@ -900,6 +900,29 @@ describe('useMamTrajectory', () => {
   })
 
   describe('caps', () => {
+    it('praises the finished day once across reloads and again on the next local day', async () => {
+      const first = mount({ mode: 'quiet' })
+      fire({ type: 'support-done' })
+      await flush()
+      act(() => first.result.current.dismiss())
+      fire({ type: 'support-done', dayDone: true })
+      await flush()
+      expect(MAM_LINES.SUPPORT_DAY_DONE).toContain(
+        first.result.current.reaction?.text,
+      )
+      expect(first.result.current.reaction?.intent).toBe('ENCOURAGE')
+      first.unmount()
+      const again = mount({ mode: 'quiet' })
+      fire({ type: 'support-done', dayDone: true })
+      await flush()
+      expect(again.result.current.reaction).toBeNull()
+      fire({ type: 'support-done', dayDone: true }, { localDate: '2026-11-21' })
+      await flush()
+      expect(MAM_LINES.SUPPORT_DAY_DONE).toContain(
+        again.result.current.reaction?.text,
+      )
+    })
+
     const answer = async (
       result: { current: ReturnType<typeof useMamTrajectory> },
       type: 'support-done' | 'resource-done' | 'journal-saved',
