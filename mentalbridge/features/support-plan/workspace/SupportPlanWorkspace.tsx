@@ -1802,6 +1802,7 @@ export default function SupportPlanWorkspace({
       {checkInFor && (
         <EmotionCheckInDialog
           open
+          creationTimezone={timezone}
           onOpenChange={(open) => {
             if (!open) setCheckInFor(null)
           }}
