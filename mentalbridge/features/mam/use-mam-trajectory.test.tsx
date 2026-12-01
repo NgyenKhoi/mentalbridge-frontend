@@ -292,6 +292,26 @@ describe('useMamTrajectory', () => {
       expect(result.current.reaction).toBeNull()
     })
 
+    it('greets a return after days away as an answer that stays; other daily lines stay automatic', async () => {
+      lookBack.mockResolvedValue(view([4, 4, null, null, null, null]))
+      const back = mount()
+      await flush()
+      expect(back.result.current.reaction).toMatchObject({
+        intent: 'HAPPY',
+        direct: true,
+      })
+      expect(MAM_LINES.WELCOME_BACK).toContain(
+        back.result.current.reaction?.text,
+      )
+      back.unmount()
+      window.localStorage.clear()
+      resetMamDailyMemory()
+      lookBack.mockResolvedValue(view([4, 5, 4, 2]))
+      const dip = mount()
+      await flush()
+      expect(dip.result.current.reaction?.direct).toBeUndefined()
+    })
+
     it('reads the new day without a remount when a tab stays on FULL routes across midnight', async () => {
       lookBack.mockResolvedValue(view([4, 4, 4, 4]))
       const { result, rerender } = mount()
