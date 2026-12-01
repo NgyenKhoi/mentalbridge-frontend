@@ -151,11 +151,11 @@ export function PlanResourcesSection({
   const plan = loaded?.plan
 
   // Mầm's "Làm ngay" on the plan lands here (?planAction=): the card is brought into view and marked once.
-  const [focusAction] = useState(() =>
+  // Read on every render: during a client navigation the first render still sees the previous URL.
+  const focusAction =
     typeof window === 'undefined'
       ? null
-      : new URLSearchParams(window.location.search).get('planAction'),
-  )
+      : new URLSearchParams(window.location.search).get('planAction')
   const focusIndex = focusAction
     ? (plan?.actions ?? []).findIndex((item) => item.actionId === focusAction)
     : -1
