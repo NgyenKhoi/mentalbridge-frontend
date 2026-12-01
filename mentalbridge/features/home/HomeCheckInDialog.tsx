@@ -37,9 +37,6 @@ export function HomeCheckInDialog({
   onPersisted,
 }: Readonly<{ accountId: string | null; onPersisted: () => void }>) {
   const [open, setOpen] = useState(false)
-  const titleId = useId()
-  const closeTimer = useRef<number | undefined>(undefined)
-  useEffect(() => () => window.clearTimeout(closeTimer.current), [])
 
   useEffect(() => {
     if (!accountId) return
@@ -63,9 +60,45 @@ export function HomeCheckInDialog({
   }, [accountId])
 
   return (
-    <Dialog
+    <EmotionCheckInDialog
       open={open}
       onOpenChange={setOpen}
+      onPersisted={onPersisted}
+    />
+  )
+}
+
+/** Today's check-in card in a dialog; it closes by itself a moment after the save, so Mầm's answer shows first. */
+export function EmotionCheckInDialog({
+  open,
+  onOpenChange: setOpen,
+  onPersisted,
+  onClosedAfterSave,
+}: Readonly<{
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onPersisted?: () => void
+  /** Runs once the dialog closed itself after a save. */
+  onClosedAfterSave?: () => void
+}>) {
+  const titleId = useId()
+  const closeTimer = useRef<number | undefined>(undefined)
+  const saved = useRef(false)
+  useEffect(() => () => window.clearTimeout(closeTimer.current), [])
+  function changeOpen(next: boolean) {
+    setOpen(next)
+    if (!next) {
+      window.clearTimeout(closeTimer.current)
+      if (saved.current) {
+        saved.current = false
+        onClosedAfterSave?.()
+      }
+    }
+  }
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={changeOpen}
       labelledBy={titleId}
       className={styles.dialog}
       companion="quiet"
@@ -79,23 +112,26 @@ export function HomeCheckInDialog({
           type="button"
           className={styles.close}
           aria-label="Đóng"
-          onClick={() => setOpen(false)}
+          onClick={() => changeOpen(false)}
         >
           <X size={20} aria-hidden="true" />
         </button>
       </div>
       <DailyEmotionCheckIn
         onPersisted={() => {
-          onPersisted()
+          saved.current = true
+          onPersisted?.()
           // Let the saved state and Mầm's reaction show, then step out of the way.
           window.clearTimeout(closeTimer.current)
-          closeTimer.current = window.setTimeout(() => setOpen(false), 2200)
+          closeTimer.current = window.setTimeout(() => {
+            changeOpen(false)
+          }, 2200)
         }}
       />
       <button
         type="button"
         className={styles.later}
-        onClick={() => setOpen(false)}
+        onClick={() => changeOpen(false)}
       >
         Để sau
       </button>

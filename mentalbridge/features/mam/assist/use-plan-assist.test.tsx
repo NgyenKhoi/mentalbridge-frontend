@@ -77,7 +77,8 @@ describe('shortestOpenToday', () => {
     const task = shortestOpenToday(plan, open, today)
     expect(task).toMatchObject({ open: 3, minutes: 5, canComplete: true })
     expect(task?.item.occurrence.occurrenceId).toBe('o-b')
-    expect(task?.href).toMatch(/^\/resources\/res-b\?/)
+    // A plan resource opens from its card on /resources.
+    expect(task?.href).toBe('/resources?planAction=b#plan-resources')
   })
 
   it('takes the first in order when no duration is known, and skips finished rows', () => {
@@ -137,6 +138,30 @@ describe('useSupportPlanAssist', () => {
     await pressButton(offer.spec(), 'Đánh dấu đã xong')
     expect(offer.spec()?.body.kind).toBe('confirm')
   }
+
+  it('opens a check-in dialog without writing and waits quietly for that activity', async () => {
+    const openCheckIn = vi.fn()
+    const offer = mountOffer(() =>
+      useSupportPlanAssist({
+        status: 'paid',
+        plan: nativeSupportPlanFixture(),
+        occurrences: [emotionOccurrenceFixture()],
+        ready: true,
+        today,
+        complete,
+        reload,
+        openCheckIn,
+      }),
+    )
+    await waitForKind(offer.spec, 'note')
+    expect(buttonsOf(offer.spec())[0].href).toBeUndefined()
+    await pressButton(offer.spec(), 'Làm ngay')
+    expect(openCheckIn).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ occurrence: emotionOccurrenceFixture() }),
+    )
+    expect(complete).not.toHaveBeenCalled()
+    expect(offer.spec()).toBeNull()
+  })
 
   it('offers the shortest open activity to a paid user, with "Làm ngay" as a plain link', async () => {
     const offer = offerFor()

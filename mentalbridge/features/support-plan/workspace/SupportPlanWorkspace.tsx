@@ -96,8 +96,10 @@ import {
   reassessedForReview,
   selectTodayFocus,
   summarizeProgress,
+  todayRows,
   type PlannedOccurrence,
 } from './workspace-model'
+import { EmotionCheckInDialog } from '@/features/home/HomeCheckInDialog'
 import { WorkspaceLoading, WorkspaceMessage } from './WorkspaceStates'
 import '../components/support-plan.css'
 import './support-plan-workspace.css'
@@ -397,6 +399,43 @@ export default function SupportPlanWorkspace({
   const today = localDateIn(timezone, new Date(clock))
   const windowKey = current ? occurrenceKey(current, today) : ''
   const occurrencesReady = windowKey !== '' && occurrencesReadyKey === windowKey
+  // Today's check-in opened from the plan, as a dialog over it (owner 2026-12-01).
+  const [checkInFor, setCheckInFor] = useState<PlannedOccurrence | null>(null)
+  const planView = useRef({ current, occurrences, today })
+  useEffect(() => {
+    planView.current = { current, occurrences, today }
+  })
+
+  /** True when `next` leaves nothing open in today's plan. */
+  function dayDoneWith(next: ActionOccurrence) {
+    const view = planView.current
+    if (!view.current) return false
+    const merged = view.occurrences.map((value) =>
+      value.occurrenceId === next.occurrenceId ? { ...value, ...next } : value,
+    )
+    const rows = todayRows(view.current, merged, view.today).filter(
+      ({ occurrence }) => occurrence.state !== 'CANCELLED',
+    )
+    return (
+      rows.some(({ occurrence }) => occurrence.state === 'COMPLETED') &&
+      rows.every(({ occurrence }) => occurrence.state !== 'SCHEDULED')
+    )
+  }
+
+  /**
+   * An activity its own feature confirmed (check-in, journal, resource): it is the guide's first plan step, and
+   * Mầm praises the day once nothing is left. The feature already answered the save itself.
+   */
+  function announceFeatureDone(next: ActionOccurrence) {
+    if (!mamEnabled || !mounted.current) return
+    dispatchMamGuide({ type: 'plan-activity-done' })
+    if (dayDoneWith(next))
+      dispatchMamEvent({ type: 'support-done', dayDone: true })
+  }
+  const announceRef = useRef(announceFeatureDone)
+  useEffect(() => {
+    announceRef.current = announceFeatureDone
+  })
 
   const reload = useCallback(async () => {
     const value = await readWorkspace()
@@ -721,7 +760,11 @@ export default function SupportPlanWorkspace({
     updateOccurrence(result)
     if (mounted.current) {
       dispatchMamSaved()
-      dispatchMamEvent({ type: 'support-done' })
+      dispatchMamEvent(
+        dayDoneWith(result)
+          ? { type: 'support-done', dayDone: true }
+          : { type: 'support-done' },
+      )
     }
   }
 
@@ -769,7 +812,11 @@ export default function SupportPlanWorkspace({
       // Care has confirmed the change; a failed or pending save never gets here.
       if (mamEnabled && mounted.current && state === 'COMPLETED') {
         dispatchMamSaved()
-        dispatchMamEvent({ type: 'support-done' })
+        dispatchMamEvent(
+          dayDoneWith({ ...item.occurrence, state: 'COMPLETED' })
+            ? { type: 'support-done', dayDone: true }
+            : { type: 'support-done' },
+        )
       }
       // A skip gets comfort, never "bạn đã bỏ lỡ": tomorrow 5 minutes is enough.
       if (mamEnabled && mounted.current && state === 'SKIPPED')
@@ -872,14 +919,16 @@ export default function SupportPlanWorkspace({
           result.localDate !== occurrence.localDate
         )
           throw new Error('Wrong activity')
-        updateOccurrence({
+        const next = {
           ...occurrence,
           state: result.occurrenceState,
           displayState: result.occurrenceState,
           version: result.version,
           completionEvidence: result.completionEvidence,
           outcomeRecordedAt: result.completedAt,
-        })
+        }
+        updateOccurrence(next)
+        if (result.occurrenceState === 'COMPLETED') announceRef.current(next)
         return result.sourceState === 'RECORDED'
           ? `Đã ghi nhận: ${item.action.presentation.title}.`
           : 'Chưa thấy ghi nhận cho hoạt động này. Bạn có thể làm lại rồi quay về đây.'
@@ -901,6 +950,7 @@ export default function SupportPlanWorkspace({
           if (result.occurrenceId !== occurrence.occurrenceId)
             throw new Error('Wrong activity')
           updateOccurrence(result)
+          if (result.state === 'COMPLETED') announceRef.current(result)
           return `Đã ghi nhận: ${item.action.presentation.title}.`
         } catch (error) {
           // 409: no completion yet (the user may only have looked), never a failure.
@@ -953,7 +1003,12 @@ export default function SupportPlanWorkspace({
         .getElementById(`activity-${item.occurrence.occurrenceId}`)
         ?.focus(),
     )
-    if (item.occurrence.state !== 'SCHEDULED') return
+    if (item.occurrence.state !== 'SCHEDULED') {
+      // Done on the feature's own page (a resource marks itself): the plan still tells Mầm.
+      if (item.occurrence.state === 'COMPLETED')
+        announceRef.current(item.occurrence)
+      return
+    }
     if (returnOrigin.kind === 'emotion') void reconcileReturn(item)
     if (returnOrigin.kind === 'journal' && returnOrigin.journalId)
       void reconcileReturn(item, returnOrigin.journalId)
@@ -1331,6 +1386,7 @@ export default function SupportPlanWorkspace({
     today,
     complete: assistComplete,
     reload: () => latestLoad.current(),
+    openCheckIn: setCheckInFor,
   })
   useMamPageTarget(
     mamEnabled && current ? { kind: 'support-plan.page' } : null,
@@ -1743,7 +1799,47 @@ export default function SupportPlanWorkspace({
           </button>
         ))}
       </div>
-      <div className="mbw-layout">
+      {checkInFor && (
+        <EmotionCheckInDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setCheckInFor(null)
+          }}
+          onClosedAfterSave={() => {
+            // The plan checks Care for the new check-in, as after a return from the dashboard.
+            const item = checkInFor
+            setCheckInFor(null)
+            if (item) void reconcileReturn(item)
+          }}
+        />
+      )}
+      <div
+        className="mbw-layout"
+        onClickCapture={(event) => {
+          // A plan row's check-in link opens the check-in here as a dialog; the link stays for a new tab.
+          if (
+            event.metaKey ||
+            event.ctrlKey ||
+            event.shiftKey ||
+            event.altKey ||
+            event.button
+          )
+            return
+          const link = (event.target as Element).closest?.('a[href]')
+          const url = link && new URL(link.getAttribute('href')!, location.href)
+          if (!url || url.hash !== '#emotion-check-in') return
+          const item = current
+            ? joinOccurrences(current, known).find(
+                ({ occurrence }) =>
+                  occurrence.occurrenceId ===
+                  url.searchParams.get('occurrenceId'),
+              )
+            : undefined
+          if (!item) return
+          event.preventDefault()
+          setCheckInFor(item)
+        }}
+      >
         <section
           id={`panel-${tab}`}
           role="tabpanel"

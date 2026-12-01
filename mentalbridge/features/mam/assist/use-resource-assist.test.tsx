@@ -3,6 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { PublicResourceSummary } from '@/features/resources/api/browser-resources'
 import type { Emotion } from '@/lib/emotion-check-in/contract'
+import {
+  emotionOccurrenceFixture,
+  nativeSupportPlanFixture,
+} from '@/features/support-plan/testing/native-support-plan-fixture'
+import { localDateIn } from '@/features/support-plan/workspace/workspace-model'
 import { useMamSuppress } from '../mam-suppression'
 import { rankResources } from './assist-resource'
 import {
@@ -22,6 +27,8 @@ const mocks = vi.hoisted(() => ({
   credits: vi.fn(),
   checkIn: vi.fn(),
   catalogue: vi.fn(),
+  currentPlan: vi.fn(),
+  occurrences: vi.fn(),
 }))
 vi.mock('../MamDockSlot', async (original) => ({
   ...(await original<typeof import('../MamDockSlot')>()),
@@ -35,6 +42,10 @@ vi.mock('@/features/emotion-check-in/api/browser-emotion-check-in', () => ({
 }))
 vi.mock('@/features/resources/api/browser-resources', () => ({
   getResourceCatalogue: mocks.catalogue,
+}))
+vi.mock('@/features/support-plan/api/browser-support-plan-actions', () => ({
+  getCurrentSupportPlanActions: mocks.currentPlan,
+  getSupportPlanActionOccurrences: mocks.occurrences,
 }))
 
 const resource = (
@@ -62,11 +73,14 @@ const items = [
 ]
 
 beforeEach(() => {
+  window.history.replaceState(null, '', '/resources')
   mocks.credits.mockResolvedValue(PLUS)
   mocks.checkIn.mockResolvedValue({ emotion: 'LOW' satisfies Emotion })
   mocks.catalogue.mockResolvedValue({ items })
+  mocks.currentPlan.mockRejectedValue(api('SUPPORT_PLAN_NOT_FOUND', 404))
 })
 afterEach(() => {
+  window.history.replaceState(null, '', '/')
   resetAssist()
   vi.clearAllMocks()
 })
@@ -104,6 +118,51 @@ describe('rankResources', () => {
 })
 
 describe('useResourceAssist', () => {
+  function completedPlan() {
+    mocks.currentPlan.mockResolvedValue(nativeSupportPlanFixture())
+    mocks.occurrences.mockResolvedValue({
+      occurrences: [
+        {
+          ...emotionOccurrenceFixture(),
+          localDate: localDateIn('Asia/Ho_Chi_Minh'),
+          state: 'COMPLETED',
+        },
+      ],
+    })
+  }
+
+  it('asks before offering more after a finished day, then shows duration choices', async () => {
+    completedPlan()
+    const offer = mountOffer(useResourceAssist)
+    await waitForKind(offer.spec, 'note')
+    expect(offer.spec()?.text).toContain('Muốn xem thêm bài mới không?')
+    expect(mocks.catalogue).not.toHaveBeenCalled()
+    await pressButton(offer.spec(), 'Xem thêm bài mới')
+    await waitForKind(offer.spec, 'choices')
+  })
+
+  it('closes the finished-day offer when more is declined', async () => {
+    completedPlan()
+    const offer = mountOffer(useResourceAssist)
+    await waitForKind(offer.spec, 'note')
+    await pressButton(offer.spec(), 'Không, để sau')
+    expect(offer.spec()).toBeNull()
+    expect(mocks.catalogue).not.toHaveBeenCalled()
+  })
+
+  it('stays silent when opening a specific plan resource', async () => {
+    window.history.replaceState(
+      null,
+      '',
+      '/resources?planAction=activity#plan-resources',
+    )
+    const offer = mountOffer(useResourceAssist)
+    await act(async () => {})
+    expect(offer.spec()).toBeNull()
+    expect(mocks.checkIn).not.toHaveBeenCalled()
+    expect(mocks.currentPlan).not.toHaveBeenCalled()
+  })
+
   it('offers 3, 5 or 10 minutes to a paid user with a check-in today, and only opens a resource', async () => {
     const offer = mountOffer(useResourceAssist)
     await waitForKind(offer.spec, 'choices')
