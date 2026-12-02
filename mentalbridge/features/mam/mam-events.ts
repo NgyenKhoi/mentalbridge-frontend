@@ -382,7 +382,8 @@ export function mamEventReaction(
       return {
         intent: 'COMFORT',
         line: 'FIRST_LOW',
-        prefer: level === 2 ? ['umbrella', 'gentle'] : ['sit_hug_gentle'],
+        // "Không tốt" opens the umbrella (owner 2026-12-03); "Rất không tốt" sits and hugs.
+        prefer: level === 2 ? ['umbrella'] : ['sit_hug_gentle'],
       }
     }
   }
