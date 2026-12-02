@@ -613,7 +613,9 @@ export function MamDockHost({ pathname }: Readonly<{ pathname: string }>) {
   const answering = useRef(false)
   const answeringNow =
     trajectory.reaction?.direct === true && celebration.bubbleText === null
-  useEffect(() => {
+  // Before paint: the overlap check runs on the next frame and must already see that this bubble is an answer, or it
+  // closes it as an automatic one (seen on staging: the d9 answer gone within 300 ms, about 1 run in 4).
+  useLayoutEffect(() => {
     answering.current = answeringNow
   })
   if (trajectoryOpen !== (trajectoryText !== null))
