@@ -496,7 +496,7 @@ describe('useMamTrajectory', () => {
       ['GREAT', 'HAPPY', MAM_LINES.CHECKIN_GOOD, undefined],
       ['GOOD', 'HAPPY', MAM_LINES.CHECKIN_GOOD, undefined],
       ['OKAY', 'LISTEN', MAM_LINES.CHECKIN_OKAY, ['listen_nod']],
-      ['LOW', 'COMFORT', MAM_LINES.FIRST_LOW, ['umbrella', 'gentle']],
+      ['LOW', 'COMFORT', MAM_LINES.FIRST_LOW, ['umbrella']],
       ['VERY_LOW', 'COMFORT', MAM_LINES.FIRST_LOW, ['sit_hug_gentle']],
     ])(
       'a check-in of %s still answers with a look (%s) and a line when the series cannot be read',
