@@ -496,7 +496,7 @@ describe('useMamTrajectory', () => {
       ['GREAT', 'HAPPY', MAM_LINES.CHECKIN_GOOD, undefined],
       ['GOOD', 'HAPPY', MAM_LINES.CHECKIN_GOOD, undefined],
       ['OKAY', 'LISTEN', MAM_LINES.CHECKIN_OKAY, ['listen_nod']],
-      ['LOW', 'COMFORT', MAM_LINES.FIRST_LOW, ['umbrella', 'gentle']],
+      ['LOW', 'COMFORT', MAM_LINES.FIRST_LOW, ['umbrella']],
       ['VERY_LOW', 'COMFORT', MAM_LINES.FIRST_LOW, ['sit_hug_gentle']],
     ])(
       'a check-in of %s still answers with a look (%s) and a line when the series cannot be read',
@@ -924,12 +924,12 @@ describe('useMamTrajectory', () => {
       expect(result.current.reaction).toBeNull()
     })
 
-    it('a lower band cheers softly with the approved line', async () => {
+    it('a lower band encourages with the approved line, on the QUIET screening result (D5)', async () => {
       window.localStorage.setItem(
         `mentalbridge_mam_daily:${ACCOUNT}:${TODAY}`,
         '1',
       )
-      const { result } = mount()
+      const { result } = mount({ mode: 'quiet' })
       fire({
         type: 'reassessment-done',
         band: 'LOWER',
@@ -938,8 +938,8 @@ describe('useMamTrajectory', () => {
       })
       await flush()
       expect(result.current.reaction).toMatchObject({
-        intent: 'CELEBRATE',
-        grade: 'soft',
+        intent: 'ENCOURAGE',
+        prefer: ['nod', 'thumbs_up'],
       })
       expect(result.current.reaction?.text).toContain('thấp hơn')
     })
