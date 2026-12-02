@@ -24,6 +24,17 @@ vi.mock('@/features/resources/api/browser-resources', () => ({
 vi.mock('@/components/ui/FeedbackProvider', () => ({
   useFeedback: () => ({ confirm: vi.fn(), showActionToast: vi.fn() }),
 }))
+const mam = vi.hoisted(() => ({
+  dispatchMamEvent: vi.fn(),
+  slottedMamAccountId: vi.fn(() => 'account-a'),
+}))
+vi.mock('@/features/mam/MamDockSlot', () => ({
+  slottedMamAccountId: mam.slottedMamAccountId,
+}))
+vi.mock('@/features/mam/mam-events', async (actual) => ({
+  ...(await actual<typeof import('@/features/mam/mam-events')>()),
+  dispatchMamEvent: mam.dispatchMamEvent,
+}))
 
 import { ApiError } from '@/lib/api/api-error'
 import {
@@ -42,6 +53,7 @@ const notFound = new ApiError({ message: 'x', code: 'NOT_FOUND', status: 404 })
 describe('ReassessmentReview', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mam.slottedMamAccountId.mockReturnValue('account-a')
     api.getReassessmentContext.mockResolvedValue(context)
     api.getCurrentReassessmentSelfReport.mockRejectedValue(notFound)
     api.listReassessmentSummaries.mockResolvedValue({
@@ -414,6 +426,70 @@ describe('ReassessmentReview', () => {
       expect.any(String),
     )
     expect(screen.getByText('Dễ chịu hơn trước')).toBeInTheDocument()
+  })
+
+  it('D5: Mầm hears the band change once per reassessment, whichever snapshot Care composed', async () => {
+    mam.dispatchMamEvent.mockClear()
+    api.composeReassessmentSummary
+      .mockResolvedValueOnce(makeSummary())
+      .mockResolvedValueOnce(
+        makeSummary({ summaryId: '40000000-0000-4000-8000-000000000002' }),
+      )
+    api.getLongitudinalAnalysisJob.mockResolvedValue(job)
+    render(<ReassessmentReview />)
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Thêm cảm nhận của bạn (không bắt buộc)',
+      }),
+    )
+    fireEvent.click(await screen.findByLabelText('Dễ chịu hơn trước'))
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu cảm nhận' }))
+    expect(await screen.findByText('Đã lưu cảm nhận của bạn.')).toBeVisible()
+    const ids = mam.dispatchMamEvent.mock.calls.map(([event]) => event.id)
+    expect(ids.length).toBeGreaterThan(0)
+    // Both snapshots are the same reassessment (its PHQ-9/GAD-7 pair), so the trajectory answers it once.
+    expect(new Set(ids).size).toBe(1)
+    expect(ids[0]).not.toBe(makeSummary().summaryId)
+    expect(mam.dispatchMamEvent.mock.calls[0][0]).toMatchObject({
+      type: 'reassessment-done',
+    })
+  })
+
+  it('D5: a summary from the previous account tells Mầm nothing even if the review stays mounted', async () => {
+    let finish: (value: unknown) => void = () => {}
+    api.composeReassessmentSummary.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve
+      }),
+    )
+    render(<ReassessmentReview />)
+    await vi.waitFor(() =>
+      expect(api.composeReassessmentSummary).toHaveBeenCalled(),
+    )
+    mam.slottedMamAccountId.mockReturnValue('account-b')
+    await act(async () => {
+      finish(makeSummary())
+    })
+    expect(mam.dispatchMamEvent).not.toHaveBeenCalled()
+  })
+
+  it('D5: a summary that arrives after the review has gone tells Mầm nothing', async () => {
+    mam.dispatchMamEvent.mockClear()
+    let finish: (value: unknown) => void = () => {}
+    api.composeReassessmentSummary.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve
+      }),
+    )
+    const view = render(<ReassessmentReview />)
+    await vi.waitFor(() =>
+      expect(api.composeReassessmentSummary).toHaveBeenCalled(),
+    )
+    view.unmount()
+    await act(async () => {
+      finish(makeSummary())
+    })
+    expect(mam.dispatchMamEvent).not.toHaveBeenCalled()
   })
 
   it('does not offer to add a self-report when the saved one could not be read', async () => {

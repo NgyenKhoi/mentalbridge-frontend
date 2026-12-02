@@ -19,6 +19,9 @@ import { EyeOff, Leaf, MessageCircleQuestion } from 'lucide-react'
 import { useReactiveReducedMotion } from '@/lib/animations/use-reduced-motion'
 
 import { MamAirplane, MamFlightFx } from './MamAirplane'
+import { MamConfetti } from './MamConfetti'
+import { mamEventName } from './mam-events'
+import { isPartyAnswer, MAM_PARTY } from './mam-party'
 import { MamProp, mamPropLayers, type MamPropLayer } from './MamProps'
 import { MamBubble, MamCelebrationBubble, MamNoticeBubble } from './MamBubble'
 import { MamCharacter, type MamRenderStatus } from './MamCharacter'
@@ -118,6 +121,8 @@ const WELCOME_CANCEL_EVENTS = [
   'wheel',
   'touchstart',
 ] as const
+// The party (owner 2026-12-02) keeps playing while the page scrolls: only a click, a tap or a key ends it.
+const PARTY_CANCEL_EVENTS = ['pointerdown', 'click', 'keydown'] as const
 const ONE_LINE = { at: 0, total: 1 } as const
 // A line with choices under it (D1, D4) stays at least this long without hover or focus.
 const ACTION_HOLD_MS = 15_000
@@ -717,8 +722,16 @@ export function MamDockHost({ pathname }: Readonly<{ pathname: string }>) {
   // ---- MB-896 orchestrator ----
   // The old gates of an achievement's celebration and of a save's nod, kept as they were: the first lets the page
   // yield to an action while it plays, the second stops there.
+  // A running cinematic CELEBRATE (the moonwalk, the party) stages her itself; that is no reason to cancel it, or the
+  // gate's re-check would end it on its first frame. A welcome scene still holds every celebration back.
   const festive =
-    calm && !muted && !flying && !staged && !summon && !notice && !menuOpen
+    calm &&
+    !muted &&
+    !flying &&
+    (!staged || stage.current?.intent === 'CELEBRATE') &&
+    !summon &&
+    !notice &&
+    !menuOpen
   const present = festive && yielding === 'none'
   // `touchOk` also asks for the dock mode; a dance or a spin (`hop` mode) still counts as docked.
   const touchStage =
@@ -796,6 +809,21 @@ export function MamDockHost({ pathname }: Readonly<{ pathname: string }>) {
       prefer: reactionPrefer,
     })
   }, [orchestrator, reactionKey, reactionIntent, reactionGrade, reactionPrefer])
+  // Persona day 14 (owner 2026-12-02): "Nhẹ hơn" on the chặng look-back starts her party. It starts in the same task
+  // as the event, so her line to that answer waits for the stage and shows once she is home.
+  useEffect(() => {
+    const name = mamEventName('lookback-answer')
+    const onAnswer = (event: Event) => {
+      if (isPartyAnswer((event as CustomEvent).detail))
+        orchestrator.play('CELEBRATE', {
+          source: 'party',
+          variation: MAM_PARTY,
+          grade: 'hero',
+        })
+    }
+    window.addEventListener(name, onAnswer)
+    return () => window.removeEventListener(name, onAnswer)
+  }, [orchestrator])
 
   // An EXPRESSIVE look grows her a little while it plays, so it reads at the dock size (the scale is CSS on the
   // flight box, anchored at her feet). Micro looks, cinematic scenes, looks that opt out (`grow: false`: the idle
@@ -889,6 +917,7 @@ export function MamDockHost({ pathname }: Readonly<{ pathname: string }>) {
   // look, since a plan made for the old viewport is stale. Listening while any look runs covers the plant pot and
   // the parachute's closing wave, which have no travel mode.
   const lookRunning = stage.current !== null
+  const partying = stage.current?.variation === MAM_PARTY
   useEffect(() => {
     if (!staged && !lookRunning) return
     // Only the orchestrator's own travel modes are snapped: a perch or a drag belongs to someone else.
@@ -897,7 +926,14 @@ export function MamDockHost({ pathname }: Readonly<{ pathname: string }>) {
       if (mode === 'welcome' || mode === 'scene' || mode === 'hop')
         travel.snap()
     }
-    const skip = () => {
+    const skip = (event: Event) => {
+      // A touch that starts a scroll is not a tap: the tap's own click ends the party.
+      if (
+        partying &&
+        event.type === 'pointerdown' &&
+        (event as PointerEvent).pointerType === 'touch'
+      )
+        return
       orchestrator.input()
       // A scene the orchestrator no longer knows (it was disposed) is snapped home directly.
       if (!orchestrator.current()) snapOwn()
@@ -910,23 +946,25 @@ export function MamDockHost({ pathname }: Readonly<{ pathname: string }>) {
     }
     // Mobile URL-bar collapse fires height-only resizes while scrolling: they end a cinematic (its path uses the
     // viewport height) but not an expressive look at the dock, which only a width change ends.
+    // The party also keeps playing through those: its route stays on screen at the old height.
     let width = window.innerWidth
     const onResize = () => {
-      if (!staged && window.innerWidth === width) return
+      if ((!staged || partying) && window.innerWidth === width) return
       width = window.innerWidth
       leave()
     }
-    for (const type of WELCOME_CANCEL_EVENTS)
+    const cancelEvents = partying ? PARTY_CANCEL_EVENTS : WELCOME_CANCEL_EVENTS
+    for (const type of cancelEvents)
       window.addEventListener(type, skip, { capture: true, passive: true })
     window.addEventListener('resize', onResize)
     document.addEventListener('visibilitychange', onVisibility)
     return () => {
-      for (const type of WELCOME_CANCEL_EVENTS)
+      for (const type of cancelEvents)
         window.removeEventListener(type, skip, { capture: true })
       window.removeEventListener('resize', onResize)
       document.removeEventListener('visibilitychange', onVisibility)
     }
-  }, [staged, lookRunning, travel, orchestrator])
+  }, [staged, lookRunning, partying, travel, orchestrator])
   // What the character is told to play now (also read by the E2E specs): the stage's command (a celebration, a save,
   // an idle action, a variation), held while she sleeps, else the host's own.
   // The guide's one-shot plays once as its bubble opens, at the dock and only when nothing else is playing.
@@ -1849,6 +1887,12 @@ export function MamDockHost({ pathname }: Readonly<{ pathname: string }>) {
               close(true)
             }}
           />
+        ) : null}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {stage.party && !reduced ? (
+          <MamConfetti key="confetti" startedAt={stage.party.startedAt} />
         ) : null}
       </AnimatePresence>
     </div>

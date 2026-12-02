@@ -12,6 +12,8 @@ import {
   type MamPlayOptions,
   type MamStageHost,
 } from './mam-orchestrator'
+import { buildPartyPlan, PARTY_MS, partyFrame } from './mam-party'
+import { playPartySound, type PartySound } from './mam-party-sound'
 import { MAM_VARIATIONS } from './mam-variations'
 import {
   DANCE_MS,
@@ -21,7 +23,7 @@ import {
   SPIN_MS,
   spinHop,
 } from './mam-scenes'
-import type { MamTravel } from './mam-travel'
+import { mamContentLeft, type MamTravel } from './mam-travel'
 import { buildFlightPlan } from './mam-welcome-flight'
 import type { MamPropId, MamPropPhase, MamSignSide } from './MamProps'
 import { useMamShot } from './use-mam-shot'
@@ -62,6 +64,10 @@ export function useMamStage({
   const [gaze, setGaze] = useState<number | null>(null)
   const [current, setCurrent] = useState<MamCurrent | null>(null)
   const [lastVariation, setLastVariation] = useState('')
+  /** While the party runs: its start (`performance.now()`), the clock the confetti layer plays on. */
+  const [party, setParty] = useState<Readonly<{ startedAt: number }> | null>(
+    null,
+  )
   const latest = useRef({ travel, dockRef, size, playLocal, getContext, shot })
   useEffect(() => {
     latest.current = { travel, dockRef, size, playLocal, getContext, shot }
@@ -108,6 +114,30 @@ export function useMamStage({
         if (id === 'spin')
           return t.scene(SPIN_MS, (ms) => spinHop(ms, box / 96), 'hop')
         if (!rect) return false
+        if (id === 'party') {
+          const plan = buildPartyPlan({
+            vw: window.innerWidth,
+            vh: window.innerHeight,
+            dock: rect,
+            size: box,
+            contentLeft: mamContentLeft(),
+          })
+          setParty({ startedAt: performance.now() })
+          let sound: PartySound | null = null
+          try {
+            // No sound on this device is no reason to stop the party.
+            try {
+              sound = playPartySound()
+            } catch {
+              sound = null
+            }
+            return await t.scene(PARTY_MS, (ms) => partyFrame(plan, ms))
+          } finally {
+            // Home, or cut short: the confetti fades and the sound fades with it.
+            sound?.stop()
+            setParty(null)
+          }
+        }
         if (id === 'parachute')
           return t.scene(PARACHUTE_MS, (ms) =>
             parachuteDescent(ms, rect.top + box * 1.9),
@@ -178,6 +208,7 @@ export function useMamStage({
     gaze,
     current,
     lastVariation,
+    party,
   }
 }
 

@@ -38,7 +38,8 @@ export type MamGate =
   | 'festive'
   | 'touch'
   | 'autonomous'
-export type MamSceneId = 'airplane' | 'parachute' | 'sleep' | 'dance' | 'spin'
+export type MamSceneId =
+  'airplane' | 'parachute' | 'sleep' | 'dance' | 'spin' | 'party'
 
 /**
  * Higher wins; a lower one never interrupts a higher one. Safety, hide and reduced motion sit above all of

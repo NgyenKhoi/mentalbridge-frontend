@@ -57,7 +57,11 @@ import type {
   SupportPlanV3,
   UpdateActionScheduleRequest,
 } from '../api/support-plan-contract'
-import { dispatchMamEvent, mamBandChange } from '@/features/mam/mam-events'
+import {
+  dispatchMamEvent,
+  mamBandChange,
+  mamReassessmentId,
+} from '@/features/mam/mam-events'
 import { dispatchMamGuide } from '@/features/mam/mam-guide'
 import { dispatchMamMoment, missedDayStreak } from '@/features/mam/mam-moments'
 import { dispatchMamSaved } from '@/features/mam/mam-saved'
@@ -1225,7 +1229,8 @@ export default function SupportPlanWorkspace({
         dispatchMamEvent({
           type: 'reassessment-done',
           ...change,
-          id: summary.summaryId,
+          // The reassessment, not this snapshot: the result step may have answered it already.
+          id: mamReassessmentId(summary),
         })
     }, true)
   }
