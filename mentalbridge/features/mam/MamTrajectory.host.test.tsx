@@ -283,6 +283,48 @@ describe('Mầm trajectory at the host', () => {
     },
   )
 
+  it("answers a check-in saved in Home's daily dialog once that companion dialog closes", async () => {
+    window.localStorage.setItem(`mentalbridge_mam_daily:acct-1:${today()}`, '1')
+    // A desktop with the Popover API, where the dialog's companion opt-in applies.
+    window.matchMedia = vi.fn((query: string) => ({
+      matches: query.includes('min-width'),
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })) as unknown as typeof window.matchMedia
+    vi.stubGlobal('HTMLElement', HTMLElement)
+    Object.defineProperty(HTMLElement.prototype, 'showPopover', {
+      value: vi.fn(),
+      configurable: true,
+    })
+    mountDock()
+    await screen.findByTestId('mam-character')
+    const dialog = document.createElement('dialog')
+    dialog.setAttribute('open', '')
+    dialog.setAttribute('data-mam-companion', 'quiet')
+    act(() => {
+      document.body.append(dialog)
+    })
+    act(() =>
+      dispatchMamEvent({
+        type: 'checkin-saved',
+        emotion: 'VERY_LOW',
+        intensity: 3,
+        localDate: today(),
+      }),
+    )
+    // Home is a FULL route: the dialog sends her away, so nothing shows while it is open.
+    await act(async () => {})
+    expect(bubble()).toBeNull()
+    act(() => dialog.remove())
+    await waitFor(() => expect(saysOneOf(MAM_LINES.DIP_AFTER_GOOD)).toBe(true))
+    delete (HTMLElement.prototype as { showPopover?: unknown }).showPopover
+  })
+
   it('shows a COMFORT line after a low check-in, with no celebration look', async () => {
     window.localStorage.setItem(`mentalbridge_mam_daily:acct-1:${today()}`, '1')
     mountDock()
