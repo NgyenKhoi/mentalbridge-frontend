@@ -37,13 +37,8 @@ export const MAM_LINES = {
     'Từng ngày nhích lên một chút. Tớ vui vì điều đó ✨',
     'Nhìn lại mấy hôm nay, bạn nhẹ nhõm hơn rồi nè.',
   ],
-  BOUNCE_BACK: [
-    'Sau hôm nặng, hôm nay bạn đã khá hơn rồi. Tớ mừng cho bạn ghê.',
-    'Sau mấy ngày khó, hôm nay bạn nhẹ hơn rồi nè. Tớ mừng ghê.',
-    'Hôm nay bạn khá hơn rồi nè. Cảm ơn bạn đã đi qua mấy hôm nặng nha.',
-    'Sau hôm nặng, hôm nay nhẹ hơn rồi. Tớ vui lắm đó.',
-    'Có hôm nặng, rồi cũng có hôm nhẹ như hôm nay. Mừng cho bạn nha.',
-  ],
+  // Owner line (2026-12-02): the only one for this moment.
+  BOUNCE_BACK: ['Hôm nay bạn khá hơn rồi nè. Mừng cho bạn ghê luôn á.'],
   STEADY_GOOD: [
     'Mấy hôm nay bạn giữ nhịp tốt ghê ✨',
     'Mấy ngày liền bạn thấy ổn rồi nè. Tớ vui lắm đó.',

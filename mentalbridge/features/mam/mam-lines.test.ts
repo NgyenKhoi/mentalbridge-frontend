@@ -43,10 +43,11 @@ describe('Mầm lines', () => {
   })
 
   it.each(keys)(
-    '%s: 4 to 6 distinct short lines without banned words',
+    '%s: 4 to 6 distinct short lines (BOUNCE_BACK: 1) without banned words',
     (key) => {
       const lines: readonly string[] = MAM_LINES[key]
-      expect(lines.length).toBeGreaterThanOrEqual(4)
+      // BOUNCE_BACK is one owner line (2026-12-02); every other moment varies.
+      expect(lines.length).toBeGreaterThanOrEqual(key === 'BOUNCE_BACK' ? 1 : 4)
       expect(lines.length).toBeLessThanOrEqual(6)
       expect(new Set(lines).size).toBe(lines.length)
       for (const line of lines) {
@@ -103,7 +104,13 @@ describe('Mầm lines', () => {
   })
 
   it('does not repeat either of the last 2 lines of a key', () => {
-    for (const key of keys) {
+    // A one-line key (BOUNCE_BACK, owner 2026-12-02) can only say that line, every time.
+    expect(
+      new Set(
+        Array.from({ length: 3 }, () => pickMamLine('BOUNCE_BACK', 'a1')),
+      ),
+    ).toEqual(new Set(MAM_LINES.BOUNCE_BACK))
+    for (const key of keys.filter((k) => MAM_LINES[k].length > 2)) {
       resetMamLines()
       const random = seeded(7)
       const picked = Array.from({ length: 60 }, () =>
