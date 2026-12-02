@@ -1,0 +1,27 @@
+/* Mầm's party confetti: over the bright page, under Mầm's front layer (5000) and the crisis button. */
+.layer {
+  position: fixed;
+  inset: 0;
+  z-index: 4990;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.burst {
+  position: absolute;
+  inset: 0;
+}
+
+.burst[data-flip='true'] {
+  transform: scaleX(-1);
+}
+
+.burst[hidden] {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .layer {
+    display: none;
+  }
+}

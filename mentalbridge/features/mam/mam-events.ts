@@ -181,6 +181,18 @@ export function mamEventIsNew(
 const LEVELS = ['MINIMAL', 'MILD', 'MODERATE', 'MODERATELY_SEVERE', 'SEVERE']
 
 /**
+ * One reassessment, whatever snapshot of it Care returns: its PHQ-9/GAD-7 pair. Care composes a new immutable summary
+ * when the self-report changes, and every producer (the result step, a replacement compare) answers it once.
+ */
+export const mamReassessmentId = (
+  summary: Pick<ReassessmentSummary, 'screening' | 'summaryId'>,
+) =>
+  summary.screening.trends
+    .map((trend) => trend.current.assessmentId)
+    .sort()
+    .join(':') || summary.summaryId
+
+/**
  * The band change Care reported for a reassessment: worse on any instrument is HIGHER, otherwise better on
  * any is LOWER, else SAME. `moderatePlus` is true when any instrument's current band is moderate or higher,
  * with or without a previous point (it then comforts, whatever moved). Null, so silent, when a level is not
@@ -335,12 +347,13 @@ export function mamEventReaction(
           line: 'REASSESSMENT_CARE',
           prefer: GENTLE_OR_HUG,
         }
+      // D5 (owner 2026-12-02): it answers on the screening result itself, a QUIET route where no celebration plays
+      // (UI rule 13): a lower band gets warm encouragement, never confetti.
       return event.band === 'LOWER' && context.calm === true
         ? {
-            intent: 'CELEBRATE',
-            grade: 'soft',
+            intent: 'ENCOURAGE',
             line: 'REASSESSMENT_LOWER',
-            prefer: ['celebrate_soft'],
+            prefer: NOD_OR_THUMB,
           }
         : { intent: 'LISTEN', line: 'REASSESSMENT_SAME', prefer: LISTENING }
     case 'lookback-answer':

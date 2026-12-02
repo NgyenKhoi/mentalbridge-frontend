@@ -1,15 +1,16 @@
 // The variation catalogue of the Mầm orchestrator (MB-896, docs/ADR_MAM_RIVE_V2_CONTRACT.md "Orchestrator"): which
 // looks an intent can take, where they may play, and what each one does, step by step. Existing behaviours keep their
 // timing (`celebrate_soft`, `nod`, the idle actions, the welcome airplane); the new ones need the v0.8 asset
-// (`minAsset: 'v08'`, and `'v09'` for `moonwalk` and `kpop_cheer`) or draw a host prop. Tiers bound length: micro up to 2 s, expressive up to 5 s, cinematic 5 to 9 s.
+// (`minAsset: 'v08'`, and `'v09'` for `moonwalk` and `kpop_cheer`) or draw a host prop. Tiers bound length: micro up to 2 s, expressive up to 5 s, cinematic 5 to 14 s (only the party is over 9 s).
 import { MAM_ONE_SHOT_MS, type MamLoopingBehavior } from './mam-contract'
 import type { MamStep, MamVariation } from './mam-orchestrator'
+import { MAM_PARTY, PARTY_MS, PARTY_STOPS } from './mam-party'
 import { BUTTERFLY_MS, butterflyAt, gazeToward } from './mam-scenes'
 
 export const TIER_MAX_MS = {
   micro: 2000,
   expressive: 5000,
-  cinematic: 9000,
+  cinematic: 14000,
 } as const
 export const CINEMATIC_MIN_MS = 5000
 
@@ -231,6 +232,29 @@ export const MAM_VARIATIONS: readonly MamVariation[] = [
     weight: 2,
     durationMs: MAM_ONE_SHOT_MS.moonwalk,
     steps: shot('moonwalk'),
+  },
+  {
+    // Persona day 14 (owner 2026-12-02): the chặng felt lighter. Five leaps across the screen under fireworks (the
+    // `party` scene and the host's fireworks sky), a different pose at each landing, home for the finale. Exclusive:
+    // only that answer names it; cinematic, so any input ends it at once.
+    id: MAM_PARTY,
+    intent: 'CELEBRATE',
+    tier: 'cinematic',
+    modes: FULL,
+    minViewport: 360,
+    minAsset: 'v09',
+    gate: 'festive',
+    grade: 'hero',
+    exclusive: true,
+    weight: 1,
+    durationMs: PARTY_MS,
+    steps: [
+      { at: 0, loop: 'happy' },
+      { at: 0, scene: 'party' },
+      { at: PARTY_STOPS[0], oneShot: 'celebrate_hero' },
+      { at: PARTY_STOPS[1], oneShot: 'fist_pump' },
+      { at: PARTY_STOPS[2], oneShot: 'moonwalk' },
+    ],
   },
   {
     id: 'kpop_cheer',

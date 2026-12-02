@@ -396,7 +396,7 @@ describe('mamEventReaction', () => {
     })
   })
 
-  it('reassessment: lower cheers softly, equal listens, higher or moderate+ comforts and points to the guide', () => {
+  it('reassessment: lower encourages, equal listens, higher or moderate+ comforts and points to the guide', () => {
     const at = (
       band: 'LOWER' | 'SAME' | 'HIGHER',
       moderatePlus: boolean,
@@ -406,14 +406,13 @@ describe('mamEventReaction', () => {
         { type: 'reassessment-done', band, moderatePlus, id: 's' },
         { ...ctx, calm },
       )
-    // #56 celebrate_soft, #57 listening, #55 gentle or the sit hug.
+    // D5: a nod or a thumbs up (no celebration on a screening result), #57 listening, #55 gentle or the sit hug.
     expect(at('LOWER', false)).toEqual({
-      intent: 'CELEBRATE',
-      grade: 'soft',
+      intent: 'ENCOURAGE',
       line: 'REASSESSMENT_LOWER',
-      prefer: ['celebrate_soft'],
+      prefer: ['nod', 'thumbs_up'],
     })
-    // An unknown calm never celebrates.
+    // An unknown calm never encourages a lower band.
     expect(at('LOWER', false, null)).toEqual({
       intent: 'LISTEN',
       line: 'REASSESSMENT_SAME',

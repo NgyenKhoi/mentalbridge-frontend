@@ -23,6 +23,12 @@ import {
 import { buildJourney } from '@/features/look-back/look-back-chapters'
 import { dateRange } from '@/features/look-back/look-back-copy'
 import { useResourceTitles } from '@/features/look-back/use-resource-titles'
+import {
+  dispatchMamEvent,
+  mamBandChange,
+  mamReassessmentId,
+} from '@/features/mam/mam-events'
+import { slottedMamAccountId } from '@/features/mam/MamDockSlot'
 import { ApiError } from '@/lib/api/api-error'
 import type { LongitudinalAnalysisJob } from '@/lib/journal/journal-contract'
 import {
@@ -347,6 +353,16 @@ export function ReassessmentReview({
   const [notice, setNotice] = useState<string>()
   const [attempt, setAttempt] = useState(0)
   const pendingJob = useRef<LongitudinalAnalysisJob>(undefined)
+  // D5: Mầm answers only while this review is on screen (a compose that lands after leaving, or after another
+  // account signed in, says nothing; a SAFETY page's hide zone has gone with it).
+  const mounted = useRef(false)
+  const originatingAccountId = useRef(slottedMamAccountId())
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
   const headingId = useId()
   const summary = composed
 
@@ -391,6 +407,21 @@ export function ReassessmentReview({
     pendingJob.current = undefined
     setComposed(result)
     setPhase('ready')
+    // Care's comparison is in hand: Mầm answers it right here (a level this client cannot read stays silent). The id
+    // is the reassessment, not this snapshot: a recompose with the self-report or a later replacement compare is the
+    // same answer, which Mầm gives once.
+    const change = mamBandChange(result)
+    if (
+      change &&
+      mounted.current &&
+      originatingAccountId.current &&
+      originatingAccountId.current === slottedMamAccountId()
+    )
+      dispatchMamEvent({
+        type: 'reassessment-done',
+        ...change,
+        id: mamReassessmentId(result),
+      })
   }, [])
 
   // The journal job is never required: without consent Care composes every other section.
