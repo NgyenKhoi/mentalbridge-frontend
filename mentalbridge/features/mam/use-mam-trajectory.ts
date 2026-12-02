@@ -383,10 +383,13 @@ export function useMamTrajectory({
         daysSinceJournal,
         previousJournalMood,
       }
-      // A graded celebration needs a known calm (the journal's good-mood cheer has no grade: it only yields to a
-      // known harder look-back). A reassessment always asks again (the band may just have changed); a support
-      // step uses what this page load knows, else asks. A failed read is "not calm", never a guess.
-      if (mamEventReaction(event, { ...context, calm: true })?.grade) {
+      // A graded celebration, and a reassessment's encouragement, need a known calm (the journal's good-mood cheer
+      // has no grade: it only yields to a known harder look-back). A reassessment always asks again (the band may
+      // just have changed); a support step uses what this page load knows, else asks. A failed read is "not calm".
+      if (
+        event.type === 'reassessment-done' ||
+        mamEventReaction(event, { ...context, calm: true })?.grade
+      ) {
         if (event.type === 'reassessment-done' || context.calm === null) {
           const view = await loadView(controller.signal)
           if (controller.signal.aborted) return
