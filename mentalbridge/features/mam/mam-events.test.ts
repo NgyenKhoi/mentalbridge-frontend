@@ -467,7 +467,7 @@ describe('mamEventReaction', () => {
     expect(at('LOW')).toEqual({
       intent: 'COMFORT',
       line: 'FIRST_LOW',
-      prefer: ['umbrella', 'gentle'],
+      prefer: ['umbrella'],
     })
     expect(at('VERY_LOW')).toEqual({
       intent: 'COMFORT',

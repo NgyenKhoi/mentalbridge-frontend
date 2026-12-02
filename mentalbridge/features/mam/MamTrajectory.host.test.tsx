@@ -252,7 +252,7 @@ describe('Mầm trajectory at the host', () => {
   it.each([
     ['GOOD', MAM_LINES.CHECKIN_GOOD, ['happy', 'spin', 'tiny_dance']],
     ['OKAY', MAM_LINES.CHECKIN_OKAY, ['listen_nod']],
-    ['LOW', MAM_LINES.FIRST_LOW, ['umbrella', 'gentle']],
+    ['LOW', MAM_LINES.FIRST_LOW, ['umbrella']],
     ['VERY_LOW', MAM_LINES.FIRST_LOW, ['sit_hug_gentle']],
   ])(
     'a %s check-in plays a visible look and says a line even when the series cannot be read',
