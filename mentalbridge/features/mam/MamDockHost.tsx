@@ -801,14 +801,37 @@ export function MamDockHost({ pathname }: Readonly<{ pathname: string }>) {
   const reactionIntent = trajectory.reaction?.intent
   const reactionGrade = trajectory.reaction?.grade
   const reactionPrefer = trajectory.reaction?.prefer
+  // An answer's look plays once. A gate still closed when its line shows (back from away behind the check-in dialog,
+  // the renderer still loading) only delays it: it is tried again when the gates change, while the line is shown
+  // (staging 2026-12-02: every Home check-in answer played no look).
+  const lookPlayed = useRef<string | null>(null)
   useEffect(() => {
-    if (reactionKey === null || !reactionIntent) return
-    orchestrator.play(reactionIntent, {
+    if (
+      reactionKey === null ||
+      !reactionIntent ||
+      lookPlayed.current === reactionKey
+    )
+      return
+    const result = orchestrator.play(reactionIntent, {
       source: 'trajectory',
       grade: reactionGrade,
       prefer: reactionPrefer,
     })
-  }, [orchestrator, reactionKey, reactionIntent, reactionGrade, reactionPrefer])
+    if (
+      result.status !== 'skipped' ||
+      (result.reason !== 'blocked' && result.reason !== 'busy')
+    )
+      lookPlayed.current = reactionKey
+  }, [
+    orchestrator,
+    reactionKey,
+    reactionIntent,
+    reactionGrade,
+    reactionPrefer,
+    calm,
+    present,
+    touchStage,
+  ])
   // Persona day 14 (owner 2026-12-02): "Nhẹ hơn" on the chặng look-back starts her party. It starts in the same task
   // as the event, so her line to that answer waits for the stage and shows once she is home.
   useEffect(() => {
