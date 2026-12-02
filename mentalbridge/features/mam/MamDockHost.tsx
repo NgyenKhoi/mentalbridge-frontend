@@ -583,12 +583,17 @@ export function MamDockHost({ pathname }: Readonly<{ pathname: string }>) {
   // MB-897: Mầm's daily trajectory and verified events. Hidden, away (a modal, a safety hide zone), muted and a
   // failed renderer drop them; anything else only waits: a form being edited or just saved (the check-in keeps focus
   // for a moment after its own save), a menu, a summon, a look that runs, the welcome, a page action under her.
+  // A dialog that opts in as Mầm's companion (Home's daily check-in) only makes her wait: it closes itself after the
+  // save, and her answer to that save then plays (it was dropped on FULL routes, where the opt-in still sends her away).
+  const companionWait =
+    companion !== null && !awayByRule && !(above && panelHit)
   const trajectory = useMamTrajectory({
     accountId,
     mode,
-    hard: hidden || muted || away || dizzy,
+    hard: hidden || muted || (away && !companionWait) || dizzy,
     ready:
       status === 'ready' &&
+      !away &&
       !suppressed &&
       !flying &&
       !staged &&
