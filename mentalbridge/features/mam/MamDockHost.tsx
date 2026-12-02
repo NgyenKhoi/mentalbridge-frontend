@@ -1108,13 +1108,12 @@ export function MamDockHost({ pathname }: Readonly<{ pathname: string }>) {
         )
       }
       if (active && active !== document.body && overlaps(active)) {
-        // The plan moved focus to the row it just recorded (tabindex -1), not to a control the user works in: the
-        // answer to their own save still stays its few seconds (owner 2026-12-01).
+        // The page moved focus to what it just recorded (tabindex -1: the plan row, the check-in's saved heading), not
+        // to a control the user works in: the answer to their own save still stays its few seconds (owner 2026-12-01).
         if (
           bubble &&
           answering.current &&
-          active.getAttribute('tabindex') === '-1' &&
-          active.hasAttribute('data-support-plan-action-id')
+          active.getAttribute('tabindex') === '-1'
         ) {
           setYielding('none')
           return
