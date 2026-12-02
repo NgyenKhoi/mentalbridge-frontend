@@ -64,12 +64,12 @@ describe('Mầm variation catalogue', () => {
     }
   })
 
-  it('lets only micro and expressive looks onto QUIET routes; cinematic ones are FULL only (the welcome scenes and the moonwalk)', () => {
+  it('lets only micro and expressive looks onto QUIET routes; cinematic ones are FULL only (the welcome scenes, the moonwalk and the party)', () => {
     for (const v of MAM_VARIATIONS) {
       if (v.tier === 'cinematic') {
         expect(v.modes, v.id).toEqual(['full'])
         expect(v.intent, v.id).toBe(
-          v.id === 'moonwalk' ? 'CELEBRATE' : 'WELCOME',
+          v.id === 'moonwalk' || v.id === 'party' ? 'CELEBRATE' : 'WELCOME',
         )
       }
     }
@@ -244,9 +244,10 @@ describe('Mầm variation catalogue', () => {
     ])
     // #36: the listening loop with a nod on top.
     expect(steps('listen_nod')).toEqual(['0:loop:listening', '0:shot:nod'])
-    for (const id of ['sit_hug_gentle', 'welcome_back'])
+    // The party (persona day 14): only the "Nhẹ hơn" look-back answer names it.
+    for (const id of ['sit_hug_gentle', 'welcome_back', 'party'])
       expect(MAM_VARIATIONS.find((v) => v.id === id)!.exclusive, id).toBe(true)
-    expect(MAM_VARIATIONS.filter((v) => v.exclusive).length).toBe(2)
+    expect(MAM_VARIATIONS.filter((v) => v.exclusive).length).toBe(3)
   })
 
   it('a celebration answers each of its three grades', () => {

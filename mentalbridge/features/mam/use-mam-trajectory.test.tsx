@@ -924,12 +924,12 @@ describe('useMamTrajectory', () => {
       expect(result.current.reaction).toBeNull()
     })
 
-    it('a lower band cheers softly with the approved line', async () => {
+    it('a lower band encourages with the approved line, on the QUIET screening result (D5)', async () => {
       window.localStorage.setItem(
         `mentalbridge_mam_daily:${ACCOUNT}:${TODAY}`,
         '1',
       )
-      const { result } = mount()
+      const { result } = mount({ mode: 'quiet' })
       fire({
         type: 'reassessment-done',
         band: 'LOWER',
@@ -938,8 +938,8 @@ describe('useMamTrajectory', () => {
       })
       await flush()
       expect(result.current.reaction).toMatchObject({
-        intent: 'CELEBRATE',
-        grade: 'soft',
+        intent: 'ENCOURAGE',
+        prefer: ['nod', 'thumbs_up'],
       })
       expect(result.current.reaction?.text).toContain('thấp hơn')
     })

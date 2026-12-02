@@ -2,7 +2,11 @@ import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { MamPlayContext } from './mam-orchestrator'
+import { PARTY_MS } from './mam-party'
 import { useMamDevIntent, useMamStage } from './use-mam-stage'
+
+const sound = vi.hoisted(() => ({ playPartySound: vi.fn() }))
+vi.mock('./mam-party-sound', () => sound)
 
 const context = (patch: Partial<MamPlayContext> = {}): MamPlayContext => ({
   routeMode: 'full',
@@ -194,6 +198,47 @@ describe('useMamStage (host adapter)', () => {
     })
     expect(travel.welcome).toHaveBeenCalledTimes(1)
     expect(playLocal).toHaveBeenCalledWith('wave')
+  })
+
+  it('the party runs its scene with sound and confetti and clears both at the end, also on a device without sound', async () => {
+    const stop = vi.fn()
+    sound.playPartySound.mockReturnValueOnce({ stop })
+    const { result, travel } = setup()
+    let land: (finished: boolean) => void = () => {}
+    travel.scene.mockImplementationOnce(
+      () =>
+        new Promise<boolean>((resolve) => {
+          land = resolve
+        }),
+    )
+    const party = () =>
+      result.current.orchestrator.play('CELEBRATE', {
+        source: 'party',
+        variation: 'party',
+        grade: 'hero',
+      })
+    act(() => void party())
+    expect(travel.scene).toHaveBeenCalledWith(PARTY_MS, expect.any(Function))
+    expect(result.current.party).not.toBeNull()
+    await act(async () => {
+      land(true)
+      vi.advanceTimersByTime(PARTY_MS)
+    })
+    expect(stop).toHaveBeenCalledTimes(1)
+    expect(result.current.party).toBeNull()
+    expect(result.current.current).toBeNull()
+
+    // An audio setup that throws: the party still runs, and still clears.
+    sound.playPartySound.mockImplementationOnce(() => {
+      throw new Error('no audio')
+    })
+    await act(async () => {
+      party()
+      vi.advanceTimersByTime(PARTY_MS)
+    })
+    expect(travel.scene).toHaveBeenCalledTimes(2)
+    expect(result.current.party).toBeNull()
+    expect(result.current.current).toBeNull()
   })
 
   it('adds the travel that makes a dance and a spin readable at the dock size', () => {

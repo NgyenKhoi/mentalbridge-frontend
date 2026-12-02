@@ -512,3 +512,41 @@ Authority: AI companion policy v2 (`ai-companion-policy-v2.md:44-53`: the AI nev
 - **UI.** The bubble is the guide's ask bubble (`MamGuideBubble`) with a typed body (`MamAssistBody`: chips with a native date input, up to three slot rows, a confirm `<dl>` card, a star radiogroup, a suggested item). Targets are 44 px; focus moves to the first control of each step and Esc is "Để sau"; loading and results are announced in an `aria-live` region.
 - **Not offered (no endpoint):** moving one activity to tomorrow, and adding a resource to the plan (only whole-plan propose and activate exist). No mobile change; web first.
 - **Rollback:** remove the `use...Assist` call from the four pages; nothing else depends on it, and the host shows nothing when no page publishes an offer.
+
+## Party scene and the reassessment answer (persona day 14, owner 2026-12-02)
+
+**Party.** When the user answers "Sau 14 ngày, điều đó nhẹ đi chưa?" with "Nhẹ hơn" on the chặng look-back (`lookback-answer`, kind `rating`, value `LIGHTER`, no screening band moderate or above), the host plays the exclusive CELEBRATE variation `party` (cinematic, FULL only, gate `festive`, grade `hero`, minAsset v09).
+
+- **Plan decision (like plan decision 8).** The owner relaxes UI-WORKFLOW rule 13 for this one character-layer moment:
+  - it answers the user's own self-report, never a clinical result;
+  - `/nhin-lai` already holds a no-interrupt zone whenever the fortnight reads harder or a band is moderate or above;
+  - safety and reduced motion never show it.
+- **Motion** (`features/mam/mam-party.ts`):
+  - a crouch, then three arcs across the content area: the first turns over, the third turns back;
+  - she grows to 1.92 times over the first leap and shrinks back on the last;
+  - each landing has a squash and a pose: `celebrate_hero`, `fist_pump`, then the whole `moonwalk`;
+  - then she hops home;
+  - she starts and ends exactly at the dock, and the whole scene is 13.85 s;
+  - every frame keeps her grown box on screen at 375 px and up, which a unit test checks.
+- **Confetti.** The owner's `Confetti.lottie` plays as `public/mam/mam-confetti.json`, over the bright page with no dim or blur layer.
+  - `design-source/mam-confetti/bake.mjs` bakes its 51 linear-spin expressions into keyframes, so the app uses lottie-web's light SVG player, which has no expression engine and no `eval`.
+  - It plays as 4 full-page bursts (two landings and two over the moonwalk), alternately mirrored.
+  - The player and the file load only when a party starts.
+  - It stops when she is home: the layer fades in 300 ms, and no burst starts during the fade.
+  - The layer is portalled to `body`, at z-index 4990, with no pointer events and `aria-hidden`.
+- **Sound** (`mam-party-sound.ts`). Each burst plays a soft pop and a rising run of four bells on a D major pentatonic scale, one step higher each time and panned left and right, through a short dark echo.
+  - It is synthesised with Web Audio (no asset); the peak is about -15 dBFS.
+  - It fades out in 250 ms when the scene ends or is cut short.
+  - It plays only when the scene plays: so not under reduced motion, nor when Mầm is muted, hidden or away.
+- **Ending it.** A click, a tap (its `click`) or any key ends it at once.
+  - A scroll does not: neither the wheel, nor a touch that starts a scroll, nor a height-only resize.
+  - A width change, a hidden tab or a route change still ends it.
+- **Her line.** The party starts in the same task as the event, so her `LOOKBACK_LIGHTER` line waits for the stage, which the trajectory's `ready` already requires, and shows once she is home.
+- **Gate fix.** `festive` no longer counts the stage's own running cinematic as a reason to cancel it (`!staged || stage.current !== null`). Before this fix, the gate's re-check ended a cinematic CELEBRATE look (the moonwalk, and now the party) on its first frame.
+
+**Reassessment answer (D5).** `ReassessmentReview` dispatches `reassessment-done` once per review, after Care composes the summary, with `mamBandChange(summary)` and the summary id. Mầm therefore answers on the screening result itself, a QUIET route.
+
+- A lower band, with a known calm (always read again for a reassessment), now gets ENCOURAGE (`nod` or `thumbs_up`) with the `REASSESSMENT_LOWER` line.
+- It is no longer a CELEBRATE `celebrate_soft`: no celebration plays on a QUIET route, and rule 13 keeps confetti off clinical results.
+- The SAME and CARE answers are unchanged.
+- The per-summary dedupe keeps a later replacement compare from saying it twice.

@@ -2,7 +2,7 @@ import { expect, type Page } from '@playwright/test'
 
 import { test } from './test-fixtures'
 import { homeWorld, installHomeMocks } from './home-next-step-mocks'
-import { dockRoot } from './mam-dock-helpers'
+import { character, dockRoot } from './mam-dock-helpers'
 
 // MB-896: the orchestrator (docs/ADR_MAM_RIVE_V2_CONTRACT.md "Orchestrator"), driven by its QA trigger
 // `?mamIntent=<INTENT>` (and `&mamVariation=<id>`), with the real v0.8 asset. Automated browsers skip the
@@ -135,6 +135,107 @@ test.describe('MB-896 Mầm intents', () => {
       timeout: 4_000,
     })
     await expect(props(page)).toHaveCount(0)
+  })
+
+  // Persona day 14 (owner 2026-12-02): "Nhẹ hơn" on the chặng look-back starts the party; it plays on through a
+  // scroll, a click or a key ends it, and it is over (confetti gone) once she is home.
+  test('the party starts from a lighter look-back answer, plays on through a scroll and ends on a click', async ({
+    page,
+  }) => {
+    test.setTimeout(60_000)
+    await open(page, '')
+    // A play needs the character ready (the QA trigger waits for it the same way).
+    await expect(character(page)).toHaveAttribute('data-mam-status', 'ready', {
+      timeout: 10_000,
+    })
+    await page.waitForTimeout(600)
+    // A moderate+ answer never starts it.
+    await page.evaluate(() =>
+      window.dispatchEvent(
+        new CustomEvent('mam:lookback-answer', {
+          detail: { kind: 'rating', value: 'LIGHTER', moderatePlus: true },
+        }),
+      ),
+    )
+    await page.waitForTimeout(500)
+    await expect(dockRoot(page)).not.toHaveAttribute(
+      'data-mam-variation',
+      'party',
+    )
+    await page.evaluate(() =>
+      window.dispatchEvent(
+        new CustomEvent('mam:lookback-answer', {
+          detail: { kind: 'rating', value: 'LIGHTER', moderatePlus: false },
+        }),
+      ),
+    )
+    await expect(dockRoot(page)).toHaveAttribute(
+      'data-mam-variation',
+      'party',
+      {
+        timeout: 5_000,
+      },
+    )
+    await expect(dockRoot(page)).toHaveAttribute('data-mam-travel', 'scene')
+    await expect(page.locator('[data-mam-confetti] svg').first()).toBeAttached({
+      timeout: 5_000,
+    })
+    await page.mouse.wheel(0, 300)
+    await page.waitForTimeout(600)
+    await expect(dockRoot(page)).toHaveAttribute('data-mam-variation', 'party')
+    await page.mouse.click(700, 300)
+    await expect(dockRoot(page)).toHaveAttribute('data-mam-travel', 'dock', {
+      timeout: 1_500,
+    })
+    await expect(page.locator('[data-mam-confetti]')).toHaveCount(0, {
+      timeout: 2_000,
+    })
+  })
+
+  test('a lighter answer during a welcome scene does not cut in: the welcome plays on', async ({
+    page,
+  }) => {
+    test.setTimeout(60_000)
+    await open(page, 'mamIntent=WELCOME&mamVariation=parachute')
+    await expect(dockRoot(page)).toHaveAttribute(
+      'data-mam-variation',
+      'parachute',
+      { timeout: 10_000 },
+    )
+    await page.evaluate(() =>
+      window.dispatchEvent(
+        new CustomEvent('mam:lookback-answer', {
+          detail: { kind: 'rating', value: 'LIGHTER', moderatePlus: false },
+        }),
+      ),
+    )
+    await page.waitForTimeout(400)
+    await expect(dockRoot(page)).toHaveAttribute(
+      'data-mam-variation',
+      'parachute',
+    )
+    await expect(page.locator('[data-mam-confetti]')).toHaveCount(0)
+  })
+
+  test('the party ends by itself when she is home: confetti gone, Mầm in the dock', async ({
+    page,
+  }) => {
+    test.setTimeout(60_000)
+    await open(page, 'mamIntent=CELEBRATE&mamVariation=party')
+    await expect(dockRoot(page)).toHaveAttribute(
+      'data-mam-variation',
+      'party',
+      {
+        timeout: 12_000,
+      },
+    )
+    await expect(dockRoot(page)).toHaveAttribute('data-mam-variation', '', {
+      timeout: 18_000,
+    })
+    await expect(dockRoot(page)).toHaveAttribute('data-mam-travel', 'dock')
+    await expect(page.locator('[data-mam-confetti]')).toHaveCount(0, {
+      timeout: 2_000,
+    })
   })
 
   test('a route change mid-sequence cancels it and leaves nothing on the next route', async ({
