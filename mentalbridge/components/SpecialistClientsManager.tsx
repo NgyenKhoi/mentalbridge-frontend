@@ -273,7 +273,6 @@ export default function SpecialistClientsManager({
     >
       <header className={styles.heading}>
         <div>
-          <span className={styles.eyebrow}>Không gian chuyên gia</span>
           <h1 id="specialist-clients-title">Khách hàng &amp; phiên tư vấn</h1>
           <p>
             Chuẩn bị và xem lại nội dung theo đúng lịch hẹn, quyền chia sẻ và

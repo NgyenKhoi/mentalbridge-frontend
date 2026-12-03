@@ -21,6 +21,7 @@ import type {
 } from '@/lib/consultation/session-summary-validation'
 import { appointmentBrowserClient } from '../api/browser-client'
 import { sessionSummaryBrowserClient } from '../api/session-summary-browser-client'
+import { useClientNames } from '../use-client-names'
 import { PlanChangeRequestCard } from './PlanChangeRequestCard'
 import styles from './SpecialistContinuityManager.module.css'
 
@@ -209,6 +210,9 @@ export default function SpecialistContinuityManager({
   const [detailOpen, setDetailOpen] = useState(Boolean(initialAppointmentId))
   const [summaryCounts, setSummaryCounts] = useState<Record<string, number>>({})
   const directoryRef = useRef<HTMLElement>(null)
+  const clientNames = useClientNames()
+  const clientName = (appointmentId: string) =>
+    clientNames[appointmentId] ?? 'Khách hàng'
 
   const completedAppointments = useMemo(
     () =>
@@ -383,7 +387,6 @@ export default function SpecialistContinuityManager({
     >
       <header className={styles.heading}>
         <div>
-          <span className={styles.eyebrow}>Tiếp nối sau phiên</span>
           <h1 id="continuity-title">Theo dõi sau phiên</h1>
           <p>
             Xem lại bản tóm tắt và các bước đã trao đổi theo từng lịch hẹn đã
@@ -475,9 +478,9 @@ export default function SpecialistContinuityManager({
                       }).format(new Date(appointment.scheduledStartAt))}
                     </span>
                     <span className={styles.appointmentCopy}>
-                      <strong>{display.date}</strong>
+                      <strong>{clientName(appointment.id)}</strong>
                       <small>
-                        {display.time} ·{' '}
+                        {display.date}, {display.time} ·{' '}
                         {appointment.modality === 'IN_APP_CHAT'
                           ? 'Chat trong ứng dụng'
                           : 'Video trong ứng dụng'}
@@ -517,9 +520,10 @@ export default function SpecialistContinuityManager({
                     Phiên đã hoàn thành
                   </span>
                   <h2 id="continuity-session-title" tabIndex={-1}>
-                    {formatAppointment(selectedAppointment).date}
+                    {clientName(selectedAppointment.id)}
                   </h2>
                   <p>
+                    {formatAppointment(selectedAppointment).date},{' '}
                     {formatAppointment(selectedAppointment).time} ·{' '}
                     {selectedAppointment.modality === 'IN_APP_CHAT'
                       ? 'Chat trong ứng dụng'

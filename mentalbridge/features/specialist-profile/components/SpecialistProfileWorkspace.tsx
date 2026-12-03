@@ -445,9 +445,6 @@ export default function SpecialistProfileWorkspace() {
     <section className={styles.workspace}>
       <header className={styles.heading}>
         <div>
-          <span className={styles.eyebrow}>
-            <CircleUserRound aria-hidden="true" /> Không gian chuyên gia
-          </span>
           <h1>Hồ sơ chuyên gia</h1>
           <p>
             Hoàn thiện thông tin để người dùng hiểu lĩnh vực hỗ trợ và kinh
