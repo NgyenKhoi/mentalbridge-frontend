@@ -1,5 +1,6 @@
 import Link from 'next/link'
 
+import GoogleSignInButton from '@/features/auth/components/GoogleSignInButton'
 import RegistrationForm from '@/features/auth/components/RegistrationForm'
 
 import '../login/auth.css'
@@ -44,6 +45,7 @@ export default function RegisterPage() {
               <div className="divider">
                 <span>hoặc</span>
               </div>
+              <GoogleSignInButton />
               <Link
                 href="/assessment/anonymous"
                 className="btn btn-outline anonymous-btn"

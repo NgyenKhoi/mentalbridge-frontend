@@ -134,6 +134,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/google": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign in with a Google authorization code
+         * @description Identity exchanges the code with Google using PKCE and its own client secret, verifies the ID token (issuer, audience, expiry, signature) and requires email_verified (SRS BR-29). It signs in the account linked to the Google subject; otherwise it links the account with the same email, activating a pending one and removing its unproven password; otherwise it creates an active USER account without a password. Disabled, deletion-pending and deleted accounts get INVALID_CREDENTIALS.
+         */
+        post: operations["signInWithGoogle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/refresh": {
         parameters: {
             query?: never;
@@ -828,6 +848,13 @@ export interface components {
             password: string;
             deviceLabel?: string;
         };
+        GoogleSignInRequest: {
+            code: string;
+            codeVerifier: string;
+            /** Format: uri */
+            redirectUri: string;
+            deviceLabel?: string;
+        };
         RefreshRequest: {
             refreshToken: string;
         };
@@ -1459,6 +1486,62 @@ export interface operations {
             400: components["responses"]["ValidationProblem"];
             401: components["responses"]["InvalidCredentialsProblem"];
             429: components["responses"]["RateLimitProblem"];
+        };
+    };
+    signInWithGoogle: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Caller correlation identifier; the server generates one when omitted */
+                "X-Correlation-Id"?: components["parameters"]["CorrelationId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoogleSignInRequest"];
+            };
+        };
+        responses: {
+            /** @description Access and refresh credentials issued */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenPair"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            /** @description GOOGLE_SIGN_IN_REJECTED when Google refuses the code or the ID token fails verification; INVALID_CREDENTIALS when the account cannot authenticate */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description GOOGLE_EMAIL_UNVERIFIED when Google has not verified the email address */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            409: components["responses"]["ConflictProblem"];
+            /** @description GOOGLE_SIGN_IN_UNAVAILABLE when Google sign-in is not configured or Google cannot be reached */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     refreshSession: {
