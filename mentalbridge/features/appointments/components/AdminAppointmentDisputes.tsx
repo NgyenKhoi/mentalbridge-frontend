@@ -144,32 +144,41 @@ export default function AdminAppointmentDisputes() {
       className={styles.root}
       aria-labelledby="appointment-disputes-title"
     >
-      <h2 id="appointment-disputes-title">Báo lỗi buổi tư vấn</h2>
-      <p>
-        Chọn kết quả và lý do trong danh sách có sẵn. Khu vực này không ghi nhận
-        nội dung buổi tư vấn.
-      </p>
+      {/* The tab already names the area; the heading stays for screen readers. */}
+      <h2 id="appointment-disputes-title" className={styles.srOnly}>
+        Báo lỗi buổi tư vấn
+      </h2>
 
-      <div
-        className={styles.toolbar}
-        role="group"
-        aria-label="Lọc yêu cầu xem xét"
-      >
+      <div className={styles.toolbar}>
+        <div
+          className={styles.filters}
+          role="group"
+          aria-label="Lọc yêu cầu xem xét"
+        >
+          <button
+            type="button"
+            aria-pressed={status === 'OPEN'}
+            onClick={() => setStatus('OPEN')}
+          >
+            Đang chờ xử lý
+          </button>
+          <button
+            type="button"
+            aria-pressed={status === 'RESOLVED'}
+            onClick={() => setStatus('RESOLVED')}
+          >
+            Đã xử lý
+          </button>
+        </div>
+        <p className={styles.hint}>
+          Chọn kết quả và lý do có sẵn. Nơi này không ghi nội dung buổi tư vấn.
+        </p>
         <button
           type="button"
-          aria-pressed={status === 'OPEN'}
-          onClick={() => setStatus('OPEN')}
+          className={styles.reload}
+          onClick={() => void load()}
+          disabled={loading}
         >
-          Đang chờ xử lý
-        </button>
-        <button
-          type="button"
-          aria-pressed={status === 'RESOLVED'}
-          onClick={() => setStatus('RESOLVED')}
-        >
-          Đã xử lý
-        </button>
-        <button type="button" onClick={() => void load()} disabled={loading}>
           {loading ? 'Đang tải…' : 'Tải lại'}
         </button>
       </div>
@@ -181,7 +190,9 @@ export default function AdminAppointmentDisputes() {
       )}
 
       {loading ? (
-        <p role="status">Đang tải hàng đợi…</p>
+        <p className={styles.empty} role="status">
+          Đang tải hàng đợi…
+        </p>
       ) : items.length === 0 ? (
         <div className={styles.empty}>
           {status === 'OPEN'
@@ -189,40 +200,43 @@ export default function AdminAppointmentDisputes() {
             : 'Chưa có yêu cầu đã xử lý trong danh sách này.'}
         </div>
       ) : (
-        <div className={styles.list}>
+        <ul className={styles.list}>
           {items.map((item) => {
             const input = draft(item)
             return (
-              <article key={item.id} className={styles.card}>
-                <header>
-                  <div>
-                    <span>
-                      {item.openedByRole === 'USER'
-                        ? 'Người dùng'
-                        : 'Chuyên gia'}
-                    </span>
-                    <h2>{OPEN_REASONS[item.reasonCode]}</h2>
+              <li key={item.id} className={styles.row}>
+                <div className={styles.facts}>
+                  <div className={styles.rowHead}>
+                    <h3>{OPEN_REASONS[item.reasonCode]}</h3>
+                    <div className={styles.state} data-state={item.status}>
+                      {item.status === 'OPEN' ? 'Đang xem xét' : 'Đã xử lý'}
+                    </div>
                   </div>
-                  <strong data-state={item.status}>
-                    {item.status === 'OPEN' ? 'Đang xem xét' : 'Đã xử lý'}
-                  </strong>
-                </header>
-                <dl>
-                  <div>
-                    <dt>Thời điểm gửi</dt>
-                    <dd>{format(item.openedAt)}</dd>
-                  </div>
-                  <div>
-                    <dt>Loại sự cố</dt>
-                    <dd>
-                      {item.evidenceType
-                        ? EVIDENCE_LABELS[item.evidenceType]
-                        : 'Không chọn'}
-                      {item.evidenceOccurredAt &&
-                        ` · ${format(item.evidenceOccurredAt)}`}
-                    </dd>
-                  </div>
-                </dl>
+                  <dl>
+                    <div>
+                      <dt>Người gửi</dt>
+                      <dd>
+                        {item.openedByRole === 'USER'
+                          ? 'Người dùng'
+                          : 'Chuyên gia'}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Thời điểm gửi</dt>
+                      <dd>{format(item.openedAt)}</dd>
+                    </div>
+                    <div>
+                      <dt>Loại sự cố</dt>
+                      <dd>
+                        {item.evidenceType
+                          ? EVIDENCE_LABELS[item.evidenceType]
+                          : 'Không chọn'}
+                        {item.evidenceOccurredAt &&
+                          ` · ${format(item.evidenceOccurredAt)}`}
+                      </dd>
+                    </div>
+                  </dl>
+                </div>
 
                 {item.status === 'OPEN' ? (
                   <div className={styles.decision}>
@@ -285,19 +299,19 @@ export default function AdminAppointmentDisputes() {
                     </button>
                   </div>
                 ) : (
-                  <p className={styles.outcome}>
+                  <div className={styles.outcome}>
                     <strong>
                       {outcomeCopy(item)}
                       {item.resolutionReason &&
                         ` · ${RESOLUTION_REASONS[item.resolutionReason]}`}
                     </strong>
-                    {item.resolvedAt && <span>{format(item.resolvedAt)}</span>}
-                  </p>
+                    {item.resolvedAt && <div>{format(item.resolvedAt)}</div>}
+                  </div>
                 )}
-              </article>
+              </li>
             )
           })}
-        </div>
+        </ul>
       )}
     </section>
   )

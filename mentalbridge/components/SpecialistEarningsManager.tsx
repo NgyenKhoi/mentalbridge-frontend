@@ -646,7 +646,6 @@ export default function SpecialistEarningsManager() {
   const header = (
     <header className={styles.heading}>
       <div>
-        <span className={styles.eyebrow}>Không gian chuyên gia</span>
         <h1>Thu nhập & thanh toán</h1>
         <p>Theo dõi khoản thu và quản lý nơi nhận tiền của bạn.</p>
       </div>

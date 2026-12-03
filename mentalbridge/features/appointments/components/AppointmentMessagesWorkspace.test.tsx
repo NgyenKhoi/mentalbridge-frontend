@@ -22,6 +22,10 @@ vi.mock('next/navigation', () => ({
 vi.mock('../api/browser-client', () => ({
   appointmentBrowserClient: api,
 }))
+const brief = vi.hoisted(() => ({ specialistContinuity: vi.fn() }))
+vi.mock('../api/consultation-brief-browser-client', () => ({
+  consultationBriefBrowserClient: brief,
+}))
 
 vi.mock('./AppointmentChatPanel', () => ({
   default: ({ appointmentId }: { appointmentId: string }) => (
@@ -73,6 +77,21 @@ describe('AppointmentMessagesWorkspace', () => {
     navigation.pathname = '/specialist/messages'
     api.assigned.mockResolvedValue(response([baseAppointment]))
     api.list.mockResolvedValue(response([baseAppointment]))
+    brief.specialistContinuity.mockRejectedValue(new Error('offline'))
+  })
+
+  it('shows the client name from Care to the specialist', async () => {
+    brief.specialistContinuity.mockResolvedValue({
+      items: [
+        { appointmentId: baseAppointment.id, userDisplayName: 'Lan Anh' },
+      ],
+    })
+    render(<AppointmentMessagesWorkspace viewerRole="SPECIALIST" />)
+    expect(await screen.findByText('Lan Anh')).toBeVisible()
+    fireEvent.change(screen.getByRole('searchbox'), {
+      target: { value: 'lan' },
+    })
+    expect(screen.getByText('Lan Anh')).toBeVisible()
   })
 
   it('loads only appointment conversations assigned to the specialist', async () => {

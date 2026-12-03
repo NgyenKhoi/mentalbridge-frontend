@@ -185,7 +185,6 @@ export default function SpecialistDashboardManager() {
   const header = (
     <header className={styles.heading}>
       <div>
-        <span className={styles.eyebrow}>Không gian chuyên gia</span>
         <h1>
           {dashboard?.profile.displayName
             ? 'Chào bạn, ' + dashboard.profile.displayName

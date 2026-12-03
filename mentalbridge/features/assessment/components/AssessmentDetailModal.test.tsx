@@ -43,6 +43,9 @@ describe('AssessmentDetailModal', () => {
       'href',
       '/assessment/phq9?assessmentId=10000000-0000-4000-8000-000000000003',
     )
+    // System mechanics (ids, questionnaire and scoring versions) stay out of the user's popup.
+    expect(screen.queryByText('Thông tin kỹ thuật')).toBeNull()
+    expect(screen.queryByText(mockSummary.assessmentId)).toBeNull()
   })
 
   it('renders safety box when safety status is positive', () => {

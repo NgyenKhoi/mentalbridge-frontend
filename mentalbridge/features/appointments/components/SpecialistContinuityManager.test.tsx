@@ -9,6 +9,12 @@ import SpecialistContinuityManager from './SpecialistContinuityManager'
 
 const appointmentApi = vi.hoisted(() => ({ assigned: vi.fn() }))
 const summaryApi = vi.hoisted(() => ({ list: vi.fn() }))
+const briefApi = vi.hoisted(() => ({
+  specialistContinuity: vi.fn().mockRejectedValue(new Error('offline')),
+}))
+vi.mock('../api/consultation-brief-browser-client', () => ({
+  consultationBriefBrowserClient: briefApi,
+}))
 
 vi.mock('../api/browser-client', () => ({
   appointmentBrowserClient: appointmentApi,
@@ -105,6 +111,24 @@ describe('SpecialistContinuityManager', () => {
       count: 1,
       generatedAt: '2099-10-03T02:00:00Z',
     })
+  })
+
+  it('leads each completed session with the client name, then its date', async () => {
+    briefApi.specialistContinuity.mockResolvedValueOnce({
+      items: [
+        {
+          appointmentId: completedAppointment.id,
+          userDisplayName: 'Minh Châu',
+        },
+      ],
+    })
+    render(<SpecialistContinuityManager />)
+    const row = (await screen.findAllByText('Minh Châu'))[0].closest('button')
+    expect(row).not.toBeNull()
+    expect(row!.querySelector('strong')).toHaveTextContent('Minh Châu')
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'Minh Châu' }),
+    ).toBeInTheDocument()
   })
 
   it('shows immutable continuity only for a completed assigned appointment', async () => {

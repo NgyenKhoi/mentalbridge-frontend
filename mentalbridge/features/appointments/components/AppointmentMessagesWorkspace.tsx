@@ -9,6 +9,7 @@ import { Skeleton } from '@/components/ui/Skeleton'
 import { ApiError } from '@/lib/api/api-error'
 import type { Appointment } from '@/lib/consultation/consultation-validation'
 import { appointmentBrowserClient } from '../api/browser-client'
+import { useClientNames } from '../use-client-names'
 import AppointmentChatPanel from './AppointmentChatPanel'
 import chatStyles from './AppointmentChatPanel.module.css'
 import styles from './AppointmentMessagesWorkspace.module.css'
@@ -91,6 +92,11 @@ export default function AppointmentMessagesWorkspace({
   const searchRef = useRef<HTMLInputElement>(null)
   const inboxRef = useRef<HTMLElement>(null)
   const isSpecialist = viewerRole === 'SPECIALIST'
+  const clientNames = useClientNames(isSpecialist)
+  const counterpartOf = (appointment: Appointment) =>
+    isSpecialist
+      ? (clientNames[appointment.id] ?? 'Khách hàng')
+      : appointment.specialistDisplayName
 
   const load = useCallback(async () => {
     const sequence = ++requestSequence.current
@@ -149,7 +155,7 @@ export default function AppointmentMessagesWorkspace({
   const effectiveSelectedId = selectedAppointment?.id ?? ''
   const matchingConversations = conversations.filter((appointment) => {
     const state = conversationState(appointment)
-    const searchText = `${formatAppointment(appointment)} ${appointment.timezone} ${stateCopy[state]} ${viewerRole === 'USER' ? appointment.specialistDisplayName : 'Khách hàng'}`
+    const searchText = `${formatAppointment(appointment)} ${appointment.timezone} ${stateCopy[state]} ${counterpartOf(appointment)}`
     return (
       (filter === 'all' || state === filter) &&
       searchText
@@ -225,7 +231,11 @@ export default function AppointmentMessagesWorkspace({
                   ref={searchRef}
                   type="search"
                   aria-label="Tìm cuộc trò chuyện"
-                  placeholder="Tìm theo ngày, giờ hoặc trạng thái…"
+                  placeholder={
+                    isSpecialist
+                      ? 'Tìm theo tên, ngày hoặc trạng thái…'
+                      : 'Tìm theo ngày, giờ hoặc trạng thái…'
+                  }
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
                 />
@@ -308,10 +318,7 @@ export default function AppointmentMessagesWorkspace({
             <ul>
               {matchingConversations.map((appointment) => {
                 const state = conversationState(appointment)
-                const counterpart =
-                  viewerRole === 'SPECIALIST'
-                    ? 'Khách hàng'
-                    : appointment.specialistDisplayName
+                const counterpart = counterpartOf(appointment)
                 return (
                   <li key={appointment.id}>
                     <button
@@ -360,6 +367,11 @@ export default function AppointmentMessagesWorkspace({
               key={effectiveSelectedId}
               appointmentId={effectiveSelectedId}
               viewerRole={viewerRole}
+              clientName={
+                selectedAppointment
+                  ? counterpartOf(selectedAppointment)
+                  : undefined
+              }
               timezone={selectedAppointment?.timezone}
               onBackToInbox={isSpecialist ? backToInbox : undefined}
               embedded
