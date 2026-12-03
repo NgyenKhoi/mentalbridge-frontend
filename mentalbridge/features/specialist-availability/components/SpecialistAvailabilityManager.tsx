@@ -561,10 +561,6 @@ export default function SpecialistAvailabilityManager() {
     >
       <header className={styles.heading}>
         <div>
-          <span className={styles.eyebrow}>
-            <span />
-            Không gian chuyên gia
-          </span>
           <h1 id="availability-title">Lịch khả dụng trực tuyến</h1>
           <p>
             Chọn thời gian phù hợp cho những cuộc trò chuyện. Mỗi khung tư vấn

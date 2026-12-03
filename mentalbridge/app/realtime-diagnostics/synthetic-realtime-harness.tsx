@@ -113,6 +113,8 @@ class SyntheticSocket implements RealtimeSocket {
         clientMessageId: command.payload.clientMessageId,
         type: 'TEXT',
         content: command.payload.content,
+        state: 'VISIBLE',
+        deletedAt: null,
         sentAt: new Date().toISOString(),
         schemaVersion: 1,
       },

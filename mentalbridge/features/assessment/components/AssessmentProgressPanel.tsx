@@ -290,25 +290,6 @@ export default function AssessmentProgressPanel({
                 </span>
               </div>
 
-              {/* Thông tin kỹ thuật */}
-              <details className="assessment-modal-tech">
-                <summary>Thông tin kỹ thuật</summary>
-                <dl className="assessment-modal-tech-list">
-                  <div>
-                    <dt>Kết quả trước:</dt>
-                    <dd>{progress.previous.questionnaireVersion}</dd>
-                  </div>
-                  <div>
-                    <dt>Kết quả được chọn:</dt>
-                    <dd>{progress.current.questionnaireVersion}</dd>
-                  </div>
-                  <div>
-                    <dt>Cách chấm điểm:</dt>
-                    <dd>{progress.scoringVersion}</dd>
-                  </div>
-                </dl>
-              </details>
-
               {/* Ghi chú cuối popup */}
               <div className="assessment-modal-disclaimer">
                 <p>

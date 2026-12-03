@@ -198,7 +198,6 @@ export default function SpecialistOperationalDashboard() {
       <div className={styles.dashboard}>
         <header className={styles.heading}>
           <div>
-            <p className={styles.eyebrow}>Không gian chuyên gia</p>
             <h1>{copy.title}</h1>
             <p>{copy.detail}</p>
           </div>
@@ -248,7 +247,6 @@ export default function SpecialistOperationalDashboard() {
     <div className={styles.dashboard}>
       <header className={styles.heading}>
         <div>
-          <p className={styles.eyebrow}>Không gian chuyên gia</p>
           <h1>
             Chào bạn
             {dashboard.profile.displayName
