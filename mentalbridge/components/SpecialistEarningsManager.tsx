@@ -180,6 +180,10 @@ function requestError(
       return 'Nơi nhận tiền không còn khả dụng. Hãy làm mới và kiểm tra lại thông tin nhận tiền.'
     if (error.code === 'PAYOUT_DESTINATION_INVALID')
       return 'Thông tin nhận tiền chưa hợp lệ. Hãy kiểm tra tên, số tài khoản và ngân hàng.'
+    if (error.code === 'PAYOUT_DESTINATION_ACCOUNT_NOT_FOUND')
+      return 'Ngân hàng không tìm thấy số tài khoản này. Hãy kiểm tra lại số tài khoản và ngân hàng đã chọn.'
+    if (error.code === 'PAYOUT_DESTINATION_HOLDER_MISMATCH')
+      return 'Tên chủ tài khoản chưa khớp với ngân hàng. Hãy nhập đúng tên in trên tài khoản, có thể viết không dấu.'
     if (error.code === 'PAYOUT_DESTINATION_CONFIRMATION_REQUIRED')
       return 'Tài khoản đang chờ xác nhận. Bạn có thể rút tiền khi tài khoản được xác nhận.'
     if (error.code === 'PAYOUT_DESTINATION_PROVIDER_MISMATCH')
@@ -562,10 +566,16 @@ export default function SpecialistEarningsManager() {
               title: 'Đã gửi tài khoản để xác nhận',
               description: 'Bạn có thể rút tiền khi tài khoản được xác nhận.',
             }
-          : {
-              title: 'Đã lưu nơi nhận tiền',
-              description: 'Thông tin nhận tiền chỉ hiển thị dạng che bớt.',
-            },
+          : saved.provider === 'PAYOS' && saved.status === 'VERIFIED'
+            ? {
+                title: 'Ngân hàng đã xác minh tài khoản',
+                description:
+                  'Tên chủ tài khoản khớp với hồ sơ. Bạn có thể rút tiền ngay.',
+              }
+            : {
+                title: 'Đã lưu nơi nhận tiền',
+                description: 'Thông tin nhận tiền chỉ hiển thị dạng che bớt.',
+              },
       )
     } catch (caught) {
       if (request !== sequence.current) return
