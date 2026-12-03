@@ -146,6 +146,30 @@ describe('SpecialistEarningsManager under PayOS', () => {
     expect(api.saveDestination).not.toHaveBeenCalled()
   })
 
+  it('explains a bank lookup refusal and accepts a bank-verified account at once', async () => {
+    const user = userEvent.setup()
+    api.saveDestination.mockRejectedValueOnce(
+      new ApiError({
+        status: 400,
+        code: 'PAYOUT_DESTINATION_HOLDER_MISMATCH',
+        message: 'x',
+      }),
+    )
+    api.saveDestination.mockResolvedValueOnce({ ...confirmed, version: 0 })
+    render(<SpecialistEarningsManager />)
+    const bank = await openBankDialog(user)
+    await user.type(bank, 'dong a')
+    await user.keyboard('{Enter}')
+    await user.type(screen.getByLabelText('Tên chủ tài khoản'), 'nguyen van b')
+    await user.type(screen.getByLabelText('Số tài khoản'), '1234567890')
+    await user.click(screen.getByRole('button', { name: 'Lưu thông tin nhận' }))
+    expect(
+      await screen.findAllByText(/Tên chủ tài khoản chưa khớp với ngân hàng/),
+    ).not.toHaveLength(0)
+    await user.click(screen.getByRole('button', { name: 'Lưu thông tin nhận' }))
+    expect(await screen.findByText('Đã xác nhận')).toBeInTheDocument()
+  })
+
   it('shows the bank list failure inline and recovers with Thử lại', async () => {
     const user = userEvent.setup()
     api.banks.mockRejectedValueOnce(

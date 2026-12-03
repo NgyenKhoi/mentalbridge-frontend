@@ -81,6 +81,50 @@ test.describe('look-back', () => {
         await page.route('**/api/look-back**', (route) =>
           route.fulfill({ status: 200, json: scenario.view() }),
         )
+        await page.route('**/api/care/support-plan-occurrences**', (route) => {
+          const day = new URL(route.request().url()).searchParams.get('from')
+          return route.fulfill({
+            status: 200,
+            json: {
+              occurrences: [
+                {
+                  occurrenceId: `o-${day}`,
+                  localDate: day,
+                  localTime: '08:30',
+                  displayState: 'COMPLETED',
+                  hidden: false,
+                  completedAt: null,
+                  skippedAt: null,
+                  helpfulness: 'HELPFUL',
+                  reflection: 'Nhịp thở chậm lại, đỡ nghẹt ngực hơn.',
+                  source: { title: 'Bài thở 4-7-8' },
+                },
+                {
+                  occurrenceId: `p-${day}`,
+                  localDate: day,
+                  localTime: '20:00',
+                  displayState: 'MISSED',
+                  hidden: false,
+                  completedAt: null,
+                  skippedAt: null,
+                  helpfulness: null,
+                  reflection: null,
+                  source: { title: 'Đi bộ chậm 10 phút' },
+                },
+              ],
+            },
+          })
+        })
+        await page.route('**/api/emotion-check-ins/*', (route) =>
+          route.fulfill({
+            status: 200,
+            json: {
+              recordedAt: '2026-11-20T01:00:00Z',
+              factors: ['work', 'sleep'],
+              note: 'Sáng nay hơi mệt vì ngủ muộn.',
+            },
+          }),
+        )
         await page.setViewportSize({ width, height: 900 })
         await page.goto('/nhin-lai')
 
@@ -121,9 +165,22 @@ test.describe('look-back', () => {
             page.getByRole('button', { name: /Ngày 1,/ }),
           ).toBeVisible()
           await page.getByRole('button', { name: /Ngày 1,/ }).click()
-          await expect(page.getByLabel('Chi tiết ngày 1')).toContainText(
-            /nhật ký/i,
-          )
+          const dialog = page.getByRole('dialog')
+          await expect(
+            dialog.getByRole('heading', { level: 2, name: /Ngày 1 / }),
+          ).toBeVisible()
+          await expect(dialog.getByText('Bài thở 4-7-8')).toBeVisible()
+          await expect(dialog).toContainText(/nhật ký/i)
+          await expectNoHorizontalOverflow(page)
+          await shot(page, testInfo, `look-back-dialog-${width}`)
+          await dialog.getByRole('tab', { name: /Dòng thời gian/ }).click()
+          await expect(dialog.getByRole('tabpanel')).toContainText('08:30')
+          await dialog.getByRole('button', { name: /^Ngày 2/ }).click()
+          await expect(
+            dialog.getByRole('heading', { level: 2, name: /Ngày 2 / }),
+          ).toBeVisible()
+          await page.keyboard.press('Escape')
+          await expect(dialog).toBeHidden()
         }
         if (scenario.name.startsWith('HARDER'))
           await expect(

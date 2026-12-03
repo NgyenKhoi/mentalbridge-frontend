@@ -11,7 +11,6 @@ import {
   Info,
   MessageCircle,
   RefreshCw,
-  ShieldCheck,
   X,
 } from 'lucide-react'
 
@@ -785,10 +784,6 @@ export default function SpecialistAppointmentDecisionPanel({
     >
       <header className={styles.heading}>
         <div className={styles.headingCopy}>
-          <span className={styles.eyebrow}>
-            <ShieldCheck size={17} strokeWidth={1.75} aria-hidden="true" />
-            Không gian chuyên gia
-          </span>
           <h1 id="appointment-title">Phản hồi yêu cầu lịch hẹn</h1>
           <p>
             Phản hồi kịp thời giúp khách hàng chuẩn bị tâm lý tốt nhất. Lịch hẹn

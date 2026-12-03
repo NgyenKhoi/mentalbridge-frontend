@@ -153,6 +153,7 @@ export default function AppointmentChatPanel({
   bare = false,
   timelineLabel,
   specialistName = 'Chuyên gia',
+  clientName = 'Khách hàng',
   timezone = 'Asia/Ho_Chi_Minh',
   onBackToInbox,
 }: {
@@ -163,6 +164,8 @@ export default function AppointmentChatPanel({
   bare?: boolean
   timelineLabel?: string
   specialistName?: string
+  /** The client name a specialist sees; Consultation has none, so the caller supplies it from Care. */
+  clientName?: string
   timezone?: string
   onBackToInbox?: () => void
 }) {
@@ -621,7 +624,7 @@ export default function AppointmentChatPanel({
       : eligibility.userAccountId
     : null
   const counterpartLabel =
-    viewerRole === 'SPECIALIST' ? 'Khách hàng' : 'Chuyên gia'
+    viewerRole === 'SPECIALIST' ? clientName : 'Chuyên gia'
   const quickReplies =
     viewerRole === 'SPECIALIST'
       ? [
@@ -858,7 +861,7 @@ export default function AppointmentChatPanel({
 
   if (bare) {
     const phase = eligibility?.phase
-    const userLabel = viewerRole === 'SPECIALIST' ? 'Khách hàng' : 'Bạn'
+    const userLabel = viewerRole === 'SPECIALIST' ? clientName : 'Bạn'
     const emptyNote = !eligibility
       ? {
           title: refreshing ? 'Đang mở phòng chat…' : 'Chưa mở được phòng chat',

@@ -2054,3 +2054,595 @@
     transform: none;
   }
 }
+
+/* Day detail dialog: opened from a station on the journey road. */
+dialog.dayDialog {
+  width: min(calc(100% - 32px), 920px);
+  max-height: min(90dvh, 860px);
+}
+
+dialog.dayDialog > div {
+  display: flex;
+  height: min(90dvh, 780px);
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.dayShell {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.dayHeader {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+  padding: var(--space-5) var(--space-6) var(--space-4);
+}
+
+.dayBadge {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--day-color);
+  color: #fff;
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  transition: background-color var(--motion-medium) var(--ease-standard);
+}
+
+.dayBadge i {
+  font-style: normal;
+  animation: day-number-in var(--motion-base) var(--ease-standard);
+}
+
+.dayBadge i[data-step='previous'] {
+  animation-name: day-number-back;
+}
+
+.dayHeading {
+  min-width: 0;
+  flex: 1;
+}
+
+.dayMeta {
+  color: var(--slate-600);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+
+.dayTitle {
+  margin: 2px 0 0;
+  color: var(--forest-900);
+  font-family: var(--font-display, Fraunces, Georgia, serif);
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.dayLead {
+  margin-top: 6px;
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.dayClose {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  place-items: center;
+  border: 1px solid var(--healing-border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--slate-600);
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    transform var(--motion-fast) var(--ease-standard);
+}
+
+.dayClose:hover {
+  background: var(--forest-50);
+  color: var(--forest-900);
+}
+
+.dayClose:active,
+.dayFooter button:active:not([aria-disabled='true']),
+.dayTabs button:active {
+  transform: scale(var(--motion-scale-enter));
+}
+
+.dayClose:focus-visible,
+.dayTabs button:focus-visible,
+.dayFooter button:focus-visible,
+.dayLink:focus-visible,
+.dayBody:focus-visible {
+  outline: 2px solid var(--forest-900);
+  outline-offset: 2px;
+}
+
+.dayStrip {
+  display: grid;
+  margin: 0;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1px;
+  border-block: 1px solid var(--healing-border);
+  background: var(--healing-border);
+}
+
+.dayStrip > div {
+  min-width: 0;
+  padding: var(--space-3) var(--space-6);
+  background: var(--forest-50);
+}
+
+.dayStrip dt {
+  color: var(--slate-600);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.dayStrip dd {
+  margin: 4px 0 0;
+  color: var(--forest-900);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.dayStrip .dayStripMood {
+  color: var(--day-color);
+  transition: color var(--motion-medium) var(--ease-standard);
+}
+
+.dayStripMood b {
+  margin-left: 4px;
+  color: var(--forest-900);
+}
+
+.dayScale {
+  display: flex;
+  max-width: 160px;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.dayScale i {
+  height: 6px;
+  flex: 1;
+  border-radius: var(--radius-pill);
+  background: var(--forest-100);
+  transition: background-color var(--motion-medium) var(--ease-standard);
+}
+
+.dayScale i[data-on] {
+  background: var(--day-color);
+}
+
+.dayTabs {
+  display: inline-flex;
+  align-self: flex-start;
+  gap: 4px;
+  margin: var(--space-3) var(--space-6);
+  padding: 4px;
+  border-radius: var(--radius-control);
+  background: var(--forest-50);
+}
+
+.dayTabs button {
+  min-height: 36px;
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--slate-600);
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    color var(--motion-fast) var(--ease-standard),
+    transform var(--motion-fast) var(--ease-standard);
+}
+
+.dayTabs button:hover {
+  color: var(--forest-900);
+}
+
+.dayTabs button[aria-selected='true'] {
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  color: var(--forest-900);
+}
+
+.dayBody {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--space-4) var(--space-6) var(--space-6);
+  border-top: 1px solid var(--healing-border);
+  overscroll-behavior: contain;
+}
+
+.dayPane {
+  animation: day-pane-in var(--motion-base) var(--ease-standard);
+}
+
+.dayColumns {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: var(--space-6);
+}
+
+.dayColumn {
+  display: grid;
+  align-content: start;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+.dayAside {
+  padding-left: var(--space-6);
+  border-left: 1px solid var(--healing-border);
+}
+
+.daySectionHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-bottom: var(--space-2);
+}
+
+.daySectionHead h3,
+.daySubsection h4 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--forest-900);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.daySectionHead h3 svg,
+.daySubsection h4 svg {
+  color: var(--forest-700);
+}
+
+.daySubsection h4 time {
+  margin-left: auto;
+  color: var(--slate-600);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+
+.daySubsection {
+  display: grid;
+  gap: var(--space-2);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--healing-border);
+}
+
+.dayCount {
+  color: var(--slate-600);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.dayEmpty {
+  color: var(--slate-600);
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.daySkeleton {
+  display: grid;
+  gap: var(--space-3);
+  padding-block: var(--space-2);
+}
+
+.dayActivities,
+.dayTalks,
+.dayTimeline {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dayActivities li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: var(--space-3);
+  padding-block: var(--space-3);
+}
+
+.dayActivities li + li,
+.dayTimeline li + li {
+  border-top: 1px solid var(--healing-border);
+}
+
+.dayActivities svg {
+  margin-top: 2px;
+  color: var(--slate-500);
+}
+
+.dayActivities svg[data-state='COMPLETED'] {
+  color: var(--forest-700);
+}
+
+.dayActivityMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  color: var(--slate-600);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.dayActivityMeta b {
+  font-weight: 600;
+}
+
+.dayActivities li[data-state='COMPLETED'] .dayActivityMeta b {
+  color: var(--forest-700);
+}
+
+.dayActivityTitle {
+  margin-top: 2px;
+  color: var(--forest-900);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.dayActivityNote {
+  margin-top: 4px;
+  color: var(--forest-700);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.dayActivityReflection,
+.dayNote {
+  margin: 6px 0 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--forest-50);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.dayFactors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.dayFactors div {
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--day-soft);
+  color: var(--forest-900);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.dayTalks {
+  display: grid;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.dayTalks li {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--forest-50);
+  color: var(--forest-900);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.dayLink {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 6px;
+  border-radius: 6px;
+  color: var(--forest-700);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.dayLink:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.dayLink svg {
+  transition: transform var(--motion-fast) var(--ease-standard);
+}
+
+.dayLink:hover svg {
+  transform: translateX(2px);
+}
+
+.dayTimeline li {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  gap: var(--space-4);
+  padding-block: var(--space-3);
+}
+
+.dayTimeline time {
+  padding-top: 2px;
+  color: var(--slate-600);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.dayTimelineKind {
+  color: var(--forest-700);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.dayTimelineTitle {
+  margin-top: 2px;
+  color: var(--forest-900);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.dayFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-6);
+  border-top: 1px solid var(--healing-border);
+  background: var(--forest-50);
+}
+
+.dayFooter button {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--healing-border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--forest-900);
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    transform var(--motion-fast) var(--ease-standard);
+}
+
+.dayFooter button:hover:not([aria-disabled='true']) {
+  background: var(--forest-100);
+}
+
+.dayFooter button[aria-disabled='true'] {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.dayPosition {
+  color: var(--slate-600);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+
+@keyframes day-number-in {
+  from {
+    opacity: 0;
+    transform: translateY(60%);
+  }
+}
+
+@keyframes day-number-back {
+  from {
+    opacity: 0;
+    transform: translateY(-60%);
+  }
+}
+
+@keyframes day-pane-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--motion-distance-sm));
+  }
+}
+
+@media (max-width: 760px) {
+  .dayStrip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dayColumns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dayAside {
+    padding-top: var(--space-4);
+    padding-left: 0;
+    border-top: 1px solid var(--healing-border);
+    border-left: 0;
+  }
+}
+
+@media (max-width: 560px) {
+  dialog.dayDialog {
+    width: 100%;
+    max-width: 100%;
+    max-height: 92dvh;
+    margin: auto 0 0;
+  }
+
+  dialog.dayDialog > div {
+    height: 92dvh;
+    border-radius: 22px 22px 0 0;
+  }
+
+  .dayHeader,
+  .dayBody {
+    padding-inline: var(--space-4);
+  }
+
+  .dayStrip > div {
+    padding-inline: var(--space-4);
+  }
+
+  .dayTabs {
+    margin-inline: var(--space-4);
+  }
+
+  .dayFooter {
+    padding-inline: var(--space-4);
+  }
+
+  .dayPosition {
+    display: none;
+  }
+
+  .dayTimeline li {
+    grid-template-columns: 64px minmax(0, 1fr);
+    gap: var(--space-3);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dayBadge i,
+  .dayPane {
+    animation: none;
+  }
+
+  .dayClose:active,
+  .dayFooter button:active:not([aria-disabled='true']),
+  .dayTabs button:active {
+    transform: none;
+  }
+}
