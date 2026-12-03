@@ -13,6 +13,7 @@ import type {
   AccountsSummary,
   ChallengeRequest,
   EmailRequest,
+  GoogleSignInRequest,
   LoginRequest,
   RegistrationRequest,
   RegistrationResponse,
@@ -510,6 +511,17 @@ export const identityClient = {
     return identityRequest<TokenPair>({
       method: 'POST',
       path: '/api/v1/auth/login',
+      expectedStatus: 200,
+      correlationId,
+      body: request,
+      parseSuccess: parseTokenPair,
+    })
+  },
+
+  signInWithGoogle(request: GoogleSignInRequest, correlationId: string) {
+    return identityRequest<TokenPair>({
+      method: 'POST',
+      path: '/api/v1/auth/google',
       expectedStatus: 200,
       correlationId,
       body: request,
