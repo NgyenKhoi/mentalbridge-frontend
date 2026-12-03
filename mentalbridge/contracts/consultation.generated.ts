@@ -820,7 +820,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Returns only current APPROVED profiles and their unexpired selectable exact 60-minute online slots, including currently active windows without advance booking delay. Approved profiles remain listed when no selectable slot exists; their selectableSlots array is empty. FREE, PLUS, and PREMIUM may browse. Optional personalization reads one exact owned Care SupportEvaluation server-to-server; its health content is never returned or persisted, and unavailable context degrades to a neutral explained rank. */
+        /** @description Returns current APPROVED profiles even when they have no selectable slots. Slots contain only unexpired selectable exact 60-minute online windows, including currently active windows without advance booking delay. Profiles without a matching slot return an empty selectableSlots array, hasSelectableSlot=false and NO_SELECTABLE_SLOT; booking still requires an eligible exact slot. FREE, PLUS, and PREMIUM may browse. Optional personalization reads one exact owned Care SupportEvaluation server-to-server; its health content is never returned or persisted, and unavailable context degrades to a neutral explained rank. */
         get: operations["discoverApprovedSpecialists"];
         put?: never;
         post?: never;
@@ -837,7 +837,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Rechecks current approval and returns one approved public profile, including when no selectable slot remains. In that case selectableSlots is empty and hasSelectableSlot is false. Suspended, rejected, pending and missing profiles are indistinguishable as SPECIALIST_NOT_DISCOVERABLE. Booking still requires a currently selectable slot. */
+        /** @description Rechecks current approval and returns the approved public profile even when no selectable slot remains. In that case selectableSlots is empty and hasSelectableSlot is false; booking remains unavailable. A profile that is suspended, rejected, pending or missing is indistinguishable as SPECIALIST_NOT_DISCOVERABLE. */
         get: operations["getApprovedSpecialistDetail"];
         put?: never;
         post?: never;
@@ -1051,7 +1051,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** @description SPECIALIST-only save of the JWT-owned encrypted destination. PAYOS requires BANK_ACCOUNT with a six-digit listed BIN, 6-32 digit accountReference and trimmed 1-100 character holder. Legacy MoMo inputs remain supported in MOMO mode. Material changes including holder-only edits or reverting to an old bank create a new immutable PENDING_CONFIRMATION revision; exact unchanged input is a no-op. Broad projections remain masked; no previous confirmation is inherited. */
+        /** @description SPECIALIST-only save of the JWT-owned encrypted destination. PAYOS requires BANK_ACCOUNT with a six-digit listed BIN, 6-32 digit accountReference and trimmed 1-100 character holder. Legacy MoMo inputs remain supported in MOMO mode. Material changes including holder-only edits or reverting to an old bank create a new immutable revision; exact unchanged input is a no-op. PAYOS saves are checked with a bank account-holder lookup (ADR 0047 MB-PAYOS-PAYOUT-002): no such account returns 400 PAYOUT_DESTINATION_ACCOUNT_NOT_FOUND, a holder the bank does not hold returns 400 PAYOUT_DESTINATION_HOLDER_MISMATCH, a bank holder equal to the specialist profile name returns VERIFIED, and every other outcome (including an unavailable lookup) returns PENDING_CONFIRMATION for the ADMIN check. Broad projections remain masked; no previous confirmation is inherited. */
         put: operations["saveSpecialistPayoutDestination"];
         post?: never;
         delete?: never;
@@ -2701,7 +2701,7 @@ export interface components {
             version?: number;
             /** Format: date-time */
             updatedAt?: string;
-            /** @description True only for the exact current confirmed revision compatible with the configured provider and readable with the configured encryption key. Earnings reads retain masked destination metadata when decryption is unavailable with null bank details and usableForPayout false. */
+            /** @description True only for the exact current confirmed revision compatible with the configured provider. */
             usableForPayout?: boolean;
         };
         /**

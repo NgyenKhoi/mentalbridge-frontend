@@ -26,7 +26,7 @@ import {
   requestSpecialistOnboardingReplay,
   SPECIALIST_ONBOARDING_NAV_TARGETS,
 } from '@/features/onboarding/specialist-tour-steps'
-import { Bell, Headphones, User, Search } from 'lucide-react'
+import { Bell, Headphones, User } from 'lucide-react'
 import './SpecialistClinicalDashboard.css'
 import './role-workspace.css'
 
@@ -138,19 +138,6 @@ export default function RoleWorkspace({
   const hasPersonalWorkspace = workspaces.some(
     (workspace) => workspace.role === 'USER',
   )
-
-  const searchInputRef = useRef<HTMLInputElement>(null)
-
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault()
-        searchInputRef.current?.focus()
-      }
-    }
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [])
 
   useEffect(() => {
     const handleResize = () => {
@@ -342,24 +329,6 @@ export default function RoleWorkspace({
             </div>
           </div>
           <div className="clinical-topbar-right">
-            <div className="clinical-search-wrapper">
-              <Search
-                size={15}
-                strokeWidth={1.75}
-                className="clinical-search-icon"
-              />
-              <input
-                ref={searchInputRef}
-                type="text"
-                className="clinical-search-input"
-                placeholder="Tìm kiếm hồ sơ, phiên hẹn..."
-                aria-label="Tìm kiếm hồ sơ, phiên hẹn"
-                disabled
-                title="Tìm kiếm chưa khả dụng"
-              />
-              <kbd className="clinical-search-kbd">⌘K</kbd>
-            </div>
-
             <NotificationBell
               viewAllHref="/specialist/notifications"
               className="clinical-topbar-btn"

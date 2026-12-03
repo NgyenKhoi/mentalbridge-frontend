@@ -298,6 +298,67 @@ describe('LookBackPage', () => {
     expect(screen.queryByLabelText('Chi tiết ngày 1')).toBeNull()
   })
 
+  it('opens a day dialog with that day’s own activities and steps between days', async () => {
+    mockServer.use(
+      http.get('/api/care/support-plan-occurrences', ({ request }) => {
+        const day = new URL(request.url).searchParams.get('from')
+        return HttpResponse.json({
+          occurrences: [
+            {
+              occurrenceId: `o-${day}`,
+              localDate: day,
+              localTime: '08:30',
+              displayState: 'COMPLETED',
+              hidden: false,
+              completedAt: null,
+              skippedAt: null,
+              helpfulness: 'HELPFUL',
+              reflection: 'Nhẹ đầu hơn',
+              source: { title: `Bài thở ngày ${day}` },
+            },
+            {
+              occurrenceId: `hidden-${day}`,
+              localDate: day,
+              localTime: '09:00',
+              displayState: 'COMPLETED',
+              hidden: true,
+              source: { title: 'Không hiện' },
+            },
+          ],
+        })
+      }),
+      http.get('/api/emotion-check-ins/:localDate', () =>
+        HttpResponse.json({ code: 'NOT_FOUND' }, { status: 404 }),
+      ),
+    )
+    const data = improving()
+    api.getLookBack.mockResolvedValue(data)
+    render(<LookBackPage />)
+    await screen.findByText(narrativeCopy.IMPROVING)
+    fireEvent.click(screen.getByRole('button', { name: /Ngày 2,/ }))
+    const dialog = await screen.findByRole('dialog')
+    const title = () => within(dialog).getByRole('heading', { level: 2 })
+    expect(title()).toHaveTextContent('Ngày 2')
+    expect(
+      await within(dialog).findByText(`Bài thở ngày ${data.days[1].localDate}`),
+    ).toBeInTheDocument()
+    expect(within(dialog).getByText('Nhẹ đầu hơn')).toBeInTheDocument()
+    expect(within(dialog).queryByText('Không hiện')).toBeNull()
+    // No composer: the look-back only reads what happened.
+    expect(
+      within(dialog).queryByRole('button', { name: /Thêm|Ghi thêm/ }),
+    ).toBeNull()
+    fireEvent.click(within(dialog).getByRole('tab', { name: /Dòng thời gian/ }))
+    expect(within(dialog).getByRole('tabpanel')).toHaveTextContent('08:30')
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Ngày 3/ }))
+    expect(title()).toHaveTextContent('Ngày 3')
+    expect(
+      await within(dialog).findByText(`Bài thở ngày ${data.days[2].localDate}`),
+    ).toBeInTheDocument()
+    fireEvent.keyDown(title(), { key: 'ArrowLeft' })
+    expect(title()).toHaveTextContent('Ngày 2')
+  })
+
   it('shows a completed specialist session only when supplied by the consultation source', async () => {
     api.getLookBack.mockResolvedValue(
       steady({ completedSessions: 2, appointments: 7 }),
