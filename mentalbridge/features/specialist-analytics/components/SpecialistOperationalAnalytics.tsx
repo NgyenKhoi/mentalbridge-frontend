@@ -426,38 +426,17 @@ export default function SpecialistOperationalAnalytics() {
 
   return (
     <div className={styles.analytics}>
-      <div className={styles.contextBar}>
-        <nav aria-label="Đường dẫn">
-          <Link href="/specialist/dashboard">Chuyên gia</Link>
-          <span aria-hidden="true">/</span>
-          <span>Phân tích vận hành</span>
-        </nav>
-        <button
-          type="button"
-          className={`btn-ghost ${styles.privacyControl}`}
-          onClick={() => setInspector('privacy')}
-        >
-          <ShieldCheck size={17} aria-hidden="true" />
-          <span>Phạm vi dữ liệu</span>
-        </button>
-      </div>
       <div className={styles.body}>
         <header className={styles.header}>
           <div>
-            <span
-              className={styles.accountBadge}
-              data-warning={Boolean(blocked || suspended || failure)}
-            >
-              <span aria-hidden="true" />
-              {blocked?.badge ??
-                (suspended
-                  ? 'Hồ sơ tạm ngưng'
-                  : available
-                    ? 'Hồ sơ đã được duyệt'
-                    : failure
-                      ? 'Chưa tải được dữ liệu'
-                      : 'Đang tải số liệu')}
-            </span>
+            {/* The shell's top bar is the one page header; a badge appears only when the account state limits the page. */}
+            {(blocked || suspended || failure) && (
+              <span className={styles.accountBadge} data-warning>
+                <span aria-hidden="true" />
+                {blocked?.badge ??
+                  (suspended ? 'Hồ sơ tạm ngưng' : 'Chưa tải được dữ liệu')}
+              </span>
+            )}
             <h1>Phân tích vận hành chuyên gia</h1>
             <p>
               Lịch tư vấn, các mốc lịch hẹn và thu nhập của bạn trong một góc
@@ -487,6 +466,15 @@ export default function SpecialistOperationalAnalytics() {
               <CalendarDays size={17} aria-hidden="true" />
               <span>{dateRange ?? `${period} ngày gần nhất`}</span>
             </div>
+            <button
+              type="button"
+              className={`btn-ghost ${styles.privacyControl}`}
+              aria-label="Phạm vi dữ liệu"
+              onClick={() => setInspector('privacy')}
+            >
+              <ShieldCheck size={17} aria-hidden="true" />
+              <span>Phạm vi dữ liệu</span>
+            </button>
             <button
               type="button"
               className={`btn-primary ${styles.refresh}`}

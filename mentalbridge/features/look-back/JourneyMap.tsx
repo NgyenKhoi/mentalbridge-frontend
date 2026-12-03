@@ -13,6 +13,7 @@ import {
 
 import { emotionPresentation } from '@/lib/emotion-check-in/presentation'
 
+import { compareText, DayDetailDialog } from './DayDetailDialog'
 import { dayMonth, moodLabel, moodTone, weekdayOf } from './look-back-copy'
 import type { LookBack } from './look-back-model'
 import styles from './LookBack.module.css'
@@ -61,21 +62,6 @@ function roadPath(points: ReadonlyArray<{ x: number; y: number }>) {
 
 const toneOf = (day: Day) =>
   day.emotionLevel === null ? null : moodTone[moodLabel(day.emotionLevel).key]
-
-function compareText(days: readonly Day[], index: number) {
-  const level = days[index].emotionLevel
-  if (level === null) return 'Hôm này bạn chưa ghi cảm xúc.'
-  const previous = days
-    .slice(0, index)
-    .findLast((item) => item.emotionLevel !== null)
-  if (!previous || previous.emotionLevel === null)
-    return 'Lần ghi cảm xúc đầu tiên trong giai đoạn này.'
-  const when = dayMonth(previous.localDate)
-  if (level > previous.emotionLevel)
-    return `Nhẹ nhõm hơn lần ghi trước (${when}).`
-  if (level < previous.emotionLevel) return `Nặng hơn lần ghi trước (${when}).`
-  return `Giữ mức như lần ghi trước (${when}).`
-}
 
 function DayCard({
   data,
@@ -155,6 +141,8 @@ export function JourneyMap({ data }: Readonly<{ data: LookBack }>) {
   const [selected, setSelected] = useState(data.days.length - 1)
   const [preview, setPreview] = useState<number | null>(null)
   const [cardOpen, setCardOpen] = useState(false)
+  // The day whose detail dialog is open; null when closed.
+  const [detail, setDetail] = useState<number | null>(null)
   // null until the client knows the preference: stay still until then.
   const still = useReducedMotion() ?? true
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -243,8 +231,8 @@ export function JourneyMap({ data }: Readonly<{ data: LookBack }>) {
             </small>
           </h2>
           <div className={styles.mapLead}>
-            Rê chuột hoặc chạm vào từng trạm ngày để xem chi tiết khoảnh khắc đã
-            trải qua.
+            Rê chuột lên một trạm để xem nhanh, bấm vào trạm để mở chi tiết ngày
+            đó.
           </div>
         </div>
         <div className={styles.legend} role="group" aria-label="Mức cảm xúc">
@@ -406,10 +394,12 @@ export function JourneyMap({ data }: Readonly<{ data: LookBack }>) {
                   }
                   aria-label={`Ngày ${index + 1}, ${dayMonth(day.localDate)}: ${mood?.label ?? 'chưa ghi cảm xúc'}`}
                   aria-pressed={cardOpen && selected === index}
+                  aria-haspopup="dialog"
                   onClick={() => {
                     setSelected(index)
                     setPreview(null)
                     setCardOpen(true)
+                    setDetail(index)
                   }}
                   // Mouse only: a tap would preview and select in one go and flicker.
                   onPointerEnter={(event) => {
@@ -454,6 +444,15 @@ export function JourneyMap({ data }: Readonly<{ data: LookBack }>) {
             }`
           : ''}
       </div>
+      <DayDetailDialog
+        data={data}
+        index={detail}
+        onIndexChange={(next) => {
+          setDetail(next)
+          setSelected(next)
+        }}
+        onClose={() => setDetail(null)}
+      />
       <div className={styles.mapSwipe}>Vuốt ngang để xem các ngày còn lại.</div>
       <div className={styles.mapFoot}>
         <div>

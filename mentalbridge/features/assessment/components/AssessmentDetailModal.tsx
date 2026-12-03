@@ -159,29 +159,6 @@ export default function AssessmentDetailModal({
             </details>
           )}
 
-          {/* Thông tin kỹ thuật */}
-          <details className="assessment-modal-tech">
-            <summary>Thông tin kỹ thuật</summary>
-            <dl className="assessment-modal-tech-list">
-              <div>
-                <dt>Mã bài đánh giá:</dt>
-                <dd>{item.assessmentId}</dd>
-              </div>
-              <div>
-                <dt>Phiên bản câu hỏi:</dt>
-                <dd>{item.questionnaireVersion}</dd>
-              </div>
-              <div>
-                <dt>Phiên bản chấm điểm:</dt>
-                <dd>{item.result.scoringVersion}</dd>
-              </div>
-              <div>
-                <dt>Chính sách an toàn:</dt>
-                <dd>{item.result.safetyPolicyVersion}</dd>
-              </div>
-            </dl>
-          </details>
-
           {/* Ghi chú pháp lý cuối popup */}
           <div className="assessment-modal-disclaimer">
             <p>
