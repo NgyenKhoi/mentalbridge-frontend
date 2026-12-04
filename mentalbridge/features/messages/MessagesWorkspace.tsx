@@ -82,6 +82,9 @@ export default function MessagesWorkspace() {
   } else if (state.kind === 'error') {
     view = (
       <div className={styles.directory}>
+        <header className={styles.directoryHeader}>
+          <h1>Tin nhắn với chuyên gia</h1>
+        </header>
         <div className={styles.emptyBlock} role="alert">
           <AlertCircle size={28} aria-hidden="true" />
           <strong>Chưa tải được tin nhắn</strong>

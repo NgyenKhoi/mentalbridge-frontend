@@ -153,6 +153,9 @@ describe('MessagesWorkspace (USER)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Chưa tải được tin nhắn',
     )
+    expect(
+      screen.getByRole('heading', { name: 'Tin nhắn với chuyên gia' }),
+    ).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }))
     expect(await screen.findByTestId('expert-spec-1')).toBeInTheDocument()
   })
