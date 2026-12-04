@@ -1,6 +1,6 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { StrictMode, useEffect } from 'react'
+import { StrictMode, useEffect, type ReactNode } from 'react'
 import { nativeSupportPlanReviewFixture } from '../testing/native-support-plan-review-fixture'
 import {
   isMamFeatureHiding,
@@ -33,6 +33,7 @@ import {
   adaptiveConfirmationFixture,
   adaptiveReviewFixture,
 } from '../testing/adaptive-review-fixture'
+import { preferenceRefreshReviewFixture } from '../testing/preference-refresh-fixture'
 
 // MB-897: what Mầm is told about a confirmed support step or reassessment.
 const mamEvents = vi.hoisted(() => ({ dispatch: vi.fn() }))
@@ -60,6 +61,8 @@ const api = vi.hoisted(() => ({
   replaceNativeOccurrenceEngagement: vi.fn(),
   replaceWithNativeSupportPlan: vi.fn(),
   reviewNativeSupportPlanReplacement: vi.fn(),
+  reviewSupportPlanPreferenceRefresh: vi.fn(),
+  applySupportPlanPreferenceRefresh: vi.fn(),
   getSupportPlanActionModel: vi.fn(),
 }))
 const legacy = vi.hoisted(() => ({
@@ -114,11 +117,14 @@ vi.mock('../components/SupportPlanPersonalization', () => ({
   default: ({
     onSaved,
     onReviewPlan,
+    planRefresh,
   }: {
     onSaved?: (saved: unknown) => void
     onReviewPlan: (reason: string) => void
+    planRefresh?: (revision: number) => ReactNode
   }) => (
     <>
+      {planRefresh?.(2)}
       <button
         type="button"
         onClick={() =>
@@ -1981,6 +1987,53 @@ describe('SupportPlan workspace recovery', () => {
       await screen.findByText(/Không tìm thấy hoạt động bạn vừa mở/),
     ).toBeInTheDocument()
     expect(api.reconcileEmotionCheckInOccurrence).not.toHaveBeenCalled()
+  })
+
+  it('applies changed preferences to the live plan from tomorrow and shows the returned plan', async () => {
+    const user = userEvent.setup()
+    const plan = nativeSupportPlanFixture()
+    withCurrent(plan, [occurrence()])
+    api.reviewSupportPlanPreferenceRefresh.mockResolvedValue(
+      preferenceRefreshReviewFixture(),
+    )
+    api.applySupportPlanPreferenceRefresh.mockResolvedValue({
+      ...plan,
+      version: plan.version + 1,
+    })
+    render(<SupportPlanWorkspace />)
+    await screen.findByRole('heading', { name: 'Check-in cảm xúc' })
+    await user.click(screen.getByRole('tab', { name: 'Điều chỉnh' }))
+    await user.click(
+      screen.getByRole('button', { name: /Điều bạn muốn ưu tiên/ }),
+    )
+    expect(
+      await screen.findByText(/thêm Bài thở có hướng dẫn; dừng Đọc ngắn/),
+    ).toBeVisible()
+    expect(api.reviewSupportPlanPreferenceRefresh).toHaveBeenCalledWith(
+      plan.supportPlanId,
+      plan.version,
+      2,
+    )
+    await user.click(
+      screen.getByRole('button', { name: 'Áp dụng từ ngày mai' }),
+    )
+    await waitFor(() =>
+      expect(api.applySupportPlanPreferenceRefresh).toHaveBeenCalledWith(
+        plan.supportPlanId,
+        plan.version,
+        2,
+        expect.any(String),
+      ),
+    )
+    expect(feedback.showActionToast).toHaveBeenCalledWith({
+      title: 'Đã cập nhật hoạt động từ ngày mai',
+    })
+    // The occurrences are read again for the returned plan, and it is not reviewed a second time.
+    await waitFor(() =>
+      expect(api.getSupportPlanActionOccurrences).toHaveBeenCalledTimes(2),
+    )
+    expect(api.reviewSupportPlanPreferenceRefresh).toHaveBeenCalledTimes(1)
+    expect(await screen.findByText('Đã áp dụng lựa chọn mới')).toBeVisible()
   })
 
   it('keeps a command result when an older read lands afterwards', async () => {

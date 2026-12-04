@@ -52,6 +52,47 @@ function renderAdjust(planCycle: SupportPlanV3['cycle'], dirty = false) {
   )
 }
 
+describe('AdjustPanel preferences dialog', () => {
+  it('says saved preferences can apply from tomorrow on a native plan', () => {
+    renderAdjust(cycle({}))
+    fireEvent.click(
+      screen.getByRole('button', { name: /Điều bạn muốn ưu tiên/ }),
+    )
+    expect(screen.getByText(/có thể áp dụng từ ngày mai/)).toBeVisible()
+    expect(screen.queryByText(/từ chu kỳ kế tiếp/)).toBeNull()
+  })
+
+  it('keeps the next-cycle wording for a plan that cannot change mid-cycle', () => {
+    render(
+      <AdjustPanel
+        plan={{
+          ...nativeSupportPlanFixture(),
+          representationMode: 'V2_RESOURCE_ADAPTER',
+        }}
+        busy={false}
+        dirty={false}
+        reviewOpen={false}
+        schedule={<p>Lịch</p>}
+        preferences={<p>Ưu tiên</p>}
+        history={<p>Lịch sử</p>}
+        onApplied={vi.fn()}
+        onDiscardDraft={vi.fn()}
+        onRefreshPlan={vi.fn()}
+        onProposeReplacement={vi.fn()}
+        onReviewReplacement={vi.fn()}
+        onConfirmReplacement={vi.fn()}
+        onDiscardReplacement={vi.fn()}
+        onTogglePause={vi.fn()}
+        onEnd={vi.fn()}
+      />,
+    )
+    fireEvent.click(
+      screen.getByRole('button', { name: /Điều bạn muốn ưu tiên/ }),
+    )
+    expect(screen.getByText(/từ chu kỳ kế tiếp/)).toBeVisible()
+  })
+})
+
 describe('AdjustPanel what-matters-now card', () => {
   it('leads with the review that is due, shown in the card itself', () => {
     renderAdjust(cycle({ state: 'REVIEW_DUE' }))
@@ -151,7 +192,7 @@ describe('AdjustPanel what-matters-now card', () => {
     expect(
       screen.getByRole('dialog', { name: 'Điều bạn muốn ưu tiên' }),
     ).toBeVisible()
-    expect(screen.getByText(/áp dụng từ chu kỳ kế tiếp/)).toBeVisible()
+    expect(screen.getByText(/có thể áp dụng từ ngày mai/)).toBeVisible()
     expect(screen.getByText('Ưu tiên')).toBeVisible()
   })
 
