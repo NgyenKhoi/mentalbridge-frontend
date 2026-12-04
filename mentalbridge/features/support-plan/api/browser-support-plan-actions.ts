@@ -13,6 +13,7 @@ import type {
   ReplaceCurrentSupportPlanRequest,
   ReplaceSupportPlanOccurrenceEngagementRequest,
   SupportPlanActionHistory,
+  SupportPlanPreferenceRefreshReview,
   SupportPlanV3,
 } from './support-plan-contract'
 
@@ -119,6 +120,38 @@ export async function reviewNativeSupportPlanReplacement(
       `${planPath(id)}/replacement-review`,
       request,
       { headers: { 'If-Match': `"${version}"` } },
+    )
+  ).data
+}
+export async function reviewSupportPlanPreferenceRefresh(
+  id: string,
+  version: number,
+  personalizationRevision: number,
+) {
+  return (
+    await browserApiClient.post<SupportPlanPreferenceRefreshReview>(
+      `${planPath(id)}/preference-refresh-review`,
+      { personalizationRevision },
+      { headers: { 'If-Match': `"${version}"` } },
+    )
+  ).data
+}
+export async function applySupportPlanPreferenceRefresh(
+  id: string,
+  version: number,
+  personalizationRevision: number,
+  idempotencyKey: string,
+) {
+  return (
+    await browserApiClient.post<SupportPlanV3>(
+      `${planPath(id)}/preference-refresh`,
+      { personalizationRevision },
+      {
+        headers: {
+          'If-Match': `"${version}"`,
+          'Idempotency-Key': idempotencyKey,
+        },
+      },
     )
   ).data
 }

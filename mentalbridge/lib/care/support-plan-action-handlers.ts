@@ -30,6 +30,8 @@ type Operation =
   | 'status'
   | 'review'
   | 'replace'
+  | 'preferenceRefreshReview'
+  | 'preferenceRefresh'
   | 'occurrences'
   | 'occurrenceState'
   | 'reconcile'
@@ -118,6 +120,8 @@ export async function supportPlanActionHandler(
         'status',
         'review',
         'replace',
+        'preferenceRefreshReview',
+        'preferenceRefresh',
         'occurrenceState',
         'reconcile',
         'companionExplanation',
@@ -144,6 +148,8 @@ export async function supportPlanActionHandler(
         'status',
         'review',
         'replace',
+        'preferenceRefreshReview',
+        'preferenceRefresh',
         'occurrenceState',
         'reconcileResource',
         'continueCycle',
@@ -161,6 +167,7 @@ export async function supportPlanActionHandler(
         'propose',
         'activate',
         'replace',
+        'preferenceRefresh',
         'continueCycle',
         'adaptiveConfirm',
       ].includes(operation) &&
@@ -322,6 +329,37 @@ export async function supportPlanActionHandler(
                 correlationId,
               )
             : await supportPlanActionClient.replace(
+                token,
+                ownerId,
+                version,
+                input,
+                key,
+                correlationId,
+              )
+        break
+      }
+      case 'preferenceRefreshReview':
+      case 'preferenceRefresh': {
+        const body = await readBoundedJson(request, 256)
+        if (
+          !exact(body, ['personalizationRevision']) ||
+          !Number.isSafeInteger(body.personalizationRevision) ||
+          Number(body.personalizationRevision) < 0
+        )
+          invalid()
+        const input = {
+          personalizationRevision: Number(body.personalizationRevision),
+        }
+        result =
+          operation === 'preferenceRefreshReview'
+            ? await supportPlanActionClient.preferenceRefreshReview(
+                token,
+                ownerId,
+                version,
+                input,
+                correlationId,
+              )
+            : await supportPlanActionClient.preferenceRefresh(
                 token,
                 ownerId,
                 version,
