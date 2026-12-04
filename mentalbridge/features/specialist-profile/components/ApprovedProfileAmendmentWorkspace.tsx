@@ -354,6 +354,15 @@ export default function ApprovedProfileAmendmentWorkspace({
     dirty ||
     !editable ||
     amendment?.status === 'PENDING_REVIEW'
+  const submitReason = !editable
+    ? 'Hồ sơ đang tạm ngưng nên chưa gửi được.'
+    : blocked
+      ? 'Trạng thái hồ sơ đã thay đổi. Hãy kiểm tra trạng thái mới nhất rồi thử lại.'
+      : dirty
+        ? 'Hãy lưu bản nháp trước, rồi gửi xét duyệt.'
+        : amendment?.status === 'PENDING_REVIEW'
+          ? 'Bản chỉnh sửa đang chờ xét duyệt.'
+          : ''
   return (
     <section className={styles.workspace}>
       <ProfilePageHeader
@@ -427,6 +436,9 @@ export default function ApprovedProfileAmendmentWorkspace({
                   !dirty ? `${styles.primary} btn-primary` : 'btn-outline'
                 }
                 disabled={submitDisabled}
+                aria-describedby={
+                  submitReason ? 'amendment-submit-reason' : undefined
+                }
                 onClick={() => void submit()}
                 aria-busy={busy}
               >
@@ -466,6 +478,11 @@ export default function ApprovedProfileAmendmentWorkspace({
         {notice && (
           <p className={styles.notice} role="status">
             {notice}
+          </p>
+        )}
+        {editing && submitReason && (
+          <p id="amendment-submit-reason" className={styles.submitReason}>
+            <strong>Gửi xét duyệt:</strong> {submitReason}
           </p>
         )}
         <div className={styles.noticeBanner} role="status">

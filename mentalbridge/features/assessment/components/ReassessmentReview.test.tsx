@@ -200,8 +200,11 @@ describe('ReassessmentReview', () => {
       await screen.findByText('Bật quyền cho AI đọc nhật ký để thấy phần này.'),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('link', { name: 'Mở quyền riêng tư' }),
-    ).toHaveAttribute('href', '/profile')
+      screen.getByRole('link', { name: 'Mở quyền AI trong Hồ sơ' }),
+    ).toHaveAttribute(
+      'href',
+      expect.stringMatching(/^[/]profile[?]returnTo=.+#ai-consent$/),
+    )
     expect(screen.getAllByText('Mức trung bình → Mức nhẹ')).toHaveLength(2)
     expect(screen.getByText('6 việc hoàn thành · 2 bỏ qua')).toBeInTheDocument()
   })
@@ -295,8 +298,11 @@ describe('ReassessmentReview', () => {
       await screen.findByText('Bạn đã tắt quyền cho AI đọc nhật ký.'),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('link', { name: 'Mở quyền riêng tư' }),
-    ).toHaveAttribute('href', '/profile')
+      screen.getByRole('link', { name: 'Mở quyền AI trong Hồ sơ' }),
+    ).toHaveAttribute(
+      'href',
+      expect.stringMatching(/^[/]profile[?]returnTo=.+#ai-consent$/),
+    )
   })
 
   it('takes the normal job path once when Care rejects a no-reference composition', async () => {
