@@ -159,4 +159,40 @@ export const realtimeServerClient = {
       { idempotencyKey, body },
     )
   },
+  adminReports(
+    token: string,
+    correlationId: string,
+    state: 'OPEN' | 'RESOLVED',
+    limit: number,
+  ) {
+    return call(
+      `/api/v1/admin/appointment-chat/reports?state=${state}&limit=${limit}`,
+      token,
+      correlationId,
+      'GET',
+    )
+  },
+  adminReport(token: string, correlationId: string, reportId: string) {
+    return call(
+      `/api/v1/admin/appointment-chat/reports/${encodeURIComponent(reportId)}`,
+      token,
+      correlationId,
+      'GET',
+    )
+  },
+  resolveAdminReport(
+    token: string,
+    correlationId: string,
+    reportId: string,
+    idempotencyKey: string,
+    body: unknown,
+  ) {
+    return call(
+      `/api/v1/admin/appointment-chat/reports/${encodeURIComponent(reportId)}`,
+      token,
+      correlationId,
+      'PATCH',
+      { idempotencyKey, body },
+    )
+  },
 }

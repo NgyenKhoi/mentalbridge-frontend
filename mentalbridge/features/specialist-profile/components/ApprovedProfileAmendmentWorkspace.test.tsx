@@ -56,6 +56,9 @@ describe('approved profile amendments', () => {
     await user.type(name, 'Chuyên gia Chi')
     expect(screen.getByRole('button', { name: 'Gửi xét duyệt' })).toBeDisabled()
     expect(
+      screen.getByText('Hãy lưu bản nháp trước, rồi gửi xét duyệt.'),
+    ).toBeVisible()
+    expect(
       within(
         screen.getByRole('region', { name: 'Xem trước bản chỉnh sửa' }),
       ).getByText('Chuyên gia Chi'),

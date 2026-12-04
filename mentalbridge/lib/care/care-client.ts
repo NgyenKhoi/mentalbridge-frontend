@@ -72,8 +72,10 @@ import {
 import { parseGuidedJourney } from './guided-journey-validation'
 import { parseHomeNextStep } from './home-next-step-validation'
 import {
+  parseAnonymousCombinedScreeningMeaning,
   parseCombinedScreeningMeaning,
   parseScreeningEpisodeHistory,
+  type AnonymousCombinedScreeningMeaning,
   type CombinedScreeningMeaning,
 } from './combined-meaning-validation'
 
@@ -604,6 +606,26 @@ export const careClient = {
       correlationId,
       anonymousSessionToken: sessionToken,
       parseSuccess: parseAnonymousAssessment,
+    })
+  },
+
+  getAnonymousCombinedMeaning(
+    sessionId: string,
+    sessionToken: string,
+    assessmentIds: readonly [string, string],
+    correlationId: string,
+  ): Promise<AnonymousCombinedScreeningMeaning> {
+    const query = new URLSearchParams({
+      phq9AssessmentId: assessmentIds[0],
+      gad7AssessmentId: assessmentIds[1],
+    })
+    return careRequest({
+      method: 'GET',
+      path: `/api/v1/anonymous-assessment-sessions/${sessionId}/combined-meaning?${query}`,
+      correlationId,
+      anonymousSessionToken: sessionToken,
+      parseSuccess: (value) =>
+        parseAnonymousCombinedScreeningMeaning(value, assessmentIds),
     })
   },
 

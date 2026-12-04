@@ -75,7 +75,7 @@
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 0.9rem;
-  margin-top: 1.25rem;
+  margin: 1.25rem 0;
   padding: 1rem;
   border-left: 3px solid var(--teal-deep);
   border-radius: var(--radius-control);

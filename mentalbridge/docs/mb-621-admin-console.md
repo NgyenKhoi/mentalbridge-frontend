@@ -15,8 +15,7 @@ same-origin BFF.
 | `/admin/specialists` | `AdminSpecialistReviewSection` | `/api/admin/specialist-profiles/**` | Consultation specialist review authority |
 | `/admin/content` | `AdminContentManager` | `/api/admin/resources/**` | MB-589 governed draft/review/publication/archive lifecycle |
 | `/admin/moderation` | `AdminCommunityModerationSection` | `/api/community/admin/moderation-cases/**` | Community moderation cases and audited decisions |
-| `/admin/appointments` | `AdminAppointmentMonitor` | `/api/admin/appointments` | MB-588 read-only Consultation operations view |
-| `/admin/disputes` | `AdminAppointmentDisputes` | `/api/consultation/admin/appointment-disputes/**` | Consultation dispute settlement authority |
+| `/admin/appointments` | `AdminAppointmentMonitor` (`AdminAppointmentDisputes`, `AdminMessageReports`) | `/api/consultation/admin/appointment-disputes/**`, `/api/realtime/admin/appointment-chat/reports/**` | Consultation dispute settlement authority; Realtime appointment-message report moderation |
 | `/admin/audit` | `AdminAuditLog` | `/api/admin/audit`, `/api/admin/audit/export` | MB-587 minimized browse/export projection |
 | `/admin/reports` | `AdminReportsSection` | `/api/admin/platform-reports/**` | MB-585 immutable aggregate report jobs and artifacts |
 | `/admin/payments` | `AdminPaymentsManager` | `/api/consultation/admin/payments` | MB-515/MB-622 authoritative commercial facts |

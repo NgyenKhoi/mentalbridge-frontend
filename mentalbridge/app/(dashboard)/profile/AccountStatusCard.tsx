@@ -15,6 +15,7 @@ export const AccountStatusCard: FC<AccountStatusCardProps> = ({
     <section
       className={`${styles.card} account-status-card`}
       aria-labelledby="account-status-heading"
+      data-surface="dark"
       style={{
         background: '#152720',
         color: '#ffffff',

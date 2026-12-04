@@ -321,7 +321,7 @@ export default function SupportPlanWorkspace({
   /** The global Mầm owns the explanations; the page always passes it (tests default to false). */
   mamEnabled?: boolean
 }>) {
-  const { confirm } = useFeedback()
+  const { confirm, showActionToast } = useFeedback()
   const { access, retry: retryAccess } = usePlanAccess()
   const [loaded, setLoaded] = useState<Loaded>()
   const [loadFailed, setLoadFailed] = useState(false)
@@ -1095,6 +1095,7 @@ export default function SupportPlanWorkspace({
       if (mamEnabled) dispatchMamGuide({ type: 'plan-created' })
       setTab('today')
       setAnnouncement('Kế hoạch đã bắt đầu. Đây là việc của hôm nay.')
+      showActionToast({ title: 'Đã tạo kế hoạch' })
     })
     setStarting(false)
   }

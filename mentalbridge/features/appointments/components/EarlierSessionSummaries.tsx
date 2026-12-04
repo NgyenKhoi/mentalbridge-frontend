@@ -47,10 +47,13 @@ export function earlierSummaryText({ appointment, summary }: Item) {
 export function EarlierSessionSummaries({
   appointments,
   disabled,
+  disabledReason = '',
   onUse,
 }: Readonly<{
   appointments: readonly Appointment[]
   disabled: boolean
+  /** Why the button is off, shown under the list; empty while the cause is momentary (saving). */
+  disabledReason?: string
   onUse: (text: string) => void
 }>) {
   const [items, setItems] = useState<Item[] | null>(null)
@@ -59,6 +62,7 @@ export function EarlierSessionSummaries({
   const [pending, setPending] = useState<string | null>(null)
   const [consentError, setConsentError] = useState('')
   const headingId = useId()
+  const reasonId = useId()
   const ids = appointments.map((appointment) => appointment.id).join(',')
 
   useEffect(() => {
@@ -208,6 +212,9 @@ export function EarlierSessionSummaries({
                   type="button"
                   className={styles.use}
                   disabled={disabled}
+                  aria-describedby={
+                    disabled && disabledReason ? reasonId : undefined
+                  }
                   onClick={() => onUse(earlierSummaryText(item))}
                 >
                   <ClipboardPlus size={15} aria-hidden="true" />
@@ -218,6 +225,11 @@ export function EarlierSessionSummaries({
           )
         })}
       </ul>
+      {disabled && disabledReason && (
+        <p id={reasonId} className={styles.state}>
+          {disabledReason}
+        </p>
+      )}
       {consentError && (
         <p className={styles.state} role="alert">
           {consentError}

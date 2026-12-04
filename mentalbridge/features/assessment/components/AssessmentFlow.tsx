@@ -60,7 +60,7 @@ const instrumentLabels: Readonly<
 
 type ScreeningMeaning = Readonly<{ text: string; limitation: string }>
 
-const screeningMeanings: Readonly<
+export const screeningMeanings: Readonly<
   Record<Instrument, Record<ScreeningLevel, ScreeningMeaning>>
 > = {
   PHQ9: {
@@ -422,7 +422,7 @@ export default function AssessmentFlow({
   initialAssessmentId?: string
   workflow?: 'standalone' | 'initial-check'
   screeningPurpose?: 'INITIAL_CHECK' | 'REASSESSMENT'
-  onCompleted?: () => void
+  onCompleted?: (assessment: AssessmentView) => void
   returnHref?: string
   completionLabel?: string
   completionPendingLabel?: string
@@ -566,12 +566,14 @@ export default function AssessmentFlow({
               screeningPurpose,
             )
           : await submitAssessment(mode, submission, idempotencyKey.current)
-      showActionToast({
-        title: `Đã lưu bài sàng lọc ${instrument}`,
-        tone: 'success',
-      })
+      // An anonymous result is saved nowhere, so it gets no "saved" toast.
+      if (mode !== 'anonymous')
+        showActionToast({
+          title: `Đã lưu bài sàng lọc ${instrument}`,
+          tone: 'success',
+        })
       if (onCompleted) {
-        onCompleted()
+        onCompleted(completed)
         return
       }
       setAssessment(completed)

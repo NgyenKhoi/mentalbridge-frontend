@@ -26,13 +26,13 @@
   "note": "Code delivery closure is separate from channel staging verification. Every client readiness claim carries source-verifiable operation assertions; repeated scenarios require distinct per-UC observations. No row claims STAGING_VERIFIED.",
   "codeDelivery": {
     "denominator": 162,
-    "numerator": 76,
-    "closurePercent": 46.91,
+    "numerator": 75,
+    "closurePercent": 46.3,
     "counts": {
-      "CLOSED": 76,
+      "CLOSED": 75,
       "GAP": 15,
       "PARTIAL": 42,
-      "SCOPE_RESOLVED": 29
+      "SCOPE_RESOLVED": 30
     },
     "meaning": "Pinned contract and executable code evidence closure; not deployed-staging verification."
   },
@@ -45,10 +45,10 @@
   ],
   "channelVerification": {
     "web": {
-      "applicableDenominator": 133,
+      "applicableDenominator": 132,
       "counts": {
-        "CODE_READY": 95,
-        "NOT_APPLICABLE": 29,
+        "CODE_READY": 94,
+        "NOT_APPLICABLE": 30,
         "NONE": 38
       },
       "stagingVerifiedNumerator": 0,

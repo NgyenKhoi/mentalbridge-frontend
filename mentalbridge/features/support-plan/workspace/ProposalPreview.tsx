@@ -50,7 +50,7 @@ export function firstAction(plan: SupportPlanV3) {
 type Panel = 'preferences' | 'schedule'
 
 /** A setting that opens in a dialog; its content mounts only while open, so closing discards edits. */
-function SettingDialog({
+export function SettingDialog({
   open,
   title,
   titleId,

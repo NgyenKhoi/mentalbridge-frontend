@@ -18,6 +18,7 @@ import type {
   SupportEvaluationHistoryPage,
   ScreeningEpisodeHistoryPage,
   CombinedScreeningMeaning,
+  AnonymousCombinedScreeningMeaning,
   ReassessmentSelfReport,
   ReassessmentSelfReportCreateRequest,
   ReassessmentSelfReportReplaceRequest,
@@ -138,6 +139,19 @@ export async function getCombinedScreeningMeaning(
     await browserApiClient.get<CombinedScreeningMeaning>(
       `/care/support-evaluations/${encodeURIComponent(supportEvaluationId)}/combined-meaning`,
       { signal },
+    )
+  ).data
+}
+
+/** Care's combined meaning for the anonymous session's own pair; the BFF reads the session cookies. */
+export async function getAnonymousCombinedMeaning(
+  phq9AssessmentId: string,
+  gad7AssessmentId: string,
+) {
+  return (
+    await browserApiClient.get<AnonymousCombinedScreeningMeaning>(
+      '/care/anonymous-assessments/combined-meaning',
+      { params: { phq9AssessmentId, gad7AssessmentId } },
     )
   ).data
 }
