@@ -9,6 +9,8 @@ import {
 import type { ReactElement } from 'react'
 
 import { ApiError } from '@/api/api-error'
+import type { AccountDetail } from '@/auth/identity-contract'
+import { fixtureProfile } from '@/community/community-fixtures'
 
 import type { CareProfileApi } from './profile-api'
 import type { CareProfile } from './profile-contract'
@@ -75,6 +77,116 @@ describe('USER Care profile screen', () => {
   beforeEach(() => {
     jest.clearAllMocks()
     mockSessionSubject = '11111111-1111-4111-8111-111111111111'
+  })
+
+  it('renders account photo and privacy status together without duplicate sibling keys', async () => {
+    const errors = jest.spyOn(console, 'error')
+    try {
+      await renderProfile(
+        <UserProfileScreen
+          api={profileApi()}
+          avatarApi={{
+            profile: jest.fn().mockResolvedValue(fixtureProfile),
+            saveProfile: jest.fn(),
+            uploadIntent: jest.fn(),
+            finalize: jest.fn(),
+            replaceAvatar: jest.fn(),
+          }}
+          privacyApi={{
+            getPrivacyDisclosure: jest
+              .fn()
+              .mockResolvedValue({ version: 'v3' }),
+            getConsents: jest.fn().mockResolvedValue({
+              decisions: [
+                {
+                  consentType: 'PRIVACY_POLICY',
+                  policyVersion: 'v3',
+                  granted: true,
+                },
+              ],
+            }),
+          }}
+        />,
+      )
+      await screen.findByText('Đã đồng ý xử lý dữ liệu sàng lọc')
+      expect(
+        screen.getByRole('button', { name: 'Đổi ảnh đại diện' }),
+      ).toBeOnTheScreen()
+      expect(
+        errors.mock.calls.filter((args) =>
+          args.some(
+            (value) => typeof value === 'string' && value.includes('same key'),
+          ),
+        ),
+      ).toHaveLength(0)
+    } finally {
+      errors.mockRestore()
+    }
+  })
+
+  it('shows authoritative account and profile information together', async () => {
+    const account: AccountDetail = {
+      accountId: profile.accountId,
+      email: 'an@example.com',
+      emailVerified: true,
+      status: 'ACTIVE',
+      roles: ['USER'],
+      createdAt: profile.createdAt,
+      updatedAt: profile.updatedAt,
+      version: 1,
+    }
+    await renderProfile(
+      <UserProfileScreen
+        api={profileApi()}
+        accountApi={{ getCurrentAccount: jest.fn().mockResolvedValue(account) }}
+      />,
+    )
+
+    expect(await screen.findByText('an@example.com')).toBeOnTheScreen()
+    expect(screen.getByText('Đã xác minh email')).toBeOnTheScreen()
+    expect(screen.getByDisplayValue('1998-05-12')).toBeOnTheScreen()
+    expect(screen.getByDisplayValue('female')).toBeOnTheScreen()
+    expect(screen.queryByText('Ngôn ngữ')).toBeNull()
+    expect(screen.queryByText('Múi giờ')).toBeNull()
+    expect(screen.getByText('Nhắc nhở hồ sơ đang tắt')).toBeOnTheScreen()
+  }, 30000)
+
+  it('keeps the profile editable when account information fails and offers retry', async () => {
+    const getCurrentAccount = jest
+      .fn()
+      .mockRejectedValue(new Error('Unavailable'))
+    await renderProfile(
+      <UserProfileScreen
+        api={profileApi()}
+        accountApi={{ getCurrentAccount }}
+      />,
+    )
+
+    expect(
+      await screen.findByText('Chưa thể tải thông tin tài khoản.'),
+    ).toBeOnTheScreen()
+    expect(screen.getByDisplayValue('Nguyễn An')).toBeOnTheScreen()
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Tải lại thông tin tài khoản' }),
+    )
+    await waitFor(() => expect(getCurrentAccount).toHaveBeenCalledTimes(2))
+  })
+
+  it('never displays account information belonging to another user', async () => {
+    await renderProfile(
+      <UserProfileScreen
+        api={profileApi()}
+        accountApi={{
+          getCurrentAccount: jest.fn().mockResolvedValue({
+            accountId: 'another-user',
+            email: 'private@example.com',
+          }),
+        }}
+      />,
+    )
+
+    await screen.findByText('Chưa thể tải thông tin tài khoản.')
+    expect(screen.queryByText('private@example.com')).toBeNull()
   })
 
   it('loads the persisted profile and replaces it with the current version', async () => {

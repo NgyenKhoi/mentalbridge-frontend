@@ -5,9 +5,24 @@ import {
 } from 'axios'
 
 import { createHomeApi } from './home-api'
-import { activePlanHome } from './home-test-fixtures'
+import { activePlanHome, latestScreening } from './home-test-fixtures'
 
 describe('Home API', () => {
+  it('loads the staging Home response containing latestScreening without discarding the plan', async () => {
+    const home = activePlanHome()
+    home.journey.latestScreening = latestScreening
+    const adapter: AxiosAdapter = async (request) => ({
+      config: request,
+      data: home,
+      headers: {},
+      status: 200,
+      statusText: 'OK',
+    })
+    await expect(
+      createHomeApi(create({ adapter })).getNextStep('Asia/Ho_Chi_Minh'),
+    ).resolves.toEqual(home)
+  })
+
   it('reads the owner-scoped minimized decision with only the device timezone', async () => {
     const requests: InternalAxiosRequestConfig[] = []
     const adapter: AxiosAdapter = async (request) => {

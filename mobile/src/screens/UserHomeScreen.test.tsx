@@ -10,7 +10,13 @@ import type { ReactElement } from 'react'
 import { ScrollView } from 'react-native'
 
 import { ApiError } from '@/api/api-error'
+import { localDateInTimeZone } from '@/resources/resource-model'
 import type { EmotionApi } from '@/emotion/emotion-api'
+import {
+  nativeIds,
+  nativeOccurrence,
+  nativePlan,
+} from '@/support-plan/native-plan-test-fixtures'
 
 import type { HomeApi } from '@/home/home-api'
 import {
@@ -28,11 +34,15 @@ const mockPush = jest.fn()
 const mockSetParams = jest.fn()
 const mockSignOut = jest.fn()
 let focusEffect: (() => void) | undefined
-let mockParams: { focus?: string } = {}
+let mockParams: { focus?: string; occurrenceId?: string; actionId?: string } =
+  {}
 
 // Keep the pet's independent focus effects from replacing Home's captured
 // callback when exercising return-to-Home refresh behavior.
 jest.mock('@/mam/MamHomePet', () => ({ MamHomePet: () => null }))
+jest.mock('@/notifications/NotificationRoute', () => ({
+  NotificationRoute: () => null,
+}))
 
 jest.mock('expo-router', () => ({
   router: {
@@ -123,6 +133,11 @@ describe('USER Home next-step hub', () => {
     })
 
     expect(await screen.findByText('Chu kỳ 1/14 ngày')).toBeOnTheScreen()
+    expect(screen.getByText('1/2 hoàn thành')).toBeOnTheScreen()
+    expect(
+      screen.getByRole('progressbar', { name: 'Tiến độ hôm nay' }).props
+        .accessibilityValue,
+    ).toEqual({ min: 0, max: 2, now: 1 })
   })
 
   it('anchors a Resource activity in the plan without inventing a Content ID', async () => {
@@ -288,6 +303,173 @@ describe('USER Home emotion section', () => {
   )
   const scrollTo = ScrollView.prototype.scrollTo as jest.Mock
 
+  function activityFixture(
+    date = localDateInTimeZone(new Date(), 'Asia/Ho_Chi_Minh'),
+  ) {
+    const home = activePlanHome('EMOTION_CHECK_IN', nativeIds.action)
+    const plan = home.plan!
+    plan.localDate = date
+    plan.nextOccurrence!.occurrenceId = nativeIds.occurrence
+    const source = { getNextStep: jest.fn().mockResolvedValue(home) }
+    const planApi = {
+      getCurrent: jest.fn().mockResolvedValue(nativePlan()),
+      getOccurrences: jest.fn().mockResolvedValue({
+        supportPlanId: nativeIds.plan,
+        supportPlanStatus: 'ACTIVE',
+        representationMode: 'NATIVE_V3',
+        occurrences: [nativeOccurrence({ localDate: date })],
+      }),
+    }
+    return { source, planApi, emotion: emotionApi() }
+  }
+
+  it('starts a Home emotion activity inline and keeps its verified plan context', async () => {
+    const f = activityFixture()
+    await view(
+      f.source,
+      <UserHomeScreen
+        api={f.source}
+        emotionApi={f.emotion}
+        planApi={f.planApi}
+      />,
+    )
+    await fireEvent(
+      await screen.findByTestId('home-emotion-anchor'),
+      'layout',
+      {
+        nativeEvent: { layout: { x: 0, y: 640, width: 360, height: 500 } },
+      },
+    )
+    await fireEvent.press(await screen.findByTestId('home-primary-action'))
+    expect(await screen.findByTestId('emotion-plan-origin')).toBeOnTheScreen()
+    expect(scrollTo).toHaveBeenCalledWith({ y: 640, animated: true })
+    expect(mockPush).not.toHaveBeenCalled()
+    expect(screen.queryByText('NHỊP GHI NHẬN CỦA BẠN')).toBeNull()
+    expect(f.emotion.createCheckIn).not.toHaveBeenCalled()
+    await fireEvent.press(screen.getByTestId('emotion-return-to-plan'))
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/(user)/support-plan',
+      params: {
+        occurrenceId: nativeIds.occurrence,
+        actionId: nativeIds.action,
+      },
+    })
+  })
+
+  it('opens a plan entry on Home and consumes its navigation hints', async () => {
+    const f = activityFixture()
+    mockParams = {
+      focus: 'emotion',
+      occurrenceId: nativeIds.occurrence,
+      actionId: nativeIds.action,
+    }
+    await view(
+      f.source,
+      <UserHomeScreen
+        api={f.source}
+        emotionApi={f.emotion}
+        planApi={f.planApi}
+      />,
+    )
+    await fireEvent(
+      await screen.findByTestId('home-emotion-anchor'),
+      'layout',
+      {
+        nativeEvent: { layout: { x: 0, y: 640, width: 360, height: 500 } },
+      },
+    )
+    expect(await screen.findByTestId('emotion-plan-origin')).toBeOnTheScreen()
+    expect(mockSetParams).toHaveBeenCalledWith({
+      focus: undefined,
+      occurrenceId: undefined,
+      actionId: undefined,
+    })
+    expect(mockPush).not.toHaveBeenCalled()
+  })
+
+  it('keeps an unavailable plan entry inline and retries without saving feelings', async () => {
+    const f = activityFixture()
+    f.planApi.getCurrent.mockRejectedValueOnce(new Error('offline'))
+    await view(
+      f.source,
+      <UserHomeScreen
+        api={f.source}
+        emotionApi={f.emotion}
+        planApi={f.planApi}
+      />,
+    )
+    await fireEvent.press(await screen.findByTestId('home-primary-action'))
+    expect(await screen.findByText(/Chưa tải được hoạt động/)).toBeOnTheScreen()
+    expect(screen.queryByTestId('emotion-plan-origin')).toBeNull()
+    expect(f.emotion.createCheckIn).not.toHaveBeenCalled()
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Thử tải lại hoạt động' }),
+    )
+    expect(await screen.findByTestId('emotion-plan-origin')).toBeOnTheScreen()
+  })
+
+  it('rejects malformed activity hints without reading or writing an activity', async () => {
+    const f = activityFixture()
+    mockParams = {
+      focus: 'emotion',
+      occurrenceId: 'invalid',
+      actionId: nativeIds.action,
+    }
+    await view(
+      f.source,
+      <UserHomeScreen
+        api={f.source}
+        emotionApi={f.emotion}
+        planApi={f.planApi}
+      />,
+    )
+    await fireEvent(
+      await screen.findByTestId('home-emotion-anchor'),
+      'layout',
+      {
+        nativeEvent: { layout: { x: 0, y: 640, width: 360, height: 500 } },
+      },
+    )
+    expect(
+      await screen.findByText(/Không tìm thấy hoạt động còn phù hợp/),
+    ).toBeOnTheScreen()
+    expect(f.planApi.getCurrent).not.toHaveBeenCalled()
+    expect(f.emotion.createCheckIn).not.toHaveBeenCalled()
+  })
+
+  it.each(['past', 'unknown'] as const)(
+    'does not offer a check-in for a %s activity',
+    async (kind) => {
+      const f = activityFixture(kind === 'past' ? '2026-10-13' : undefined)
+      if (kind === 'unknown')
+        f.planApi.getOccurrences.mockResolvedValue({
+          supportPlanId: nativeIds.plan,
+          supportPlanStatus: 'ACTIVE',
+          representationMode: 'NATIVE_V3',
+          occurrences: [],
+        })
+      await view(
+        f.source,
+        <UserHomeScreen
+          api={f.source}
+          emotionApi={f.emotion}
+          planApi={f.planApi}
+        />,
+      )
+      await fireEvent.press(await screen.findByTestId('home-primary-action'))
+      expect(
+        await screen.findByText(
+          kind === 'past'
+            ? /Hoạt động này thuộc ngày khác/
+            : /Không tìm thấy hoạt động còn phù hợp/,
+        ),
+      ).toBeOnTheScreen()
+      expect(screen.queryByTestId('emotion-plan-origin')).toBeNull()
+      expect(screen.queryByText('Mức độ cảm nhận')).toBeNull()
+      expect(f.emotion.createCheckIn).not.toHaveBeenCalled()
+    },
+  )
+
   beforeEach(() => {
     jest.clearAllMocks()
     mockParams = {}
@@ -307,9 +489,31 @@ describe('USER Home emotion section', () => {
     expect(mockPush).not.toHaveBeenCalled()
   })
 
-  it('invites the user to enable push, but never in safety mode', async () => {
+  it('shows a saved daily check-in on collapsed Home instead of inviting another first entry', async () => {
+    const source = emotionApi()
+    const date = localDateInTimeZone(new Date(), 'Asia/Ho_Chi_Minh')
+    source.listCheckIns = jest.fn().mockResolvedValue({
+      items: [{ localDate: date, emotion: 'GOOD' }],
+      page: { limit: 30, hasMore: false },
+    })
+    await view(home(), <UserHomeScreen api={home()} emotionApi={source} />)
+    expect(
+      await screen.findByText('Đã ghi nhận cảm xúc hôm nay'),
+    ).toBeOnTheScreen()
+    expect(
+      screen.getByRole('button', { name: 'Xem ghi nhận' }),
+    ).toBeOnTheScreen()
+    expect(screen.queryByText('Chạm để ghi')).toBeNull()
+    expect(source.createCheckIn).not.toHaveBeenCalled()
+  })
+
+  it('keeps the push invitation inside the bell instead of the Home feed', async () => {
     await view(home(), screenWithEmotion())
-    expect(await screen.findByTestId('push-invite-card')).toBeOnTheScreen()
+    await screen.findByTestId('home-emotion-anchor')
+    expect(screen.queryByTestId('push-invite-card')).toBeNull()
+    await fireEvent.press(screen.getByRole('button', { name: 'Mở thông báo' }))
+    expect(screen.getByTestId('notification-panel')).toBeOnTheScreen()
+    expect(mockPush).not.toHaveBeenCalled()
     await screen.unmount()
 
     const safety: HomeApi = {

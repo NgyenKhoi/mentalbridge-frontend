@@ -14,6 +14,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context'
 
 import { ApiError } from '@/api/api-error'
+import { GoogleSignInButton } from '@/auth/GoogleSignInButton'
 import { useSession } from '@/auth/session-context'
 import { useResourceFonts } from '@/resources/useResourceFonts'
 import { colors } from '@/theme/tokens'
@@ -242,6 +243,7 @@ export function SignInScreen() {
                   <Text style={styles.or}>HOẶC</Text>
                   <View style={styles.line} />
                 </View>
+                <GoogleSignInButton disabled={loading} onError={setError} />
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Tiếp tục ẩn danh với bài đánh giá"

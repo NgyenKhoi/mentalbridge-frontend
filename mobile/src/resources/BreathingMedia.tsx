@@ -327,6 +327,6 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     padding: spacing.md,
   },
-  error: { color: '#9b352d', fontSize: 12, lineHeight: 18 },
+  error: { color: '#B3402F', fontSize: 12, lineHeight: 18 },
   retry: { minHeight: 44, justifyContent: 'center', padding: spacing.md },
 })

@@ -243,7 +243,7 @@ const styles = StyleSheet.create({
   savedStack: { gap: spacing.xs },
   loading: { alignItems: 'center', justifyContent: 'center', minHeight: 132 },
   supporting: { color: colors.inkSoft, fontSize: 15, lineHeight: 22 },
-  error: { color: '#9B352D', fontSize: 15, lineHeight: 22 },
+  error: { color: '#B3402F', fontSize: 15, lineHeight: 22 },
   savedRow: { alignItems: 'center', flexDirection: 'row', gap: spacing.md },
   savedCopy: { flex: 1, gap: spacing.xs },
   savedTitle: { color: colors.ink, fontSize: 17, fontWeight: '700' },

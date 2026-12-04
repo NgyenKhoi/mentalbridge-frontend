@@ -131,14 +131,20 @@ export function CommunityMePanel({
   api,
   subject,
   own,
+  profileState = 'ready',
+  profileStale = false,
+  onReloadProfile,
   footer,
   onEditProfile,
   onHelp,
   onOpenPost,
 }: Readonly<{
-  api: CommunityApi
+  api: Pick<CommunityApi, 'saved'>
   subject: string
   own: AvatarAuthor | undefined
+  profileState?: 'loading' | 'error' | 'missing' | 'deleted' | 'ready'
+  profileStale?: boolean
+  onReloadProfile?: () => void
   footer: ReactNode
   onEditProfile: () => void
   onHelp: () => void
@@ -174,19 +180,67 @@ export function CommunityMePanel({
       footer={footer}
     >
       <Reveal step={0} style={styles.identity}>
-        <Avatar author={own} size={84} />
-        <Txt style={styles.name}>
-          {own?.displayName ?? 'Chưa có tên hiển thị'}
-        </Txt>
-        <Txt style={communityText.meta}>
-          Danh tính cộng đồng, tách khỏi hồ sơ sức khỏe
-        </Txt>
-        <View style={styles.actions}>
-          <ProfileButton
-            primary
-            label="Sửa danh tính"
-            onPress={onEditProfile}
+        {profileState === 'loading' ? (
+          <SkeletonGroup label="Đang tải danh tính của bạn…">
+            <SkeletonBlock width={84} height={84} radius={42} />
+            <SkeletonBlock width={180} height={24} radius={8} />
+          </SkeletonGroup>
+        ) : profileState === 'error' ? (
+          <StateCard
+            tone="error"
+            icon="alert-circle-outline"
+            title="Chưa tải được thông tin cộng đồng của bạn"
+            body="Hãy tải lại để xem đúng tên và ảnh đã lưu."
+            actionLabel="Tải lại thông tin"
+            onAction={onReloadProfile ?? onEditProfile}
           />
+        ) : profileState === 'missing' ? (
+          <StateCard
+            icon="account-outline"
+            title="Bạn chưa tạo danh tính cộng đồng"
+            body="Chọn tên và ảnh bạn muốn hiển thị khi tham gia cộng đồng."
+            actionLabel="Thiết lập danh tính"
+            onAction={onEditProfile}
+          />
+        ) : profileState === 'deleted' ? (
+          <StateCard
+            icon="account-off-outline"
+            title="Danh tính cộng đồng này không còn hoạt động"
+          />
+        ) : (
+          <>
+            <Avatar author={own} size={84} />
+            <Txt style={styles.name}>
+              {own?.displayName ?? 'Chưa có tên hiển thị'}
+            </Txt>
+            <Txt style={communityText.meta}>
+              Danh tính cộng đồng, tách khỏi hồ sơ sức khỏe
+            </Txt>
+            {own?.displayName === 'Thành viên MentalBridge' && (
+              <Txt style={communityText.meta}>
+                Bạn đang dùng tên mặc định. Chọn “Sửa danh tính” để đặt tên hiển
+                thị của bạn.
+              </Txt>
+            )}
+            {profileStale && (
+              <StateCard
+                tone="error"
+                icon="alert-circle-outline"
+                title="Chưa cập nhật được thông tin mới nhất"
+                actionLabel="Tải lại thông tin"
+                onAction={onReloadProfile ?? onEditProfile}
+              />
+            )}
+          </>
+        )}
+        <View style={styles.actions}>
+          {profileState === 'ready' && (
+            <ProfileButton
+              primary
+              label="Sửa danh tính"
+              onPress={onEditProfile}
+            />
+          )}
           {nav.openFriends && (
             <ProfileButton
               icon="account-multiple-outline"

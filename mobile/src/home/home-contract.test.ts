@@ -3,11 +3,45 @@ import {
   activePlanHome,
   firstUseHome,
   freeGuideHome,
+  latestScreening,
   pausedPlanHome,
   priorityPlanHome,
 } from './home-test-fixtures'
 
 describe('Home next-step contract', () => {
+  it.each(['INITIAL_CHECK', 'REASSESSMENT'] as const)(
+    'accepts the current staging journey with the latest %s screening',
+    (purpose) => {
+      const home = activePlanHome()
+      home.journey.latestScreening = { ...latestScreening, purpose }
+      expect(homeNextStepSchema.parse(home)).toEqual(home)
+    },
+  )
+
+  it('accepts an explicit empty latest screening from staging', () => {
+    const home = {
+      ...firstUseHome,
+      journey: { ...firstUseHome.journey, latestScreening: null },
+    }
+    expect(homeNextStepSchema.parse(home)).toEqual(home)
+  })
+
+  it.each([
+    { ...latestScreening, episodeId: 'invalid' },
+    { ...latestScreening, purpose: 'UNSUPPORTED' },
+    { ...latestScreening, completedAt: 'invalid' },
+    { ...latestScreening, supportEvaluationId: undefined },
+    { ...latestScreening, rawAnswers: [1, 2] },
+  ])('rejects malformed or private latest-screening fields', (screening) => {
+    const home = activePlanHome()
+    expect(
+      homeNextStepSchema.safeParse({
+        ...home,
+        journey: { ...home.journey, latestScreening: screening },
+      }).success,
+    ).toBe(false)
+  })
+
   it.each([firstUseHome, freeGuideHome, activePlanHome(), pausedPlanHome])(
     'accepts an authoritative Home state',
     (home) => expect(homeNextStepSchema.parse(home)).toEqual(home),

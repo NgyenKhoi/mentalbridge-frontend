@@ -1,3 +1,4 @@
+import { NotificationBell } from '@/notifications/NotificationBell'
 import { router, type Href } from 'expo-router'
 import {
   ActivityIndicator,
@@ -162,16 +163,7 @@ export function SpecialistHomeScreen({
               <Text style={s.body}>Tổng quan</Text>
             </View>
           </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Thông báo chuyên môn"
-            onPress={() => router.push('./notifications')}
-            style={s.iconButton}
-          >
-            <Text style={s.icon} aria-hidden>
-              ♧
-            </Text>
-          </Pressable>
+          <NotificationBell accessibilityLabel="Thông báo chuyên môn" />
         </View>
 
         <View style={s.readiness}>
@@ -340,6 +332,11 @@ export function SpecialistHomeScreen({
               label="Phòng tư vấn"
               glyph="▣"
               href={appointmentHref}
+            />
+            <QuickAction
+              label="Thu nhập và thanh toán"
+              glyph="₫"
+              href="./earnings"
             />
             <QuickAction label="Phiên trò chuyện" glyph="▤" href="./messages" />
             <QuickAction

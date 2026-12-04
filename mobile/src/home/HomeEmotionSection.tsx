@@ -85,10 +85,7 @@ function EmotionWeek({ api }: Readonly<{ api: EmotionApi }>) {
   const { session } = useSession()
   const subject = session?.subject
   const reveal = useRevealProps()
-  const timezone = useMemo(
-    () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
-    [],
-  )
+  const timezone = useMemo(() => 'Asia/Ho_Chi_Minh', [])
   const progress = useQuery({
     queryKey: emotionKeys.progress(subject, timezone),
     enabled: Boolean(subject),
@@ -325,7 +322,7 @@ const styles = StyleSheet.create({
   },
   messageTitle: { color: colors.ink, fontSize: 17, fontWeight: '700' },
   recorded: { color: colors.inkFaint, fontSize: 13, lineHeight: 19 },
-  error: { color: '#9B352D', fontSize: 15, lineHeight: 22 },
+  error: { color: '#B3402F', fontSize: 15, lineHeight: 22 },
   skeletonLabel: {
     backgroundColor: '#E1E5E3',
     borderRadius: radii.pill,

@@ -18,13 +18,20 @@ function AccountNotificationRoute({
   subject,
   role,
   appointmentFilter,
+  embedded,
+  onClose,
+  allowPushInvite,
 }: Readonly<{
   config: RuntimeConfig
   preferences: boolean
   subject: string
   role: MobileRole | null
   appointmentFilter: boolean
+  embedded: boolean
+  onClose: (() => void) | undefined
+  allowPushInvite: boolean
 }>) {
+  const [showPreferences, setShowPreferences] = useState(preferences)
   const queryClient = useQueryClient()
   useFocusEffect(
     useCallback(() => {
@@ -66,26 +73,46 @@ function AccountNotificationRoute({
     },
     [binding],
   )
-  return preferences ? (
+  return showPreferences ? (
     <NotificationPreferencesScreen
       api={binding.api}
       pushApi={binding.pushApi}
-      onBack={() => router.back()}
+      embedded={embedded}
+      onClose={onClose}
+      onBack={() => (embedded ? setShowPreferences(false) : router.back())}
     />
   ) : (
     <NotificationInboxScreen
       api={binding.api}
+      embedded={embedded}
+      allowPushInvite={allowPushInvite}
       initialAppointmentFilter={appointmentFilter && role === 'USER'}
-      onBack={() => router.back()}
-      onPreferences={() => router.push('./notification-preferences')}
-      onOpen={(destination) => router.push(destination)}
+      onBack={onClose ?? (() => router.back())}
+      onPreferences={() =>
+        embedded
+          ? setShowPreferences(true)
+          : router.push('./notification-preferences')
+      }
+      onOpen={(destination) => {
+        onClose?.()
+        router.push(destination)
+      }}
     />
   )
 }
 export function NotificationRoute({
   preferences = false,
   appointmentFilter = false,
-}: Readonly<{ preferences?: boolean; appointmentFilter?: boolean }>) {
+  embedded = false,
+  onClose,
+  allowPushInvite = true,
+}: Readonly<{
+  preferences?: boolean
+  appointmentFilter?: boolean
+  embedded?: boolean
+  onClose?: () => void
+  allowPushInvite?: boolean
+}>) {
   const config = useRuntimeConfig()
   const { session } = useSession()
   return (
@@ -96,6 +123,9 @@ export function NotificationRoute({
       subject={session?.subject ?? ''}
       role={session?.role ?? null}
       appointmentFilter={appointmentFilter}
+      embedded={embedded}
+      onClose={onClose}
+      allowPushInvite={allowPushInvite}
     />
   )
 }

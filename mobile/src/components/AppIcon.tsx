@@ -1,6 +1,7 @@
 import { Image } from 'react-native'
 
 const sources = {
+  chart: require('../../assets/home-shortcuts/analytics.png'),
   home: require('../../assets/icons/home.png'),
   clipboard: require('../../assets/icons/clipboard.png'),
   book: require('../../assets/icons/book.png'),
@@ -16,6 +17,16 @@ const sources = {
   refresh: require('../../assets/icons/refresh.png'),
   lock: require('../../assets/icons/lock.png'),
   headphones: require('../../assets/icons/headphones.png'),
+  bell: require('../../assets/icons/bell.png'),
+  sliders: require('../../assets/icons/sliders.png'),
+  phone: require('../../assets/icons/phone.png'),
+  smile: require('../../assets/icons/smile.png'),
+  clock: require('../../assets/icons/clock.png'),
+  check: require('../../assets/icons/check.png'),
+  mail: require('../../assets/icons/mail.png'),
+  send: require('../../assets/icons/send.png'),
+  moon: require('../../assets/icons/moon.png'),
+  award: require('../../assets/icons/award.png'),
 } as const
 
 export type AppIconName = keyof typeof sources

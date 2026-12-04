@@ -979,7 +979,7 @@ const styles = StyleSheet.create({
   brandText: { fontSize: 12, fontWeight: '600', color: '#18392E' },
   brandItalic: { fontWeight: '400', fontStyle: 'italic' },
   heading: { gap: 4, marginTop: -8 },
-  description: { color: '#69766F', fontSize: 14, lineHeight: 22 },
+  description: { color: '#52604F', fontSize: 14, lineHeight: 22 },
   findButton: {
     minHeight: 48,
     borderRadius: 15,
@@ -1028,7 +1028,7 @@ const styles = StyleSheet.create({
   filterSelected: { backgroundColor: '#FFFFFF' },
   filterLabel: {
     fontSize: 12,
-    color: '#69766F',
+    color: '#52604F',
     flexShrink: 1,
     textAlign: 'center',
   },

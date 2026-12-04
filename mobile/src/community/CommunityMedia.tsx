@@ -1,9 +1,14 @@
+import { useEvent } from 'expo'
 import { randomUUID } from 'expo-crypto'
+import { useFocusEffect } from 'expo-router'
 import { useVideoPlayer, VideoView } from 'expo-video'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   ActivityIndicator,
+  AppState,
+  Dimensions,
   Image,
+  Pressable,
   StyleSheet,
   View,
   type StyleProp,
@@ -83,6 +88,212 @@ function CommunityVideo({
   )
 }
 
+export function formatVideoDuration(seconds: number) {
+  const total = Math.max(0, Math.round(seconds))
+  const minutes = Math.floor(total / 60)
+  return `${minutes}:${String(total % 60).padStart(2, '0')}`
+}
+
+/**
+ * First frame of a video as a still poster: a muted, paused player on a
+ * texture surface (no controls, no audio, no autoplay). Used where a plain
+ * play glyph used to stand in for the video.
+ */
+export function VideoPoster({
+  uri,
+  fit = 'cover',
+}: Readonly<{ uri: string; fit?: 'cover' | 'contain' }>) {
+  const player = useVideoPlayer({ uri, useCaching: false }, (video) => {
+    video.muted = true
+    video.loop = false
+    video.staysActiveInBackground = false
+  })
+  return (
+    <VideoView
+      player={player}
+      nativeControls={false}
+      contentFit={fit}
+      surfaceType="textureView"
+      allowsPictureInPicture={false}
+      pointerEvents="none"
+      accessible={false}
+      style={StyleSheet.absoluteFill}
+    />
+  )
+}
+
+// Only one feed video plays at a time, like a social feed.
+let pauseActiveFeedVideo: (() => void) | null = null
+
+/**
+ * Feed video (Facebook-style): shows the first frame with a play button and
+ * the length; a tap plays it in place muted, a second tap pauses, and the
+ * speaker button turns sound on. It pauses itself when scrolled off screen,
+ * when the screen loses focus or the app goes to the background.
+ */
+function FeedVideo({
+  media,
+  onError,
+}: Readonly<{ media: CommunityMedia; onError: () => void }>) {
+  const [playing, setPlaying] = useState(false)
+  const [muted, setMuted] = useState(true)
+  const box = useRef<View>(null)
+  const player = useVideoPlayer(
+    { uri: media.url, useCaching: false },
+    (video) => {
+      video.muted = true
+      video.loop = true
+      video.staysActiveInBackground = false
+    },
+  )
+  const { status } = useEvent(player, 'statusChange', { status: player.status })
+  useEffect(() => {
+    if (status === 'error') onError()
+  }, [status, onError])
+  useEffect(() => {
+    // expo-video exposes mute through an imperative native player setter.
+    // eslint-disable-next-line react-hooks/immutability
+    player.muted = muted
+  }, [player, muted])
+  useEffect(() => {
+    if (!playing) {
+      player.pause()
+      return
+    }
+    const stop = () => setPlaying(false)
+    if (pauseActiveFeedVideo && pauseActiveFeedVideo !== stop)
+      pauseActiveFeedVideo()
+    pauseActiveFeedVideo = stop
+    player.play()
+    // Pause once the tile has scrolled out of the window.
+    const visibility = setInterval(() => {
+      box.current?.measureInWindow((_x, y, _width, height) => {
+        const screen = Dimensions.get('window').height
+        if (height > 0 && (y + height < 0 || y > screen)) stop()
+      })
+    }, 700)
+    const appState = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') stop()
+    })
+    return () => {
+      clearInterval(visibility)
+      appState.remove()
+      if (pauseActiveFeedVideo === stop) pauseActiveFeedVideo = null
+      try {
+        player.pause()
+      } catch {
+        /* Player already released during unmount. */
+      }
+    }
+  }, [player, playing])
+  useFocusEffect(useCallback(() => () => setPlaying(false), []))
+
+  const duration =
+    media.durationSeconds ?? (player.duration > 0 ? player.duration : null)
+  return (
+    <View ref={box} style={StyleSheet.absoluteFill}>
+      <VideoView
+        accessibilityLabel={media.altText ?? 'Video được chia sẻ'}
+        player={player}
+        nativeControls={false}
+        contentFit="cover"
+        surfaceType="textureView"
+        allowsPictureInPicture={false}
+        style={StyleSheet.absoluteFill}
+      />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={playing ? 'Tạm dừng video' : 'Phát video'}
+        testID="community-feed-video-toggle"
+        onPress={() => setPlaying((value) => !value)}
+        style={video.hit}
+      >
+        {!playing && <View style={video.scrim} />}
+        {!playing && (
+          <View style={video.play}>
+            <CommunityIcon
+              name="play"
+              size={34}
+              color={communityColors.white}
+            />
+          </View>
+        )}
+        {playing && status === 'loading' && (
+          <ActivityIndicator color={communityColors.white} />
+        )}
+      </Pressable>
+      {duration !== null && !playing && (
+        <View pointerEvents="none" style={video.duration}>
+          <Txt style={video.durationText}>{formatVideoDuration(duration)}</Txt>
+        </View>
+      )}
+      {playing && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={muted ? 'Bật âm thanh' : 'Tắt âm thanh'}
+          hitSlop={8}
+          onPress={() => setMuted((value) => !value)}
+          style={video.mute}
+        >
+          <CommunityIcon
+            name={muted ? 'volume-off' : 'volume-high'}
+            size={18}
+            color={communityColors.white}
+          />
+        </Pressable>
+      )}
+    </View>
+  )
+}
+
+const video = StyleSheet.create({
+  hit: {
+    ...StyleSheet.absoluteFill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  scrim: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: 'rgba(11, 15, 13, 0.18)',
+  },
+  play: {
+    alignItems: 'center',
+    backgroundColor: 'rgba(11, 15, 13, 0.55)',
+    borderColor: 'rgba(255, 255, 255, 0.9)',
+    borderRadius: 32,
+    borderWidth: 2,
+    height: 64,
+    justifyContent: 'center',
+    paddingLeft: 3,
+    width: 64,
+  },
+  duration: {
+    backgroundColor: 'rgba(11, 15, 13, 0.7)',
+    borderRadius: radii.pill,
+    bottom: spacing.sm,
+    left: spacing.sm,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
+    position: 'absolute',
+  },
+  durationText: {
+    color: communityColors.white,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  mute: {
+    alignItems: 'center',
+    backgroundColor: 'rgba(11, 15, 13, 0.6)',
+    borderRadius: 16,
+    bottom: spacing.sm,
+    height: 32,
+    justifyContent: 'center',
+    position: 'absolute',
+    right: spacing.sm,
+    width: 32,
+  },
+})
+
 function ErrorTile({
   type,
   compact,
@@ -140,7 +351,7 @@ function MediaTile({
       style={[
         tile.box,
         flush && tile.flush,
-        item.type === 'VIDEO' && single && !still && tile.dark,
+        item.type === 'VIDEO' && (still || single) && tile.dark,
         style,
       ]}
     >
@@ -156,9 +367,7 @@ function MediaTile({
       ) : item.type === 'IMAGE' ? (
         <FadeImage key={attempt} media={item} onError={fail} />
       ) : still ? (
-        <View style={tile.cue}>
-          <CommunityIcon name="play-circle-outline" size={40} />
-        </View>
+        <FeedVideo key={attempt} media={item} onError={fail} />
       ) : (
         <CommunityVideo
           key={attempt}
@@ -227,6 +436,12 @@ export function CommunityMediaView({
   )
 }
 
+// Keep the video's own shape in the feed, between portrait 4:5 and landscape 16:9.
+function feedVideoRatio(media: CommunityMedia) {
+  if (!media.width || !media.height) return 16 / 9
+  return Math.min(16 / 9, Math.max(4 / 5, media.width / media.height))
+}
+
 /** Feed card preview: the first item only, with "+n" for the rest; the card itself opens the post. */
 export function CommunityMediaPreview({
   media,
@@ -240,7 +455,11 @@ export function CommunityMediaPreview({
       still
       flush={flush}
       item={first}
-      style={first.type === 'VIDEO' ? tile.video : tile.wide}
+      style={
+        first.type === 'VIDEO'
+          ? [tile.video, { aspectRatio: feedVideoRatio(first) }]
+          : tile.wide
+      }
     >
       {more > 0 && (
         <View style={tile.badge}>
@@ -345,6 +564,15 @@ function Thumb({
           style={StyleSheet.absoluteFill}
           onError={() => setFailed(true)}
         />
+      ) : type === 'VIDEO' && uri ? (
+        <>
+          <VideoPoster uri={uri} />
+          <CommunityIcon
+            name="play-circle-outline"
+            size={24}
+            color={communityColors.white}
+          />
+        </>
       ) : (
         <CommunityIcon
           name={type === 'VIDEO' ? 'play-circle-outline' : 'image-outline'}
@@ -502,7 +730,7 @@ export function CommunityMediaEditor({
       }
     } catch {
       setError(
-        'Chưa thể chọn tệp. Cho phép truy cập thư viện nếu cần và chọn JPEG, PNG, WebP tối đa 10 MiB hoặc video MP4, WebM, QuickTime tối đa 50 MiB, 60 giây.',
+        'Chưa thể chọn tệp. Cho phép truy cập thư viện nếu cần và chọn JPEG, PNG, WebP tối đa 10 MiB hoặc video MP4, WebM, QuickTime tối đa 100 MiB, 10 phút.',
       )
     } finally {
       locked.current = false
@@ -568,10 +796,7 @@ export function CommunityMediaEditor({
       </Txt>
       {existing.map((media) => (
         <View key={media.mediaId} style={editor.row}>
-          <Thumb
-            type={media.type}
-            uri={media.type === 'IMAGE' ? media.url : null}
-          />
+          <Thumb type={media.type} uri={media.url} />
           <View style={editor.body}>
             <StatusChip icon="paperclip" label="Tệp đã đính kèm" />
           </View>
