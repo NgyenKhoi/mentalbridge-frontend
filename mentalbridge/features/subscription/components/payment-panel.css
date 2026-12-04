@@ -23,10 +23,9 @@
   line-height: 1.2;
 }
 
-.pay-page-title:focus-visible {
-  outline: 2px solid var(--teal);
-  outline-offset: 4px;
-  border-radius: 6px;
+/* Focus lands here on arrival for screen readers; the heading is not a control. */
+.pay-page-title:focus {
+  outline: none;
 }
 
 .pay-layout {

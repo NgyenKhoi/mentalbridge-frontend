@@ -207,7 +207,11 @@ export default function ExpertConversation({
       }
 
   return (
-    <div className={styles.conversation} data-testid="expert-conversation">
+    <div
+      className={styles.conversation}
+      data-testid="expert-conversation"
+      data-info-open={infoOpen || undefined}
+    >
       <header className={`${styles.convHeader} ${styles.rise}`}>
         <Link href="/messages" className={styles.btnSecondary}>
           <ArrowLeft size={15} aria-hidden="true" />
