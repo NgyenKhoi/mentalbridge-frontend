@@ -73,6 +73,8 @@ const errorCopy: Record<string, string> = {
   COMPANION_OUTCOME_UNKNOWN:
     'Chưa thể xác nhận lần gửi trước. Hãy thử gửi lại; nội dung sẽ không bị lặp.',
   COMPANION_UNAVAILABLE: 'Mầm tạm thời chưa trả lời được.',
+  AI_CONTEXT_CONSENT_REQUIRED:
+    'Mầm chưa được phép đọc nguồn cá nhân của bạn. Bật “AI dùng bối cảnh” trong Hồ sơ rồi lưu lại.',
 }
 
 const friendlyError = (error: unknown) =>
@@ -176,7 +178,7 @@ export default function AiCompanionChat({
   const [error, setError] = useState<{
     message: string
     retry: 'load' | 'send'
-    /** The send stopped for missing AI consent: the chat offers the consent in place. */
+    /** The send stopped for missing AI consent: the chat links to the /profile switch. */
     consent?: boolean
   } | null>(null)
   // `?opening=` and `?call=1` come from the Mầm guide; read once, then dropped from the address.
@@ -190,6 +192,11 @@ export default function AiCompanionChat({
   const [search, setSearch] = useState('')
   const [contextOpen, setContextOpen] = useState(false)
   const [contextSaving, setContextSaving] = useState(false)
+  // Why the last save failed, shown inside the dialog; `consent` means Mầm may not read personal sources yet.
+  const [contextProblem, setContextProblem] = useState<{
+    message: string
+    consent: boolean
+  } | null>(null)
   const [contextNotice, setContextNotice] = useState<Record<string, string>>({})
   const [streamingId, setStreamingId] = useState<string | null>(null)
   const [opening, setOpening] = useState<keyof typeof openingCopy | null>(null)
@@ -239,7 +246,10 @@ export default function AiCompanionChat({
     writeCompanionDraft(accountId, activeId, value)
   }
 
-  const setContextVisibility = (open: boolean) => setContextOpen(open)
+  const setContextVisibility = (open: boolean) => {
+    setContextOpen(open)
+    if (open) setContextProblem(null)
+  }
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -614,6 +624,7 @@ export default function AiCompanionChat({
     if (!active) return
     setContextSaving(true)
     setError(null)
+    setContextProblem(null)
     try {
       const updated = await companionBrowserClient.updateContext(
         active.conversationId,
@@ -644,7 +655,16 @@ export default function AiCompanionChat({
       setContextVisibility(false)
       showActionToast({ title: 'Đã lưu nguồn thông tin' })
     } catch (cause) {
-      setError({ message: friendlyError(cause), retry: 'load' })
+      // The dialog is modal, so a banner behind it would never be seen.
+      setContextProblem({
+        message:
+          cause instanceof CompanionBrowserError
+            ? friendlyError(cause)
+            : 'Chưa lưu được nguồn thông tin. Bạn thử lại nhé.',
+        consent:
+          cause instanceof CompanionBrowserError &&
+          cause.code === 'AI_CONTEXT_CONSENT_REQUIRED',
+      })
     } finally {
       setContextSaving(false)
     }
@@ -878,12 +898,7 @@ export default function AiCompanionChat({
         </header>
 
         {error?.consent ? (
-          <AiConsentCard
-            onGranted={() => {
-              setError(null)
-              void send()
-            }}
-          />
+          <AiConsentCard />
         ) : error ? (
           <div className={styles.error} role="alert">
             <p>{error.message}</p>
@@ -1149,6 +1164,7 @@ export default function AiCompanionChat({
           sources={active.context.sources}
           resources={resources}
           saving={contextSaving}
+          problem={contextProblem}
           onClose={() => setContextVisibility(false)}
           onSave={(sources) => void saveContext(sources)}
         />

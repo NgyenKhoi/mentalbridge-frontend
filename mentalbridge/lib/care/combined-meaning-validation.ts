@@ -4,6 +4,8 @@ import { isUuid } from './care-validation'
 
 export type CombinedScreeningMeaning =
   components['schemas']['CombinedScreeningMeaning']
+export type AnonymousCombinedScreeningMeaning =
+  components['schemas']['AnonymousCombinedScreeningMeaning']
 export type ScreeningEpisodeHistoryPage =
   components['schemas']['ScreeningEpisodeHistoryPage']
 
@@ -138,6 +140,62 @@ function historyEvidence(value: unknown, instrument: 'PHQ9' | 'GAD7') {
   )
 }
 
+// Checks shared by the saved and the anonymous meaning: reviewed versions, the exact PHQ9+GAD7 pair, content and safety precedence.
+function meaningBodyValid(value: Record<string, unknown>) {
+  if (
+    value.sourcePolicyVersion !== 'mb-support-routing-capstone-v1' ||
+    value.presentationPolicyVersion !== 'mb-combined-screening-meaning-v1' ||
+    value.contentVersion !== 'mb-combined-screening-meaning-vi-vn-v1-draft.3' ||
+    value.referencePeriodDays !== 14 ||
+    !Array.isArray(value.evidence) ||
+    value.evidence.length !== 2 ||
+    !evidence(value.evidence[0], 'PHQ9') ||
+    !evidence(value.evidence[1], 'GAD7') ||
+    !record(value.baseMeaning) ||
+    !exact(value.baseMeaning, ['code', 'text', 'rationale', 'supportTier']) ||
+    !text(value.baseMeaning.code, 64) ||
+    !text(value.baseMeaning.text) ||
+    !text(value.baseMeaning.rationale) ||
+    !BASE_TIERS.has(String(value.baseMeaning.supportTier)) ||
+    !record(value.nextStep) ||
+    !exact(value.nextStep, ['code', 'contentVersion', 'text', 'boundary']) ||
+    !text(value.nextStep.code, 64) ||
+    !/^[A-Z0-9_]+$/.test(value.nextStep.code) ||
+    !text(value.nextStep.contentVersion, 64) ||
+    !text(value.nextStep.text) ||
+    !text(value.nextStep.boundary) ||
+    value.disclaimerCode !== 'SCREENING_NOT_DIAGNOSIS' ||
+    value.disclaimer !== DISCLAIMER
+  )
+    return false
+
+  const [phq9, gad7] = value.evidence
+  if (
+    !record(phq9) ||
+    !record(gad7) ||
+    String(phq9.assessmentId).toLowerCase() ===
+      String(gad7.assessmentId).toLowerCase() ||
+    value.baseMeaning.code !==
+      `PHQ9_${String(phq9.screeningLevel)}_GAD7_${String(gad7.screeningLevel)}`
+  )
+    return false
+
+  if (phq9.safetyStatus === 'POSITIVE_SAFETY_SCREEN')
+    return (
+      value.supportTier === 'SAFETY_FOLLOW_UP_RECOMMENDED' &&
+      value.presentationPriority === 'SAFETY' &&
+      text(value.safetyGuidance)
+    )
+  return (
+    value.supportTier === value.baseMeaning.supportTier &&
+    value.presentationPriority ===
+      (value.supportTier === 'PROFESSIONAL_SUPPORT_RECOMMENDED'
+        ? 'PROFESSIONAL_SUPPORT'
+        : 'SELF_GUIDED') &&
+    value.safetyGuidance === null
+  )
+}
+
 export function parseCombinedScreeningMeaning(
   value: unknown,
   expectedSupportEvaluationId: string,
@@ -168,45 +226,12 @@ export function parseCombinedScreeningMeaning(
     !isUuid(value.supportEvaluationId) ||
     value.supportEvaluationId.toLowerCase() !==
       expectedSupportEvaluationId.toLowerCase() ||
-    value.sourcePolicyVersion !== 'mb-support-routing-capstone-v1' ||
     !dateTime(value.evaluatedAt) ||
-    value.presentationPolicyVersion !== 'mb-combined-screening-meaning-v1' ||
-    value.contentVersion !== 'mb-combined-screening-meaning-vi-vn-v1-draft.3' ||
-    value.referencePeriodDays !== 14 ||
-    !Array.isArray(value.evidence) ||
-    value.evidence.length !== 2 ||
-    !evidence(value.evidence[0], 'PHQ9') ||
-    !evidence(value.evidence[1], 'GAD7') ||
-    !record(value.baseMeaning) ||
-    !exact(value.baseMeaning, ['code', 'text', 'rationale', 'supportTier']) ||
-    !text(value.baseMeaning.code, 64) ||
-    !text(value.baseMeaning.text) ||
-    !text(value.baseMeaning.rationale) ||
-    !BASE_TIERS.has(String(value.baseMeaning.supportTier)) ||
-    !record(value.nextStep) ||
-    !exact(value.nextStep, ['code', 'contentVersion', 'text', 'boundary']) ||
-    !text(value.nextStep.code, 64) ||
-    !/^[A-Z0-9_]+$/.test(value.nextStep.code) ||
-    !text(value.nextStep.contentVersion, 64) ||
-    !text(value.nextStep.text) ||
-    !text(value.nextStep.boundary) ||
-    value.disclaimerCode !== 'SCREENING_NOT_DIAGNOSIS' ||
-    value.disclaimer !== DISCLAIMER
+    !meaningBodyValid(value)
   )
     return null
 
-  const [phq9, gad7] = value.evidence
   const hasEpisodeContext = value.episodeId !== null
-  if (
-    !record(phq9) ||
-    !record(gad7) ||
-    String(phq9.assessmentId).toLowerCase() ===
-      String(gad7.assessmentId).toLowerCase() ||
-    value.baseMeaning.code !==
-      `PHQ9_${String(phq9.screeningLevel)}_GAD7_${String(gad7.screeningLevel)}`
-  )
-    return null
-
   if (
     (hasEpisodeContext &&
       (!isUuid(value.episodeId) ||
@@ -223,24 +248,41 @@ export function parseCombinedScreeningMeaning(
     (value.supportGuideId !== null && !isUuid(value.supportGuideId))
   )
     return null
-  if (phq9.safetyStatus === 'POSITIVE_SAFETY_SCREEN') {
-    if (
-      value.supportTier !== 'SAFETY_FOLLOW_UP_RECOMMENDED' ||
-      value.presentationPriority !== 'SAFETY' ||
-      !text(value.safetyGuidance)
-    )
-      return null
-  } else if (
-    value.supportTier !== value.baseMeaning.supportTier ||
-    value.presentationPriority !==
-      (value.supportTier === 'PROFESSIONAL_SUPPORT_RECOMMENDED'
-        ? 'PROFESSIONAL_SUPPORT'
-        : 'SELF_GUIDED') ||
-    value.safetyGuidance !== null
-  )
-    return null
 
   return value as CombinedScreeningMeaning
+}
+
+/** The anonymous pair is draft-only, so it carries no evaluation, episode or Guide ids. */
+export function parseAnonymousCombinedScreeningMeaning(
+  value: unknown,
+  expectedAssessmentIds: readonly [string, string],
+): AnonymousCombinedScreeningMeaning | null {
+  if (
+    !record(value) ||
+    !exact(value, [
+      'sourcePolicyVersion',
+      'presentationPolicyVersion',
+      'contentVersion',
+      'referencePeriodDays',
+      'evidence',
+      'supportTier',
+      'baseMeaning',
+      'presentationPriority',
+      'nextStep',
+      'safetyGuidance',
+      'disclaimerCode',
+      'disclaimer',
+    ]) ||
+    !meaningBodyValid(value)
+  )
+    return null
+  const ids = (value.evidence as { assessmentId: string }[]).map((entry) =>
+    entry.assessmentId.toLowerCase(),
+  )
+  return ids[0] === expectedAssessmentIds[0].toLowerCase() &&
+    ids[1] === expectedAssessmentIds[1].toLowerCase()
+    ? (value as AnonymousCombinedScreeningMeaning)
+    : null
 }
 
 export function parseScreeningEpisodeHistory(

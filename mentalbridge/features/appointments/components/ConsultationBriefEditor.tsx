@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ApiError } from '@/lib/api/api-error'
 import { useFeedback } from '@/components/ui/FeedbackProvider'
-import type { AiProcessingDisclosure } from '@/features/assessment/api/care-contract'
 import {
   parseAiProcessingDisclosure,
   parseConsentCollection,
@@ -15,6 +14,7 @@ import type {
 } from '../api/consultation-brief-contract'
 import { consultationBriefBrowserClient } from '../api/consultation-brief-browser-client'
 import type { Appointment } from '@/lib/consultation/consultation-validation'
+import AiConsentLink from '@/features/mam/AiConsentLink'
 import { EarlierSessionSummaries } from './EarlierSessionSummaries'
 import styles from './ConsultationBriefPanel.module.css'
 
@@ -88,10 +88,6 @@ export function ConsultationBriefEditor({
   const [consentState, setConsentState] = useState<
     'loading' | 'granted' | 'missing' | 'error'
   >('loading')
-  const [disclosure, setDisclosure] = useState<AiProcessingDisclosure | null>(
-    null,
-  )
-  const [accepted, setAccepted] = useState(false)
   const visibleDraftRef = useRef({
     situation: '',
     goals: '',
@@ -119,7 +115,6 @@ export function ConsultationBriefEditor({
         : null
       if (!consents || !currentDisclosure)
         throw new Error('invalid consent response')
-      setDisclosure(currentDisclosure)
       const decision = consents.decisions.find(
         (item) => item.consentType === 'AI_PROCESSING',
       )
@@ -247,41 +242,11 @@ export function ConsultationBriefEditor({
     return () => window.clearTimeout(timer)
   }, [acceptAiJob, aiJob, appointmentId, brief])
 
-  async function recordConsent() {
-    if (!disclosure || !accepted) return false
-    const response = await fetch('/api/care/consent-decisions', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Idempotency-Key': crypto.randomUUID(),
-      },
-      body: JSON.stringify({
-        consentType: 'AI_PROCESSING',
-        policyVersion: disclosure.version,
-        granted: true,
-      }),
-    })
-    const value = await response.json().catch(() => null)
-    const parsed = response.ok
-      ? parseConsentCollection({ decisions: [value] })
-      : null
-    if (!parsed) return false
-    setConsentState('granted')
-    setAccepted(false)
-    return true
-  }
-
-  async function requestAiDraft(withConsent = false) {
+  async function requestAiDraft() {
     if (!brief || brief.status !== 'DRAFT' || !exactDraftIsSaved) return
     setAiBusy(true)
     setAiError('')
     try {
-      if (withConsent && !(await recordConsent())) {
-        setAiError(
-          'Không thể lưu đồng ý AI. Bạn vẫn có thể chỉnh sửa thủ công.',
-        )
-        return
-      }
       const job = await consultationBriefBrowserClient.requestAiDraft(
         appointmentId,
         brief.version,
@@ -292,7 +257,7 @@ export function ConsultationBriefEditor({
       setAiError(
         caught instanceof ApiError &&
           caught.code === 'AI_PROCESSING_CONSENT_REQUIRED'
-          ? 'Bạn cần đồng ý với chính sách AI hiện tại trước khi tạo gợi ý.'
+          ? 'Cần bật “AI trò chuyện” trong Hồ sơ trước khi tạo gợi ý.'
           : 'AI chưa thể tạo gợi ý. Bạn vẫn có thể tiếp tục chỉnh sửa thủ công.',
       )
       if (
@@ -437,6 +402,15 @@ export function ConsultationBriefEditor({
           brief?.sharingStatus === 'ACTIVE' ||
           (choices.length === 0 && !brief)
         }
+        disabledReason={
+          preparationClosed
+            ? 'Đã đến giờ hẹn nên không thể đưa thêm vào tóm tắt.'
+            : brief?.sharingStatus === 'ACTIVE'
+              ? 'Tóm tắt đang chia sẻ với chuyên gia. Thu hồi quyền truy cập để chỉnh sửa rồi mới đưa thêm vào.'
+              : choices.length === 0 && !brief
+                ? 'Hoàn thành cặp sàng lọc PHQ-9 và GAD-7 thì mới tạo được tóm tắt để đưa vào.'
+                : ''
+        }
         onUse={(text) => {
           const next = (
             situation.trim() ? `${situation.trimEnd()}\n\n${text}` : text
@@ -515,47 +489,29 @@ export function ConsultationBriefEditor({
                   AI chỉ dùng bản nháp đã lưu và mức sàng lọc tối giản. Gợi ý
                   không được tự động lưu, phê duyệt hay chia sẻ.
                 </p>
-                {exactDraftIsSaved &&
-                  consentState === 'missing' &&
-                  disclosure && (
-                    <>
-                      <p>{disclosure.content}</p>
-                      <label className={styles.aiConsent}>
-                        <input
-                          type="checkbox"
-                          checked={accepted}
-                          onChange={(event) =>
-                            setAccepted(event.target.checked)
-                          }
-                        />
-                        Tôi đồng ý để AI tạo gợi ý cho bản tóm tắt đã lưu này.
-                      </label>
-                    </>
-                  )}
+                {exactDraftIsSaved && consentState === 'missing' && (
+                  <p className={styles.aiConsent}>
+                    Cần bật “AI trò chuyện” trong Hồ sơ trước khi tạo gợi ý. Bản
+                    nháp đã lưu nên không mất gì khi bạn chuyển trang.{' '}
+                    <AiConsentLink>Mở quyền AI trong Hồ sơ</AiConsentLink>
+                  </p>
+                )}
                 {exactDraftIsSaved && consentState === 'error' && (
                   <button type="button" onClick={() => void loadConsent()}>
                     Tải lại trạng thái đồng ý AI
                   </button>
                 )}
-                {exactDraftIsSaved &&
-                  (consentState === 'granted' ||
-                    consentState === 'missing') && (
-                    <button
-                      type="button"
-                      disabled={
-                        aiBusy ||
-                        aiJob?.status === 'RUNNING' ||
-                        (consentState === 'missing' && !accepted)
-                      }
-                      onClick={() =>
-                        void requestAiDraft(consentState === 'missing')
-                      }
-                    >
-                      {aiBusy || aiJob?.status === 'RUNNING'
-                        ? 'AI đang tạo gợi ý…'
-                        : 'Gợi ý bản nháp với AI'}
-                    </button>
-                  )}
+                {exactDraftIsSaved && consentState === 'granted' && (
+                  <button
+                    type="button"
+                    disabled={aiBusy || aiJob?.status === 'RUNNING'}
+                    onClick={() => void requestAiDraft()}
+                  >
+                    {aiBusy || aiJob?.status === 'RUNNING'
+                      ? 'AI đang tạo gợi ý…'
+                      : 'Gợi ý bản nháp với AI'}
+                  </button>
+                )}
                 {aiJob?.status === 'SUCCEEDED' && (
                   <>
                     <p className={styles.aiNotice} role="status">

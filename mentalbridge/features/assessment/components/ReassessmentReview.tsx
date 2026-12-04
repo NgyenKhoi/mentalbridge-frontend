@@ -28,6 +28,7 @@ import {
   mamBandChange,
   mamReassessmentId,
 } from '@/features/mam/mam-events'
+import AiConsentLink from '@/features/mam/AiConsentLink'
 import { slottedMamAccountId } from '@/features/mam/MamDockSlot'
 import { ApiError } from '@/lib/api/api-error'
 import type { LongitudinalAnalysisJob } from '@/lib/journal/journal-contract'
@@ -195,9 +196,7 @@ function JournalConsentNote({
           ? 'Bạn đã tắt quyền cho AI đọc nhật ký.'
           : 'Bật quyền cho AI đọc nhật ký để thấy phần này.'}
       </p>
-      <Link href="/profile" className="rr-link">
-        Mở quyền riêng tư
-      </Link>
+      <AiConsentLink className="rr-link">Mở quyền AI trong Hồ sơ</AiConsentLink>
     </div>
   )
 }

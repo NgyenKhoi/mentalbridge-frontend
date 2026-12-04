@@ -277,53 +277,71 @@ describe('AiCompanionChat', () => {
     expect(screen.queryByText(/Đã dùng d+ nguồn/)).toBeNull()
   })
 
-  it('offers AI consent in place, keeps the draft and sends it once consent is saved', async () => {
-    vi.mocked(companionBrowserClient.send)
-      .mockRejectedValueOnce(
-        new CompanionBrowserError('denied', 'AI_CONSENT_REQUIRED', 403),
-      )
-      .mockRejectedValueOnce(
-        new CompanionBrowserError('busy', 'COMPANION_UNAVAILABLE', 503),
-      )
-    const posted: unknown[] = []
-    const realFetch = globalThis.fetch
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
-        if (String(url) === '/api/care/consent-decisions') {
-          posted.push(JSON.parse(String(init?.body)))
-          return new Response('{}', { status: 201 })
-        }
-        if (String(url) === '/api/care/ai-processing-disclosure')
-          return new Response('{"content":"Thông tin xử lý AI."}')
-        return realFetch(url, init)
+  it('sends the user to the /profile AI switch when a personal source cannot be saved', async () => {
+    vi.mocked(companionBrowserClient.updateContext).mockRejectedValueOnce(
+      new CompanionBrowserError('denied', 'AI_CONTEXT_CONSENT_REQUIRED', 403),
+    )
+    vi.mocked(fetch).mockImplementation(() =>
+      Promise.resolve(Response.json(journalPage)),
+    )
+    const user = userEvent.setup()
+    render(<AiCompanionChat accountId={accountId} />)
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: /Điều Mầm được biết về bạn|Chọn điều Mầm được biết/,
       }),
+    )
+    const dialog = screen.getByRole('dialog', {
+      name: 'Nguồn thông tin cho cuộc trò chuyện này',
+    })
+    await user.click(
+      within(dialog).getByRole('checkbox', { name: 'Bật Nhật ký' }),
+    )
+    await user.click(within(dialog).getByRole('button', { name: 'Lưu' }))
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'Mầm chưa được phép đọc nguồn cá nhân của bạn',
+    )
+    expect(
+      within(dialog).getByRole('link', {
+        name: 'Bật “AI dùng bối cảnh” trong Hồ sơ',
+      }),
+    ).toHaveAttribute(
+      'href',
+      expect.stringMatching(/^[/]profile[?]returnTo=.+#ai-consent$/),
+    )
+    // Consent is recorded only on /profile, never in place.
+    expect(fetch).not.toHaveBeenCalledWith(
+      '/api/care/consent-decisions',
+      expect.anything(),
+    )
+    expect(within(dialog).getByRole('button', { name: 'Lưu' })).toBeEnabled()
+  })
+
+  it('sends the user to the /profile AI switch when a send stops for missing AI consent', async () => {
+    vi.mocked(companionBrowserClient.send).mockRejectedValueOnce(
+      new CompanionBrowserError('denied', 'AI_CONSENT_REQUIRED', 403),
     )
     const user = userEvent.setup()
     render(<AiCompanionChat accountId={accountId} />)
     const composer = await screen.findByRole('textbox', { name: 'Tin nhắn' })
     await user.type(composer, 'Nội dung cần giữ lại')
     await user.click(screen.getByRole('button', { name: 'Gửi' }))
-    const agree = await screen.findByRole('button', { name: 'Đồng ý và gửi' })
-    expect(agree).toBeDisabled()
+
+    const card = await screen.findByRole('region', {
+      name: 'Bật “AI trò chuyện” để Mầm trả lời',
+    })
+    expect(card).toHaveFocus()
+    expect(
+      within(card).getByRole('link', {
+        name: 'Bật “AI trò chuyện” trong Hồ sơ',
+      }),
+    ).toHaveAttribute(
+      'href',
+      expect.stringMatching(/^[/]profile[?]returnTo=.+#ai-consent$/),
+    )
     expect(composer).toHaveValue('Nội dung cần giữ lại')
-    await user.click(
-      screen.getByLabelText(
-        'Tôi đã đọc và đồng ý cho AI xử lý nội dung trò chuyện.',
-      ),
-    )
-    await user.click(agree)
-    await waitFor(() =>
-      expect(companionBrowserClient.send).toHaveBeenCalledTimes(2),
-    )
-    expect(posted).toEqual([
-      {
-        consentType: 'AI_PROCESSING',
-        policyVersion: 'ai-processing-capstone-v2',
-        granted: true,
-      },
-    ])
-    vi.unstubAllGlobals()
   })
 
   it('explains Premium limits truthfully and permanently deletes on confirmation', async () => {

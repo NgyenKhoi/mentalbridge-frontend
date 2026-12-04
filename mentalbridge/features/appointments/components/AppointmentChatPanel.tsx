@@ -35,8 +35,18 @@ import {
   type ChatReportReason,
   type ChatMessage,
 } from '../api/chat-browser-client'
+import { ChatMessageMenu } from './ChatMessageMenu'
 import styles from './AppointmentChatPanel.module.css'
 import thread from './SpecialistChatView.module.css'
+
+const reportReasons: readonly (readonly [ChatReportReason, string])[] = [
+  ['HARASSMENT', 'Quấy rối'],
+  ['PRIVACY_CONCERN', 'Lo ngại quyền riêng tư'],
+  ['SELF_HARM_OR_CRISIS_CONCERN', 'Lo ngại an toàn'],
+  ['SPAM', 'Tin rác'],
+  ['SEXUAL_OR_VIOLENT_CONTENT', 'Nội dung bạo lực hoặc tình dục'],
+  ['OTHER', 'Lý do khác'],
+]
 
 const phaseText: Record<AppointmentChatEligibility['phase'], string> = {
   NOT_AVAILABLE: 'Lịch hẹn này chưa đủ điều kiện mở chat.',
@@ -186,6 +196,11 @@ export default function AppointmentChatPanel({
   const [messageToDelete, setMessageToDelete] = useState<ChatMessage | null>(
     null,
   )
+  const [messageToReport, setMessageToReport] = useState<ChatMessage | null>(
+    null,
+  )
+  const [reportReason, setReportReason] = useState<ChatReportReason | ''>('')
+  const [reportError, setReportError] = useState('')
   const [moderatingMessageId, setModeratingMessageId] = useState<string>()
   const [moderationNotice, setModerationNotice] = useState('')
   const transportRef = useRef<RealtimeTransport | undefined>(undefined)
@@ -559,6 +574,7 @@ export default function AppointmentChatPanel({
     if (!eligibility || moderatingMessageId) return
     setModeratingMessageId(message.messageId)
     setModerationNotice('')
+    setReportError('')
     const fingerprint = `REPORT_MESSAGE:${message.messageId}:${reason}`
     const idempotencyKey =
       moderationKeys.current.get(fingerprint) ?? crypto.randomUUID()
@@ -572,8 +588,12 @@ export default function AppointmentChatPanel({
       )
       moderationKeys.current.delete(fingerprint)
       setModerationNotice('Báo cáo đã được gửi để xem xét.')
+      setMessageToReport(null)
     } catch {
-      setError('Chưa thể gửi báo cáo. Tin nhắn chưa bị thay đổi.')
+      // The dialog stays open, so the reason shows there and a retry reuses the same key.
+      setReportError(
+        'Chưa gửi được báo cáo. Tin nhắn chưa bị thay đổi, bạn thử lại nhé.',
+      )
     } finally {
       setModeratingMessageId(undefined)
     }
@@ -787,48 +807,27 @@ export default function AppointmentChatPanel({
     </section>
   ) : null
 
-  function messageActions(message: ChatMessage, own: boolean) {
-    if (message.state !== 'VISIBLE') return null
+  function messageMenu(message: ChatMessage, own: boolean) {
+    // A deleted message from the other side stays reportable: realtime keeps its content for the admin review.
+    if (
+      own
+        ? message.state !== 'VISIBLE'
+        : message.state !== 'VISIBLE' && message.state !== 'DELETED'
+    )
+      return null
     return (
-      <div className={styles.messageActions}>
-        {own ? (
-          <button
-            type="button"
-            disabled={moderatingMessageId === message.messageId}
-            onClick={() => setMessageToDelete(message)}
-          >
-            Xóa tin nhắn
-          </button>
-        ) : (
-          <label>
-            <span className="sr-only">Báo cáo tin nhắn</span>
-            <select
-              aria-label="Lý do báo cáo tin nhắn"
-              defaultValue=""
-              disabled={moderatingMessageId === message.messageId}
-              onChange={(event) => {
-                const reason = event.target.value as ChatReportReason
-                if (reason) void reportMessage(message, reason)
-                event.currentTarget.value = ''
-              }}
-            >
-              <option value="" disabled>
-                Báo cáo…
-              </option>
-              <option value="HARASSMENT">Quấy rối</option>
-              <option value="PRIVACY_CONCERN">Lo ngại quyền riêng tư</option>
-              <option value="SELF_HARM_OR_CRISIS_CONCERN">
-                Lo ngại an toàn
-              </option>
-              <option value="SPAM">Tin rác</option>
-              <option value="SEXUAL_OR_VIOLENT_CONTENT">
-                Nội dung bạo lực hoặc tình dục
-              </option>
-              <option value="OTHER">Lý do khác</option>
-            </select>
-          </label>
-        )}
-      </div>
+      <ChatMessageMenu
+        action={own ? 'delete' : 'report'}
+        busy={moderatingMessageId === message.messageId}
+        onSelect={() => {
+          if (own) setMessageToDelete(message)
+          else {
+            setReportReason('')
+            setReportError('')
+            setMessageToReport(message)
+          }
+        }}
+      />
     )
   }
 
@@ -837,26 +836,89 @@ export default function AppointmentChatPanel({
       (current.trim() ? `${current.trimEnd()} ${reply}` : reply).slice(0, 4000),
     )
 
+  const reportTitleId = 'chat-report-title'
   const deleteConfirm = (
-    <ConfirmDialog
-      request={
-        messageToDelete
-          ? {
-              title: 'Xóa tin nhắn này?',
-              description:
-                'Nội dung sẽ được thay bằng thông báo đã xóa và không thể khôi phục trong cuộc trò chuyện.',
-              confirmLabel: 'Xóa tin nhắn',
-              cancelLabel: 'Giữ lại',
-              tone: 'danger',
-            }
-          : null
-      }
-      onResolve={(confirmed) => {
-        const target = messageToDelete
-        if (confirmed && target) void deleteMessage(target)
-        else setMessageToDelete(null)
-      }}
-    />
+    <>
+      <Dialog
+        open={messageToReport !== null}
+        onOpenChange={(next) => {
+          if (!next && !moderatingMessageId) setMessageToReport(null)
+        }}
+        labelledBy={reportTitleId}
+        className={styles.reportDialog}
+      >
+        <form
+          className={styles.reportForm}
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (messageToReport && reportReason)
+              void reportMessage(messageToReport, reportReason)
+          }}
+        >
+          <h2 id={reportTitleId}>Báo cáo tin nhắn</h2>
+          <fieldset disabled={Boolean(moderatingMessageId)}>
+            <legend>Lý do báo cáo</legend>
+            {reportReasons.map(([value, label]) => (
+              <label key={value}>
+                <input
+                  type="radio"
+                  name="chat-report-reason"
+                  value={value}
+                  checked={reportReason === value}
+                  onChange={() => setReportReason(value)}
+                />
+                {label}
+              </label>
+            ))}
+          </fieldset>
+          {reportError ? (
+            <p className={styles.reportError} role="alert">
+              {reportError}
+            </p>
+          ) : !reportReason ? (
+            <p className={styles.reportHint}>Chọn một lý do để gửi báo cáo.</p>
+          ) : null}
+          <div className={styles.reportActions}>
+            <button
+              type="button"
+              disabled={Boolean(moderatingMessageId)}
+              onClick={() => setMessageToReport(null)}
+            >
+              Hủy
+            </button>
+            <button
+              type="submit"
+              className={styles.reportSubmit}
+              disabled={!reportReason || Boolean(moderatingMessageId)}
+            >
+              {moderatingMessageId ? 'Đang gửi…' : 'Gửi báo cáo'}
+            </button>
+          </div>
+        </form>
+      </Dialog>
+      <ConfirmDialog
+        request={
+          messageToDelete
+            ? {
+                title: 'Xóa tin nhắn này?',
+                description:
+                  'Nội dung sẽ được thay bằng thông báo đã xóa và không thể khôi phục trong cuộc trò chuyện.',
+                confirmLabel: 'Xóa tin nhắn',
+                cancelLabel: 'Giữ lại',
+                tone: 'danger',
+                // The trigger goes away with the deleted bubble, so focus lands in the composer.
+                restoreFocusTo: () =>
+                  document.getElementById('appointment-chat-message'),
+              }
+            : null
+        }
+        onResolve={(confirmed) => {
+          const target = messageToDelete
+          if (confirmed && target) void deleteMessage(target)
+          else setMessageToDelete(null)
+        }}
+      />
+    </>
   )
 
   if (bare) {
@@ -982,10 +1044,12 @@ export default function AppointmentChatPanel({
                         {time}
                       </time>
                     </div>
-                    <div className={thread.bubbleDoctor}>
-                      <p className={thread.bubbleText}>{text}</p>
+                    <div className={styles.bubbleLine}>
+                      <div className={thread.bubbleDoctor}>
+                        <p className={thread.bubbleText}>{text}</p>
+                      </div>
+                      {messageMenu(message, own)}
                     </div>
-                    {messageActions(message, own)}
                   </div>
                 </article>
               ) : (
@@ -1004,10 +1068,12 @@ export default function AppointmentChatPanel({
                       </time>
                       <span className={thread.msgAuthorPatient}>{name}</span>
                     </div>
-                    <div className={thread.bubblePatient}>
-                      <p className={thread.bubbleText}>{text}</p>
+                    <div className={styles.bubbleLine}>
+                      {messageMenu(message, own)}
+                      <div className={thread.bubblePatient}>
+                        <p className={thread.bubbleText}>{text}</p>
+                      </div>
                     </div>
-                    {messageActions(message, own)}
                   </div>
                   <div className={thread.msgAvatarPatient} aria-hidden="true">
                     {initials(name)}
@@ -1338,11 +1404,15 @@ export default function AppointmentChatPanel({
                         : `Tin nhắn từ ${counterpartLabel}`
                     }
                   >
-                    <p>
-                      {message.state === 'DELETED'
-                        ? 'Tin nhắn này đã được xóa.'
-                        : message.content}
-                    </p>
+                    <div className={styles.bubbleLine}>
+                      {own && messageMenu(message, own)}
+                      <p>
+                        {message.state === 'DELETED'
+                          ? 'Tin nhắn này đã được xóa.'
+                          : message.content}
+                      </p>
+                      {!own && messageMenu(message, own)}
+                    </div>
                     <time dateTime={message.sentAt}>
                       {new Intl.DateTimeFormat('vi-VN', {
                         hour: '2-digit',
@@ -1351,7 +1421,6 @@ export default function AppointmentChatPanel({
                         timeZone: timezone,
                       }).format(new Date(message.sentAt))}
                     </time>
-                    {messageActions(message, own)}
                   </article>
                 )
               })

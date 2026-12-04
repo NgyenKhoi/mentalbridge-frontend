@@ -1,0 +1,33 @@
+.anonymous-screening {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  width: min(100%, 780px);
+  gap: var(--space-4);
+}
+.anonymous-screening-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.anonymous-screening-bar p {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+}
+.anonymous-screening-item {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: var(--space-3);
+}
+.anonymous-screening-meaning {
+  margin: 0;
+  color: var(--ink-soft);
+  line-height: 1.7;
+}
+.anonymous-screening-option {
+  display: grid;
+  gap: 2px;
+}

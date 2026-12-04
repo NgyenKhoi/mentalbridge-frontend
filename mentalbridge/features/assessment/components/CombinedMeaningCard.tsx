@@ -18,6 +18,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { Disclosure } from '@/components/ui/Disclosure'
 import type {
+  AnonymousCombinedScreeningMeaning,
   CombinedScreeningMeaning,
   ScreeningLevel,
 } from '@/features/assessment/api/care-contract'
@@ -49,7 +50,7 @@ const completedAtFormat = new Intl.DateTimeFormat('vi-VN', {
 })
 
 // Plain-language band first (design rule 7); the instrument name and raw score live in the score details.
-function SeverityBand({
+export function SeverityBand({
   evidence,
   heading: BandHeading,
 }: Readonly<{
@@ -123,7 +124,8 @@ export function CombinedMeaningCard({
   afterActions,
   ensureLatestGuide = false,
 }: Readonly<{
-  meaning: CombinedScreeningMeaning
+  /** The anonymous draft carries no saved ids, so it never offers saved-Guide, history or resource actions. */
+  meaning: CombinedScreeningMeaning | AnonymousCombinedScreeningMeaning
   historical?: boolean
   /** This is the latest completed screening: prepare its Guide here when none is saved yet. */
   ensureLatestGuide?: boolean
@@ -135,8 +137,9 @@ export function CombinedMeaningCard({
   afterActions?: ReactNode
 }>) {
   const Heading = headingLevel
+  const saved = 'supportEvaluationId' in meaning ? meaning : null
   // The Guide follows the latest screening, so a latest result without one prepares it in place.
-  const needsGuide = ensureLatestGuide && !meaning.supportGuideId
+  const needsGuide = ensureLatestGuide && !!saved && !saved.supportGuideId
   const [attempt, setAttempt] = useState(0)
   const [outcome, setOutcome] = useState<{
     attempt: number
@@ -156,7 +159,7 @@ export function CombinedMeaningCard({
   }, [needsGuide, attempt])
   const settled = outcome?.attempt === attempt
   const preparing = needsGuide && !settled
-  const guideId = meaning.supportGuideId ?? (settled ? outcome.guideId : null)
+  const guideId = saved?.supportGuideId ?? (settled ? outcome.guideId : null)
   // After "Tạo gợi ý" the clicked button unmounts, so focus follows the retry: status while
   // preparing, then the new Guide link (or the retry button on failure) unless the user moved away.
   const articleRef = useRef<HTMLElement>(null)
@@ -177,7 +180,9 @@ export function CombinedMeaningCard({
       return
     ;(guideLinkRef.current ?? retryRef.current)?.focus()
   }, [preparing])
-  const occurredAt = meaning.episodeCompletedAt ?? meaning.evaluatedAt
+  const occurredAt = saved
+    ? (saved.episodeCompletedAt ?? saved.evaluatedAt)
+    : ''
   const isSafety = meaning.presentationPriority === 'SAFETY'
   // Safety never shares the screen with Mầm (care-support-and-intervention-policy.md:63-67).
   useMamSuppress(isSafety, 'hide')
@@ -189,20 +194,23 @@ export function CombinedMeaningCard({
       item.screeningLevel === 'SEVERE',
   )
   const purposeLabel =
-    meaning.episodePurpose === 'REASSESSMENT'
+    saved?.episodePurpose === 'REASSESSMENT'
       ? 'Đánh giá lại'
-      : meaning.episodePurpose === 'INITIAL_CHECK'
+      : saved?.episodePurpose === 'INITIAL_CHECK'
         ? 'Bài sàng lọc'
         : 'Kết quả sàng lọc'
   // A current reassessment continues only to its own saved Guide, never the initial-check one.
   const continuesToGuide =
-    !historical && (meaning.episodePurpose === 'INITIAL_CHECK' || !!guideId)
+    !historical &&
+    !!saved &&
+    (saved.episodePurpose === 'INITIAL_CHECK' || !!guideId)
   const currentGuideHref = guideId
     ? `/support-guides/${guideId}`
     : '/support-guides'
-  const guideHref = guideId
-    ? `/support-guides/${guideId}?from=screening-history&resultEvaluationId=${meaning.supportEvaluationId}`
-    : undefined
+  const guideHref =
+    guideId && saved
+      ? `/support-guides/${guideId}?from=screening-history&resultEvaluationId=${saved.supportEvaluationId}`
+      : undefined
 
   return (
     <article
@@ -275,7 +283,7 @@ export function CombinedMeaningCard({
             </span>
           </p>
         )}
-        {!historical && (
+        {!historical && saved && (
           <p className="combined-meaning-context combined-meaning-done">
             <span>
               <CircleCheck aria-hidden="true" />
@@ -297,7 +305,7 @@ export function CombinedMeaningCard({
             <p>Đang chuẩn bị gợi ý từ lần sàng lọc này…</p>
           </aside>
         )}
-        {!preparing && !guideHref && !continuesToGuide && (
+        {!preparing && !guideHref && !continuesToGuide && saved && (
           <aside className="combined-meaning-guide-status" role="note">
             <Info aria-hidden="true" />
             <p>
@@ -392,7 +400,11 @@ export function CombinedMeaningCard({
               }
               href="/specialists"
             >
-              {historical ? 'Tìm chuyên gia hiện tại' : 'Xem chuyên gia'}{' '}
+              {historical
+                ? 'Tìm chuyên gia hiện tại'
+                : saved
+                  ? 'Xem chuyên gia'
+                  : 'Đăng nhập để xem chuyên gia'}{' '}
               <ArrowRight aria-hidden="true" />
             </Link>
           )}
@@ -410,7 +422,7 @@ export function CombinedMeaningCard({
               <ArrowRight aria-hidden="true" />
             </Link>
           )}
-          {!guideHref && !isSafety && !continuesToGuide && (
+          {!guideHref && !isSafety && !continuesToGuide && saved && (
             <Link
               className={
                 professional
@@ -424,7 +436,7 @@ export function CombinedMeaningCard({
             </Link>
           )}
         </div>
-        {!historical && (
+        {!historical && saved && (
           <div className="combined-meaning-utility">
             <Link className="combined-meaning-quiet" href="/assessments">
               <History aria-hidden="true" />
@@ -496,7 +508,7 @@ export function CombinedMeaningCard({
           </Disclosure>
         </div>
       </section>
-      {!isSafety && !professional && (
+      {!isSafety && !professional && saved && (
         <aside className="combined-meaning-reassurance">
           <ShieldCheck aria-hidden="true" />
           <p>

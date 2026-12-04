@@ -1,14 +1,19 @@
 'use client'
 
+import { BookOpen, Check, Cloud, Sparkles } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import type { CompanionContextSources } from '@/lib/companion/companion-contract'
 import type { PublicResourceSummary } from '@/features/resources/api/browser-resources'
+import AiConsentLink from '@/features/mam/AiConsentLink'
 import styles from './AiCompanionChat.module.css'
 
 type Props = Readonly<{
   sources: CompanionContextSources
   resources: readonly PublicResourceSummary[]
   saving: boolean
+  /** Why the last save failed; `consent` sends the user to /profile to allow personal sources first. */
+  problem: Readonly<{ message: string; consent: boolean }> | null
   onClose: () => void
   onSave: (sources: CompanionContextSources) => void
 }>
@@ -26,7 +31,7 @@ function SourceToggle({
   checked: boolean
   label: string
   note: string
-  icon: string
+  icon: ReactNode
   onChange: (value: boolean) => void
 }>) {
   return (
@@ -61,10 +66,17 @@ export default function CompanionContextDialog({
   sources,
   resources,
   saving,
+  problem,
   onClose,
   onSave,
 }: Props) {
   const [draft, setDraft] = useState(sources)
+  const backdropDown = useRef(false)
+  // The parent passes a fresh onClose each render; keep the focus effect from re-running with it.
+  const onCloseRef = useRef(onClose)
+  useEffect(() => {
+    onCloseRef.current = onClose
+  })
   const [query, setQuery] = useState('')
   const panelRef = useRef<HTMLDivElement | null>(null)
   const returnFocusRef = useRef<HTMLElement | null>(null)
@@ -79,7 +91,7 @@ export default function CompanionContextDialog({
     const keydown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault()
-        onClose()
+        onCloseRef.current()
         return
       }
       if (event.key !== 'Tab' || !panel) return
@@ -102,7 +114,7 @@ export default function CompanionContextDialog({
       document.body.style.overflow = ''
       returnFocusRef.current?.focus()
     }
-  }, [onClose])
+  }, [])
 
   const filtered = useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase('vi')
@@ -128,7 +140,13 @@ export default function CompanionContextDialog({
     <div
       className={styles.contextDialogBackdrop}
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose()
+        backdropDown.current = event.target === event.currentTarget
+      }}
+      onClick={(event) => {
+        // A drag that starts inside the panel and ends on the backdrop must not close it.
+        if (backdropDown.current && event.target === event.currentTarget)
+          onClose()
+        backdropDown.current = false
       }}
     >
       <div
@@ -160,21 +178,21 @@ export default function CompanionContextDialog({
             checked={draft.plan}
             label="Kế hoạch hỗ trợ"
             note="Mục tiêu và các bước bạn đang theo đuổi"
-            icon="✦"
+            icon={<Sparkles size={18} />}
             onChange={(plan) => setDraft((current) => ({ ...current, plan }))}
           />
           <SourceToggle
             checked={draft.diary}
             label="Nhật ký"
             note="Nội dung riêng tư · dùng tối đa 3 nhật ký gần đây"
-            icon="☁"
+            icon={<Cloud size={18} />}
             onChange={(diary) => setDraft((current) => ({ ...current, diary }))}
           />
           <SourceToggle
             checked={draft.screening}
             label="Bài sàng lọc"
             note="Các kết quả gần đây, không phải chẩn đoán"
-            icon="✓"
+            icon={<Check size={18} />}
             onChange={(screening) =>
               setDraft((current) => ({ ...current, screening }))
             }
@@ -183,7 +201,9 @@ export default function CompanionContextDialog({
           <section className={styles.resourceSourceGroup}>
             <header>
               <div>
-                <span aria-hidden="true">◌</span>
+                <span aria-hidden="true">
+                  <BookOpen size={18} />
+                </span>
                 <div>
                   <strong>Tài nguyên</strong>
                   <small>Những nội dung bạn đã xem trong 31 ngày gần đây</small>
@@ -192,24 +212,24 @@ export default function CompanionContextDialog({
               <b>{draft.resourceIds.length} đã chọn</b>
             </header>
             <div className={styles.sourceGroupMeta}>
-              <button
-                type="button"
-                disabled={resources.length === 0}
-                onClick={() =>
-                  setDraft((current) => ({
-                    ...current,
-                    resourceIds:
-                      current.resourceIds.length === resources.length
-                        ? []
-                        : resources.map((resource) => resource.id),
-                  }))
-                }
-              >
-                {draft.resourceIds.length === resources.length &&
-                resources.length > 0
-                  ? 'Bỏ chọn'
-                  : 'Chọn tất cả'}
-              </button>
+              {resources.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setDraft((current) => ({
+                      ...current,
+                      resourceIds:
+                        current.resourceIds.length === resources.length
+                          ? []
+                          : resources.map((resource) => resource.id),
+                    }))
+                  }
+                >
+                  {draft.resourceIds.length === resources.length
+                    ? 'Bỏ chọn'
+                    : 'Chọn tất cả'}
+                </button>
+              )}
               <span>
                 {draft.resourceIds.length}/{resources.length}
               </span>
@@ -244,6 +264,17 @@ export default function CompanionContextDialog({
             </div>
           </section>
         </div>
+
+        {problem && (
+          <div className={styles.contextProblem} role="alert">
+            <p>{problem.message}</p>
+            {problem.consent && (
+              <AiConsentLink className={styles.contextConsentLink}>
+                Bật “AI dùng bối cảnh” trong Hồ sơ
+              </AiConsentLink>
+            )}
+          </div>
+        )}
 
         <footer className={styles.contextDialogFooter}>
           <p>AI chỉ đọc những mục bạn bật.</p>

@@ -1,4 +1,4 @@
-/* In-place consent in the chat column (mam-guide design §6). Sits where the error line sits. */
+/* Missing-consent card in the chat column: says why the send stopped and links to the /profile switch. */
 .card {
   display: grid;
   gap: 10px;
@@ -23,68 +23,15 @@
 }
 
 .lead {
+  margin: 0;
   color: var(--ink);
   font-size: 0.9375rem;
   line-height: 1.55;
 }
 
-.notice {
-  font-size: 0.875rem;
-  line-height: 1.5;
-}
-
-.notice summary {
-  width: fit-content;
-  color: var(--teal-deep);
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.notice summary:focus-visible {
-  outline: 2px solid var(--teal-deep);
-  outline-offset: 2px;
-  border-radius: 4px;
-}
-
-.notice > div {
-  max-height: 40dvh;
-  margin-top: 6px;
-  overflow: auto;
-  overscroll-behavior: contain;
-  color: var(--ink-soft);
-}
-
-.tick {
-  display: grid;
-  grid-template-columns: 22px 1fr;
-  gap: 10px;
-  align-items: start;
-  padding: 10px 12px;
-  border-radius: var(--radius-control);
-  background: var(--surface-soft);
-}
-
-.tick input {
-  width: 20px;
-  height: 20px;
-  margin: 2px 0 0;
-  accent-color: var(--teal-deep);
-  cursor: pointer;
-}
-
-.tick label {
-  color: var(--ink);
-  font-size: 0.9375rem;
-  line-height: 1.45;
-  cursor: pointer;
-}
-
-.error {
-  color: var(--danger, #9a3b2e);
-  font-size: 0.875rem;
-}
-
 .primary {
+  display: inline-flex;
+  align-items: center;
   justify-self: start;
   min-height: 44px;
   padding: 0 18px;
@@ -94,6 +41,7 @@
   color: #fff;
   font-size: 0.9375rem;
   font-weight: 600;
+  text-decoration: none;
   cursor: pointer;
   touch-action: manipulation;
   transition:
@@ -101,23 +49,17 @@
     transform var(--motion-fast) var(--ease-standard);
 }
 
-.primary:hover:not(:disabled) {
+.primary:hover {
   background: var(--teal-deep);
 }
 
-.primary:active:not(:disabled) {
+.primary:active {
   transform: scale(var(--motion-scale-enter));
 }
 
 .primary:focus-visible {
   outline: 2px solid var(--teal-deep);
   outline-offset: 2px;
-}
-
-.primary:disabled {
-  background: var(--surface-soft);
-  color: var(--ink-soft);
-  cursor: not-allowed;
 }
 
 @media (prefers-reduced-motion: reduce) {

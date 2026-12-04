@@ -47,7 +47,6 @@ type Props = Readonly<{
 
 /** Choices the page adds beside Care's options; they only navigate or prepare a draft, never apply. */
 const NEW_PLAN = 'local:new-plan'
-const SPECIALIST = 'local:specialist'
 
 const domain = { PHQ9: 'Dấu hiệu trầm cảm', GAD7: 'Dấu hiệu lo âu' } as const
 const shortDomain = { PHQ9: 'Trầm cảm', GAD7: 'Lo âu' } as const
@@ -174,8 +173,6 @@ function confirmLabel(option: AdaptiveReviewOption) {
       return 'Áp dụng thay đổi này'
     case 'PREPARE_REPLACEMENT':
       return 'Xem phương án thay thế'
-    case 'NAVIGATE_PROFESSIONAL_SUPPORT':
-      return 'Tìm chuyên gia'
     default:
       // An option kind this client does not know still reads plainly.
       return 'Xác nhận lựa chọn'
@@ -408,32 +405,14 @@ function Evidence({ review }: Readonly<{ review: Review }>) {
   )
 }
 
-/**
- * The preferred kind moves up, but only past options of its own stretch: a professional-support option
- * Care ranked above it stays above it. Stable, Care's own order otherwise.
- */
+/** The preferred kind moves up. Stable, Care's own order otherwise. */
 function preferFirst<T extends { kind: string }>(
   options: readonly T[],
   prefer: string | undefined,
 ): T[] {
-  const ordered: T[] = []
-  let stretch: T[] = []
-  const flush = () => {
-    ordered.push(
-      ...stretch.sort(
-        (a, b) => Number(b.kind === prefer) - Number(a.kind === prefer),
-      ),
-    )
-    stretch = []
-  }
-  for (const option of options) {
-    if (option.kind === 'PROFESSIONAL_SUPPORT_NEXT_STEP') {
-      flush()
-      ordered.push(option)
-    } else stretch.push(option)
-  }
-  flush()
-  return ordered
+  return [...options].sort(
+    (a, b) => Number(b.kind === prefer) - Number(a.kind === prefer),
+  )
 }
 
 const reassessmentNote = {
@@ -684,8 +663,14 @@ export default function AdaptiveReview({
     (option) => option.kind === 'KEEP_CURRENT',
   )
   const hasSelfReport = Boolean(selfReport(review)?.source)
+  // The professional-support step is not offered in this list (owner, 2026-12-04): the Adjust tab and the safety paths keep it.
+  const options = review.options.filter(
+    (option) => option.kind !== 'PROFESSIONAL_SUPPORT_NEXT_STEP',
+  )
   const unavailable = review.unavailableOptions.filter(
-    (entry) => !review.options.some((option) => option.kind === entry.kind),
+    (entry) =>
+      entry.kind !== 'PROFESSIONAL_SUPPORT_NEXT_STEP' &&
+      !review.options.some((option) => option.kind === entry.kind),
   )
   const currentTitles = planActions(plan).map(
     (action) => action.presentation.title,
@@ -694,9 +679,6 @@ export default function AdaptiveReview({
     reassessmentState === 'AVAILABLE' && !!onProposeReplacement
   // A draft no Care option prepared here is the plan made from the reassessment.
   const proposal = draftOptionId ? undefined : pendingDraft
-  const offerSpecialist = !review.options.some(
-    (option) => option.kind === 'PROFESSIONAL_SUPPORT_NEXT_STEP',
-  )
 
   return (
     <div className="mbw-review" ref={reviewRef} tabIndex={-1}>
@@ -737,7 +719,7 @@ export default function AdaptiveReview({
         </p>
       )}
 
-      {(review.options.length > 0 || offerNewPlan) && !showCompare && (
+      {(options.length > 0 || offerNewPlan) && !showCompare && (
         <fieldset
           className="mbw-options"
           disabled={submitting || loadState !== 'ready' || stale !== undefined}
@@ -762,7 +744,7 @@ export default function AdaptiveReview({
               </span>
             </label>
           )}
-          {preferFirst(review.options, prefer).map((option) => {
+          {preferFirst(options, prefer).map((option) => {
             // A source the user never gave is not shown as a reason.
             const why = option.evidenceRefs
               .filter(
@@ -818,23 +800,6 @@ export default function AdaptiveReview({
               </label>
             )
           })}
-          {offerSpecialist && (
-            <label className="mbw-option">
-              <input
-                type="radio"
-                name={`adaptive-option-${review.supportPlanId}`}
-                value={SPECIALIST}
-                checked={choice === SPECIALIST}
-                onChange={() => choose(SPECIALIST)}
-              />
-              <span>
-                <strong>Cần chuyên gia hỗ trợ</strong>
-                <span className="mbw-quiet">
-                  Bạn tự chọn chuyên gia và tự đặt lịch.
-                </span>
-              </span>
-            </label>
-          )}
         </fieldset>
       )}
 
@@ -867,23 +832,6 @@ export default function AdaptiveReview({
                 Lập kế hoạch mới từ kết quả đánh giá
               </button>
             )}
-          </div>
-        </div>
-      )}
-
-      {choice === SPECIALIST && (
-        <div ref={checkRef} className="mbw-check" aria-live="polite">
-          <p>
-            <strong>Bạn chọn:</strong> Cần chuyên gia hỗ trợ.
-          </p>
-          <p className="mbw-quiet">
-            Bạn tự chọn chuyên gia và tự xác nhận lịch hẹn. Kế hoạch không tự
-            đặt lịch.
-          </p>
-          <div className="mbw-actions">
-            <Link className="mbw-primary" href="/specialists">
-              Tìm chuyên gia
-            </Link>
           </div>
         </div>
       )}
@@ -925,19 +873,17 @@ export default function AdaptiveReview({
             <strong>Bạn chọn:</strong> {optionTitle(selected, review)}.
           </p>
           <p className="mbw-quiet">
-            {selected.executionKind === 'NAVIGATE_PROFESSIONAL_SUPPORT'
-              ? 'Bạn tự chọn chuyên gia và tự xác nhận lịch hẹn. Kế hoạch không tự đặt lịch.'
-              : blockingDraft
-                ? 'Bạn đang có một phương án thay thế chưa dùng. Hãy bỏ phương án đó trước khi chuẩn bị phương án mới.'
-                : showCompare
-                  ? 'Kế hoạch đang dùng chuyển vào lịch sử. Những gì bạn đã ghi nhận vẫn được giữ.'
-                  : selected.executionKind === 'CONTINUE_CYCLE'
-                    ? 'Kế hoạch giữ nguyên, thêm 14 ngày bắt đầu từ hôm nay.'
-                    : selected.executionKind === 'PREPARE_REPLACEMENT'
-                      ? 'Bạn sẽ thấy phương án thay thế để so sánh trước khi chọn. Chưa có gì thay đổi.'
-                      : selected.changes.length > 0
-                        ? 'Chỉ phần trên thay đổi. Phần còn lại của kế hoạch giữ nguyên.'
-                        : 'Kế hoạch giữ nguyên.'}
+            {blockingDraft
+              ? 'Bạn đang có một phương án thay thế chưa dùng. Hãy bỏ phương án đó trước khi chuẩn bị phương án mới.'
+              : showCompare
+                ? 'Kế hoạch đang dùng chuyển vào lịch sử. Những gì bạn đã ghi nhận vẫn được giữ.'
+                : selected.executionKind === 'CONTINUE_CYCLE'
+                  ? 'Kế hoạch giữ nguyên, thêm 14 ngày bắt đầu từ hôm nay.'
+                  : selected.executionKind === 'PREPARE_REPLACEMENT'
+                    ? 'Bạn sẽ thấy phương án thay thế để so sánh trước khi chọn. Chưa có gì thay đổi.'
+                    : selected.changes.length > 0
+                      ? 'Chỉ phần trên thay đổi. Phần còn lại của kế hoạch giữ nguyên.'
+                      : 'Kế hoạch giữ nguyên.'}
           </p>
           {locked && !submitting && (
             <p id={lockedNoteId} className="mbw-quiet">
@@ -947,11 +893,7 @@ export default function AdaptiveReview({
           )}
           {message && <ReviewMessage message={message} />}
           <div className="mbw-actions">
-            {selected.executionKind === 'NAVIGATE_PROFESSIONAL_SUPPORT' ? (
-              <Link className="mbw-primary" href="/specialists">
-                Tìm chuyên gia
-              </Link>
-            ) : blockingDraft ? (
+            {blockingDraft ? (
               <button
                 type="button"
                 className="mbw-secondary"
