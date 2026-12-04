@@ -265,6 +265,8 @@ function SupportPlanScheduleEditorState({
   )
 
   useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange])
+  // Closing the dialog unmounts the editor: its unsaved edits are discarded, so nothing stays dirty.
+  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange])
   useEffect(() => {
     const actionId = focusAfterUndo.current
     if (!actionId) return

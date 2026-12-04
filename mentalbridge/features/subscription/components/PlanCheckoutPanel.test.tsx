@@ -1,10 +1,12 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { browserServiceCredits } from '@/features/service-credits/api/browser-client'
 import { browserSubscription } from '../api/browser-client'
 import PlanCheckoutPanel from './PlanCheckoutPanel'
 
+const router = vi.hoisted(() => ({ push: vi.fn() }))
+vi.mock('next/navigation', () => ({ useRouter: () => router }))
 vi.mock('@/features/service-credits/api/browser-client', () => ({
   browserServiceCredits: { get: vi.fn() },
 }))
@@ -142,6 +144,7 @@ function history(...items: Array<typeof pendingPayment | typeof unconfirmed>) {
 
 describe('PlanCheckoutPanel', () => {
   beforeEach(() => {
+    router.push.mockReset()
     vi.mocked(browserSubscription.history).mockReset()
     history()
     vi.mocked(browserSubscription.checkout).mockReset()
@@ -156,7 +159,7 @@ describe('PlanCheckoutPanel', () => {
       .mockResolvedValue(freeAccount)
   })
 
-  it('opens the in-app QR after checkout without leaving the page', async () => {
+  it('opens the payment page after checkout instead of an inline QR', async () => {
     const user = userEvent.setup()
     vi.mocked(browserSubscription.catalogue).mockResolvedValue({
       ...catalogue,
@@ -176,22 +179,28 @@ describe('PlanCheckoutPanel', () => {
       ...pendingPayment,
       provider: 'FAKE',
     })
-    const assign = vi.fn()
-    vi.stubGlobal('location', { ...window.location, assign })
     render(<PlanCheckoutPanel />)
     await screen.findByRole('button', { name: /Chọn Plus/ })
     expect(screen.queryByText(/Gói thử nghiệm:/)).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /Chọn Plus/ }))
-    expect(
-      await screen.findByRole('img', { name: /Mã QR chuyển khoản 5\.000đ/ }),
-    ).toBeInTheDocument()
-    expect(
-      screen.getByText('Thanh toán thử (không trừ tiền thật)'),
-    ).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Chọn Premium/ })).toBeNull()
-    expect(assign).not.toHaveBeenCalled()
+    await waitFor(() =>
+      expect(router.push).toHaveBeenCalledWith(
+        `/subscription/payment/${pendingPayment.paymentId}`,
+      ),
+    )
+    expect(screen.queryByRole('img', { name: /Mã QR/ })).toBeNull()
     expect(browserServiceCredits.get).toHaveBeenCalledTimes(1)
-    vi.unstubAllGlobals()
+  })
+
+  it('stays on the plans when checkout returns no in-app QR', async () => {
+    const user = userEvent.setup()
+    vi.mocked(browserSubscription.checkout).mockResolvedValue(unconfirmed)
+    render(<PlanCheckoutPanel />)
+    await user.click(await screen.findByRole('button', { name: /Chọn Plus/ }))
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      /Chưa kích hoạt/,
+    )
+    expect(router.push).not.toHaveBeenCalled()
   })
 
   it('keeps purchase available when authoritative history is empty', async () => {
@@ -201,26 +210,23 @@ describe('PlanCheckoutPanel', () => {
     ).toBeEnabled()
   })
 
-  it('reopens a pending QR payment on load and returns to the plans without cancelling it', async () => {
-    const user = userEvent.setup()
+  it('links a pending QR payment on load to its payment page without cancelling it', async () => {
     history(pendingPayment)
     render(<PlanCheckoutPanel />)
-    expect(
-      await screen.findByRole('img', { name: /Mã QR chuyển khoản/ }),
-    ).toBeInTheDocument()
-    expect(screen.queryByText(/Chưa kích hoạt/)).toBeNull()
-    await user.click(screen.getByRole('button', { name: /Quay lại các gói/ }))
-    expect(screen.getByRole('status')).toHaveTextContent(
+    expect(await screen.findByRole('status')).toHaveTextContent(
       'Bạn có một thanh toán đang chờ.',
     )
-    expect(screen.getByRole('button', { name: /Chọn Premium/ })).toBeDisabled()
-    await user.click(
-      screen.getByRole('button', { name: 'Tiếp tục thanh toán' }),
-    )
+    expect(screen.queryByRole('img', { name: /Mã QR/ })).toBeNull()
+    expect(screen.queryByText(/Chưa kích hoạt/)).toBeNull()
     expect(
-      screen.getByRole('img', { name: /Mã QR chuyển khoản/ }),
-    ).toBeInTheDocument()
+      screen.getByRole('link', { name: 'Tiếp tục thanh toán' }),
+    ).toHaveAttribute(
+      'href',
+      `/subscription/payment/${pendingPayment.paymentId}`,
+    )
+    expect(screen.getByRole('button', { name: /Chọn Premium/ })).toBeDisabled()
     expect(browserSubscription.checkout).not.toHaveBeenCalled()
+    expect(router.push).not.toHaveBeenCalled()
   })
 
   it('reuses the same command key after an ambiguous checkout failure', async () => {
@@ -232,9 +238,7 @@ describe('PlanCheckoutPanel', () => {
     await user.click(await screen.findByRole('button', { name: /Chọn Plus/ }))
     expect(await screen.findByRole('alert')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /Chọn Plus/ }))
-    expect(
-      await screen.findByRole('img', { name: /Mã QR chuyển khoản/ }),
-    ).toBeInTheDocument()
+    await waitFor(() => expect(router.push).toHaveBeenCalledTimes(1))
     const calls = vi.mocked(browserSubscription.checkout).mock.calls
     expect(calls).toHaveLength(2)
     expect(calls[1]).toEqual(calls[0])
@@ -254,7 +258,7 @@ describe('PlanCheckoutPanel', () => {
       screen.getByRole('button', { name: 'Kiểm tra trạng thái' }),
     )
     expect(
-      await screen.findByRole('img', { name: /Mã QR chuyển khoản/ }),
+      await screen.findByRole('link', { name: 'Tiếp tục thanh toán' }),
     ).toBeInTheDocument()
     expect(browserSubscription.checkout).not.toHaveBeenCalled()
   })
@@ -352,79 +356,5 @@ describe('PlanCheckoutPanel', () => {
     render(<PlanCheckoutPanel />)
     await screen.findByRole('button', { name: /Chọn Plus/ })
     expect(screen.queryByText(/Giao dịch chưa thành công/)).toBeNull()
-  })
-
-  it('closes an expired code on the server before creating a new one', async () => {
-    const user = userEvent.setup()
-    const expired = new Date(Date.now() - 1_000).toISOString()
-    history({ ...pendingPayment, expiredAt: expired, expiresAt: expired })
-    vi.mocked(browserSubscription.payment).mockResolvedValue({
-      ...pendingPayment,
-      status: 'FAILED',
-      terminalReason: 'EXPIRED',
-      failedAt: expired,
-      expiredAt: expired,
-      expiresAt: expired,
-    } as never)
-    vi.mocked(browserSubscription.checkout).mockResolvedValue({
-      ...pendingPayment,
-      paymentId: 'aa100000-0000-4000-8000-000000000009',
-    })
-    render(<PlanCheckoutPanel />)
-    await user.click(await screen.findByRole('button', { name: 'Tạo mã mới' }))
-    expect(
-      await screen.findByRole('img', { name: /Mã QR chuyển khoản/ }),
-    ).toBeInTheDocument()
-    expect(browserSubscription.checkout).toHaveBeenCalledTimes(1)
-    // The FAILED re-read is replaced directly, never shown as a failure.
-    expect(screen.queryByText('Thanh toán chưa thành công')).toBeNull()
-  })
-  describe('renewing an expired code', () => {
-    const expired = new Date(Date.now() - 5 * 60_000).toISOString()
-    const settled = (overrides: Record<string, unknown>) =>
-      vi.mocked(browserSubscription.payment).mockResolvedValue({
-        ...pendingPayment,
-        expiredAt: expired,
-        expiresAt: expired,
-        ...overrides,
-      } as never)
-
-    async function renew() {
-      const user = userEvent.setup()
-      history({ ...pendingPayment, expiredAt: expired, expiresAt: expired })
-      render(<PlanCheckoutPanel />)
-      await user.click(
-        await screen.findByRole('button', { name: 'Tạo mã mới' }),
-      )
-    }
-
-    it('shows success and creates no checkout when the re-read is SUCCEEDED, even after polling stopped', async () => {
-      settled({ status: 'SUCCEEDED', paidAt: expired })
-      await renew()
-      expect(
-        await screen.findByRole('heading', { name: 'Đã nhận thanh toán' }),
-      ).toBeInTheDocument()
-      expect(browserSubscription.checkout).not.toHaveBeenCalled()
-    })
-
-    it('does not create a checkout while the re-read is still PENDING', async () => {
-      settled({ status: 'PENDING' })
-      await renew()
-      expect(await screen.findByRole('alert')).toHaveTextContent(
-        'Mã cũ đang được đóng',
-      )
-      expect(browserSubscription.checkout).not.toHaveBeenCalled()
-    })
-
-    it('does not create a checkout for a CHARGEBACK re-read', async () => {
-      settled({ status: 'CHARGEBACK' })
-      await renew()
-      expect(
-        await screen.findByRole('heading', {
-          name: 'Giao dịch cần được đối soát',
-        }),
-      ).toBeInTheDocument()
-      expect(browserSubscription.checkout).not.toHaveBeenCalled()
-    })
   })
 })

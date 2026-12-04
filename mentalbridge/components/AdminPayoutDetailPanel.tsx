@@ -236,12 +236,6 @@ export default function AdminPayoutDetailPanel({
             </span>
           </div>
         </div>
-        <div className="apo-payout-reference">
-          <span>Mã lệnh Payout</span>
-          <code title={current.payoutId}>
-            {current.providerReference ?? current.payoutId.slice(0, 8)}
-          </code>
-        </div>
       </header>
 
       <div className="apo-detail-body">
