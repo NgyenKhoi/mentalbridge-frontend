@@ -186,6 +186,7 @@ function resolveContextLabel(pathname: string) {
   if (pathname === '/support-guides/history') return 'Lịch sử gợi ý hỗ trợ'
   if (pathname.startsWith('/support-guides/')) return 'Chi tiết gợi ý hỗ trợ'
   if (pathname.startsWith('/appointments/')) return 'Chi tiết lịch hẹn'
+  if (pathname.startsWith('/subscription/payment/')) return 'Thanh toán'
 
   return labels[pathname] ?? 'MentalBridge'
 }

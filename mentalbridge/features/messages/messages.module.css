@@ -791,3 +791,22 @@
     transform: none;
   }
 }
+
+/* Desktop: the shell no longer reserves the dock strip (messages.css). */
+@media (min-width: 901px) {
+  /* The last session scrolls clear of Mầm, which floats over the rail. */
+  .railList {
+    padding-bottom: 104px;
+  }
+  /* With the info panel closed, the composer ends left of the help button. */
+  .conversation:not([data-info-open]) .readOnlyBar,
+  .conversation:not([data-info-open]) .threadLive form {
+    padding-right: 88px;
+  }
+}
+
+/* The session status stays on one line; the date truncates instead. */
+.threadHead .railStatus {
+  flex: none;
+  white-space: nowrap;
+}
