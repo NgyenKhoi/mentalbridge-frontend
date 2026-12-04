@@ -21,3 +21,14 @@
   padding: 0;
   overflow: hidden;
 }
+
+/*
+ * The panes scroll on their own, so on desktop the Mầm dock floats over the
+ * session rail instead of reserving a strip below the workspace. Phones keep
+ * the strip so the dock never covers the composer.
+ */
+@media (min-width: 901px) {
+  .ref-shell > .ref-main:has([data-messages-workspace]) {
+    padding-bottom: 0;
+  }
+}
