@@ -1,6 +1,5 @@
 import Link from 'next/link'
 
-import GoogleSignInButton from '@/features/auth/components/GoogleSignInButton'
 import RegistrationForm from '@/features/auth/components/RegistrationForm'
 
 import '../login/auth.css'
@@ -40,32 +39,6 @@ export default function RegisterPage() {
             </div>
 
             <RegistrationForm />
-
-            <div className="anonymous-cta">
-              <div className="divider">
-                <span>hoặc</span>
-              </div>
-              <GoogleSignInButton />
-              <Link
-                href="/assessment/anonymous"
-                className="btn btn-outline anonymous-btn"
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.6"
-                  strokeLinecap="round"
-                  aria-hidden="true"
-                >
-                  <path d="M9 11l2 2 4-4M20 7v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7l4-4h8l4 4Z" />
-                </svg>
-                Thử bài đánh giá ẩn danh trước
-              </Link>
-              <p className="anonymous-note">
-                Làm bài đánh giá sức khỏe tâm thần không cần tạo tài khoản.
-              </p>
-            </div>
 
             <div className="auth-switch">
               <p>
