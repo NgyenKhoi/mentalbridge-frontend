@@ -87,14 +87,13 @@
   font-weight: 700;
 }
 .aiConsent {
-  display: flex !important;
-  grid-template-columns: auto 1fr;
-  align-items: flex-start;
-  gap: 0.55rem !important;
   font-weight: 500 !important;
 }
-.aiConsent input {
-  margin-top: 0.2rem;
+.aiConsent a {
+  color: var(--teal-deep);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .aiNotice {
   font-weight: 700;

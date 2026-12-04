@@ -2025,6 +2025,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/anonymous-assessment-sessions/{sessionId}/combined-meaning": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the combined meaning of one PHQ-9/GAD-7 pair taken in the same anonymous session
+         * @description Both assessments must belong to this unexpired session. Care applies the current
+         *     support routing policy and the same draft meaning catalogue as the signed-in
+         *     combined meaning to this exact pair. Nothing is saved: no SupportEvaluation,
+         *     Guide, plan, history or event is created, and no account is involved. A positive
+         *     independent PHQ-9 safety result takes presentation precedence while both
+         *     instrument levels remain unchanged. Incompatible or ineligible evidence returns 503.
+         */
+        get: operations["getAnonymousCombinedScreeningMeaning"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/safety-directory-lookups": {
         parameters: {
             query?: never;
@@ -3331,6 +3356,33 @@ export interface components {
             presentationPriority: "SAFETY" | "PROFESSIONAL_SUPPORT" | "SELF_GUIDED";
             nextStep: components["schemas"]["SupportNextStep"];
             /** @description Existing reviewed safety guidance for the stored safety tier; null otherwise. */
+            safetyGuidance: string | null;
+            /** @constant */
+            disclaimerCode: "SCREENING_NOT_DIAGNOSIS";
+            /** @constant */
+            disclaimer: "Đây là kết quả sàng lọc triệu chứng, không phải chẩn đoán y khoa. MentalBridge không cung cấp dịch vụ ứng cứu khẩn cấp, không giám sát con người 24/7 và không tự động liên hệ bên thứ ba.";
+        };
+        /** @description Draft presentation for an anonymous session's own PHQ-9/GAD-7 pair; computed on read, never saved. */
+        AnonymousCombinedScreeningMeaning: {
+            /** @constant */
+            sourcePolicyVersion: "mb-support-routing-capstone-v1";
+            /** @constant */
+            presentationPolicyVersion: "mb-combined-screening-meaning-v1";
+            /** @constant */
+            contentVersion: "mb-combined-screening-meaning-vi-vn-v1-draft.3";
+            /** @constant */
+            referencePeriodDays: 14;
+            /** @description PHQ9 then GAD7, the exact pair named in the request. */
+            evidence: components["schemas"]["CombinedScreeningMeaningEvidence"][];
+            supportTier: components["schemas"]["SupportTier"];
+            baseMeaning: components["schemas"]["CombinedScreeningBaseMeaning"];
+            /**
+             * @description Safety precedes ordinary meaning and CTA; this never changes an instrument level.
+             * @enum {string}
+             */
+            presentationPriority: "SAFETY" | "PROFESSIONAL_SUPPORT" | "SELF_GUIDED";
+            nextStep: components["schemas"]["SupportNextStep"];
+            /** @description Reviewed safety guidance when PHQ-9 item 9 is positive; null otherwise. */
             safetyGuidance: string | null;
             /** @constant */
             disclaimerCode: "SCREENING_NOT_DIAGNOSIS";
@@ -8120,6 +8172,41 @@ export interface operations {
             404: components["responses"]["NotFoundProblem"];
             410: components["responses"]["ExpiredAnonymousSessionProblem"];
             429: components["responses"]["RateLimitProblem"];
+        };
+    };
+    getAnonymousCombinedScreeningMeaning: {
+        parameters: {
+            query: {
+                phq9AssessmentId: string;
+                gad7AssessmentId: string;
+            };
+            header?: {
+                /** @description Caller correlation identifier; the server generates one when omitted */
+                "X-Correlation-Id"?: components["parameters"]["CorrelationId"];
+            };
+            path: {
+                sessionId: components["parameters"]["SessionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Draft combined meaning for the session's own pair */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnonymousCombinedScreeningMeaning"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["InvalidAnonymousSessionProblem"];
+            404: components["responses"]["NotFoundProblem"];
+            410: components["responses"]["ExpiredAnonymousSessionProblem"];
+            429: components["responses"]["RateLimitProblem"];
+            503: components["responses"]["CombinedScreeningMeaningUnavailableProblem"];
         };
     };
     lookupReviewedSafetyDirectory: {

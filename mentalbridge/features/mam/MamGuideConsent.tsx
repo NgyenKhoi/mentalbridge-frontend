@@ -36,15 +36,30 @@ export async function readAiConsent(): Promise<AiConsent> {
   return { l1: granted(AI_L1), l2: granted(AI_L2) }
 }
 
-/** Records one granted level (one decision record per level, ADR 0050). */
-export async function grantAiLevel(level: Level, key: string) {
+/** Records one decision for one level (one decision record per level, ADR 0050); `granted: false` withdraws it. */
+export async function decideAiLevel(
+  level: Level,
+  granted: boolean,
+  key: string,
+) {
   const response = await fetch('/api/care/consent-decisions', {
     method: 'POST',
     signal: AbortSignal.timeout(12_000),
     headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key },
-    body: JSON.stringify({ ...level, granted: true }),
+    body: JSON.stringify({ ...level, granted }),
   })
   if (!response.ok) throw new Error('CONSENT_FAILED')
+}
+
+export const grantAiLevel = (level: Level, key: string) =>
+  decideAiLevel(level, true, key)
+
+/** Where every place that needs an AI level sends the user: the /profile section, with the way back. */
+export const AI_CONSENT_ANCHOR = 'ai-consent'
+export function aiConsentHref(returnTo: string | null) {
+  return returnTo
+    ? `/profile?returnTo=${encodeURIComponent(returnTo)}#${AI_CONSENT_ANCHOR}`
+    : `/profile#${AI_CONSENT_ANCHOR}`
 }
 
 type Notice = Readonly<{ title: string; content: string }>

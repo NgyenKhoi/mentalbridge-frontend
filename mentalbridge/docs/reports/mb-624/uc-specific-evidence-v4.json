@@ -2468,12 +2468,9 @@
         "rationale": "administrator surfaces are web-only under Mobile Delivery Contract v1"
       },
       "web": {
-        "state": "CODE_READY",
-        "source": "mentalbridge/features/appointments/components/AdminAppointmentMonitor.test.tsx",
-        "scenario": "renders only authoritative facts with Vietnamese labels",
-        "assertions": [
-          "expect(within(queue).getByText('Đã xác nhận')).toBeVisible()"
-        ]
+        "state": "NOT_APPLICABLE",
+        "authority": "Owner decision 2026-12-04: the admin appointments tab is moderation-only (session disputes and message reports); no platform appointment list.",
+        "rationale": "Owner decision 2026-12-04: the admin appointments tab is moderation-only (session disputes and message reports); no platform appointment list."
       }
     },
     {

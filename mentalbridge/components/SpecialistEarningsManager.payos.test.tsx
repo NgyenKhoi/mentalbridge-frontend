@@ -170,6 +170,32 @@ describe('SpecialistEarningsManager under PayOS', () => {
     expect(await screen.findByText('Đã xác nhận')).toBeInTheDocument()
   })
 
+  it.each([
+    [
+      400,
+      'PAYOUT_DESTINATION_HOLDER_NOT_SPECIALIST',
+      /Chủ tài khoản phải là chính bạn, trùng tên hồ sơ chuyên gia/,
+    ],
+    [
+      503,
+      'PAYOUT_DESTINATION_LOOKUP_UNAVAILABLE',
+      /Chưa kiểm tra được tài khoản với ngân hàng, thử lại sau/,
+    ],
+  ])('explains %i %s', async (status, code, text) => {
+    const user = userEvent.setup()
+    api.saveDestination.mockRejectedValueOnce(
+      new ApiError({ status, code, message: 'x' }),
+    )
+    render(<SpecialistEarningsManager />)
+    const bank = await openBankDialog(user)
+    await user.type(bank, 'dong a')
+    await user.keyboard('{Enter}')
+    await user.type(screen.getByLabelText('Tên chủ tài khoản'), 'nguyen van b')
+    await user.type(screen.getByLabelText('Số tài khoản'), '1234567890')
+    await user.click(screen.getByRole('button', { name: 'Lưu thông tin nhận' }))
+    expect(await screen.findAllByText(text)).not.toHaveLength(0)
+  })
+
   it('shows the bank list failure inline and recovers with Thử lại', async () => {
     const user = userEvent.setup()
     api.banks.mockRejectedValueOnce(

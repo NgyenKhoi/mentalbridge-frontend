@@ -45,6 +45,8 @@ export type ScreeningEpisodeEvaluationOutcome =
 export type ScreeningEpisodeHistoryItem = Schemas['ScreeningEpisodeHistoryItem']
 export type ScreeningEpisodeHistoryPage = Schemas['ScreeningEpisodeHistoryPage']
 export type CombinedScreeningMeaning = Schemas['CombinedScreeningMeaning']
+export type AnonymousCombinedScreeningMeaning =
+  Schemas['AnonymousCombinedScreeningMeaning']
 export type ReassessmentCurrentExperience =
   Schemas['ReassessmentCurrentExperience']
 export type ReassessmentSelfReportCreateRequest =

@@ -438,26 +438,112 @@
   align-items: flex-start;
 }
 
-.messageActions {
+.bubbleLine {
   display: flex;
-  justify-content: flex-end;
-  margin-top: 0.35rem;
+  min-width: 0;
+  max-width: 100%;
+  align-items: center;
+  gap: 2px;
 }
 
-.messageActions button,
-.messageActions select {
-  min-height: 2.75rem;
+.reportDialog {
+  width: min(calc(100% - 32px), 420px);
+}
+
+.reportForm {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-6);
+}
+
+.reportForm h2 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 1.2rem;
+}
+
+.reportForm fieldset {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
   border: 0;
-  background: transparent;
-  color: var(--color-primary, #1f5c52);
+}
+
+.reportForm legend {
+  margin-bottom: var(--space-2);
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+}
+
+.reportForm fieldset label {
+  display: flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0 0.5rem;
+  border-radius: 8px;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.reportForm fieldset label:hover {
+  background: var(--surface-soft);
+}
+
+.reportForm input[type='radio'] {
+  width: 1.1rem;
+  height: 1.1rem;
+  accent-color: var(--teal-deep);
+}
+
+.reportForm input[type='radio']:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 3px;
+}
+
+.reportHint,
+.reportError {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.reportError {
+  color: #9a2f23;
+}
+
+.reportActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.reportActions button {
+  min-height: 2.75rem;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--ink);
   font: inherit;
   font-weight: 700;
   cursor: pointer;
 }
 
-.messageActions select:focus-visible,
-.messageActions button:focus-visible {
-  outline: 2px solid currentColor;
+.reportActions button.reportSubmit {
+  border-color: var(--teal-deep);
+  background: var(--teal-deep);
+  color: #fff;
+  -webkit-text-fill-color: #fff;
+}
+
+.reportActions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.reportActions button:focus-visible {
+  outline: 2px solid var(--teal);
   outline-offset: 2px;
 }
 
@@ -1255,7 +1341,11 @@
   font-family: var(--font-be-vietnam), sans-serif !important;
   white-space: nowrap !important;
   cursor: pointer !important;
-  transition: all 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease,
+    color 0.15s ease,
+    transform 0.15s ease;
 }
 
 .composerSuggestions button:hover {

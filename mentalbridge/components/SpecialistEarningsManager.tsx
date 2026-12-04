@@ -184,6 +184,10 @@ function requestError(
       return 'Ngân hàng không tìm thấy số tài khoản này. Hãy kiểm tra lại số tài khoản và ngân hàng đã chọn.'
     if (error.code === 'PAYOUT_DESTINATION_HOLDER_MISMATCH')
       return 'Tên chủ tài khoản chưa khớp với ngân hàng. Hãy nhập đúng tên in trên tài khoản, có thể viết không dấu.'
+    if (error.code === 'PAYOUT_DESTINATION_HOLDER_NOT_SPECIALIST')
+      return 'Chủ tài khoản phải là chính bạn, trùng tên hồ sơ chuyên gia.'
+    if (error.code === 'PAYOUT_DESTINATION_LOOKUP_UNAVAILABLE')
+      return 'Chưa kiểm tra được tài khoản với ngân hàng, thử lại sau.'
     if (error.code === 'PAYOUT_DESTINATION_CONFIRMATION_REQUIRED')
       return 'Tài khoản đang chờ xác nhận. Bạn có thể rút tiền khi tài khoản được xác nhận.'
     if (error.code === 'PAYOUT_DESTINATION_PROVIDER_MISMATCH')

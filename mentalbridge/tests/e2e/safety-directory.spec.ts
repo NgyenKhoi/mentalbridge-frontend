@@ -61,8 +61,9 @@ test.describe('reviewed safety directory consumer flow', () => {
     })
 
     await page.goto('/safety-directory')
-    await page.getByLabel('Tỉnh/thành phố').selectOption('01')
-    await page.getByRole('button', { name: 'Tra cứu khu vực' }).click()
+    await page.getByRole('combobox', { name: 'Tỉnh/thành phố' }).click()
+    await page.getByRole('option', { name: 'Hà Nội' }).click()
+    await page.getByRole('button', { name: 'Tra cứu', exact: true }).click()
 
     await expect(
       page.getByRole('heading', {
@@ -70,12 +71,14 @@ test.describe('reviewed safety directory consumer flow', () => {
         level: 2,
       }),
     ).toBeVisible()
-    await expect(page.getByText('Cơ sở hỗ trợ tổng hợp')).toBeVisible()
     await expect(
-      page.getByRole('link', { name: 'Gọi số này' }),
+      page.getByRole('heading', { name: 'Cơ sở hỗ trợ tổng hợp' }),
+    ).toBeVisible()
+    await expect(
+      page.getByRole('link', { name: 'Gọi số này' }).first(),
     ).toHaveAttribute('href', 'tel:0240000000')
     await expect(
-      page.getByRole('button', { name: 'Sao chép số' }),
+      page.getByRole('button', { name: 'Sao chép số' }).first(),
     ).toBeVisible()
     expect(requestBody).toEqual({ trigger: 'HELP_NOW', provinceCode: '01' })
     expect(await page.getByText(/gần nhất|nearest/i).count()).toBe(0)
@@ -98,14 +101,16 @@ test.describe('reviewed safety directory consumer flow', () => {
 
     await page.goto('/safety-directory')
     await page
-      .getByLabel('Hoặc nhập tên tỉnh/thành, quận/huyện')
+      .getByLabel('Hoặc nhập khu vực')
       .fill('Khu vực tổng hợp không khớp')
-    await page.getByRole('button', { name: 'Tra cứu khu vực' }).click()
+    await page.getByRole('button', { name: 'Tra cứu', exact: true }).click()
 
     await expect(
       page.getByRole('heading', { name: 'Chưa xác định được khu vực' }),
     ).toBeVisible()
-    await expect(page.getByText('Cơ sở hỗ trợ tổng hợp')).not.toBeVisible()
+    await expect(
+      page.getByRole('heading', { name: 'Cơ sở hỗ trợ tổng hợp' }),
+    ).not.toBeVisible()
   })
 
   test('surfaces a dependency outage as unavailable instead of a success-shaped result', async ({
@@ -120,8 +125,8 @@ test.describe('reviewed safety directory consumer flow', () => {
     })
 
     await page.goto('/safety-directory')
-    await page.getByLabel('Hoặc nhập tên tỉnh/thành, quận/huyện').fill('Hà Nội')
-    await page.getByRole('button', { name: 'Tra cứu khu vực' }).click()
+    await page.getByLabel('Hoặc nhập khu vực').fill('Hà Nội')
+    await page.getByRole('button', { name: 'Tra cứu', exact: true }).click()
 
     await expect(
       page.getByRole('heading', { name: 'Tra cứu tạm thời chưa khả dụng' }),
@@ -151,8 +156,9 @@ test.describe('reviewed safety directory consumer flow', () => {
 
     await page.goto('/safety-directory?trigger=positive-item-9')
     await expect(page.getByText(/Mục an toàn PHQ-9 đã mở/)).toBeVisible()
-    await page.getByLabel('Tỉnh/thành phố').selectOption('01')
-    await page.getByRole('button', { name: 'Tra cứu khu vực' }).click()
+    await page.getByRole('combobox', { name: 'Tỉnh/thành phố' }).click()
+    await page.getByRole('option', { name: 'Hà Nội' }).click()
+    await page.getByRole('button', { name: 'Tra cứu', exact: true }).click()
 
     expect(requestBody).toEqual({
       trigger: 'POSITIVE_ITEM_9',

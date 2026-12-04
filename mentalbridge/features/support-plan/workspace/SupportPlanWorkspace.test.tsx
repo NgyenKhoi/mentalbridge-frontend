@@ -75,7 +75,10 @@ const legacy = vi.hoisted(() => ({
   requestSupportPlanActionCompanionExplanation: vi.fn(),
 }))
 const journey = vi.hoisted(() => ({ getGuidedJourney: vi.fn() }))
-const feedback = vi.hoisted(() => ({ confirm: vi.fn() }))
+const feedback = vi.hoisted(() => ({
+  confirm: vi.fn(),
+  showActionToast: vi.fn(),
+}))
 const care = vi.hoisted(() => ({ getCurrentReassessmentSummary: vi.fn() }))
 
 const planAccess = vi.hoisted(() => ({
@@ -397,6 +400,10 @@ describe('SupportPlan workspace', () => {
     await screen.findByRole('tab', { name: 'Hôm nay' })
     const [first, second] = api.activateNativeSupportPlan.mock.calls
     expect(first[2]).toBe(second[2])
+    expect(feedback.showActionToast).toHaveBeenCalledTimes(1)
+    expect(feedback.showActionToast).toHaveBeenCalledWith({
+      title: 'Đã tạo kế hoạch',
+    })
   })
 
   it('shows the plan grouped by focus with plain cadence', async () => {
@@ -1547,7 +1554,7 @@ describe('SupportPlan workspace', () => {
     expect(api.confirmAdaptiveReviewOption).not.toHaveBeenCalled()
   })
 
-  it('offers professional support as navigation only and explains missing reassessment', async () => {
+  it('does not list professional support as a review choice and explains missing reassessment', async () => {
     const user = userEvent.setup()
     const review = adaptiveReviewFixture()
     review.reassessment = {
@@ -1571,14 +1578,15 @@ describe('SupportPlan workspace', () => {
       'href',
       '/initial-check?purpose=reassessment&returnTo=plan-review',
     )
-    await user.click(
-      screen.getByRole('radio', { name: /Trao đổi với chuyên gia/ }),
-    )
+    expect(screen.getAllByRole('radio').length).toBeGreaterThan(0)
     expect(
-      within(document.getElementById('mbw-review')!).getByRole('link', {
+      screen.queryByRole('radio', { name: /chuyên gia/i }),
+    ).not.toBeInTheDocument()
+    expect(
+      within(document.getElementById('mbw-review')!).queryByRole('link', {
         name: 'Tìm chuyên gia',
       }),
-    ).toHaveAttribute('href', '/specialists')
+    ).toBeNull()
     expect(api.confirmAdaptiveReviewOption).not.toHaveBeenCalled()
   })
 })
@@ -1988,7 +1996,7 @@ describe('SupportPlan workspace recovery', () => {
     await screen.findByRole('heading', { name: 'Check-in cảm xúc' })
     api.getSupportPlanActionOccurrences.mockReturnValueOnce(late.promise)
     await user.click(screen.getByRole('tab', { name: 'Điều chỉnh' }))
-    await user.click(screen.getByText('Lịch và thời lượng'))
+    await user.click(screen.getByRole('button', { name: /Lịch và thời lượng/ }))
     await user.click(screen.getByRole('button', { name: 'Lưu lịch' }))
     await waitFor(() =>
       expect(api.getSupportPlanActionOccurrences).toHaveBeenCalledTimes(2),
@@ -2035,7 +2043,7 @@ describe('SupportPlan workspace recovery', () => {
       ...plan,
       version: 2,
     })
-    await user.click(screen.getByText('Lịch và thời lượng'))
+    await user.click(screen.getByRole('button', { name: /Lịch và thời lượng/ }))
     await user.click(screen.getByRole('button', { name: 'Lưu lịch' }))
     await waitFor(() =>
       expect(api.getSupportPlanActionOccurrences).toHaveBeenCalledTimes(2),
@@ -3006,7 +3014,7 @@ describe('SupportPlan workspace with the global Mầm', () => {
     withCurrent(nativeSupportPlanFixture(), [occurrence()])
     render(<SupportPlanWorkspace mamEnabled />)
     await user.click(await screen.findByRole('tab', { name: 'Điều chỉnh' }))
-    await user.click(screen.getByText('Lịch và thời lượng'))
+    await user.click(screen.getByRole('button', { name: /Lịch và thời lượng/ }))
     expect(isMamFeatureSuppressed()).toBe(false)
     await user.click(screen.getByRole('button', { name: 'Sửa giờ' }))
     expect(isMamFeatureSuppressed()).toBe(true)
@@ -3137,7 +3145,7 @@ describe('SupportPlan workspace with the global Mầm', () => {
     withCurrent(nativeSupportPlanFixture(), [occurrence()])
     render(<SupportPlanWorkspace />)
     await user.click(await screen.findByRole('tab', { name: 'Điều chỉnh' }))
-    await user.click(screen.getByText('Lịch và thời lượng'))
+    await user.click(screen.getByRole('button', { name: /Lịch và thời lượng/ }))
     await user.click(screen.getByRole('button', { name: 'Sửa giờ' }))
     expect(isMamFeatureSuppressed()).toBe(false)
   })
@@ -3215,7 +3223,7 @@ describe('SupportPlan workspace Today checklist and cycle header', () => {
       new Error('offline'),
     )
     await user.click(screen.getByRole('tab', { name: 'Điều chỉnh' }))
-    await user.click(screen.getByText('Lịch và thời lượng'))
+    await user.click(screen.getByRole('button', { name: /Lịch và thời lượng/ }))
     await user.click(screen.getByRole('button', { name: 'Lưu lịch' }))
     await user.click(screen.getByRole('tab', { name: 'Hôm nay' }))
 
