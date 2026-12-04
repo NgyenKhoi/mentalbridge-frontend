@@ -130,7 +130,9 @@ describe('SPECIALIST availability screen', () => {
     })
     await renderScreen(<SpecialistAvailabilityScreen api={api} />)
 
-    expect(await screen.findByText(/15\/10\/2030/)).toBeOnTheScreen()
+    const slotTime = await screen.findByText(/15\/10\/2030/)
+    expect(slotTime).toHaveTextContent(/^09:00/)
+    expect(slotTime).toHaveTextContent(/10:00$/)
     expect(screen.getByText('Chat trong ứng dụng · 60 phút')).toBeOnTheScreen()
     expect(screen.queryByText('Asia/Ho_Chi_Minh')).toBeNull()
     expect(screen.getByText('Có thể đặt')).toBeOnTheScreen()
