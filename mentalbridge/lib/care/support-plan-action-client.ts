@@ -6,6 +6,7 @@ import type {
   ProposeNativeSupportPlanRequest,
   ReplaceCurrentSupportPlanRequest,
   ReplaceSupportPlanOccurrenceEngagementRequest,
+  SupportPlanPreferenceRefreshRequest,
 } from '@/features/support-plan/api/support-plan-contract'
 import { ApiError } from '@/lib/api/api-error'
 import { careRequest } from './care-client'
@@ -21,6 +22,7 @@ import {
   parsePlanResourceActions,
   parseSupportPlanActionHistory,
   parseSupportPlanContextualCompanionMessage,
+  parseSupportPlanPreferenceRefreshReview,
 } from './support-plan-action-validation'
 
 const planPath = (id: string) =>
@@ -212,6 +214,42 @@ export const supportPlanActionClient = {
     return careRequest({
       method: 'POST',
       path: `${planPath(id)}/replace`,
+      body,
+      ifMatch,
+      idempotencyKey,
+      authorization,
+      correlationId,
+      parseSuccess: identity(parseCanonicalSupportPlan, id),
+    })
+  },
+  preferenceRefreshReview(
+    authorization: string,
+    id: string,
+    ifMatch: number,
+    body: SupportPlanPreferenceRefreshRequest,
+    correlationId: string,
+  ) {
+    return careRequest({
+      method: 'POST',
+      path: `${planPath(id)}/preference-refresh-review`,
+      body,
+      ifMatch,
+      authorization,
+      correlationId,
+      parseSuccess: parseSupportPlanPreferenceRefreshReview,
+    })
+  },
+  preferenceRefresh(
+    authorization: string,
+    id: string,
+    ifMatch: number,
+    body: SupportPlanPreferenceRefreshRequest,
+    idempotencyKey: string,
+    correlationId: string,
+  ) {
+    return careRequest({
+      method: 'POST',
+      path: `${planPath(id)}/preference-refresh`,
       body,
       ifMatch,
       idempotencyKey,

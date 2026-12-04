@@ -20,7 +20,12 @@ import {
   parseJournalReconciliation,
   parseSupportPlanActionHistory,
   parseSupportPlanContextualCompanionMessage,
+  parseSupportPlanPreferenceRefreshReview,
 } from './support-plan-action-validation'
+import {
+  preferenceRefreshReviewFixture,
+  refreshAction,
+} from '@/features/support-plan/testing/preference-refresh-fixture'
 
 describe('Canonical native SupportPlan boundaries', () => {
   it('binds contextual Companion output to a strict bounded response shape', () => {
@@ -467,5 +472,46 @@ describe('Adaptive review provider shapes', () => {
       expect(
         parseAdaptiveSupportPlanReview({ ...review, evidenceContext: broken }),
       ).toBeNull()
+  })
+})
+
+describe('Preference refresh review boundary', () => {
+  it('accepts a diff with changes and an unchanged review with none', () => {
+    const changed = preferenceRefreshReviewFixture()
+    expect(parseSupportPlanPreferenceRefreshReview(changed)).toEqual(changed)
+    const unchanged = preferenceRefreshReviewFixture({
+      outcome: 'UNCHANGED',
+      endedActions: [],
+      addedActions: [],
+    })
+    expect(parseSupportPlanPreferenceRefreshReview(unchanged)).toEqual(
+      unchanged,
+    )
+  })
+  it.each([
+    ['an unknown field', { extra: 'x' }],
+    ['a malformed local date', { effectiveFrom: '2026-02-30' }],
+    ['an outcome that contradicts the lists', { outcome: 'UNCHANGED' }],
+    [
+      'CHANGES_AVAILABLE with nothing changed',
+      { outcome: 'CHANGES_AVAILABLE', endedActions: [], addedActions: [] },
+    ],
+    [
+      'an unknown action type',
+      { addedActions: [{ ...refreshAction('A'), actionType: 'OTHER' }] },
+    ],
+    [
+      'an entry with an extra field',
+      { addedActions: [{ ...refreshAction('A'), note: 'x' }] },
+    ],
+    ['a blank title', { addedActions: [refreshAction('  ')] }],
+    ['a list that is not an array', { keptActions: null }],
+  ])('rejects %s', (_, change) => {
+    expect(
+      parseSupportPlanPreferenceRefreshReview({
+        ...preferenceRefreshReviewFixture(),
+        ...change,
+      }),
+    ).toBeNull()
   })
 })
