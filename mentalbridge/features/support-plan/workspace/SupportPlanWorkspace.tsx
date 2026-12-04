@@ -1551,7 +1551,9 @@ export default function SupportPlanWorkspace({
             busy={busy}
             starting={starting}
             updating={updatingProposal}
-            preferences={
+            preferencesDirty={personalizationDirty}
+            scheduleDirty={scheduleDirty}
+            preferences={(done) => (
               <SupportPlanPersonalization
                 onDirtyChange={setPersonalizationDirty}
                 onReviewPlan={(reason) => {
@@ -1559,6 +1561,7 @@ export default function SupportPlanWorkspace({
                     void refreshDraft()
                 }}
                 onSaved={(saved) => {
+                  done(saved)
                   if (
                     saved.value.planReview.reasonCode ===
                     'PREFERENCES_CHANGED_AFTER_DRAFT_CREATION'
@@ -1566,7 +1569,7 @@ export default function SupportPlanWorkspace({
                     void refreshDraft()
                 }}
               />
-            }
+            )}
             blockedReason={
               dirty
                 ? 'Hãy lưu hoặc hoàn tác thay đổi đang dở trước khi bắt đầu.'

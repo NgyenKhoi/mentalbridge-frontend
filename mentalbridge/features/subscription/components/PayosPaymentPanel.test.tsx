@@ -1,7 +1,10 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PlanPayment } from '@/lib/consultation/billing-validation'
-import { browserSubscription } from '../api/browser-client'
+import {
+  browserSubscription,
+  SubscriptionBrowserError,
+} from '../api/browser-client'
 import PayosPaymentPanel from './PayosPaymentPanel'
 
 // Reduced motion: state swaps are instant, so fake timers need no animation frames.
@@ -9,8 +12,13 @@ vi.mock('framer-motion', async (original) => ({
   ...(await original<typeof import('framer-motion')>()),
   useReducedMotion: () => true,
 }))
-vi.mock('../api/browser-client', () => ({
-  browserSubscription: { payment: vi.fn() },
+vi.mock('../api/browser-client', async (original) => ({
+  ...(await original<typeof import('../api/browser-client')>()),
+  browserSubscription: { payment: vi.fn(), cancelPayment: vi.fn() },
+}))
+const confirm = vi.hoisted(() => vi.fn())
+vi.mock('@/components/ui/FeedbackProvider', () => ({
+  useFeedback: () => ({ confirm }),
 }))
 
 const NOW = Date.parse('2026-10-30T10:00:00Z')
@@ -54,13 +62,13 @@ function renderPanel(
     onBack: vi.fn(),
     onRenew: vi.fn(),
     onActivated: vi.fn(),
+    onCancelled: vi.fn(),
   }
   render(
     <PayosPaymentPanel
       payment={initial}
       planName="Plus"
       busy={false}
-      focusOnOpen={false}
       {...handlers}
       {...props}
     />,
@@ -79,6 +87,9 @@ describe('PayosPaymentPanel', () => {
     vi.setSystemTime(NOW)
     vi.mocked(browserSubscription.payment).mockReset()
     vi.mocked(browserSubscription.payment).mockResolvedValue(payment())
+    vi.mocked(browserSubscription.cancelPayment).mockReset()
+    confirm.mockReset()
+    confirm.mockResolvedValue(true)
   })
   afterEach(() => vi.useRealTimers())
 
@@ -180,11 +191,11 @@ describe('PayosPaymentPanel', () => {
     const props = {
       planName: 'Plus',
       busy: false,
-      focusOnOpen: false,
       onPayment,
       onBack: vi.fn(),
       onRenew: vi.fn(),
       onActivated: vi.fn(),
+      onCancelled: vi.fn(),
     }
     const { rerender } = render(
       <PayosPaymentPanel payment={payment()} {...props} />,
@@ -224,11 +235,11 @@ describe('PayosPaymentPanel', () => {
           payment={payment()}
           planName="Plus"
           busy={false}
-          focusOnOpen={false}
           onPayment={vi.fn()}
           onBack={vi.fn()}
           onRenew={vi.fn()}
           onActivated={vi.fn()}
+          onCancelled={vi.fn()}
         />,
       )
       await tick(3_000)
@@ -324,10 +335,125 @@ describe('PayosPaymentPanel', () => {
     expect(screen.queryByRole('button', { name: 'Thử lại' })).toBeNull()
   })
 
-  it('returns to the plans without cancelling the payment', () => {
-    const handlers = renderPanel()
-    fireEvent.click(screen.getByRole('button', { name: /Quay lại các gói/ }))
-    expect(handlers.onBack).toHaveBeenCalledTimes(1)
-    expect(handlers.onPayment).not.toHaveBeenCalled()
+  it('shows the order summary beside the payment', () => {
+    renderPanel()
+    const summary = screen.getByRole('complementary', {
+      name: 'Tóm tắt thanh toán',
+    })
+    expect(summary).toHaveTextContent('Gói Plus')
+    expect(summary).toHaveTextContent('Chuyển khoản (payOS)')
+    expect(summary).toHaveTextContent('5.000đ')
+  })
+
+  describe('cancelling a pending payment', () => {
+    const cancelled = () =>
+      payment({
+        status: 'FAILED',
+        terminalReason: 'CANCELLED',
+        failedAt: new Date(NOW).toISOString(),
+      })
+    const press = () =>
+      act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Hủy thanh toán' }))
+      })
+
+    it('asks first, then cancels on the server and hands over once confirmed', async () => {
+      vi.mocked(browserSubscription.cancelPayment).mockResolvedValue(
+        cancelled(),
+      )
+      const handlers = renderPanel()
+      await press()
+      expect(confirm).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: 'Hủy mã thanh toán này?',
+          confirmLabel: 'Hủy thanh toán',
+          cancelLabel: 'Tiếp tục thanh toán',
+          description: expect.stringContaining('đừng hủy'),
+        }),
+      )
+      expect(browserSubscription.cancelPayment).toHaveBeenCalledWith(
+        payment().paymentId,
+      )
+      expect(handlers.onCancelled).toHaveBeenCalledTimes(1)
+    })
+
+    it('does nothing when the confirmation is dismissed', async () => {
+      confirm.mockResolvedValue(false)
+      const handlers = renderPanel()
+      await press()
+      expect(browserSubscription.cancelPayment).not.toHaveBeenCalled()
+      expect(handlers.onCancelled).not.toHaveBeenCalled()
+      expect(screen.getByRole('img', { name: /Mã QR/ })).toBeInTheDocument()
+    })
+
+    it('keeps the QR and polling when the bank may already be processing', async () => {
+      vi.mocked(browserSubscription.cancelPayment).mockRejectedValue(
+        new SubscriptionBrowserError(
+          409,
+          'PAYMENT_CANCEL_UNAVAILABLE',
+          'Busy.',
+        ),
+      )
+      const handlers = renderPanel()
+      await press()
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'Chưa hủy được vì giao dịch có thể đang được ngân hàng xử lý. Vui lòng chờ thêm ít phút.',
+      )
+      expect(handlers.onCancelled).not.toHaveBeenCalled()
+      expect(screen.getByRole('img', { name: /Mã QR/ })).toBeInTheDocument()
+      expect(
+        screen.getByRole('button', { name: 'Hủy thanh toán' }),
+      ).toBeEnabled()
+      await tick(3_000)
+      expect(browserSubscription.payment).toHaveBeenCalledTimes(1)
+    })
+
+    it('shows a generic retry message for any other failure', async () => {
+      vi.mocked(browserSubscription.cancelPayment).mockRejectedValue(
+        new TypeError('Failed to fetch'),
+      )
+      renderPanel()
+      await press()
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'Chưa hủy được lúc này. Vui lòng thử lại.',
+      )
+    })
+
+    it('stays busy while cancelling and reports a payment the server already settled', async () => {
+      let settle: (value: PlanPayment) => void = () => undefined
+      vi.mocked(browserSubscription.cancelPayment).mockReturnValue(
+        new Promise((resolve) => {
+          settle = resolve
+        }),
+      )
+      const handlers = renderPanel()
+      await press()
+      const busy = screen.getByRole('button', { name: 'Đang hủy…' })
+      expect(busy).toHaveAttribute('aria-busy', 'true')
+      expect(busy).toHaveAttribute('aria-disabled', 'true')
+      fireEvent.click(busy)
+      expect(browserSubscription.cancelPayment).toHaveBeenCalledTimes(1)
+      await act(async () => {
+        settle(
+          payment({ status: 'SUCCEEDED', paidAt: new Date(NOW).toISOString() }),
+        )
+      })
+      expect(handlers.onCancelled).not.toHaveBeenCalled()
+      expect(handlers.onPayment).toHaveBeenCalledWith(
+        expect.objectContaining({ status: 'SUCCEEDED' }),
+      )
+    })
+
+    it('does not offer cancelling once the payment is no longer pending', async () => {
+      vi.mocked(browserSubscription.payment).mockResolvedValue(cancelled())
+      renderPanel()
+      await tick(3_000)
+      expect(
+        screen.getByRole('heading', { name: 'Giao dịch đã được hủy' }),
+      ).toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: 'Hủy thanh toán' }),
+      ).toBeNull()
+    })
   })
 })

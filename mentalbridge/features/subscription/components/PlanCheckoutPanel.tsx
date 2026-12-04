@@ -1,6 +1,8 @@
 'use client'
 
 import { ArrowRight, CheckCircle2, RefreshCw, ShieldCheck } from 'lucide-react'
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { browserServiceCredits } from '@/features/service-credits/api/browser-client'
 import PlanUpgradeContinue from '@/features/support-plan-access/PlanUpgradeContinue'
@@ -15,11 +17,8 @@ import type {
   ServicePlanCatalogue,
   ServicePlanVersion,
 } from '@/lib/consultation/billing-validation'
-import {
-  browserSubscription,
-  SubscriptionBrowserError,
-} from '../api/browser-client'
-import PayosPaymentPanel from './PayosPaymentPanel'
+import { browserSubscription } from '../api/browser-client'
+import { friendlyError } from '../friendly-error'
 
 const PLAN_COPY: Record<
   PlanCode,
@@ -94,26 +93,6 @@ const PROVIDER_NAME: Record<PaymentProvider, string> = {
 const payableInApp = (payment: PlanPayment | null) =>
   payment?.status === 'PENDING' && !!payment.qrCode
 
-function friendlyError(error: unknown) {
-  if (error instanceof SubscriptionBrowserError) {
-    if (error.code === 'PAYMENT_CHECKOUT_DISABLED')
-      return 'Thanh toán chưa được mở. Thông tin gói vẫn có thể xem bình thường.'
-    if (
-      error.code === 'SUBSCRIPTION_PAYMENT_PENDING' ||
-      error.code === 'SUBSCRIPTION_UPGRADE_PENDING'
-    )
-      return 'Bạn đang có một giao dịch chờ xử lý. Vui lòng hoàn tất giao dịch hiện tại trước.'
-    if (error.code === 'SUBSCRIPTION_DOWNGRADE_NOT_SUPPORTED')
-      return 'Gói hiện tại không hỗ trợ thay đổi theo hướng này.'
-    if (error.code === 'SUBSCRIPTION_PRICING_POLICY_MISMATCH')
-      return 'Gói hiện tại không thể chuyển sang gói thử nghiệm. Quyền lợi cũ vẫn được giữ nguyên.'
-    if (error.code === 'UNAUTHENTICATED')
-      return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'
-    return 'Chưa thể xác nhận giao dịch. Hãy kiểm tra lại trạng thái trước khi thử tiếp.'
-  }
-  return 'Không thể tải thông tin gói lúc này. Vui lòng thử lại.'
-}
-
 async function fetchSubscriptionData() {
   const [catalogue, account, history] = await Promise.all([
     browserSubscription.catalogue(),
@@ -163,6 +142,7 @@ function track(seen: Set<string>, payment: PlanPayment | null) {
 }
 
 export default function PlanCheckoutPanel() {
+  const router = useRouter()
   const [catalogue, setCatalogue] = useState<ServicePlanCatalogue | null>(null)
   const [account, setAccount] = useState<ServiceCreditAccount | null>(null)
   const [loading, setLoading] = useState(true)
@@ -170,8 +150,6 @@ export default function PlanCheckoutPanel() {
   const [error, setError] = useState('')
   const [payment, setPayment] = useState<PlanPayment | null>(null)
   const [seenPayments] = useState(() => new Set<string>())
-  const [payOpen, setPayOpen] = useState(false)
-  const [payFocus, setPayFocus] = useState(false)
   const checkoutIntent = useRef<{ planVersionId: string; key: string } | null>(
     null,
   )
@@ -184,8 +162,6 @@ export default function PlanCheckoutPanel() {
       setCatalogue(result.catalogue)
       setAccount(result.account)
       setPayment(track(seenPayments, result.payment))
-      setPayOpen(payableInApp(result.payment))
-      setPayFocus(false)
     } catch (caught) {
       setError(friendlyError(caught))
     } finally {
@@ -201,7 +177,6 @@ export default function PlanCheckoutPanel() {
         setCatalogue(result.catalogue)
         setAccount(result.account)
         setPayment(track(seenPayments, result.payment))
-        setPayOpen(payableInApp(result.payment))
       })
       .catch((caught) => {
         if (active) setError(friendlyError(caught))
@@ -232,46 +207,13 @@ export default function PlanCheckoutPanel() {
       )
       setPayment(track(seenPayments, payment))
       checkoutIntent.current = null
-      setPayOpen(payableInApp(payment))
-      setPayFocus(true)
+      if (payableInApp(payment))
+        router.push(`/subscription/payment/${payment.paymentId}`)
       setSubmitting(null)
     } catch (caught) {
       setError(friendlyError(caught))
       setSubmitting(null)
     }
-  }
-
-  // An expired code is replaced: close it on the server first, then create a fresh one.
-  async function renew() {
-    const plan = catalogue?.plans.find(
-      (item) => item.planVersionId === payment?.planVersionId,
-    )
-    if (!plan || !payment) return
-    setSubmitting(plan.planCode)
-    setError('')
-    try {
-      const latest =
-        payment.status === 'PENDING'
-          ? await browserSubscription.payment(payment.paymentId)
-          : payment
-      // A FAILED re-read is not shown: the fresh checkout below replaces it without flashing a failure.
-      if (latest.status !== 'FAILED') setPayment(track(seenPayments, latest))
-      if (latest.status === 'PENDING') {
-        setError('Mã cũ đang được đóng. Vui lòng thử lại sau ít giây.')
-        setSubmitting(null)
-        return
-      }
-      // Only a confirmed FAILED payment may be replaced; success/chargeback stay as the server says.
-      if (latest.status !== 'FAILED') {
-        setSubmitting(null)
-        return
-      }
-    } catch (caught) {
-      setError(friendlyError(caught))
-      setSubmitting(null)
-      return
-    }
-    await checkout(plan)
   }
 
   if (loading) {
@@ -314,7 +256,6 @@ export default function PlanCheckoutPanel() {
       </div>
 
       {payment &&
-        !payOpen &&
         (payment.status !== 'FAILED' ||
           seenPayments.has(payment.paymentId)) && (
           <div className="svc-price-note svc-checkout-feedback">
@@ -330,15 +271,9 @@ export default function PlanCheckoutPanel() {
                       : 'Giao dịch đang chờ xác nhận. Chưa kích hoạt quyền lợi mới.'}
             </p>
             {payableInApp(payment) ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setPayFocus(true)
-                  setPayOpen(true)
-                }}
-              >
+              <Link href={`/subscription/payment/${payment.paymentId}`}>
                 Tiếp tục thanh toán
-              </button>
+              </Link>
             ) : (
               payment.status === 'PENDING' && (
                 <>
@@ -368,86 +303,69 @@ export default function PlanCheckoutPanel() {
         </p>
       )}
 
-      {payOpen && payment ? (
-        <PayosPaymentPanel
-          key={payment.paymentId}
-          payment={payment}
-          planName={SERVICE_PACKAGE_LABELS[payment.planCode]}
-          busy={submitting !== null}
-          focusOnOpen={payFocus}
-          onPayment={(next) => {
-            setError('')
-            setPayment(track(seenPayments, next))
-          }}
-          onBack={() => setPayOpen(false)}
-          onRenew={() => void renew()}
-          onActivated={() => window.location.reload()}
-        />
-      ) : (
-        <>
-          <div className="svc-tiers">
-            {catalogue.plans.map((plan) => {
-              const action = actionFor(
-                plan,
-                account.packageCode,
-                catalogue.checkoutEnabled,
-                account.packageCode === 'FREE' || account.source === 'PAID',
-              )
-              const busy = submitting === plan.planCode
-              return (
-                <article
-                  key={plan.planVersionId}
-                  className={`svc-tier svc-tier-${plan.planCode.toLowerCase()}`}
+      <>
+        <div className="svc-tiers">
+          {catalogue.plans.map((plan) => {
+            const action = actionFor(
+              plan,
+              account.packageCode,
+              catalogue.checkoutEnabled,
+              account.packageCode === 'FREE' || account.source === 'PAID',
+            )
+            const busy = submitting === plan.planCode
+            return (
+              <article
+                key={plan.planVersionId}
+                className={`svc-tier svc-tier-${plan.planCode.toLowerCase()}`}
+              >
+                {plan.planCode === 'PLUS' && (
+                  <span className="svc-popular">PHỔ BIẾN</span>
+                )}
+                <div className="svc-tier-top">
+                  <span>{PLAN_COPY[plan.planCode].eyebrow}</span>
+                </div>
+                <h3>{SERVICE_PACKAGE_LABELS[plan.planCode]}</h3>
+                <p>{PLAN_COPY[plan.planCode].description(plan)}</p>
+                <div className="svc-tier-price">
+                  <strong>
+                    {plan.priceVnd === 0
+                      ? 'Miễn phí'
+                      : formatVnd(plan.priceVnd)}
+                  </strong>
+                  {plan.priceVnd > 0 && <span>/ tháng</span>}
+                </div>
+                <ul className="svc-tier-facts">
+                  {planPerks(plan).map((perk, index) => (
+                    <li key={index}>
+                      <CheckCircle2 size={17} aria-hidden="true" />{' '}
+                      <span>{perk}</span>
+                    </li>
+                  ))}
+                </ul>
+                <button
+                  type="button"
+                  disabled={
+                    !action.available ||
+                    submitting !== null ||
+                    payment?.status === 'PENDING'
+                  }
+                  aria-busy={busy}
+                  onClick={() => void checkout(plan)}
                 >
-                  {plan.planCode === 'PLUS' && (
-                    <span className="svc-popular">PHỔ BIẾN</span>
+                  {busy ? 'Đang tạo giao dịch…' : action.label}
+                  {action.available && !busy && (
+                    <ArrowRight size={15} aria-hidden="true" />
                   )}
-                  <div className="svc-tier-top">
-                    <span>{PLAN_COPY[plan.planCode].eyebrow}</span>
-                  </div>
-                  <h3>{SERVICE_PACKAGE_LABELS[plan.planCode]}</h3>
-                  <p>{PLAN_COPY[plan.planCode].description(plan)}</p>
-                  <div className="svc-tier-price">
-                    <strong>
-                      {plan.priceVnd === 0
-                        ? 'Miễn phí'
-                        : formatVnd(plan.priceVnd)}
-                    </strong>
-                    {plan.priceVnd > 0 && <span>/ tháng</span>}
-                  </div>
-                  <ul className="svc-tier-facts">
-                    {planPerks(plan).map((perk, index) => (
-                      <li key={index}>
-                        <CheckCircle2 size={17} aria-hidden="true" />{' '}
-                        <span>{perk}</span>
-                      </li>
-                    ))}
-                  </ul>
-                  <button
-                    type="button"
-                    disabled={
-                      !action.available ||
-                      submitting !== null ||
-                      payment?.status === 'PENDING'
-                    }
-                    aria-busy={busy}
-                    onClick={() => void checkout(plan)}
-                  >
-                    {busy ? 'Đang tạo giao dịch…' : action.label}
-                    {action.available && !busy && (
-                      <ArrowRight size={15} aria-hidden="true" />
-                    )}
-                  </button>
-                </article>
-              )
-            })}
-          </div>
+                </button>
+              </article>
+            )
+          })}
+        </div>
 
-          <p className="svc-price-note">
-            Buổi chưa dùng không cộng dồn sang tháng sau.
-          </p>
-        </>
-      )}
+        <p className="svc-price-note">
+          Buổi chưa dùng không cộng dồn sang tháng sau.
+        </p>
+      </>
     </section>
   )
 }

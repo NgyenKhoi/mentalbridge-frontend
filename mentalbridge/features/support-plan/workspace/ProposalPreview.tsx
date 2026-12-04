@@ -1,7 +1,11 @@
 'use client'
 
-import { useId, type ReactNode } from 'react'
+import { ChevronRight, X } from 'lucide-react'
+import { useCallback, useId, useState, type ReactNode } from 'react'
+import { Dialog } from '@/components/ui/Dialog'
 import { Disclosure } from '@/components/ui/Disclosure'
+import { useFeedback } from '@/components/ui/FeedbackProvider'
+import type { SupportPlanPersonalizationAuthority } from '../api/browser-support-plan'
 import type { SupportPlanV3 } from '../api/support-plan-contract'
 import { cadenceLine } from './PlanPanel'
 import { estimateDailyMinutes, planActions } from './workspace-model'
@@ -13,7 +17,13 @@ type Props = Readonly<{
   updating: boolean
   /** Why Start is unavailable for now (a stale draft); shown next to the button. */
   blockedReason?: string
-  preferences: ReactNode
+  /** Unsaved edits inside a dialog; closing it asks before discarding them. */
+  preferencesDirty: boolean
+  scheduleDirty: boolean
+  /** The form shown in the preferences dialog; `onSaved` closes it. */
+  preferences: (
+    onSaved: (saved: SupportPlanPersonalizationAuthority) => void,
+  ) => ReactNode
   /** Resource choices, only for an older resource-based draft. */
   choices?: ReactNode
   schedule: ReactNode
@@ -37,12 +47,78 @@ export function firstAction(plan: SupportPlanV3) {
   )
 }
 
+type Panel = 'preferences' | 'schedule'
+
+/** A setting that opens in a dialog; its content mounts only while open, so closing discards edits. */
+function SettingDialog({
+  open,
+  title,
+  titleId,
+  onClose,
+  children,
+}: Readonly<{
+  open: boolean
+  title: string
+  titleId: string
+  onClose: () => void
+  children: ReactNode
+}>) {
+  const [mounted, setMounted] = useState(open)
+  if (open && !mounted) setMounted(true)
+  const unmount = useCallback(() => setMounted(false), [])
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => !next && onClose()}
+      onAfterClose={unmount}
+      labelledBy={titleId}
+      className="mbw-setting-dialog"
+    >
+      <div className="mbw-setting-head">
+        <h2 id={titleId}>{title}</h2>
+        <button
+          type="button"
+          className="mbw-setting-close"
+          aria-label={`Đóng ${title}`}
+          onClick={onClose}
+        >
+          <X size={20} aria-hidden="true" />
+        </button>
+      </div>
+      <div className="mbw-setting-body">{mounted && children}</div>
+    </Dialog>
+  )
+}
+
+function SettingRow({
+  title,
+  meta,
+  onOpen,
+}: Readonly<{ title: string; meta: string; onOpen: () => void }>) {
+  return (
+    <button
+      type="button"
+      className="mbw-adjust-row mbw-setting-row"
+      aria-haspopup="dialog"
+      onClick={onOpen}
+    >
+      <span>
+        <strong>{title}</strong>
+        <small>{meta}</small>
+      </span>
+      <ChevronRight size={20} aria-hidden="true" />
+    </button>
+  )
+}
+
 export default function ProposalPreview({
   draft,
   busy,
   starting,
   updating,
   blockedReason,
+  preferencesDirty,
+  scheduleDirty,
   preferences,
   choices,
   schedule,
@@ -50,6 +126,25 @@ export default function ProposalPreview({
   onDiscard,
 }: Props) {
   const statusId = useId()
+  const preferencesTitleId = useId()
+  const scheduleTitleId = useId()
+  const { confirm } = useFeedback()
+  const [open, setOpen] = useState<Panel | null>(null)
+  const [savedNote, setSavedNote] = useState<string>()
+  async function close(panel: Panel) {
+    const dirty = panel === 'preferences' ? preferencesDirty : scheduleDirty
+    if (
+      dirty &&
+      !(await confirm({
+        title: 'Bỏ thay đổi chưa lưu?',
+        description: 'Những gì bạn vừa chọn sẽ không được giữ.',
+        confirmLabel: 'Bỏ thay đổi',
+        cancelLabel: 'Tiếp tục chỉnh',
+      }))
+    )
+      return
+    setOpen(null)
+  }
   const first = firstAction(draft)
   const fourteenDays = Boolean(draft.cycle)
   const minutes = estimateDailyMinutes(draft)
@@ -103,15 +198,49 @@ export default function ProposalPreview({
         )}
       </div>
 
-      <Disclosure summary="Điều chỉnh theo ý bạn (không bắt buộc)">
-        {preferences}
-      </Disclosure>
+      <div className="mbw-setting-rows">
+        <SettingRow
+          title="Điều chỉnh theo ý bạn"
+          meta={savedNote ?? 'Không bắt buộc'}
+          onOpen={() => setOpen('preferences')}
+        />
+        <SettingRow
+          title="Đổi giờ và tần suất"
+          meta="Chọn ngày, giờ và thời lượng"
+          onOpen={() => setOpen('schedule')}
+        />
+      </div>
+      <p className="sr-only" role="status">
+        {savedNote ?? ''}
+      </p>
       {choices && (
         <Disclosure summary="Chọn nội dung (không bắt buộc)">
           {choices}
         </Disclosure>
       )}
-      <Disclosure summary="Đổi giờ và tần suất">{schedule}</Disclosure>
+      <SettingDialog
+        open={open === 'preferences'}
+        title="Điều chỉnh theo ý bạn"
+        titleId={preferencesTitleId}
+        onClose={() => void close('preferences')}
+      >
+        {preferences((saved) => {
+          setSavedNote(
+            saved.value.status === 'SKIPPED'
+              ? 'Đã bỏ qua, dùng lựa chọn mặc định'
+              : 'Đã lưu lựa chọn của bạn',
+          )
+          setOpen(null)
+        })}
+      </SettingDialog>
+      <SettingDialog
+        open={open === 'schedule'}
+        title="Đổi giờ và tần suất"
+        titleId={scheduleTitleId}
+        onClose={() => void close('schedule')}
+      >
+        {schedule}
+      </SettingDialog>
 
       <div className="mbw-sticky-actions">
         {/* Always mounted so the change of text is announced. */}

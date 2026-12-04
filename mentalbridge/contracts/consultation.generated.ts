@@ -550,6 +550,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/payments/{paymentId}/cancellation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description The authenticated owner abandons a PENDING checkout before its QR expires. For PayOS the provider payment link is cancelled first; only after PayOS accepts does the attempt become FAILED with terminalReason CANCELLED, which ends a pending purchase or restores the credits an upgrade held. When PayOS refuses (for example the link was already paid) the attempt is reconciled from the real provider status and 409 PAYMENT_CANCEL_UNAVAILABLE is returned. A non-pending attempt is returned unchanged. */
+        post: operations["cancelOwnPendingPlanPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/internal/v1/payments/momo/ipn": {
         parameters: {
             query?: never;
@@ -5680,6 +5697,32 @@ export interface operations {
             401: components["responses"]["UnauthorizedProblem"];
             403: components["responses"]["ForbiddenProblem"];
             404: components["responses"]["NotFoundProblem"];
+        };
+    };
+    cancelOwnPendingPlanPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paymentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Payment state after the cancellation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanPayment"];
+                };
+            };
+            401: components["responses"]["UnauthorizedProblem"];
+            403: components["responses"]["ForbiddenProblem"];
+            404: components["responses"]["NotFoundProblem"];
+            409: components["responses"]["ConflictProblem"];
         };
     };
     receiveMomoPlanPaymentIpn: {

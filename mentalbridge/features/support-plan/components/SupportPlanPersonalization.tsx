@@ -85,6 +85,10 @@ function errorMessage(error: unknown) {
     return 'Lựa chọn này đã được cập nhật ở nơi khác. Tải bản mới nhất trước khi lưu lại.'
   if (error instanceof ApiError && error.status === 401)
     return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'
+  if (error instanceof ApiError && error.code === 'VALIDATION_FAILED')
+    return 'Có lựa chọn chưa hợp lệ. Hãy chọn lại rồi lưu lần nữa.'
+  if (error instanceof ApiError && error.code === 'PROFILE_NOT_FOUND')
+    return 'Chưa tìm thấy hồ sơ của bạn nên chưa lưu được. Hãy tải lại trang rồi thử lại.'
   return 'Chưa thể lưu lựa chọn lúc này. Những gì bạn vừa chọn vẫn được giữ trên màn hình.'
 }
 
