@@ -209,4 +209,26 @@ describe('SupportPlanPersonalization', () => {
     )
     expect(await screen.findByText(/Đã bỏ qua/)).toBeInTheDocument()
   })
+  it.each([
+    [400, 'VALIDATION_FAILED', /lựa chọn chưa hợp lệ/i],
+    [404, 'PROFILE_NOT_FOUND', /Chưa tìm thấy hồ sơ của bạn/],
+    [500, 'INTERNAL_ERROR', /Chưa thể lưu lựa chọn lúc này/],
+  ])(
+    'maps a %s %s save failure to its own line and keeps the edits',
+    async (status, code, message) => {
+      apiMocks.replaceSupportPlanPersonalization.mockRejectedValue(
+        new ApiError({ message: 'failed', code, status }),
+      )
+      render(<SupportPlanPersonalization onReviewPlan={vi.fn()} />)
+
+      fireEvent.click(await screen.findByLabelText('Ít năng lượng'))
+      fireEvent.click(screen.getByRole('button', { name: 'Lưu lựa chọn' }))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(message)
+      expect(screen.getByLabelText('Ít năng lượng')).toBeChecked()
+      expect(
+        screen.queryByRole('button', { name: 'Tải lựa chọn mới nhất' }),
+      ).toBeNull()
+    },
+  )
 })

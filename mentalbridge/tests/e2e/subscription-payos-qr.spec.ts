@@ -1,8 +1,8 @@
 import { expect, type Page } from '@playwright/test'
 import { test } from './test-fixtures'
 
-// FAKE-mode in-app QR checkout (MB-786). The browser-side consultation calls are
-// mocked so the countdown, steps and poll transitions are deterministic.
+// FAKE-mode in-app QR checkout (MB-786) on its own payment page. The browser-side
+// consultation calls are mocked so the countdown, steps and poll transitions are deterministic.
 const viewports = [
   { name: 'desktop-1440', width: 1440, height: 900 },
   { name: 'desktop-1280', width: 1280, height: 800 },
@@ -143,6 +143,9 @@ async function open(page: Page, viewport: { width: number; height: number }) {
   await page.setViewportSize(viewport)
   await page.goto('/subscription')
   await page.getByRole('button', { name: 'Chọn Plus' }).click()
+  await expect(page).toHaveURL(
+    new RegExp(`/subscription/payment/${paymentId}$`),
+  )
 }
 
 for (const viewport of viewports) {
@@ -176,6 +179,12 @@ for (const viewport of viewports) {
     await expect(
       page.getByText('Thanh toán thử (không trừ tiền thật)'),
     ).toBeVisible()
+    await expect(
+      page.getByRole('link', { name: /Quay lại Gói dịch vụ/ }),
+    ).toBeVisible()
+    await expect(
+      page.getByRole('button', { name: 'Hủy thanh toán' }),
+    ).toBeVisible()
     await expect(page.getByText(/MoMo/)).toHaveCount(0)
     expect(
       await page.evaluate(
@@ -196,6 +205,33 @@ for (const viewport of viewports) {
     await expect(page.getByRole('img', { name: /Mã QR/ })).toHaveCount(0)
   })
 }
+
+test('dec04 cancels a pending payment and returns to the plans', async ({
+  page,
+}) => {
+  test.setTimeout(30_000)
+  await mockConsultation(page, payment(15 * 60_000), () => payment(15 * 60_000))
+  await page.route(
+    `**/api/consultation/payments/${paymentId}/cancellation`,
+    (route) =>
+      route.fulfill({
+        json: payment(15 * 60_000, {
+          status: 'FAILED',
+          terminalReason: 'CANCELLED',
+          failedAt: new Date().toISOString(),
+        }),
+      }),
+  )
+  await open(page, { width: 1440, height: 900 })
+  await page.getByRole('button', { name: 'Hủy thanh toán' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(
+    dialog.getByRole('heading', { name: 'Hủy mã thanh toán này?' }),
+  ).toBeVisible()
+  await dialog.getByRole('button', { name: 'Hủy thanh toán' }).click()
+  await expect(page).toHaveURL(/[/]subscription$/)
+  await expect(page.getByText('Đã hủy thanh toán.')).toBeVisible()
+})
 
 test('MB-786 replaces the QR with the expired state from the server reason', async ({
   page,

@@ -239,7 +239,7 @@ test('MB-512 completes a quota-governed companion conversation on mobile', async
   expect(deleted).toBe(true)
   await page.goto('/messages')
   await expect(
-    page.getByRole('heading', { name: 'Cuộc trò chuyện' }),
+    page.getByRole('heading', { name: 'Tin nhắn với chuyên gia' }),
   ).toBeVisible()
 })
 

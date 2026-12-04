@@ -13,6 +13,7 @@ import {
   parseSupportPlanHistoryPage,
   parseSupportPlanOccurrence,
   parseSupportPlanOccurrenceList,
+  parseSupportPlanPersonalization,
   parseSupportPlanV3,
 } from './support-plan-validation'
 
@@ -316,6 +317,44 @@ describe('SupportPlan validation', () => {
           ...supportPlanOccurrenceFixture().source,
           contentVersion: 'latest',
         },
+      }),
+    ).toBeNull()
+  })
+
+  it('accepts every Care plan-review reason for saved preferences', () => {
+    const saved = {
+      personalizationId: '10000000-0000-4000-8000-000000000638',
+      schemaVersion: 'support-plan-personalization-v1',
+      revision: 2,
+      status: 'PROVIDED',
+      preferredFocus: 'SLEEP',
+      desiredPace: 'GENTLE',
+      dailyTimeBudgetMinutes: 10,
+      preferredDaypart: 'EVENING',
+      preferredActivityModes: ['GUIDED_PRACTICE'],
+      commonBarriers: ['LOW_ENERGY'],
+      submittedAt: '2026-10-12T08:00:00Z',
+      planReview: {
+        required: true,
+        supportPlanId: '20000000-0000-4000-8000-000000000638',
+        supportPlanVersion: 1,
+        reasonCode: 'PREFERENCES_CHANGED_AFTER_DRAFT_CREATION',
+      },
+    }
+    expect(parseSupportPlanPersonalization(saved)).not.toBeNull()
+    expect(
+      parseSupportPlanPersonalization({
+        ...saved,
+        planReview: {
+          ...saved.planReview,
+          reasonCode: 'PREFERENCES_CHANGED_AFTER_PLAN_ACTIVATION',
+        },
+      }),
+    ).not.toBeNull()
+    expect(
+      parseSupportPlanPersonalization({
+        ...saved,
+        planReview: { ...saved.planReview, reasonCode: 'UNKNOWN' },
       }),
     ).toBeNull()
   })

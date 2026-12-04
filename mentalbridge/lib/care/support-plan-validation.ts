@@ -167,7 +167,9 @@ export function parseSupportPlanPersonalization(
       Number(value.planReview.supportPlanVersion) >= 0)
   const validReviewReason =
     value.planReview.reasonCode === null ||
-    value.planReview.reasonCode === 'PREFERENCES_CHANGED_AFTER_PLAN_ACTIVATION'
+    value.planReview.reasonCode ===
+      'PREFERENCES_CHANGED_AFTER_PLAN_ACTIVATION' ||
+    value.planReview.reasonCode === 'PREFERENCES_CHANGED_AFTER_DRAFT_CREATION'
   if (
     !validId ||
     value.schemaVersion !== 'support-plan-personalization-v1' ||
