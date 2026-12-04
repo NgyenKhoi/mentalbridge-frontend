@@ -5246,3 +5246,9 @@
     transition: none;
   }
 }
+
+.mb-personalization-review [role='status']:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid var(--teal-deep);
+  outline-offset: 2px;
+}
