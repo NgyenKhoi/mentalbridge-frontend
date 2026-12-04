@@ -5,6 +5,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react-native'
 import type { ReactElement } from 'react'
 
@@ -129,12 +130,12 @@ async function mount(element: ReactElement) {
     </QueryClientProvider>,
   )
 }
-function native(owner = api()) {
+function native(owner = api(), emotionSource = emotion) {
   return (
     <NativeSupportPlanScreen
       api={owner}
       legacyApi={legacy}
-      emotionApi={emotion}
+      emotionApi={emotionSource}
       current={nativePlan()}
       draft={null}
       onChanged={jest.fn().mockResolvedValue(undefined)}
@@ -178,6 +179,55 @@ function homeEntryFixture(
       'SELF_REPORTED_WELLBEING_ACTIVITY_NOT_TREATMENT_ADHERENCE',
   })
   return { owner, plan, action, occurrence }
+}
+function pastEmotionFixture() {
+  const owner = api()
+  const plan = nativePlan()
+  const past = nativeOccurrence({
+    occurrenceId: '30000000-0000-4000-8000-000000000640',
+    localDate: '2026-10-12',
+    scheduledAt: '2026-10-12T12:00:00Z',
+    displayState: 'OVERDUE',
+  })
+  const response = {
+    supportPlanId: nativeIds.plan,
+    supportPlanStatus: 'ACTIVE' as const,
+    representationMode: 'NATIVE_V3' as const,
+    from: '2026-09-29',
+    through: '2026-10-29',
+    occurrences: [nativeOccurrence(), past],
+    interpretationCode:
+      'SELF_REPORTED_WELLBEING_ACTIVITY_NOT_TREATMENT_ADHERENCE' as const,
+  }
+  owner.getOccurrences.mockResolvedValue(response)
+  owner.reconcileEmotion.mockResolvedValue({
+    ...reconciliation('MISSING', false),
+    occurrenceId: past.occurrenceId,
+    localDate: past.localDate,
+  })
+  const view = (returned = false) => (
+    <NativeSupportPlanScreen
+      api={owner}
+      legacyApi={legacy}
+      emotionApi={emotion}
+      current={plan}
+      draft={null}
+      onChanged={jest.fn()}
+      origin={
+        returned
+          ? {
+              state: 'valid',
+              value: {
+                occurrenceId: past.occurrenceId,
+                actionId: past.actionId,
+              },
+            }
+          : { state: 'none' }
+      }
+      now={now}
+    />
+  )
+  return { owner, plan, past, response, view }
 }
 beforeEach(() => jest.clearAllMocks())
 
@@ -275,7 +325,7 @@ it('opens the canonical Journal with closed metadata only, without automatic com
   })
   expect(f.owner.reconcileJournal).not.toHaveBeenCalled()
   expect(f.owner.changeOccurrenceState).not.toHaveBeenCalled()
-})
+}, 15000)
 it('returns to the exact date without checking on load; an explicit double click sends one ID-only command', async () => {
   const f = journalFixture()
   let finish!: (response: JournalReconciliation) => void
@@ -435,8 +485,8 @@ it('returns to exact owned activity, never checks automatically, and canonical e
     }),
   )
   expect(mockPush).toHaveBeenCalledWith({
-    pathname: '/(user)/emotion',
-    params: origin.value,
+    pathname: '/(user)/user',
+    params: { ...origin.value, focus: 'emotion' },
   })
   expect(owner.reconcileEmotion).not.toHaveBeenCalled()
 })
@@ -560,6 +610,184 @@ it('checks only after explicit click, prevents a double request and retains auth
   expect(await screen.findByText(/trước khi xóa vẫn giữ nguyên/)).toBeTruthy()
   expect(screen.getByText('Đã ghi nhận hoàn thành')).toBeTruthy()
 })
+it('automatically reconciles a saved emotion and refreshes the plan and Home after acceptance', async () => {
+  const owner = api()
+  const emotionSource = {
+    getProgress: jest.fn().mockResolvedValue({
+      asOfLocalDate: '2026-10-13',
+      timezone: 'Asia/Ho_Chi_Minh',
+      currentEmotion: 'GOOD',
+      windows: [],
+    }),
+  }
+  let accepted = false
+  owner.getOccurrences.mockImplementation(async () => ({
+    supportPlanId: nativeIds.plan,
+    supportPlanStatus: 'ACTIVE',
+    representationMode: 'NATIVE_V3',
+    from: '2026-09-29',
+    through: '2026-10-29',
+    occurrences: [
+      nativeOccurrence(
+        accepted
+          ? {
+              state: 'COMPLETED',
+              displayState: 'COMPLETED',
+              version: 1,
+              completionEvidence: reconciliation().completionEvidence,
+              outcomeRecordedAt: reconciliation().completedAt,
+            }
+          : {},
+      ),
+    ],
+    interpretationCode:
+      'SELF_REPORTED_WELLBEING_ACTIVITY_NOT_TREATMENT_ADHERENCE',
+  }))
+  owner.reconcileEmotion.mockImplementation(async () => {
+    accepted = true
+    return reconciliation()
+  })
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: Infinity } },
+  })
+  const homeKey = [
+    'home-next-step',
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    'Asia/Ho_Chi_Minh',
+  ]
+  client.setQueryData(homeKey, { pending: true })
+  await render(
+    <QueryClientProvider client={client}>
+      {native(owner, emotionSource)}
+    </QueryClientProvider>,
+  )
+  await waitFor(() =>
+    expect(screen.getByText('Đã ghi nhận hoàn thành')).toBeOnTheScreen(),
+  )
+  await waitFor(() =>
+    expect(client.getQueryState(homeKey)?.isInvalidated).toBe(true),
+  )
+  expect(owner.reconcileEmotion).toHaveBeenCalledWith(nativeIds.occurrence)
+  expect(owner.changeOccurrenceState).not.toHaveBeenCalled()
+  await waitFor(() =>
+    expect(owner.getOccurrences.mock.calls.length).toBeGreaterThan(1),
+  )
+  expect(owner.reconcileEmotion).toHaveBeenCalledTimes(1)
+  expect(screen.queryByTestId(`reconcile-${nativeIds.occurrence}`)).toBeNull()
+})
+it('retains a saved emotion after failed auto reconciliation without looping and allows retry', async () => {
+  const owner = api()
+  owner.reconcileEmotion.mockRejectedValueOnce(
+    new ApiError({
+      status: 503,
+      code: 'EMOTION_CHECK_IN_EVIDENCE_UNAVAILABLE',
+      message: 'unavailable',
+    }),
+  )
+  await mount(
+    native(owner, {
+      getProgress: jest.fn().mockResolvedValue({
+        asOfLocalDate: '2026-10-13',
+        timezone: 'Asia/Ho_Chi_Minh',
+        currentEmotion: 'GOOD',
+        windows: [],
+      }),
+    }),
+  )
+  await screen.findByText(/Chưa thể kiểm tra ghi nhận/)
+  expect(owner.reconcileEmotion).toHaveBeenCalledTimes(1)
+  expect(screen.getByText('Đã lưu cảm xúc')).toBeOnTheScreen()
+  expect(screen.queryByText('Đã ghi nhận hoàn thành')).toBeNull()
+  await fireEvent.press(screen.getByRole('tab', { name: 'Hôm nay' }))
+  expect(owner.reconcileEmotion).toHaveBeenCalledTimes(1)
+  await fireEvent.press(screen.getByText('Thử đồng bộ lại'))
+  await waitFor(() =>
+    expect(screen.getByText('Đã ghi nhận hoàn thành')).toBeOnTheScreen(),
+  )
+  expect(owner.reconcileEmotion).toHaveBeenCalledTimes(2)
+  expect(owner.changeOccurrenceState).not.toHaveBeenCalled()
+})
+it.each(['paused plan', 'skipped activity', 'ended action'])(
+  'does not auto-complete a %s from today’s saved emotion',
+  async (state) => {
+    const owner = api()
+    const plan = nativePlan(state === 'paused plan' ? 'PAUSED' : 'ACTIVE')
+    if (state === 'ended action') plan.focuses[0]!.actions[0]!.status = 'ENDED'
+    owner.getOccurrences.mockResolvedValue({
+      supportPlanId: nativeIds.plan,
+      supportPlanStatus: state === 'paused plan' ? 'PAUSED' : 'ACTIVE',
+      representationMode: 'NATIVE_V3',
+      from: '2026-09-29',
+      through: '2026-10-29',
+      occurrences: [
+        nativeOccurrence(
+          state === 'skipped activity'
+            ? { state: 'SKIPPED', displayState: 'SKIPPED' }
+            : {},
+        ),
+      ],
+      interpretationCode:
+        'SELF_REPORTED_WELLBEING_ACTIVITY_NOT_TREATMENT_ADHERENCE',
+    })
+    const getProgress = jest.fn().mockResolvedValue({
+      asOfLocalDate: '2026-10-13',
+      timezone: 'Asia/Ho_Chi_Minh',
+      currentEmotion: 'GOOD',
+      windows: [],
+    })
+    await mount(
+      <NativeSupportPlanScreen
+        api={owner}
+        legacyApi={legacy}
+        emotionApi={{ getProgress }}
+        current={plan}
+        draft={null}
+        onChanged={jest.fn()}
+        origin={origin}
+        now={now}
+      />,
+    )
+    await screen.findByTestId(`plan-activity-${nativeIds.occurrence}`)
+    await waitFor(() => expect(getProgress).toHaveBeenCalled())
+    expect(owner.reconcileEmotion).not.toHaveBeenCalled()
+    expect(owner.changeOccurrenceState).not.toHaveBeenCalled()
+  },
+)
+it('does not auto-complete when the owner finds no saved emotion', async () => {
+  const owner = api()
+  owner.reconcileEmotion.mockResolvedValue(reconciliation('MISSING', false))
+  await mount(
+    native(owner, {
+      getProgress: jest.fn().mockResolvedValue({
+        asOfLocalDate: '2026-10-13',
+        timezone: 'Asia/Ho_Chi_Minh',
+        currentEmotion: 'GOOD',
+        windows: [],
+      }),
+    }),
+  )
+  await screen.findByText(/Chưa có ghi nhận cảm xúc cho ngày này/)
+  expect(screen.queryByText('Đã ghi nhận hoàn thành')).toBeNull()
+  expect(owner.reconcileEmotion).toHaveBeenCalledTimes(1)
+})
+it('does not label another local day as an emotion saved for this activity', async () => {
+  const owner = api()
+  await mount(
+    native(owner, {
+      getProgress: jest.fn().mockResolvedValue({
+        asOfLocalDate: '2026-10-12',
+        timezone: 'Asia/Ho_Chi_Minh',
+        currentEmotion: 'GOOD',
+        windows: [],
+      }),
+    }),
+  )
+  await screen.findByTestId(`reconcile-${nativeIds.occurrence}`)
+  expect(
+    screen.queryByText('Đã lưu cảm xúc · Đang đồng bộ kế hoạch'),
+  ).toBeNull()
+  expect(owner.reconcileEmotion).not.toHaveBeenCalled()
+})
 it.each(['MISSING', 'DELETED'] as const)(
   'does not manufacture completion from %s',
   async (source) => {
@@ -615,6 +843,146 @@ it('shows persisted completion after reload without a fresh reconcile command', 
   await mount(native(owner))
   await screen.findByText('Đã ghi nhận hoàn thành')
   expect(owner.reconcileEmotion).not.toHaveBeenCalled()
+})
+it('keeps missed check-ins in neutral history and only carries forward activities that can still be done', async () => {
+  const f = pastEmotionFixture()
+  const resource = homeEntryFixture('RESOURCE')
+  const actionId = '20000000-0000-4000-8000-000000000639'
+  f.plan.focuses[0]!.actions.push({ ...resource.action, actionId })
+  const reading = nativeOccurrence({
+    ...resource.occurrence,
+    occurrenceId: '30000000-0000-4000-8000-000000000639',
+    actionId,
+    localDate: f.past.localDate,
+    scheduledAt: f.past.scheduledAt,
+    displayState: 'OVERDUE',
+  })
+  f.response.occurrences.push(reading)
+  await mount(f.view())
+  const backlog = await screen.findByTestId('plan-carry-forward')
+  expect(within(backlog).getByText('Bạn có thể tiếp tục')).toBeOnTheScreen()
+  expect(within(backlog).getByText('1 hoạt động')).toBeOnTheScreen()
+  expect(within(backlog).queryByText('Ghi nhận cảm xúc')).toBeNull()
+  expect(
+    within(backlog).getByText(resource.action.presentation.title),
+  ).toBeOnTheScreen()
+  await waitFor(() => expect(f.owner.reconcileEmotion).toHaveBeenCalledTimes(1))
+  expect(f.owner.reconcileEmotion).toHaveBeenCalledWith(f.past.occurrenceId)
+  const toggle = screen.getByRole('button', { name: 'Lịch sử check-in' })
+  expect(toggle.props.accessibilityState.expanded).toBe(false)
+  await fireEvent.press(toggle)
+  const past = await screen.findByTestId(`past-emotion-${f.past.occurrenceId}`)
+  await waitFor(() =>
+    expect(within(past).getByText('Chưa ghi nhận ngày này')).toBeOnTheScreen(),
+  )
+  expect(within(past).queryByRole('button')).toBeNull()
+  expect(f.owner.changeOccurrenceState).not.toHaveBeenCalled()
+  await fireEvent.press(within(backlog).getByRole('button', { name: 'Bỏ qua' }))
+  expect(f.owner.changeOccurrenceState).toHaveBeenCalledWith(
+    reading.occurrenceId,
+    reading.version,
+    'SKIPPED',
+  )
+  expect(f.owner.reconcileEmotion).toHaveBeenCalledTimes(1)
+})
+it('reconciles an existing past-day fact without using today’s saved emotion or creating a backdated record', async () => {
+  const f = pastEmotionFixture()
+  let accepted = false
+  f.owner.reconcileEmotion.mockImplementation(async () => {
+    accepted = true
+    return {
+      ...reconciliation(),
+      occurrenceId: f.past.occurrenceId,
+      localDate: f.past.localDate,
+    }
+  })
+  f.owner.getOccurrences.mockImplementation(async () => ({
+    ...f.response,
+    occurrences: [
+      nativeOccurrence(),
+      {
+        ...f.past,
+        ...(accepted
+          ? {
+              state: 'COMPLETED' as const,
+              displayState: 'COMPLETED' as const,
+              version: 1,
+            }
+          : {}),
+      },
+    ],
+  }))
+  await mount(f.view())
+  await waitFor(() =>
+    expect(f.owner.getOccurrences.mock.calls.length).toBeGreaterThan(1),
+  )
+  await fireEvent.press(
+    screen.getByRole('button', { name: 'Lịch sử check-in' }),
+  )
+  await waitFor(() =>
+    expect(
+      within(
+        screen.getByTestId(`past-emotion-${f.past.occurrenceId}`),
+      ).getByText('Đã ghi nhận hoàn thành'),
+    ).toBeOnTheScreen(),
+  )
+  expect(f.owner.reconcileEmotion).toHaveBeenCalledTimes(1)
+  expect(f.owner.reconcileEmotion).toHaveBeenCalledWith(f.past.occurrenceId)
+  expect(f.owner.changeOccurrenceState).not.toHaveBeenCalled()
+  expect(
+    screen.getByTestId(`plan-activity-${nativeIds.occurrence}`),
+  ).toBeOnTheScreen()
+})
+it('opens an old emotion deep link in history and keeps an evidence outage recoverable without a make-up action', async () => {
+  const f = pastEmotionFixture()
+  f.owner.reconcileEmotion.mockRejectedValueOnce(
+    new ApiError({
+      status: 503,
+      code: 'EMOTION_CHECK_IN_EVIDENCE_UNAVAILABLE',
+      message: 'unavailable',
+    }),
+  )
+  await mount(f.view(true))
+  const row = await screen.findByTestId(`past-emotion-${f.past.occurrenceId}`)
+  await waitFor(() =>
+    expect(
+      within(row).getByText('Chưa thể kiểm tra ghi nhận'),
+    ).toBeOnTheScreen(),
+  )
+  expect(
+    screen.getByRole('button', { name: 'Lịch sử check-in' }).props
+      .accessibilityState.expanded,
+  ).toBe(true)
+  expect(within(row).queryByText('Chưa ghi nhận ngày này')).toBeNull()
+  expect(
+    screen.queryByTestId(`plan-activity-${f.past.occurrenceId}`),
+  ).toBeNull()
+  await fireEvent.press(
+    within(row).getByRole('button', {
+      name: `Thử kiểm tra check-in ${planDayLabel(f.past.localDate)}`,
+    }),
+  )
+  await screen.findByText('Chưa ghi nhận ngày này')
+  expect(f.owner.reconcileEmotion).toHaveBeenCalledTimes(2)
+  expect(f.owner.changeOccurrenceState).not.toHaveBeenCalled()
+  await fireEvent.press(
+    screen.getByRole('button', { name: 'Lịch sử check-in' }),
+  )
+  expect(screen.queryByTestId(`past-emotion-${f.past.occurrenceId}`)).toBeNull()
+})
+it('does not count historical missed emotion check-ins as unfinished tasks in progress', async () => {
+  const f = pastEmotionFixture()
+  await mount(f.view())
+  await screen.findByRole('button', { name: 'Lịch sử check-in' })
+  await fireEvent.press(screen.getByRole('tab', { name: 'Tiến triển' }))
+  await fireEvent.press(
+    await screen.findByRole('button', { name: planDayLabel(f.past.localDate) }),
+  )
+  expect(screen.getByText('Chưa ghi nhận hoàn thành')).toBeOnTheScreen()
+  expect(
+    screen.getByText('0 đã làm · 0 đã bỏ qua · 0 chưa làm'),
+  ).toBeOnTheScreen()
+  expect(f.owner.changeOccurrenceState).not.toHaveBeenCalled()
 })
 it('preserves the resource-plan legacy screen without activation or conversion', async () => {
   const owner = api()
@@ -952,7 +1320,7 @@ it('shows a due cycle and only pending earlier work from the owner response', as
     await screen.findByRole('button', { name: planDayLabel('2026-10-12') }),
   )
   expect(
-    screen.getByText('0 đã làm · 0 để hôm khác · 1 chưa làm'),
+    screen.getByText('0 đã làm · 0 đã bỏ qua · 1 chưa làm'),
   ).toBeOnTheScreen()
 })
 

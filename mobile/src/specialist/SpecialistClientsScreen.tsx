@@ -1,3 +1,4 @@
+import { NotificationBell } from '@/notifications/NotificationBell'
 import { router } from 'expo-router'
 import { useMemo, useRef, useState, type ReactNode } from 'react'
 import {
@@ -188,12 +189,7 @@ export function SpecialistClientsScreen({
           >
             ⌕
           </Action>
-          <Action
-            compact
-            label="Thông báo chuyên gia"
-            icon="bell"
-            onPress={() => router.push('/(specialist)/notifications')}
-          />
+          <NotificationBell accessibilityLabel="Thông báo chuyên gia" />
         </View>
 
         <View style={s.heading}>

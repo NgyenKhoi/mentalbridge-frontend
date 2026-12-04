@@ -1424,7 +1424,7 @@ const styles = StyleSheet.create({
     lineHeight: typography.bodyLineHeight,
     marginTop: spacing.md,
   },
-  errorText: { color: '#9B352D' },
+  errorText: { color: '#B3402F' },
   successText: { color: colors.tealDeep },
   errorPanel: { gap: spacing.md },
   sectionGap: { gap: spacing.md, marginTop: spacing.xxl },

@@ -16,6 +16,14 @@ import { SpecialistClientsScreen } from './SpecialistClientsScreen'
 import { groupClientVisits } from './specialist-clients-model'
 
 jest.mock('expo-router', () => ({ router: { push: jest.fn() } }))
+jest.mock('@/auth/session-context', () => ({
+  useSession: () => ({
+    session: {
+      subject: '11111111-1111-4111-8111-111111111111',
+      role: 'SPECIALIST',
+    },
+  }),
+}))
 jest.mock('@/theme/useDashboardFonts', () => ({
   useDashboardFonts: () => false,
 }))

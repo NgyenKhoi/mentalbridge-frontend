@@ -153,7 +153,7 @@ function initialForm(
   planStatus: SupportPlanActions['status'],
 ): ScheduleForm {
   const schedule = currentSchedule(action)
-  const timezone = schedule?.timezone ?? 'Asia/Ho_Chi_Minh'
+  const timezone = 'Asia/Ho_Chi_Minh'
   const today = localDate(timezone)
   const isoDay = new Date(`${today}T00:00:00Z`).getUTCDay() || 7
   return {
@@ -200,7 +200,7 @@ function scheduleRequest(
       localTime:
         form.localTime.length === 5 ? `${form.localTime}:00` : form.localTime,
       estimatedDurationMinutes: Number(form.duration),
-      timezone: form.timezone.trim(),
+      timezone: 'Asia/Ho_Chi_Minh',
       effectiveFrom:
         form.effectiveFrom < minimum ? minimum : form.effectiveFrom,
       effectiveUntil: form.effectiveUntil || null,
@@ -299,7 +299,6 @@ function SupportPlanScheduleEditorState({
   })
   const [saving, setSaving] = useState<string>()
   const [expandedAction, setExpandedAction] = useState<string>()
-  const [advancedAction, setAdvancedAction] = useState<string>()
   const [messages, setMessages] = useState<Record<string, string>>({})
   const [stale, setStale] = useState<string>()
   const commandKeys = useRef<
@@ -674,41 +673,6 @@ function SupportPlanScheduleEditorState({
                               />
                             </View>
                           </View>
-                          <Pressable
-                            accessibilityRole="button"
-                            accessibilityLabel="Chỉnh múi giờ"
-                            accessibilityState={{
-                              expanded: advancedAction === action.actionId,
-                            }}
-                            onPress={() =>
-                              setAdvancedAction(
-                                advancedAction === action.actionId
-                                  ? undefined
-                                  : action.actionId,
-                              )
-                            }
-                            style={styles.timezoneTrigger}
-                          >
-                            <Text style={styles.supporting}>
-                              Múi giờ:{' '}
-                              {form.timezone === 'Asia/Ho_Chi_Minh'
-                                ? 'Việt Nam (GMT+7)'
-                                : form.timezone}
-                            </Text>
-                            <AppIcon name="chevron" size={15} />
-                          </Pressable>
-                          {advancedAction === action.actionId && (
-                            <TextInput
-                              accessibilityLabel="Múi giờ"
-                              editable={!itemDisabled}
-                              onChangeText={(value) =>
-                                update(action.actionId, { timezone: value })
-                              }
-                              placeholder="Asia/Ho_Chi_Minh"
-                              style={styles.input}
-                              value={form.timezone}
-                            />
-                          )}
                           <Choice
                             disabled={itemDisabled}
                             label={

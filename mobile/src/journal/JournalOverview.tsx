@@ -1,3 +1,4 @@
+import { NotificationBell } from '@/notifications/NotificationBell'
 import { useState } from 'react'
 import { router } from 'expo-router'
 import {
@@ -149,14 +150,7 @@ export function JournalOverview({
         >
           <Text style={s.icon}>⌕</Text>
         </Pressable>
-        <Pressable
-          style={s.iconButton}
-          accessibilityRole="button"
-          accessibilityLabel="Thông báo"
-          onPress={() => router.push('/(user)/notifications')}
-        >
-          <Text style={s.icon}>♧</Text>
-        </Pressable>
+        <NotificationBell accessibilityLabel="Thông báo" />
         <Pressable
           style={[s.iconButton, s.profile]}
           accessibilityRole="button"

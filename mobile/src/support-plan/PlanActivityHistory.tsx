@@ -73,7 +73,7 @@ export function PlanActivityHistory({
   })
   const labels: Partial<Record<ActionOccurrence['displayState'], string>> = {
     COMPLETED: 'Đã làm',
-    SKIPPED: 'Để hôm khác',
+    SKIPPED: 'Đã bỏ qua',
     OVERDUE: 'Chưa làm',
     SCHEDULED: 'Đã lên lịch',
   }
@@ -136,7 +136,13 @@ export function PlanActivityHistory({
                   <Text style={styles.dayNumber}>
                     {actions.get(item.actionId)?.presentation.title}
                   </Text>
-                  <Text style={styles.muted}>{labels[item.displayState]}</Text>
+                  <Text style={styles.muted}>
+                    {item.actionType === 'EMOTION_CHECK_IN' &&
+                    item.localDate < today &&
+                    item.state === 'SCHEDULED'
+                      ? 'Chưa ghi nhận hoàn thành'
+                      : labels[item.displayState]}
+                  </Text>
                 </View>
               </View>
             ))
@@ -154,8 +160,17 @@ export function PlanActivityHistory({
         )}
         <Text style={styles.muted}>
           {period.filter((item) => item.state === 'COMPLETED').length} đã làm ·{' '}
-          {period.filter((item) => item.state === 'SKIPPED').length} để hôm khác
-          · {period.filter((item) => item.displayState === 'OVERDUE').length}{' '}
+          {period.filter((item) => item.state === 'SKIPPED').length} đã bỏ qua ·{' '}
+          {
+            period.filter(
+              (item) =>
+                item.displayState === 'OVERDUE' &&
+                !(
+                  item.actionType === 'EMOTION_CHECK_IN' &&
+                  item.localDate < today
+                ),
+            ).length
+          }{' '}
           chưa làm
         </Text>
       </View>

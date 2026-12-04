@@ -333,7 +333,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   eyebrow: {
-    color: '#9B352D',
+    color: '#B3402F',
     fontSize: 12,
     fontWeight: '800',
     letterSpacing: 1,

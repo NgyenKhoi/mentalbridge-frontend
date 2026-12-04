@@ -54,6 +54,14 @@ export type TokenPair = z.infer<typeof tokenPairSchema>
 export type AccountDetail = z.infer<typeof accountDetailSchema>
 export type RegistrationResponse = z.infer<typeof registrationResponseSchema>
 
+/** POST /api/v1/auth/google (identity-service-v1, MB-900). */
+export type GoogleSignInRequest = Readonly<{
+  code: string
+  codeVerifier: string
+  redirectUri: string
+  deviceLabel?: string
+}>
+
 export type LoginRequest = Readonly<{
   email: string
   password: string

@@ -71,7 +71,7 @@ describe('native Community media transport', () => {
     })
     jest.mocked(ImagePicker.launchImageLibraryAsync).mockResolvedValueOnce({
       canceled: false,
-      assets: [{ ...asset, type: 'video', duration: 60_001 }],
+      assets: [{ ...asset, type: 'video', duration: 600_001 }],
     })
     await expect(communityMediaTransport.pick()).rejects.toThrow(
       'UNSUPPORTED_VIDEO_DURATION',

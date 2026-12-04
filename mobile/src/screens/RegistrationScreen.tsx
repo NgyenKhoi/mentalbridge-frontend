@@ -5,6 +5,7 @@ import { useRef, useState } from 'react'
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
 
 import { ApiError } from '@/api/api-error'
+import { GoogleSignInButton } from '@/auth/GoogleSignInButton'
 import { useSession } from '@/auth/session-context'
 import {
   AccountAction,
@@ -394,6 +395,12 @@ export function RegistrationScreen() {
         onPress={() => void submit()}
         disabled={loading}
       />
+      <View style={s.divider}>
+        <View style={s.rule} />
+        <Text style={styles.copy}>hoặc</Text>
+        <View style={s.rule} />
+      </View>
+      <GoogleSignInButton disabled={loading} onError={setError} />
       <View style={s.divider}>
         <View style={s.rule} />
         <Text style={styles.copy}>hoặc khám phá trước</Text>

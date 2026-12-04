@@ -117,10 +117,7 @@ export function RewardCollectionScreen({
 }>) {
   const { session, signOut } = useSession()
   const timezone = useMemo(
-    () =>
-      timezoneOverride ??
-      Intl.DateTimeFormat().resolvedOptions().timeZone ??
-      'UTC',
+    () => timezoneOverride ?? 'Asia/Ho_Chi_Minh',
     [timezoneOverride],
   )
   const weekStart = useMemo(
@@ -818,7 +815,7 @@ const styles = StyleSheet.create({
     borderColor: colors.teal,
   },
   error: {
-    color: '#9B352D',
+    color: '#B3402F',
     fontSize: typography.body,
     lineHeight: typography.bodyLineHeight,
   },
