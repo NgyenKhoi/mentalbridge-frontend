@@ -5,6 +5,7 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import type { NextRequest } from 'next/server'
 
 import { ApiError } from '@/lib/api/api-error'
+import type { PublicRegistrationRole } from '@/features/auth/api/identity-contract'
 
 export const GOOGLE_OAUTH_COOKIE = 'mentalbridge_google_oauth'
 const GOOGLE_OAUTH_COOKIE_PATH = '/api/identity/google'
@@ -12,7 +13,7 @@ const GOOGLE_AUTHORIZE_URL = 'https://accounts.google.com/o/oauth2/v2/auth'
 const AUTHORIZATION_LIFETIME_SECONDS = 600
 
 export type GoogleSignInFailure =
-  'failed' | 'unverified' | 'blocked' | 'unavailable'
+  'failed' | 'unverified' | 'blocked' | 'unavailable' | 'role-mismatch'
 
 export function googleClientId() {
   return process.env.GOOGLE_OAUTH_CLIENT_ID?.trim() || null
@@ -29,6 +30,7 @@ export function googleRedirectUri(request: NextRequest) {
 export function createGoogleAuthorization(
   clientId: string,
   redirectUri: string,
+  actorType?: PublicRegistrationRole,
 ) {
   const state = randomBytes(32).toString('base64url')
   const verifier = randomBytes(32).toString('base64url')
@@ -43,20 +45,34 @@ export function createGoogleAuthorization(
     code_challenge_method: 'S256',
     prompt: 'select_account',
   }).toString()
-  return { url, cookieValue: `${state}.${verifier}` }
+  return {
+    url,
+    cookieValue: [state, verifier, actorType].filter(Boolean).join('.'),
+  }
 }
 
-/** Returns the PKCE verifier only when Google returned the state this browser started with. */
+/** Returns the attempt only when Google returned the state this browser started with. */
 export function readGoogleAuthorization(
   cookieValue: string | undefined,
   returnedState: string | null,
-) {
-  const [state, verifier] = cookieValue?.split('.') ?? []
+): Readonly<{
+  codeVerifier: string
+  actorType?: PublicRegistrationRole
+}> | null {
+  const [state, verifier, actorType, ...extra] = cookieValue?.split('.') ?? []
   if (!state || !verifier || !returnedState) return null
+  if (
+    extra.length > 0 ||
+    (actorType !== undefined &&
+      actorType !== 'USER' &&
+      actorType !== 'SPECIALIST')
+  ) {
+    return null
+  }
   const expected = Buffer.from(state)
   const actual = Buffer.from(returnedState)
   return expected.length === actual.length && timingSafeEqual(expected, actual)
-    ? verifier
+    ? { codeVerifier: verifier, actorType }
     : null
 }
 
@@ -81,6 +97,8 @@ export function googleSignInFailure(error: unknown): GoogleSignInFailure {
       return 'blocked'
     case 'GOOGLE_SIGN_IN_UNAVAILABLE':
       return 'unavailable'
+    case 'GOOGLE_ACCOUNT_ROLE_MISMATCH':
+      return 'role-mismatch'
     default:
       return 'failed'
   }
