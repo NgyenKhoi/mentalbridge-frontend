@@ -1328,7 +1328,7 @@
 .contextDialog {
   display: flex;
   width: min(560px, calc(100vw - 32px));
-  max-height: min(86dvh, 760px);
+  max-height: min(760px, calc(100dvh - 40px));
   flex-direction: column;
   overflow: hidden;
   border: 1px solid color-mix(in srgb, var(--teal) 24%, var(--line));

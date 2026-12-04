@@ -2,6 +2,7 @@
 
 import { BookOpen, Check, Cloud, Sparkles } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { ReactNode } from 'react'
 import type { CompanionContextSources } from '@/lib/companion/companion-contract'
 import type { PublicResourceSummary } from '@/features/resources/api/browser-resources'
@@ -136,7 +137,8 @@ export default function CompanionContextDialog({
         : [...current.resourceIds, resourceId],
     }))
 
-  return (
+  // Portalled to <body>: inside the chat column a stacking context kept it under the app topbar.
+  return createPortal(
     <div
       className={styles.contextDialogBackdrop}
       onMouseDown={(event) => {
@@ -292,6 +294,7 @@ export default function CompanionContextDialog({
           </div>
         </footer>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
