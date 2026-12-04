@@ -9,7 +9,7 @@ import {
 
 const MAX_MEDIA = 10
 const MAX_IMAGE_BYTES = 10_485_760
-const MAX_VIDEO_BYTES = 52_428_800
+const MAX_VIDEO_BYTES = 104_857_600
 const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
 const ALLOWED_VIDEO_TYPES = new Set([
   'video/mp4',
@@ -78,7 +78,7 @@ export default function CommunityMediaUploader({
     const invalid = selected.find((file) => !validFile(file))
     if (invalid) {
       setMessage(
-        'Chọn ảnh JPEG, PNG, WebP tối đa 10 MB hoặc video MP4, WebM, MOV tối đa 50 MB.',
+        'Chọn ảnh JPEG, PNG, WebP tối đa 10 MB hoặc video MP4, WebM, MOV tối đa 100 MB.',
       )
       return
     }
@@ -184,8 +184,8 @@ export default function CommunityMediaUploader({
           <strong id="media-title">Ảnh hoặc video ngắn</strong>
           <p>
             {compact
-              ? 'Tối đa 10 tệp · Ảnh ≤ 10 MB · Video ≤ 50 MB, 60 giây.'
-              : 'Ảnh được loại bỏ dữ liệu vị trí trước khi hiển thị. Video dài tối đa 60 giây.'}
+              ? 'Tối đa 10 tệp · Ảnh ≤ 10 MB · Video ≤ 100 MB, 10 phút.'
+              : 'Ảnh được loại bỏ dữ liệu vị trí trước khi hiển thị. Video dài tối đa 10 phút.'}
           </p>
         </div>
         <label className="community-media-picker">
