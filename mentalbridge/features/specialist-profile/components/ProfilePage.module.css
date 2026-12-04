@@ -116,6 +116,21 @@
   background: var(--teal-deep);
   border-color: var(--teal-deep);
 }
+/* Half-opacity teal behind white text is unreadable (global .btn-primary also
+   paints a gradient with !important); a disabled primary uses a soft surface. */
+.workspace button.primary:disabled {
+  opacity: 1;
+  color: var(--ink-soft) !important;
+  background: var(--surface-soft) !important;
+  border-color: var(--line) !important;
+  box-shadow: none;
+}
+.submitReason {
+  margin: 0 0 var(--space-4);
+  color: var(--ink-soft);
+  font-size: 13px;
+  line-height: 1.6;
+}
 .workspace button:focus-visible,
 .workspace a:focus-visible,
 .previewDialog button:focus-visible {

@@ -272,15 +272,6 @@
   }
 }
 
-.srOnly {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
 /* Keep the last decision button clear of the floating assistant button. */
 @media (max-width: 560px) {
   .list {

@@ -1,4 +1,11 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import AppointmentChatPanel, {
@@ -200,15 +207,237 @@ describe('AppointmentChatPanel', () => {
       })
     render(<AppointmentChatPanel appointmentId={appointmentId} />)
 
-    const select = await screen.findByRole('combobox')
-    fireEvent.change(select, { target: { value: 'HARASSMENT' } })
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Tùy chọn tin nhắn' }),
+    )
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Báo cáo tin nhắn' }))
+    const submit = screen.getByRole('button', { name: 'Gửi báo cáo' })
+    expect(submit).toBeDisabled()
+    expect(screen.getByText('Chọn một lý do để gửi báo cáo.')).toBeVisible()
+    fireEvent.click(screen.getByRole('radio', { name: 'Quấy rối' }))
+    fireEvent.click(submit)
     await waitFor(() => expect(api.reportChatMessage).toHaveBeenCalledTimes(1))
-    fireEvent.change(select, { target: { value: 'HARASSMENT' } })
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Chưa gửi được báo cáo',
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi báo cáo' }))
     await waitFor(() => expect(api.reportChatMessage).toHaveBeenCalledTimes(2))
 
     expect(api.reportChatMessage.mock.calls[0]?.[2]).toBe(
       api.reportChatMessage.mock.calls[1]?.[2],
     )
+  })
+
+  it('keeps a deleted message from the other side reportable, but not your own', async () => {
+    api.chatEligibility.mockResolvedValue({
+      ...baseDecision,
+      phase: 'ACTIVE',
+      sendAllowed: true,
+    })
+    const deleted = {
+      conversationId: appointmentId,
+      type: 'TEXT' as const,
+      content: '',
+      sentAt: '2099-09-27T02:05:00Z',
+      state: 'DELETED' as const,
+      deletedAt: '2099-09-27T02:06:00Z',
+      schemaVersion: 1,
+    }
+    api.chatHistory.mockResolvedValue({
+      items: [
+        {
+          ...deleted,
+          messageId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+          senderId: baseDecision.specialistAccountId,
+          clientMessageId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+        },
+        {
+          ...deleted,
+          messageId: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+          senderId: baseDecision.userAccountId,
+          clientMessageId: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+        },
+      ],
+      nextCursor: null,
+      hasMore: false,
+    })
+    render(<AppointmentChatPanel appointmentId={appointmentId} />)
+
+    const triggers = await screen.findAllByRole('button', {
+      name: 'Tùy chọn tin nhắn',
+    })
+    expect(triggers).toHaveLength(1)
+    fireEvent.click(triggers[0]!)
+    expect(
+      screen.getByRole('menuitem', { name: 'Báo cáo tin nhắn' }),
+    ).toBeVisible()
+  })
+
+  it('offers delete on your own message and closes the menu with Escape', async () => {
+    api.chatEligibility.mockResolvedValue({
+      ...baseDecision,
+      phase: 'ACTIVE',
+      sendAllowed: true,
+    })
+    api.chatHistory.mockResolvedValue({
+      items: [
+        {
+          messageId: '88888888-8888-4888-8888-888888888888',
+          conversationId: appointmentId,
+          senderId: baseDecision.userAccountId,
+          clientMessageId: '99999999-9999-4999-8999-999999999999',
+          type: 'TEXT',
+          content: 'own message',
+          sentAt: '2099-09-27T02:05:00Z',
+          state: 'VISIBLE',
+          deletedAt: null,
+          schemaVersion: 1,
+        },
+      ],
+      nextCursor: null,
+      hasMore: false,
+    })
+    render(<AppointmentChatPanel appointmentId={appointmentId} />)
+
+    const trigger = await screen.findByRole('button', {
+      name: 'Tùy chọn tin nhắn',
+    })
+    expect(trigger).toHaveAttribute('aria-haspopup', 'menu')
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+    fireEvent.click(trigger)
+    const item = screen.getByRole('menuitem', { name: 'Xóa tin nhắn' })
+    await waitFor(() => expect(item).toHaveFocus())
+    expect(
+      screen.queryByRole('menuitem', { name: 'Báo cáo tin nhắn' }),
+    ).not.toBeInTheDocument()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    expect(trigger).toHaveFocus()
+  })
+
+  it('returns focus to the trigger when the report dialog is cancelled', async () => {
+    api.chatEligibility.mockResolvedValue({
+      ...baseDecision,
+      phase: 'ACTIVE',
+      sendAllowed: true,
+    })
+    api.chatHistory.mockResolvedValue({
+      items: [
+        {
+          messageId: '55555555-5555-4555-8555-555555555555',
+          conversationId: appointmentId,
+          senderId: baseDecision.specialistAccountId,
+          clientMessageId: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+          type: 'TEXT',
+          content: 'target',
+          sentAt: '2099-09-27T02:05:00Z',
+          state: 'VISIBLE',
+          deletedAt: null,
+          schemaVersion: 1,
+        },
+      ],
+      nextCursor: null,
+      hasMore: false,
+    })
+    render(<AppointmentChatPanel appointmentId={appointmentId} />)
+
+    const trigger = await screen.findByRole('button', {
+      name: 'Tùy chọn tin nhắn',
+    })
+    fireEvent.click(trigger)
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Báo cáo tin nhắn' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Hủy' }))
+    await waitFor(() => expect(trigger).toHaveFocus())
+  })
+
+  it('returns focus to the composer after deleting your own message', async () => {
+    api.chatEligibility.mockResolvedValue({
+      ...baseDecision,
+      phase: 'ACTIVE',
+      sendAllowed: true,
+    })
+    api.chatHistory.mockResolvedValue({
+      items: [
+        {
+          messageId: '88888888-8888-4888-8888-888888888888',
+          conversationId: appointmentId,
+          senderId: baseDecision.userAccountId,
+          clientMessageId: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+          type: 'TEXT',
+          content: 'target',
+          sentAt: '2099-09-27T02:05:00Z',
+          state: 'VISIBLE',
+          deletedAt: null,
+          schemaVersion: 1,
+        },
+      ],
+      nextCursor: null,
+      hasMore: false,
+    })
+    api.removeChatMessage.mockResolvedValue({
+      messageId: '88888888-8888-4888-8888-888888888888',
+      deletedAt: '2099-09-27T02:06:00Z',
+    })
+    render(<AppointmentChatPanel appointmentId={appointmentId} />)
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Tùy chọn tin nhắn' }),
+    )
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Xóa tin nhắn' }))
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Xóa tin nhắn này?',
+    })
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Xóa tin nhắn' }),
+    )
+    await waitFor(() => expect(api.removeChatMessage).toHaveBeenCalledOnce())
+    await waitFor(() =>
+      expect(screen.getByRole('textbox', { name: 'Tin nhắn' })).toHaveFocus(),
+    )
+  })
+
+  it('ignores the message menu while that message is being moderated', async () => {
+    api.chatEligibility.mockResolvedValue({
+      ...baseDecision,
+      phase: 'ACTIVE',
+      sendAllowed: true,
+    })
+    api.chatHistory.mockResolvedValue({
+      items: [
+        {
+          messageId: '88888888-8888-4888-8888-888888888888',
+          conversationId: appointmentId,
+          senderId: baseDecision.userAccountId,
+          clientMessageId: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+          type: 'TEXT',
+          content: 'target',
+          sentAt: '2099-09-27T02:05:00Z',
+          state: 'VISIBLE',
+          deletedAt: null,
+          schemaVersion: 1,
+        },
+      ],
+      nextCursor: null,
+      hasMore: false,
+    })
+    api.removeChatMessage.mockReturnValue(new Promise(() => undefined))
+    render(<AppointmentChatPanel appointmentId={appointmentId} />)
+
+    const trigger = await screen.findByRole('button', {
+      name: 'Tùy chọn tin nhắn',
+    })
+    fireEvent.click(trigger)
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Xóa tin nhắn' }))
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Xóa tin nhắn này?',
+    })
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Xóa tin nhắn' }),
+    )
+    await waitFor(() => expect(trigger).toHaveAttribute('aria-busy', 'true'))
+    expect(trigger).toBeEnabled()
+    fireEvent.click(trigger)
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
   })
 
   it('enters the waiting room but keeps sending disabled before the start', async () => {
