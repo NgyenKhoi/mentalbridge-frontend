@@ -804,3 +804,9 @@
     padding-right: 88px;
   }
 }
+
+/* The session status stays on one line; the date truncates instead. */
+.threadHead .railStatus {
+  flex: none;
+  white-space: nowrap;
+}
