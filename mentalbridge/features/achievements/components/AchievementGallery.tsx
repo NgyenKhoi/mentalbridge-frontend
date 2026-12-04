@@ -391,7 +391,7 @@ function CelebrationModal({
 
         <div className={styles.modalOverline}>
           <Sparkles size={14} />
-          <span>Một Đóa Hoa Kiên Trì Đã Nở</span>
+          <span>Một đóa hoa kiên trì đã nở</span>
         </div>
 
         <h2 id={titleId} className={styles.modalTitle}>

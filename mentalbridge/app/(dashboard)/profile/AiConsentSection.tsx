@@ -85,7 +85,9 @@ export default function AiConsentSection() {
           new URLSearchParams(window.location.search).get('returnTo'),
         ),
       )
-      sectionRef.current?.focus()
+      // focus() alone scrolls minimally and left the switches below the fold on phones.
+      sectionRef.current?.focus({ preventScroll: true })
+      sectionRef.current?.scrollIntoView?.({ block: 'start' })
     }, 0)
     return () => window.clearTimeout(timer)
   }, [load])
