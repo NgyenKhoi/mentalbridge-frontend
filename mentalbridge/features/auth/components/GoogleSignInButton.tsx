@@ -2,8 +2,12 @@
 
 import { useEffect, useState } from 'react'
 
+import type { PublicRegistrationRole } from '../api/identity-contract'
+
 /** Full navigation to the BFF, which redirects to Google; the session comes back through the callback. */
-export default function GoogleSignInButton() {
+export default function GoogleSignInButton({
+  actorType,
+}: Readonly<{ actorType?: PublicRegistrationRole }>) {
   const [pending, setPending] = useState(false)
 
   useEffect(() => {
@@ -18,7 +22,11 @@ export default function GoogleSignInButton() {
   return (
     <>
       <a
-        href="/api/identity/google/start"
+        href={
+          actorType
+            ? `/api/identity/google/start?actorType=${actorType}`
+            : '/api/identity/google/start'
+        }
         className="btn btn-outline google-btn"
         aria-busy={pending}
         aria-disabled={pending}

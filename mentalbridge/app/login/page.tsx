@@ -13,6 +13,8 @@ const GOOGLE_NOTICES: Readonly<Record<string, string>> = {
     'Tài khoản gắn với email này hiện không đăng nhập được. Hãy liên hệ đội hỗ trợ MentalBridge.',
   unavailable:
     'Đăng nhập bằng Google đang tạm gián đoạn. Hãy đăng nhập bằng email và mật khẩu.',
+  'role-mismatch':
+    'Email này đã có tài khoản với vai trò khác. Hãy đăng nhập vào tài khoản hiện có hoặc dùng email khác để đăng ký với vai trò đã chọn.',
 }
 
 export default async function LoginPage(props: PageProps<'/login'>) {

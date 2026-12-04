@@ -105,6 +105,101 @@ describe('Google sign-in BFF routes', () => {
     )
   })
 
+  it.each(['USER', 'SPECIALIST'])(
+    'carries the selected %s role from start through the matched callback, ignoring callback role overrides',
+    async (actorType) => {
+      const started = start(
+        request(`/api/identity/google/start?actorType=${actorType}`),
+      )
+      const location = new URL(started.headers.get('location') ?? '')
+      const cookie = decodeURIComponent(
+        /mentalbridge_google_oauth=([^;]+)/.exec(
+          started.headers.get('set-cookie') ?? '',
+        )?.[1] ?? '',
+      )
+      expect(cookie.split('.')[2]).toBe(actorType)
+      const upstream = vi
+        .fn()
+        .mockResolvedValueOnce(json(tokenPair))
+        .mockResolvedValueOnce(json(account([actorType])))
+      vi.stubGlobal('fetch', upstream)
+
+      const response = await callback(
+        request(
+          `/api/identity/google/callback?code=c0de&state=${location.searchParams.get('state')}&actorType=ADMIN`,
+          cookie,
+        ),
+      )
+
+      expect(
+        JSON.parse(upstream.mock.calls[0]?.[1]?.body as string),
+      ).toMatchObject({ actorType })
+      expect(response.headers.get('location')).toBe(
+        `https://app.example.test/${actorType === 'SPECIALIST' ? 'specialist/' : ''}dashboard`,
+      )
+    },
+  )
+
+  it.each(['ADMIN', 'unknown', ''])(
+    'refuses an unsupported registration role %s before redirecting to Google',
+    (actorType) => {
+      const response = start(
+        request(`/api/identity/google/start?actorType=${actorType}`),
+      )
+      expect(response.headers.get('location')).toBe(
+        'https://app.example.test/login?google=failed',
+      )
+      expect(response.cookies.get('mentalbridge_google_oauth')).toBeUndefined()
+    },
+  )
+
+  it.each([
+    `s1.${'v'.repeat(43)}.ADMIN`,
+    `s1.${'v'.repeat(43)}.SPECIALIST.extra`,
+  ])(
+    'rejects a malformed attempt cookie without calling Identity',
+    async (cookie) => {
+      const upstream = vi.fn()
+      vi.stubGlobal('fetch', upstream)
+      const response = await callback(
+        request('/api/identity/google/callback?code=c&state=s1', cookie),
+      )
+      expect(response.headers.get('location')).toBe(
+        'https://app.example.test/login?google=failed',
+      )
+      expect(upstream).not.toHaveBeenCalled()
+    },
+  )
+
+  it.each([json({}, 503), json(account(['UNKNOWN']))])(
+    'does not install a session or fall back to the user workspace when the account cannot be resolved',
+    async (accountResponse) => {
+      vi.stubGlobal(
+        'fetch',
+        vi
+          .fn()
+          .mockResolvedValueOnce(json(tokenPair))
+          .mockResolvedValueOnce(accountResponse),
+      )
+
+      const response = await callback(
+        request(
+          '/api/identity/google/callback?code=c&state=s1',
+          `s1.${'v'.repeat(43)}.SPECIALIST`,
+        ),
+      )
+
+      expect(response.headers.get('location')).toMatch(/\/login\?google=/)
+      expect(response.headers.get('location')).not.toContain('/dashboard')
+      expect(response.headers.get('set-cookie') ?? '').not.toContain(
+        'mentalbridge_access=',
+      )
+      expect(response.headers.get('set-cookie') ?? '').not.toContain(
+        'mentalbridge_refresh=',
+      )
+    },
+  )
+
   it('signs in, sets session cookies and opens the account workspace', async () => {
     const upstream = vi
       .fn()
@@ -167,6 +262,7 @@ describe('Google sign-in BFF routes', () => {
     ['INVALID_CREDENTIALS', 401, 'blocked'],
     ['GOOGLE_SIGN_IN_UNAVAILABLE', 503, 'unavailable'],
     ['GOOGLE_SIGN_IN_REJECTED', 401, 'failed'],
+    ['GOOGLE_ACCOUNT_ROLE_MISMATCH', 409, 'role-mismatch'],
   ])(
     'maps %s to a login notice without a session',
     async (code, status, notice) => {
