@@ -1947,6 +1947,8 @@
   .contextDialogFooter {
     align-items: stretch;
     flex-direction: column;
+    /* Clears the always-on crisis support button (bottom-right, above every overlay). */
+    padding-bottom: calc(88px + env(safe-area-inset-bottom));
   }
   .contextDialogFooter > div {
     display: grid;
