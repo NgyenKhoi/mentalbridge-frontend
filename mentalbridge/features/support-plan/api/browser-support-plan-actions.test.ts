@@ -12,7 +12,9 @@ import {
   reconcileEmotionCheckInOccurrence,
   reconcileJournalOccurrence,
   reconcileResourceOccurrence,
+  applySupportPlanPreferenceRefresh,
   reviewNativeSupportPlanReplacement,
+  reviewSupportPlanPreferenceRefresh,
   replaceWithNativeSupportPlan,
 } from './browser-support-plan-actions'
 
@@ -108,6 +110,32 @@ describe('Native SupportPlan same-origin browser transport', () => {
         headers: {
           'If-Match': '"1"',
           'Idempotency-Key': 'replacement-retry-key',
+        },
+      },
+    )
+  })
+  it('reviews and applies saved preferences with only the revision, the plan ETag and a retry key', async () => {
+    await reviewSupportPlanPreferenceRefresh('plan-id', 4, 3)
+    await applySupportPlanPreferenceRefresh(
+      'plan-id',
+      4,
+      3,
+      'refresh-retry-key',
+    )
+    expect(client.post).toHaveBeenNthCalledWith(
+      1,
+      '/care/v2/support-plans/plan-id/preference-refresh-review',
+      { personalizationRevision: 3 },
+      { headers: { 'If-Match': '"4"' } },
+    )
+    expect(client.post).toHaveBeenNthCalledWith(
+      2,
+      '/care/v2/support-plans/plan-id/preference-refresh',
+      { personalizationRevision: 3 },
+      {
+        headers: {
+          'If-Match': '"4"',
+          'Idempotency-Key': 'refresh-retry-key',
         },
       },
     )
