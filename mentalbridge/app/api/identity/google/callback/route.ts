@@ -28,23 +28,31 @@ export async function GET(request: NextRequest) {
   if (params.get('error') === 'access_denied') return redirectTo('/login')
 
   const code = params.get('code')
-  const codeVerifier = readGoogleAuthorization(
+  const authorization = readGoogleAuthorization(
     request.cookies.get(GOOGLE_OAUTH_COOKIE)?.value,
     params.get('state'),
   )
-  if (!code || !codeVerifier) return redirectTo('/login?google=failed')
+  if (!code || !authorization) return redirectTo('/login?google=failed')
 
   try {
     const tokenPair = await identityClient.signInWithGoogle(
-      { code, codeVerifier, redirectUri },
+      {
+        code,
+        codeVerifier: authorization.codeVerifier,
+        redirectUri,
+        ...(authorization.actorType
+          ? { actorType: authorization.actorType }
+          : {}),
+      },
       correlationId,
     )
-    const account = await identityClient
-      .getOwnAccount(tokenPair.accessToken, correlationId)
-      .catch(() => null)
-    const response = redirectTo(
-      (account && primaryWorkspacePath(account.roles)) ?? '/dashboard',
+    const account = await identityClient.getOwnAccount(
+      tokenPair.accessToken,
+      correlationId,
     )
+    const workspace = primaryWorkspacePath(account.roles)
+    if (!workspace) return redirectTo('/login?google=failed')
+    const response = redirectTo(workspace)
     applySessionCookies(response, tokenPair)
     return response
   } catch (error) {
