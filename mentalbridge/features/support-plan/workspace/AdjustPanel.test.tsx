@@ -1,9 +1,13 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { SupportPlanV3 } from '../api/support-plan-contract'
 import { nativeSupportPlanFixture } from '../testing/native-support-plan-fixture'
 import AdjustPanel from './AdjustPanel'
 
+const feedback = vi.hoisted(() => ({ confirm: vi.fn() }))
+vi.mock('@/components/ui/FeedbackProvider', () => ({
+  useFeedback: () => feedback,
+}))
 vi.mock('./AdaptiveReview', () => ({
   default: () => <p>Nội dung xem lại</p>,
 }))
@@ -25,12 +29,12 @@ function cycle(
   }
 }
 
-function renderAdjust(planCycle: SupportPlanV3['cycle']) {
+function renderAdjust(planCycle: SupportPlanV3['cycle'], dirty = false) {
   render(
     <AdjustPanel
       plan={{ ...nativeSupportPlanFixture(), cycle: planCycle }}
       busy={false}
-      dirty={false}
+      dirty={dirty}
       reviewOpen={false}
       schedule={<p>Lịch</p>}
       preferences={<p>Ưu tiên</p>}
@@ -47,6 +51,47 @@ function renderAdjust(planCycle: SupportPlanV3['cycle']) {
     />,
   )
 }
+
+describe('AdjustPanel preferences dialog', () => {
+  it('says saved preferences can apply from tomorrow on a native plan', () => {
+    renderAdjust(cycle({}))
+    fireEvent.click(
+      screen.getByRole('button', { name: /Điều bạn muốn ưu tiên/ }),
+    )
+    expect(screen.getByText(/có thể áp dụng từ ngày mai/)).toBeVisible()
+    expect(screen.queryByText(/từ chu kỳ kế tiếp/)).toBeNull()
+  })
+
+  it('keeps the next-cycle wording for a plan that cannot change mid-cycle', () => {
+    render(
+      <AdjustPanel
+        plan={{
+          ...nativeSupportPlanFixture(),
+          representationMode: 'V2_RESOURCE_ADAPTER',
+        }}
+        busy={false}
+        dirty={false}
+        reviewOpen={false}
+        schedule={<p>Lịch</p>}
+        preferences={<p>Ưu tiên</p>}
+        history={<p>Lịch sử</p>}
+        onApplied={vi.fn()}
+        onDiscardDraft={vi.fn()}
+        onRefreshPlan={vi.fn()}
+        onProposeReplacement={vi.fn()}
+        onReviewReplacement={vi.fn()}
+        onConfirmReplacement={vi.fn()}
+        onDiscardReplacement={vi.fn()}
+        onTogglePause={vi.fn()}
+        onEnd={vi.fn()}
+      />,
+    )
+    fireEvent.click(
+      screen.getByRole('button', { name: /Điều bạn muốn ưu tiên/ }),
+    )
+    expect(screen.getByText(/từ chu kỳ kế tiếp/)).toBeVisible()
+  })
+})
 
 describe('AdjustPanel what-matters-now card', () => {
   it('leads with the review that is due, shown in the card itself', () => {
@@ -117,16 +162,78 @@ describe('AdjustPanel what-matters-now card', () => {
     ])
   })
 
-  it('opens one adjustment as its own screen and returns to its row', () => {
+  it('opens the alternatives as their own screen and returns to the row', () => {
     renderAdjust(cycle({}))
-    fireEvent.click(screen.getByRole('button', { name: /Lịch và thời lượng/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Phương án khác/ }))
     expect(
-      screen.getByRole('heading', { name: 'Lịch và thời lượng' }),
+      screen.getByRole('heading', { name: 'Phương án khác' }),
     ).toHaveFocus()
-    expect(screen.getByText('Lịch')).toBeVisible()
     fireEvent.click(screen.getByRole('button', { name: 'Quay lại Điều chỉnh' }))
+    expect(screen.getByRole('button', { name: /Phương án khác/ })).toHaveFocus()
+  })
+
+  it('opens schedule and priorities in a dialog', () => {
+    renderAdjust(cycle({}))
+    const schedule = screen.getByRole('button', { name: /Lịch và thời lượng/ })
+    expect(schedule).toHaveAttribute('aria-haspopup', 'dialog')
+    fireEvent.click(schedule)
     expect(
-      screen.getByRole('button', { name: /Lịch và thời lượng/ }),
-    ).toHaveFocus()
+      screen.getByRole('dialog', { name: 'Lịch và thời lượng' }),
+    ).toBeVisible()
+    expect(screen.getByText('Lịch')).toBeVisible()
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Đóng Lịch và thời lượng' }),
+    )
+    expect(feedback.confirm).not.toHaveBeenCalled()
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /Điều bạn muốn ưu tiên/ }),
+    )
+    expect(
+      screen.getByRole('dialog', { name: 'Điều bạn muốn ưu tiên' }),
+    ).toBeVisible()
+    expect(screen.getByText(/có thể áp dụng từ ngày mai/)).toBeVisible()
+    expect(screen.getByText('Ưu tiên')).toBeVisible()
+  })
+
+  it('says why the actions wait while a change is unsaved', () => {
+    renderAdjust(cycle({}), true)
+    const reason = 'Lưu hoặc bỏ thay đổi đang dở trước khi tiếp tục.'
+    const pause = screen.getByText('Tạm dừng kế hoạch')
+    expect(pause).toBeDisabled()
+    expect(pause).toHaveAccessibleDescription(reason)
+    expect(screen.getByText('Kết thúc kế hoạch')).toHaveAccessibleDescription(
+      reason,
+    )
+    fireEvent.click(screen.getByRole('button', { name: /Phương án khác/ }))
+    const propose = screen.getByRole('button', { name: 'Xem phương án mới' })
+    expect(propose).toBeDisabled()
+    expect(propose).toHaveAccessibleDescription(reason)
+  })
+
+  it('shows no reason when nothing is unsaved', () => {
+    renderAdjust(cycle({}))
+    expect(screen.queryByText(/trước khi tiếp tục/)).toBeNull()
+    expect(screen.getByText('Tạm dừng kế hoạch')).not.toHaveAttribute(
+      'aria-describedby',
+    )
+  })
+
+  it('asks before closing a dialog that holds unsaved changes', async () => {
+    feedback.confirm.mockResolvedValueOnce(false).mockResolvedValueOnce(true)
+    renderAdjust(cycle({}), true)
+    fireEvent.click(screen.getByRole('button', { name: /Lịch và thời lượng/ }))
+    const close = screen.getByRole('button', {
+      name: 'Đóng Lịch và thời lượng',
+    })
+    fireEvent.click(close)
+    await waitFor(() =>
+      expect(feedback.confirm).toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'Bỏ thay đổi chưa lưu?' }),
+      ),
+    )
+    expect(screen.getByText('Lịch')).toBeVisible()
+    fireEvent.click(close)
+    await waitFor(() => expect(screen.queryByText('Lịch')).toBeNull())
   })
 })

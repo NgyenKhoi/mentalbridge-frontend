@@ -68,6 +68,7 @@ import { dispatchMamSaved } from '@/features/mam/mam-saved'
 import { useMamSuppress } from '@/features/mam/mam-suppression'
 import { useMamPageTarget } from '@/features/mam/use-mam-target'
 import { useSupportPlanAssist } from '@/features/mam/assist/use-plan-assist'
+import PlanPreferenceRefresh from '../components/PlanPreferenceRefresh'
 import SupportPlanPersonalization from '../components/SupportPlanPersonalization'
 import SupportPlanScheduleEditor from '../components/SupportPlanScheduleEditor'
 import AdapterChoices from './AdapterChoices'
@@ -321,7 +322,7 @@ export default function SupportPlanWorkspace({
   /** The global Mầm owns the explanations; the page always passes it (tests default to false). */
   mamEnabled?: boolean
 }>) {
-  const { confirm } = useFeedback()
+  const { confirm, showActionToast } = useFeedback()
   const { access, retry: retryAccess } = usePlanAccess()
   const [loaded, setLoaded] = useState<Loaded>()
   const [loadFailed, setLoadFailed] = useState(false)
@@ -348,6 +349,8 @@ export default function SupportPlanWorkspace({
   const [review, setReview] = useState<NativeSupportPlanReplacementReview>()
   const [scheduleDirty, setScheduleDirty] = useState(false)
   const [personalizationDirty, setPersonalizationDirty] = useState(false)
+  // Remounts the preferences form so it reads the saved revision again.
+  const [preferencesKey, setPreferencesKey] = useState(0)
   const [updatingProposal, setUpdatingProposal] = useState(false)
   const [announcement, setAnnouncement] = useState('')
   const [reviewOpen, setReviewOpen] = useState(false)
@@ -1095,6 +1098,7 @@ export default function SupportPlanWorkspace({
       if (mamEnabled) dispatchMamGuide({ type: 'plan-created' })
       setTab('today')
       setAnnouncement('Kế hoạch đã bắt đầu. Đây là việc của hôm nay.')
+      showActionToast({ title: 'Đã tạo kế hoạch' })
     })
     setStarting(false)
   }
@@ -1924,8 +1928,31 @@ export default function SupportPlanWorkspace({
               schedule={scheduleEditor(current)}
               preferences={
                 <SupportPlanPersonalization
+                  key={preferencesKey}
                   onDirtyChange={setPersonalizationDirty}
                   onReviewPlan={() => void changeTab('plan')}
+                  planRefresh={
+                    current.representationMode === 'NATIVE_V3'
+                      ? (revision) => (
+                          <PlanPreferenceRefresh
+                            key={revision}
+                            plan={current}
+                            revision={revision}
+                            onApplied={(applied) => {
+                              setLoaded(
+                                (value) =>
+                                  value && { ...value, current: applied },
+                              )
+                              setReview(undefined)
+                            }}
+                            onReload={async () => {
+                              await reload()
+                              setPreferencesKey((value) => value + 1)
+                            }}
+                          />
+                        )
+                      : undefined
+                  }
                 />
               }
               history={<PlanHistory />}

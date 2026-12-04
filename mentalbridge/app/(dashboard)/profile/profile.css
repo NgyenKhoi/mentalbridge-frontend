@@ -1295,7 +1295,10 @@
   }
 }
 
-/* AccountStatusCard high-contrast dark theme */
+/* AccountStatusCard high-contrast dark theme. theme-sync paints every
+   [class$='-card'] white (0,3,0); the doubled class outranks it so the card
+   stays dark behind its light text. */
+.ref-shell .settings-page .account-status-card.account-status-card,
 .settings-page .account-status-card,
 .account-status-card {
   width: 100% !important;
@@ -1450,4 +1453,48 @@
 }
 .settings-avatar-body {
   padding-top: 20px;
+}
+
+/* AI consent section: the one place both AI levels are switched (pages that need one link here). */
+.settings-ai-consent {
+  scroll-margin-top: 96px;
+}
+
+.settings-ai-consent:focus-visible {
+  outline: 3px solid var(--teal-pale);
+  outline-offset: 3px;
+}
+
+.settings-ai-consent-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.settings-ai-consent-head .btn-outline {
+  min-height: 44px;
+}
+
+.settings-consent-control .settings-ai-consent-reason {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.settings-ai-consent .settings-consent-control span {
+  color: var(--ink);
+  font-size: 14px;
+}
+
+/* The incumbent switch is 28px tall; the section's switches get a 44px hit area. */
+.settings-ai-consent .settings-privacy-switch::before {
+  position: absolute;
+  inset: -8px -2px;
+  content: '';
+}
+
+.settings-ai-consent .settings-privacy-switch[aria-disabled='true'] {
+  cursor: not-allowed;
+  opacity: 0.5;
 }

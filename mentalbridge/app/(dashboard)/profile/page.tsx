@@ -23,6 +23,7 @@ import AccountAvatar from '@/features/community/components/AccountAvatar'
 import AccountAvatarSettings from '@/features/community/components/AccountAvatarSettings'
 import { useOwnCommunityAvatar } from '@/features/community/components/useOwnCommunityAvatar'
 import AccountStatusCard from './AccountStatusCard'
+import AiConsentSection from './AiConsentSection'
 
 import './profile.css'
 
@@ -575,6 +576,8 @@ export default function ProfilePage() {
           </div>
         )}
       </section>
+
+      <AiConsentSection />
 
       <section className="settings-danger">
         <h2>Bảo mật tài khoản</h2>

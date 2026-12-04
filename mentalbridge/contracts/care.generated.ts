@@ -1619,6 +1619,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/support-plans/{supportPlanId}/preference-refresh-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Review current preferences for the active native plan
+         * @description Requires an ACTIVE native proposal plan, its strong ETag and the current
+         *     personalization revision. Rechecks paid entitlement, current evaluation,
+         *     safety, professional-support precedence and exact source eligibility.
+         *     REVIEW_DUE requires the reassessment and cycle-continuation path.
+         *     Saving preferences alone never changes a plan. Read-only diff: no plan,
+         *     schedule or occurrence is written. Added actions have a null actionId
+         *     until accepted.
+         */
+        post: operations["reviewOwnSupportPlanPreferenceRefresh"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/support-plans/{supportPlanId}/preference-refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply current preferences for the active native plan
+         * @description Requires an ACTIVE native proposal plan, its strong ETag and the current
+         *     personalization revision. Rechecks paid entitlement, current evaluation,
+         *     safety, professional-support precedence and exact source eligibility.
+         *     REVIEW_DUE requires the reassessment and cycle-continuation path.
+         *     Saving preferences alone never changes a plan. Explicit acceptance
+         *     advances the same plan once, recording the applied preference revision.
+         *     Action and schedule changes begin tomorrow in the plan timezone. Today,
+         *     terminal occurrence history and cycle fields are preserved. Exact retries
+         *     use the existing schedule command ledger.
+         */
+        post: operations["applyOwnSupportPlanPreferenceRefresh"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/support-plans/{supportPlanId}/replacement-review": {
         parameters: {
             query?: never;
@@ -1953,6 +2007,8 @@ export interface paths {
          *     optional fields explicitly record SKIPPED. Saving preferences never
          *     mutates an active or paused plan; planReview identifies the explicit
          *     review path when the current plan used another preference revision.
+         *     Only the separate preference-refresh command can explicitly apply the
+         *     current revision mid-cycle to an ACTIVE plan, starting tomorrow.
          */
         put: operations["replaceOwnSupportPlanPersonalization"];
         post?: never;
@@ -2017,6 +2073,31 @@ export interface paths {
         };
         /** Read one unexpired assessment from its isolated anonymous session */
         get: operations["getAnonymousAssessment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/anonymous-assessment-sessions/{sessionId}/combined-meaning": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the combined meaning of one PHQ-9/GAD-7 pair taken in the same anonymous session
+         * @description Both assessments must belong to this unexpired session. Care applies the current
+         *     support routing policy and the same draft meaning catalogue as the signed-in
+         *     combined meaning to this exact pair. Nothing is saved: no SupportEvaluation,
+         *     Guide, plan, history or event is created, and no account is involved. A positive
+         *     independent PHQ-9 safety result takes presentation precedence while both
+         *     instrument levels remain unchanged. Incompatible or ineligible evidence returns 503.
+         */
+        get: operations["getAnonymousCombinedScreeningMeaning"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3337,6 +3418,33 @@ export interface components {
             /** @constant */
             disclaimer: "Đây là kết quả sàng lọc triệu chứng, không phải chẩn đoán y khoa. MentalBridge không cung cấp dịch vụ ứng cứu khẩn cấp, không giám sát con người 24/7 và không tự động liên hệ bên thứ ba.";
         };
+        /** @description Draft presentation for an anonymous session's own PHQ-9/GAD-7 pair; computed on read, never saved. */
+        AnonymousCombinedScreeningMeaning: {
+            /** @constant */
+            sourcePolicyVersion: "mb-support-routing-capstone-v1";
+            /** @constant */
+            presentationPolicyVersion: "mb-combined-screening-meaning-v1";
+            /** @constant */
+            contentVersion: "mb-combined-screening-meaning-vi-vn-v1-draft.3";
+            /** @constant */
+            referencePeriodDays: 14;
+            /** @description PHQ9 then GAD7, the exact pair named in the request. */
+            evidence: components["schemas"]["CombinedScreeningMeaningEvidence"][];
+            supportTier: components["schemas"]["SupportTier"];
+            baseMeaning: components["schemas"]["CombinedScreeningBaseMeaning"];
+            /**
+             * @description Safety precedes ordinary meaning and CTA; this never changes an instrument level.
+             * @enum {string}
+             */
+            presentationPriority: "SAFETY" | "PROFESSIONAL_SUPPORT" | "SELF_GUIDED";
+            nextStep: components["schemas"]["SupportNextStep"];
+            /** @description Reviewed safety guidance when PHQ-9 item 9 is positive; null otherwise. */
+            safetyGuidance: string | null;
+            /** @constant */
+            disclaimerCode: "SCREENING_NOT_DIAGNOSIS";
+            /** @constant */
+            disclaimer: "Đây là kết quả sàng lọc triệu chứng, không phải chẩn đoán y khoa. MentalBridge không cung cấp dịch vụ ứng cứu khẩn cấp, không giám sát con người 24/7 và không tự động liên hệ bên thứ ba.";
+        };
         CombinedScreeningMeaningEvidence: {
             /** Format: uuid */
             assessmentId: string;
@@ -3921,6 +4029,30 @@ export interface components {
             /** Format: date */
             effectiveUntil: string | null;
             reminderEnabled: boolean;
+        };
+        SupportPlanPreferenceRefreshRequest: {
+            /** Format: int64 */
+            personalizationRevision: number;
+        };
+        SupportPlanPreferenceRefreshAction: {
+            /** Format: uuid */
+            actionId: string | null;
+            /** @enum {string} */
+            actionType: "RESOURCE" | "JOURNAL" | "EMOTION_CHECK_IN" | "ROUTINE_SELF_MANAGEMENT" | "PROFESSIONAL_SUPPORT" | "REASSESSMENT_SCREENING" | "SELF_REPORT_REVIEW";
+            title: string;
+            /** Format: uuid */
+            focusId: string;
+        };
+        SupportPlanPreferenceRefreshReview: {
+            /** @enum {string} */
+            outcome: "CHANGES_AVAILABLE" | "UNCHANGED";
+            /** Format: date */
+            effectiveFrom: string;
+            timeZone: string;
+            endedActions: components["schemas"]["SupportPlanPreferenceRefreshAction"][];
+            addedActions: components["schemas"]["SupportPlanPreferenceRefreshAction"][];
+            rescheduledActions: components["schemas"]["SupportPlanPreferenceRefreshAction"][];
+            keptActions: components["schemas"]["SupportPlanPreferenceRefreshAction"][];
         };
         NativeSupportPlanReplacementReview: {
             /** @enum {string} */
@@ -7378,6 +7510,119 @@ export interface operations {
             412: components["responses"]["SupportPlanVersionProblem"];
         };
     };
+    reviewOwnSupportPlanPreferenceRefresh: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @example "3" */
+                "If-Match": components["parameters"]["RequiredIfMatch"];
+                /** @description Caller correlation identifier; the server generates one when omitted */
+                "X-Correlation-Id"?: components["parameters"]["CorrelationId"];
+            };
+            path: {
+                supportPlanId: components["parameters"]["SupportPlanId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupportPlanPreferenceRefreshRequest"];
+            };
+        };
+        responses: {
+            /** @description Current preference diff without mutation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportPlanPreferenceRefreshReview"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["UnauthorizedProblem"];
+            /** @description Paid entitlement required under the current entitlement policy */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            403: components["responses"]["ForbiddenProblem"];
+            404: components["responses"]["NotFoundProblem"];
+            /** @description SUPPORT_PLAN_NOT_ACTIVE, SUPPORT_PLAN_PREFERENCES_STALE, SUPPORT_PLAN_REASSESSMENT_REQUIRED, SUPPORT_PLAN_MODEL_VERSION_UNSUPPORTED or current admission conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            412: components["responses"]["SupportPlanVersionProblem"];
+            503: components["responses"]["SupportPlanDependencyProblem"];
+        };
+    };
+    applyOwnSupportPlanPreferenceRefresh: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @example "3" */
+                "If-Match": components["parameters"]["RequiredIfMatch"];
+                /** @description Retry key scoped to the authenticated account or anonymous session */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description Caller correlation identifier; the server generates one when omitted */
+                "X-Correlation-Id"?: components["parameters"]["CorrelationId"];
+            };
+            path: {
+                supportPlanId: components["parameters"]["SupportPlanId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupportPlanPreferenceRefreshRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated plan or identical command replay */
+            200: {
+                headers: {
+                    ETag: components["headers"]["SupportPlanETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportPlanV3"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["UnauthorizedProblem"];
+            /** @description Paid entitlement required under the current entitlement policy */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            403: components["responses"]["ForbiddenProblem"];
+            404: components["responses"]["NotFoundProblem"];
+            /** @description SUPPORT_PLAN_NOT_ACTIVE, SUPPORT_PLAN_PREFERENCES_STALE, SUPPORT_PLAN_REASSESSMENT_REQUIRED, SUPPORT_PLAN_MODEL_VERSION_UNSUPPORTED or current admission conflict, SUPPORT_PLAN_REFRESH_UNCHANGED or IDEMPOTENCY_KEY_REUSED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            412: components["responses"]["SupportPlanVersionProblem"];
+            503: components["responses"]["SupportPlanDependencyProblem"];
+        };
+    };
     reviewNativeSupportPlanReplacement: {
         parameters: {
             query?: never;
@@ -8120,6 +8365,41 @@ export interface operations {
             404: components["responses"]["NotFoundProblem"];
             410: components["responses"]["ExpiredAnonymousSessionProblem"];
             429: components["responses"]["RateLimitProblem"];
+        };
+    };
+    getAnonymousCombinedScreeningMeaning: {
+        parameters: {
+            query: {
+                phq9AssessmentId: string;
+                gad7AssessmentId: string;
+            };
+            header?: {
+                /** @description Caller correlation identifier; the server generates one when omitted */
+                "X-Correlation-Id"?: components["parameters"]["CorrelationId"];
+            };
+            path: {
+                sessionId: components["parameters"]["SessionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Draft combined meaning for the session's own pair */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnonymousCombinedScreeningMeaning"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["InvalidAnonymousSessionProblem"];
+            404: components["responses"]["NotFoundProblem"];
+            410: components["responses"]["ExpiredAnonymousSessionProblem"];
+            429: components["responses"]["RateLimitProblem"];
+            503: components["responses"]["CombinedScreeningMeaningUnavailableProblem"];
         };
     };
     lookupReviewedSafetyDirectory: {

@@ -92,6 +92,38 @@ describe('SupportPlanPersonalization', () => {
     expect(onReviewPlan).toHaveBeenCalledOnce()
   })
 
+  it('hands a live plan to the refresh slot with the saved revision instead of the kept-as-is notice', async () => {
+    apiMocks.getSupportPlanPersonalization.mockResolvedValue({
+      value: {
+        ...notProvided.value,
+        revision: 4,
+        status: 'PROVIDED',
+        planReview: {
+          required: true,
+          supportPlanId: '20000000-0000-4000-8000-000000000638',
+          supportPlanVersion: 2,
+          reasonCode: 'PREFERENCES_CHANGED_AFTER_PLAN_ACTIVATION',
+        },
+      },
+      etag: '"4"',
+    })
+    const planRefresh = vi.fn((revision: number) => (
+      <p>Làm mới cho bản {revision}</p>
+    ))
+
+    render(
+      <SupportPlanPersonalization
+        onReviewPlan={vi.fn()}
+        planRefresh={planRefresh}
+      />,
+    )
+
+    expect(await screen.findByText('Làm mới cho bản 4')).toBeVisible()
+    expect(
+      screen.queryByText('Kế hoạch hiện tại vẫn được giữ nguyên'),
+    ).toBeNull()
+  })
+
   it('explains that a stale draft must be reviewed and regenerated explicitly', async () => {
     const onReviewPlan = vi.fn()
     apiMocks.getSupportPlanPersonalization.mockResolvedValue({

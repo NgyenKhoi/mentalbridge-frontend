@@ -274,11 +274,15 @@ function AchievementCard({
 
 function CelebrationModal({
   item,
+  remaining,
   onClose,
+  onSkipAll,
   onViewGarden,
 }: {
   item: AchievementItem
+  remaining: number
   onClose: () => void
+  onSkipAll: () => void
   onViewGarden: (item: AchievementItem) => void
 }) {
   const petals = useMemo(() => generatePetals(42), [])
@@ -387,7 +391,7 @@ function CelebrationModal({
 
         <div className={styles.modalOverline}>
           <Sparkles size={14} />
-          <span>Một Đóa Hoa Kiên Trì Đã Nở</span>
+          <span>Một đóa hoa kiên trì đã nở</span>
         </div>
 
         <h2 id={titleId} className={styles.modalTitle}>
@@ -430,6 +434,16 @@ function CelebrationModal({
             <Flower2 size={16} />
             <span>Xem đóa hoa trong khu vườn</span>
           </button>
+
+          {remaining > 1 && (
+            <button
+              type="button"
+              className={styles.modalSecondaryBtn}
+              onClick={onSkipAll}
+            >
+              <span>Bỏ qua ({remaining} đóa hoa còn lại)</span>
+            </button>
+          )}
         </div>
       </div>
     </div>
@@ -480,10 +494,10 @@ export default function AchievementGallery() {
     [],
   )
 
-  const markSeen = useCallback((itemKey: string) => {
+  const markSeen = useCallback((itemKeys: string[]) => {
     setSeenKeys((prev) => {
       const next = new Set(prev)
-      next.add(itemKey)
+      itemKeys.forEach((key) => next.add(key))
       try {
         localStorage.setItem(
           LOCAL_STORAGE_SEEN_KEY,
@@ -602,12 +616,26 @@ export default function AchievementGallery() {
 
   const handleCloseCelebration = useCallback(() => {
     if (activeCelebration && activeCelebration.unlockedAt) {
-      markSeen(
+      markSeen([
         `${activeCelebration.definitionId}:${activeCelebration.unlockedAt}`,
-      )
+      ])
     }
     setActiveCelebration(null)
   }, [activeCelebration, markSeen])
+
+  const unseenKeys = useMemo(
+    () =>
+      (collection?.items ?? [])
+        .filter((item) => isEarned(item) && item.unlockedAt)
+        .map((item) => `${item.definitionId}:${item.unlockedAt}`)
+        .filter((key) => !seenKeys.has(key)),
+    [collection, seenKeys],
+  )
+
+  const handleSkipCelebrations = useCallback(() => {
+    markSeen(unseenKeys)
+    setActiveCelebration(null)
+  }, [markSeen, unseenKeys])
 
   const handleViewGardenFromModal = useCallback(
     (item: AchievementItem) => {
@@ -1019,7 +1047,9 @@ export default function AchievementGallery() {
       {activeCelebration && (
         <CelebrationModal
           item={activeCelebration}
+          remaining={unseenKeys.length}
           onClose={handleCloseCelebration}
+          onSkipAll={handleSkipCelebrations}
           onViewGarden={handleViewGardenFromModal}
         />
       )}

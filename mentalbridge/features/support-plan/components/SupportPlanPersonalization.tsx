@@ -1,6 +1,12 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react'
 
 import { Skeleton } from '@/components/ui/Skeleton'
 import { ApiError } from '@/lib/api/api-error'
@@ -182,10 +188,13 @@ export default function SupportPlanPersonalization({
   onReviewPlan,
   onDirtyChange,
   onSaved,
+  planRefresh,
 }: Readonly<{
   onReviewPlan: (reasonCode: SupportPlanReviewReasonCode) => void
   onDirtyChange?: (dirty: boolean) => void
   onSaved?: (saved: SupportPlanPersonalizationAuthority) => void
+  /** Replaces the "kept as is" notice of a live plan with its own way to apply the saved revision. */
+  planRefresh?: (revision: number) => ReactNode
 }>) {
   const [authority, setAuthority] =
     useState<SupportPlanPersonalizationAuthority>()
@@ -328,41 +337,48 @@ export default function SupportPlanPersonalization({
         <SupportPlanIcon name="settings_suggest" size={24} />
       </div>
 
-      {authority.value.planReview.required && (
-        <div className="mb-personalization-review" role="status">
-          <SupportPlanIcon name="info" size={20} />
-          <div>
-            {authority.value.planReview.reasonCode ===
-            'PREFERENCES_CHANGED_AFTER_DRAFT_CREATION' ? (
-              <>
-                <strong>Bản đề xuất hiện tại cần được tạo lại</strong>
-                <p>
-                  Bản đề xuất được tạo từ lựa chọn trước đó. Hãy tạo lại theo
-                  lựa chọn mới trước khi bắt đầu.
-                </p>
-              </>
-            ) : (
-              <>
-                <strong>Kế hoạch hiện tại vẫn được giữ nguyên</strong>
-                <p>
-                  Lựa chọn mới chỉ áp dụng khi bạn chủ động xem lại hoặc đổi kế
-                  hoạch.
-                </p>
-              </>
-            )}
+      {authority.value.planReview.required &&
+        (planRefresh &&
+        authority.value.planReview.reasonCode ===
+          'PREFERENCES_CHANGED_AFTER_PLAN_ACTIVATION' ? (
+          planRefresh(authority.value.revision)
+        ) : (
+          <div className="mb-personalization-review" role="status">
+            <SupportPlanIcon name="info" size={20} />
+            <div>
+              {authority.value.planReview.reasonCode ===
+              'PREFERENCES_CHANGED_AFTER_DRAFT_CREATION' ? (
+                <>
+                  <strong>Bản đề xuất hiện tại cần được tạo lại</strong>
+                  <p>
+                    Bản đề xuất được tạo từ lựa chọn trước đó. Hãy tạo lại theo
+                    lựa chọn mới trước khi bắt đầu.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <strong>Kế hoạch hiện tại vẫn được giữ nguyên</strong>
+                  <p>
+                    Lựa chọn mới chỉ áp dụng khi bạn chủ động xem lại hoặc đổi
+                    kế hoạch.
+                  </p>
+                </>
+              )}
+            </div>
+            <button
+              type="button"
+              className="btn btn-outline"
+              onClick={() =>
+                onReviewPlan(authority.value.planReview.reasonCode)
+              }
+            >
+              {authority.value.planReview.reasonCode ===
+              'PREFERENCES_CHANGED_AFTER_DRAFT_CREATION'
+                ? 'Xem bản đề xuất'
+                : 'Xem kế hoạch hiện tại'}
+            </button>
           </div>
-          <button
-            type="button"
-            className="btn btn-outline"
-            onClick={() => onReviewPlan(authority.value.planReview.reasonCode)}
-          >
-            {authority.value.planReview.reasonCode ===
-            'PREFERENCES_CHANGED_AFTER_DRAFT_CREATION'
-              ? 'Xem bản đề xuất'
-              : 'Xem kế hoạch hiện tại'}
-          </button>
-        </div>
-      )}
+        ))}
 
       <form
         noValidate

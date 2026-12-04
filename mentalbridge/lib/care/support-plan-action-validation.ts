@@ -10,6 +10,7 @@ import type {
   PlanResourceActionsV1,
   SupportPlanActionHistory,
   SupportPlanContextualCompanionMessage,
+  SupportPlanPreferenceRefreshReview,
   SupportPlanV3,
 } from '@/features/support-plan/api/support-plan-contract'
 import {
@@ -917,6 +918,47 @@ export function parseNativeSupportPlanReplacementReview(
     proposed.status === 'DRAFT' &&
     summary?.summaryVersion === 'reassessment-summary-v2'
     ? (value as NativeSupportPlanReplacementReview)
+    : null
+}
+
+const REFRESH_LISTS = [
+  'endedActions',
+  'addedActions',
+  'rescheduledActions',
+  'keptActions',
+] as const
+
+function refreshAction(value: unknown) {
+  return (
+    exact(value, ['actionId', 'actionType', 'title', 'focusId']) &&
+    (value.actionId === null || isUuid(String(value.actionId))) &&
+    (ACTION_TYPES as readonly unknown[]).includes(value.actionType) &&
+    text(value.title, 300) &&
+    isUuid(String(value.focusId))
+  )
+}
+
+export function parseSupportPlanPreferenceRefreshReview(
+  value: unknown,
+): SupportPlanPreferenceRefreshReview | null {
+  if (
+    !exact(value, ['outcome', 'effectiveFrom', 'timeZone', ...REFRESH_LISTS]) ||
+    !['CHANGES_AVAILABLE', 'UNCHANGED'].includes(String(value.outcome)) ||
+    !isSupportPlanLocalDate(value.effectiveFrom) ||
+    !text(value.timeZone, 64) ||
+    !REFRESH_LISTS.every(
+      (key) =>
+        Array.isArray(value[key]) &&
+        value[key].length <= 50 &&
+        value[key].every(refreshAction),
+    )
+  )
+    return null
+  const changes = REFRESH_LISTS.slice(0, 3).some(
+    (key) => (value[key] as unknown[]).length > 0,
+  )
+  return changes === (value.outcome === 'CHANGES_AVAILABLE')
+    ? (value as SupportPlanPreferenceRefreshReview)
     : null
 }
 

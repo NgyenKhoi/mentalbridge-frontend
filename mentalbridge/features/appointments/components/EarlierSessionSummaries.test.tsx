@@ -86,6 +86,25 @@ describe('EarlierSessionSummaries', () => {
     )
   })
 
+  it('says why "Đưa vào tóm tắt" is off', async () => {
+    render(
+      <EarlierSessionSummaries
+        appointments={[appointment]}
+        disabled
+        disabledReason="Đã đến giờ hẹn nên không thể đưa thêm vào tóm tắt."
+        onUse={vi.fn()}
+      />,
+    )
+
+    const button = await screen.findByRole('button', {
+      name: 'Đưa vào tóm tắt',
+    })
+    expect(button).toBeDisabled()
+    expect(button).toHaveAccessibleDescription(
+      'Đã đến giờ hẹn nên không thể đưa thêm vào tóm tắt.',
+    )
+  })
+
   it('saves reuse consent for that summary', async () => {
     api.updateConsent.mockResolvedValue({
       ...summary,

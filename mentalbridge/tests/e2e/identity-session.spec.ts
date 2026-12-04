@@ -99,6 +99,27 @@ test.describe('Identity session delivery', () => {
     await resetFixture(request)
   })
 
+  test('keeps the specialist registration choice on the Google entry point', async ({
+    page,
+  }) => {
+    await page.goto('/register')
+    const google = page.getByRole('link', { name: 'Tiếp tục với Google' })
+    await expect(google).toHaveAttribute(
+      'href',
+      '/api/identity/google/start?actorType=USER',
+    )
+    await page.getByRole('radio', { name: /chuyên gia/i }).check()
+    await expect(google).toHaveAttribute(
+      'href',
+      '/api/identity/google/start?actorType=SPECIALIST',
+    )
+
+    await page.goto('/login')
+    await expect(
+      page.getByRole('link', { name: 'Tiếp tục với Google' }),
+    ).toHaveAttribute('href', '/api/identity/google/start')
+  })
+
   test('logs in a USER, enforces role authorization, and logs out locally and upstream', async ({
     context,
     page,
