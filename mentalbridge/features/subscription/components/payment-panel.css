@@ -1,13 +1,127 @@
-/* In-app bank-transfer payment (MB-786). Class names avoid the shell's -card/-panel/-summary overrides. */
-.pay {
+/* Dedicated bank-transfer payment page (MB-786, dec04). Class names avoid the shell's -card/-panel/-summary overrides. */
+.ref-shell .ref-content-page:has(.pay-page) {
+  min-height: calc(100dvh - 76px);
+  background: linear-gradient(135deg, #eef3ec, #f7f5ee); /* taste-skill-ignore: same page ground as /subscription */
+}
+
+.pay-page {
+  display: grid;
+  gap: 16px;
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 24px 0 38px;
+  color: var(--ink);
+}
+
+.pay-page-title {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--font-fraunces), Georgia, serif;
+  font-size: clamp(24px, 3vw, 30px);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.pay-page-title:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+
+.pay-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.pay-main,
+.pay-side {
   display: grid;
   gap: 20px;
   padding: 24px;
   border-radius: 20px;
   background: #fff;
+}
+
+.pay-side {
+  align-content: start;
+  gap: 14px;
+}
+
+.pay-side-title {
+  margin: 0;
   color: var(--ink);
-  /* scrollIntoView lands below the sticky shell header, keeping the title and countdown visible. */
-  scroll-margin-top: 112px;
+  font-family: var(--font-fraunces), Georgia, serif;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.pay-side-rows {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+
+.pay-side-rows > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pay-side-rows dt {
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+
+.pay-side-rows dd {
+  margin: 0;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 650;
+  text-align: right;
+}
+
+.pay-side-rows .pay-side-total {
+  color: var(--teal-deep);
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pay-side-note {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--surface-soft);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.pay-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 24px;
+  border-radius: 20px;
+  background: #fff;
+  font-size: 16px;
+}
+
+.pay-notice p {
+  margin: 0;
+}
+
+.pay-error {
+  margin: 0;
+  padding: 12px 16px;
+  border: 1px solid rgba(176, 76, 58, 0.25);
+  border-radius: 12px;
+  background: rgba(176, 76, 58, 0.06);
+  color: var(--terracotta);
+  font-size: 15px;
 }
 
 .pay-head {
@@ -80,7 +194,7 @@
 
 .pay-grid {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: 256px minmax(0, 1fr);
   gap: 28px;
   align-items: start;
 }
@@ -223,7 +337,8 @@
 }
 
 .pay-copy:active,
-.pay-primary:active {
+.pay-primary:active,
+.pay-secondary:active {
   transform: scale(var(--motion-scale-enter));
 }
 
@@ -256,6 +371,57 @@
 .pay-stage {
   display: grid;
   align-content: center;
+}
+
+.pay-cancel {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+}
+
+.pay-cancel-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  color: #a8372c;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.45;
+}
+
+.pay-cancel-note svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+
+.pay-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 650;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    transform var(--motion-instant) var(--ease-standard),
+    background-color var(--motion-fast) var(--ease-standard);
+}
+
+.pay-secondary:hover {
+  background: var(--surface-soft);
+}
+
+.pay-secondary[aria-disabled='true'] {
+  cursor: wait;
+  opacity: 0.7;
 }
 
 .pay-live {
@@ -349,24 +515,30 @@
   justify-self: start;
   min-height: 44px;
   padding: 0 4px;
-  color: var(--ink);
+  color: var(--teal-deep);
   font-size: 14px;
+  font-weight: 650;
+  text-decoration: none;
+  touch-action: manipulation;
+}
+
+.pay-back:hover {
   text-decoration: underline;
   text-underline-offset: 3px;
-  cursor: pointer;
-  touch-action: manipulation;
 }
 
 .pay-copy:focus-visible,
 .pay-primary:focus-visible,
+.pay-secondary:focus-visible,
 .pay-back:focus-visible {
   outline: 2px solid var(--teal);
   outline-offset: 2px;
 }
 
-/* First reveal in reading order; CSS so it plays before hydration. */
+/* First reveal in reading order (--rise = position); CSS so it plays before hydration. */
 .pay-rise {
   animation: pay-rise var(--motion-medium) var(--ease-standard) both;
+  animation-delay: calc(var(--rise, 0) * 70ms);
 }
 
 @keyframes pay-rise {
@@ -388,8 +560,15 @@
   }
 }
 
+@media (min-width: 1200px) {
+  .pay-layout {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+}
+
 @media (max-width: 760px) {
-  .pay {
+  .pay-main,
+  .pay-side {
     padding: 18px;
   }
 
@@ -440,12 +619,14 @@
   .pay-ring-fill,
   .pay-dot,
   .pay-copy,
-  .pay-primary {
+  .pay-primary,
+  .pay-secondary {
     transition: none;
   }
 
   .pay-copy:active,
-  .pay-primary:active {
+  .pay-primary:active,
+  .pay-secondary:active {
     transform: none;
   }
 }

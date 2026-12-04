@@ -1,6 +1,6 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { StrictMode } from 'react'
+import { StrictMode, useEffect } from 'react'
 import { nativeSupportPlanReviewFixture } from '../testing/native-support-plan-review-fixture'
 import {
   isMamFeatureHiding,
@@ -143,28 +143,32 @@ vi.mock('../components/SupportPlanPersonalization', () => ({
   ),
 }))
 vi.mock('../components/SupportPlanScheduleEditor', () => ({
-  default: ({
+  default: function ScheduleEditorMock({
     onSave,
     onDirtyChange,
   }: {
     onSave: (actionId: string, request: unknown, key: string) => Promise<void>
     onDirtyChange: (dirty: boolean) => void
-  }) => (
-    <>
-      <button
-        type="button"
-        onClick={() => void onSave('action-1', {}, 'schedule-key')}
-      >
-        Lưu lịch
-      </button>
-      <button type="button" onClick={() => onDirtyChange(true)}>
-        Sửa giờ
-      </button>
-      <button type="button" onClick={() => onDirtyChange(false)}>
-        Hoàn tác giờ
-      </button>
-    </>
-  ),
+  }) {
+    // The real editor reports clean when it unmounts (dialog closed).
+    useEffect(() => () => onDirtyChange(false), [onDirtyChange])
+    return (
+      <>
+        <button
+          type="button"
+          onClick={() => void onSave('action-1', {}, 'schedule-key')}
+        >
+          Lưu lịch
+        </button>
+        <button type="button" onClick={() => onDirtyChange(true)}>
+          Sửa giờ
+        </button>
+        <button type="button" onClick={() => onDirtyChange(false)}>
+          Hoàn tác giờ
+        </button>
+      </>
+    )
+  },
 }))
 vi.mock('../components/ProfessionalSupportPath', () => ({
   default: () => null,
@@ -1731,7 +1735,9 @@ describe('SupportPlan workspace recovery', () => {
       value: { revision: 1 },
       etag: '"1"',
     })
-    await user.click(screen.getByText('Điều chỉnh theo ý bạn (không bắt buộc)'))
+    await user.click(
+      screen.getByRole('button', { name: /^Điều chỉnh theo ý bạn/ }),
+    )
     await user.click(screen.getByRole('button', { name: 'Lưu tùy chọn' }))
     await waitFor(() =>
       expect(api.proposeNativeSupportPlanDraft).toHaveBeenCalledTimes(2),
@@ -1776,7 +1782,7 @@ describe('SupportPlan workspace recovery', () => {
       .mockResolvedValueOnce({ ...draftPlan(), supportPlanId: otherDraftId })
     render(<SupportPlanWorkspace />)
     await user.click(
-      await screen.findByText('Điều chỉnh theo ý bạn (không bắt buộc)'),
+      await screen.findByRole('button', { name: /^Điều chỉnh theo ý bạn/ }),
     )
     await user.click(screen.getByRole('button', { name: 'Lưu tùy chọn' }))
     expect(
@@ -1876,26 +1882,6 @@ describe('SupportPlan workspace recovery', () => {
     expect(api.reconcileEmotionCheckInOccurrence).not.toHaveBeenCalled()
   })
 
-  it('keeps unsaved time edits: saving preferences does not discard the draft', async () => {
-    const user = userEvent.setup()
-    api.getCurrentSupportPlanActions.mockRejectedValue(notFound())
-    api.getCurrentNativeSupportPlanDraft.mockResolvedValue(draftPlan())
-    render(<SupportPlanWorkspace />)
-    await user.click(await screen.findByText('Đổi giờ và tần suất'))
-    await user.click(screen.getByRole('button', { name: 'Sửa giờ' }))
-    await user.click(screen.getByText('Điều chỉnh theo ý bạn (không bắt buộc)'))
-    await user.click(screen.getByRole('button', { name: 'Lưu tùy chọn' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Hãy lưu hoặc hoàn tác thay đổi giờ',
-    )
-    expect(api.changeNativeSupportPlanStatus).not.toHaveBeenCalled()
-    expect(api.proposeNativeSupportPlanDraft).not.toHaveBeenCalled()
-    // Start explains why it waits instead of silently doing nothing.
-    expect(
-      screen.getByRole('button', { name: 'Bắt đầu kế hoạch' }),
-    ).toHaveAccessibleDescription(/Hãy lưu hoặc hoàn tác thay đổi đang dở/)
-  })
-
   it('keeps Start blocked when the discard after saving preferences fails, then recovers with the fresh version', async () => {
     const user = userEvent.setup()
     const regenerated = { ...draftPlan(), supportPlanId: otherDraftId }
@@ -1916,7 +1902,7 @@ describe('SupportPlan workspace recovery', () => {
     api.proposeNativeSupportPlanDraft.mockResolvedValue(regenerated)
     render(<SupportPlanWorkspace />)
     await user.click(
-      await screen.findByText('Điều chỉnh theo ý bạn (không bắt buộc)'),
+      await screen.findByRole('button', { name: /^Điều chỉnh theo ý bạn/ }),
     )
     await user.click(screen.getByRole('button', { name: 'Lưu tùy chọn' }))
     expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -1955,7 +1941,7 @@ describe('SupportPlan workspace recovery', () => {
     })
     render(<SupportPlanWorkspace />)
     await user.click(
-      await screen.findByText('Điều chỉnh theo ý bạn (không bắt buộc)'),
+      await screen.findByRole('button', { name: /^Điều chỉnh theo ý bạn/ }),
     )
     await user.click(screen.getByRole('button', { name: 'Lưu tùy chọn' }))
     await waitFor(() =>
@@ -1965,48 +1951,6 @@ describe('SupportPlan workspace recovery', () => {
       await screen.findByRole('button', { name: 'Bắt đầu kế hoạch' }),
     ).toBeEnabled()
     expect(api.changeNativeSupportPlanStatus).toHaveBeenCalledTimes(1)
-  })
-
-  it('keeps a stale draft unstartable until it is regenerated after undoing time edits', async () => {
-    const user = userEvent.setup()
-    const regenerated = { ...draftPlan(), supportPlanId: otherDraftId }
-    api.getCurrentSupportPlanActions.mockRejectedValue(notFound())
-    api.getCurrentNativeSupportPlanDraft.mockResolvedValue(draftPlan())
-    api.changeNativeSupportPlanStatus.mockResolvedValue({
-      ...draftPlan(),
-      status: 'DISCARDED',
-    })
-    api.proposeNativeSupportPlanDraft.mockResolvedValue(regenerated)
-    api.activateNativeSupportPlan.mockResolvedValue(nativeSupportPlanFixture())
-    api.getSupportPlanActionOccurrences.mockResolvedValue(
-      occurrenceList(nativeSupportPlanFixture(), []),
-    )
-    render(<SupportPlanWorkspace />)
-    await user.click(await screen.findByText('Đổi giờ và tần suất'))
-    await user.click(screen.getByRole('button', { name: 'Sửa giờ' }))
-    await user.click(screen.getByText('Điều chỉnh theo ý bạn (không bắt buộc)'))
-    await user.click(screen.getByRole('button', { name: 'Lưu tùy chọn' }))
-    await user.click(screen.getByRole('button', { name: 'Hoàn tác giờ' }))
-    const start = screen.getByRole('button', { name: 'Bắt đầu kế hoạch' })
-    expect(start).toBeDisabled()
-    expect(
-      screen.getByText(/để cập nhật kế hoạch trước khi bắt đầu/),
-    ).toBeVisible()
-    await user.click(screen.getByRole('button', { name: 'Xem bản đề xuất' }))
-    await waitFor(() =>
-      expect(
-        screen.getByRole('button', { name: 'Bắt đầu kế hoạch' }),
-      ).toBeEnabled(),
-    )
-    expect(api.changeNativeSupportPlanStatus).toHaveBeenCalledTimes(1)
-    await user.click(screen.getByRole('button', { name: 'Bắt đầu kế hoạch' }))
-    await waitFor(() =>
-      expect(api.activateNativeSupportPlan).toHaveBeenCalledWith(
-        otherDraftId,
-        regenerated.version,
-        expect.any(String),
-      ),
-    )
   })
 
   it('does not reconcile an origin whose action has ended', async () => {
@@ -3671,5 +3615,78 @@ describe('SupportPlan workspace Today checklist and cycle header', () => {
       )
     })
     expect(screen.getByRole('tab', { name: 'Hôm nay' })).toHaveFocus()
+  })
+  it('opens preferences in a dialog; saving closes it and the page shows the saved state', async () => {
+    const user = userEvent.setup()
+    api.getCurrentSupportPlanActions.mockRejectedValue(notFound())
+    api.getCurrentNativeSupportPlanDraft.mockResolvedValue(draftPlan())
+    api.changeNativeSupportPlanStatus.mockResolvedValue({
+      ...draftPlan(),
+      status: 'DISCARDED',
+    })
+    api.proposeNativeSupportPlanDraft.mockResolvedValue({
+      ...draftPlan(),
+      supportPlanId: otherDraftId,
+    })
+    render(<SupportPlanWorkspace />)
+    const row = await screen.findByRole('button', {
+      name: /^Điều chỉnh theo ý bạn/,
+    })
+    expect(row).toHaveAttribute('aria-haspopup', 'dialog')
+    expect(screen.queryByRole('button', { name: 'Lưu tùy chọn' })).toBeNull()
+    await user.click(row)
+    expect(
+      screen.getByRole('dialog', { name: 'Điều chỉnh theo ý bạn' }),
+    ).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Lưu tùy chọn' }))
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Lưu tùy chọn' })).toBeNull(),
+    )
+  })
+
+  it('asks before discarding unsaved time edits and frees Start once discarded', async () => {
+    const user = userEvent.setup()
+    api.getCurrentSupportPlanActions.mockRejectedValue(notFound())
+    api.getCurrentNativeSupportPlanDraft.mockResolvedValue(draftPlan())
+    render(<SupportPlanWorkspace />)
+    await user.click(
+      await screen.findByRole('button', { name: /^Đổi giờ và tần suất/ }),
+    )
+    await user.click(screen.getByRole('button', { name: 'Sửa giờ' }))
+    const start = screen.getByRole('button', { name: 'Bắt đầu kế hoạch' })
+    expect(start).toBeDisabled()
+
+    feedback.confirm.mockResolvedValueOnce(false)
+    await user.click(
+      screen.getByRole('button', { name: 'Đóng Đổi giờ và tần suất' }),
+    )
+    expect(feedback.confirm).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Bỏ thay đổi chưa lưu?' }),
+    )
+    expect(screen.getByRole('button', { name: 'Hoàn tác giờ' })).toBeVisible()
+    expect(start).toBeDisabled()
+
+    await user.click(
+      screen.getByRole('button', { name: 'Đóng Đổi giờ và tần suất' }),
+    )
+    await waitFor(() => expect(start).toBeEnabled())
+    expect(screen.queryByRole('button', { name: 'Hoàn tác giờ' })).toBeNull()
+  })
+
+  it('closes a clean dialog without asking', async () => {
+    const user = userEvent.setup()
+    api.getCurrentSupportPlanActions.mockRejectedValue(notFound())
+    api.getCurrentNativeSupportPlanDraft.mockResolvedValue(draftPlan())
+    render(<SupportPlanWorkspace />)
+    await user.click(
+      await screen.findByRole('button', { name: /^Đổi giờ và tần suất/ }),
+    )
+    await user.click(
+      screen.getByRole('button', { name: 'Đóng Đổi giờ và tần suất' }),
+    )
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Sửa giờ' })).toBeNull(),
+    )
+    expect(feedback.confirm).not.toHaveBeenCalled()
   })
 })
