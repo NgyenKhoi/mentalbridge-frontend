@@ -47,12 +47,15 @@ function outcomeCopy(item: AppointmentDispute) {
     : 'Đã giữ nguyên kết quả phiên'
 }
 
-export default function AdminAppointmentDisputes() {
+export default function AdminAppointmentDisputes({
+  onOpenCount,
+}: Readonly<{ onOpenCount?: (count: number) => void }>) {
   const [status, setStatus] = useState<'OPEN' | 'RESOLVED'>('OPEN')
   const [items, setItems] = useState<AppointmentDispute[]>([])
   const [loading, setLoading] = useState(true)
   const [busyId, setBusyId] = useState<string | null>(null)
   const [message, setMessage] = useState('')
+  const [failed, setFailed] = useState(false)
   const [drafts, setDrafts] = useState<
     Record<string, ResolveAppointmentDisputeInput>
   >({})
@@ -61,10 +64,13 @@ export default function AdminAppointmentDisputes() {
   const load = useCallback(async () => {
     setLoading(true)
     setMessage('')
+    setFailed(false)
     try {
       const result = await appointmentBrowserClient.disputes(status)
       setItems(result.items)
     } catch {
+      setFailed(true)
+      setItems([])
       setMessage('Chưa thể tải hàng đợi xem xét. Vui lòng thử lại.')
     } finally {
       setLoading(false)
@@ -78,6 +84,10 @@ export default function AdminAppointmentDisputes() {
     }
     void initialLoad()
   }, [load])
+
+  useEffect(() => {
+    if (status === 'OPEN' && !loading && !failed) onOpenCount?.(items.length)
+  }, [status, loading, failed, items.length, onOpenCount])
 
   function draft(item: AppointmentDispute): ResolveAppointmentDisputeInput {
     return (
@@ -140,15 +150,7 @@ export default function AdminAppointmentDisputes() {
   }
 
   return (
-    <section
-      className={styles.root}
-      aria-labelledby="appointment-disputes-title"
-    >
-      {/* The tab already names the area; the heading stays for screen readers. */}
-      <h2 id="appointment-disputes-title" className={styles.srOnly}>
-        Báo lỗi buổi tư vấn
-      </h2>
-
+    <div className={styles.root}>
       <div className={styles.toolbar}>
         <div
           className={styles.filters}
@@ -184,7 +186,7 @@ export default function AdminAppointmentDisputes() {
       </div>
 
       {message && (
-        <p className={styles.message} role="status">
+        <p className={styles.message} role={failed ? 'alert' : 'status'}>
           {message}
         </p>
       )}
@@ -194,11 +196,13 @@ export default function AdminAppointmentDisputes() {
           Đang tải hàng đợi…
         </p>
       ) : items.length === 0 ? (
-        <div className={styles.empty}>
-          {status === 'OPEN'
-            ? 'Không có yêu cầu nào đang chờ xử lý.'
-            : 'Chưa có yêu cầu đã xử lý trong danh sách này.'}
-        </div>
+        failed ? null : (
+          <div className={styles.empty}>
+            {status === 'OPEN'
+              ? 'Không có yêu cầu nào đang chờ xử lý.'
+              : 'Chưa có yêu cầu đã xử lý trong danh sách này.'}
+          </div>
+        )
       ) : (
         <ul className={styles.list}>
           {items.map((item) => {
@@ -313,6 +317,6 @@ export default function AdminAppointmentDisputes() {
           })}
         </ul>
       )}
-    </section>
+    </div>
   )
 }

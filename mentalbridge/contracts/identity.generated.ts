@@ -145,7 +145,7 @@ export interface paths {
         put?: never;
         /**
          * Sign in with a Google authorization code
-         * @description Identity exchanges the code with Google using PKCE and its own client secret, verifies the ID token (issuer, audience, expiry, signature) and requires email_verified (SRS BR-29). It signs in the account linked to the Google subject; otherwise it links the account with the same email, activating a pending one and removing its unproven password; otherwise it creates an active USER account without a password. Disabled, deletion-pending and deleted accounts get INVALID_CREDENTIALS.
+         * @description Identity exchanges the code with Google using PKCE and its own client secret, verifies the ID token (issuer, audience, expiry, signature) and requires email_verified (SRS BR-29). It signs in the account linked to the Google subject; otherwise it links the account with the same email, activating a pending one and removing its unproven password; otherwise it creates an active passwordless account with the requested public actorType (USER when omitted). Existing roles are never changed; an explicitly requested actorType that differs from the existing role gets GOOGLE_ACCOUNT_ROLE_MISMATCH with no session or account mutation. Disabled, deletion-pending and deleted accounts get INVALID_CREDENTIALS. SPECIALIST registration does not approve the professional profile.
          */
         post: operations["signInWithGoogle"];
         delete?: never;
@@ -853,6 +853,11 @@ export interface components {
             codeVerifier: string;
             /** Format: uri */
             redirectUri: string;
+            /**
+             * @description Optional public registration role for a new account. When supplied for an existing account it must match its immutable role; omission preserves existing roles and defaults only new accounts to USER.
+             * @enum {string}
+             */
+            actorType?: "USER" | "SPECIALIST";
             deviceLabel?: string;
         };
         RefreshRequest: {
@@ -1532,7 +1537,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            409: components["responses"]["ConflictProblem"];
+            /** @description GOOGLE_ACCOUNT_ROLE_MISMATCH when an explicitly requested public role differs from the existing account; a concurrent first link can also conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             /** @description GOOGLE_SIGN_IN_UNAVAILABLE when Google sign-in is not configured or Google cannot be reached */
             503: {
                 headers: {

@@ -238,4 +238,27 @@ describe('AchievementGallery', () => {
       }),
     ).not.toBeInTheDocument()
   })
+
+  it('skips every remaining new milestone at once', async () => {
+    const user = userEvent.setup()
+    localStorage.clear()
+    render(<AchievementGallery />)
+    await screen.findByRole('heading', { name: 'Dấu mốc của bạn' })
+
+    await user.click(
+      screen.getByRole('button', { name: /xem đóa hoa vừa nở/i }),
+    )
+    await user.click(await screen.findByRole('button', { name: /^Bỏ qua/ }))
+
+    expect(
+      screen.queryByRole('heading', {
+        name: 'Một bông hoa vừa nở trong khu vườn của bạn',
+      }),
+    ).not.toBeInTheDocument()
+    expect(
+      JSON.parse(
+        localStorage.getItem('mentalbridge_seen_achievements') ?? '[]',
+      ),
+    ).toHaveLength(4)
+  })
 })

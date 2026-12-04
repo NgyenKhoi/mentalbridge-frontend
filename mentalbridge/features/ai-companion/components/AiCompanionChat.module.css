@@ -1328,7 +1328,7 @@
 .contextDialog {
   display: flex;
   width: min(560px, calc(100vw - 32px));
-  max-height: min(86dvh, 760px);
+  max-height: min(760px, calc(100dvh - 40px));
   flex-direction: column;
   overflow: hidden;
   border: 1px solid color-mix(in srgb, var(--teal) 24%, var(--line));
@@ -1584,6 +1584,38 @@
   white-space: nowrap;
 }
 
+.contextProblem {
+  display: grid;
+  gap: 8px;
+  padding: 12px 18px;
+  border-top: 1px solid var(--line);
+  background: var(--surface-soft);
+  color: var(--ink);
+  font-size: 12px;
+}
+
+.contextProblem p {
+  margin: 0;
+  color: var(--ink);
+}
+
+.contextConsentLink {
+  display: inline-flex;
+  width: fit-content;
+  min-height: 44px;
+  align-items: center;
+  color: var(--teal-deep);
+  font-weight: 750;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.contextConsentLink:focus-visible {
+  outline: 2px solid var(--teal-deep);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
 .contextDialogFooter {
   display: flex;
   align-items: center;
@@ -1596,8 +1628,8 @@
 
 .contextDialogFooter p {
   margin: 0;
-  color: var(--ink-faint);
-  font-size: 9px;
+  color: var(--ink-soft);
+  font-size: 12px;
 }
 
 .contextDialogFooter > div {

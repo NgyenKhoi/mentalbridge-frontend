@@ -113,7 +113,7 @@ describe('AdaptiveReview preferred option', () => {
     expect(screen.getAllByText('Hợp với điều bạn vừa chọn')).toHaveLength(1)
   })
 
-  it('never moves a preferred option above a professional-support option', async () => {
+  it('leaves a professional-support option out of the choices', async () => {
     const review = adaptiveReviewFixture()
     const [keep, lower, professional] = review.options
     api.getAdaptiveSupportPlanReview.mockResolvedValue({
@@ -121,9 +121,9 @@ describe('AdaptiveReview preferred option', () => {
       options: [professional, keep, lower],
     })
     renderReview({ prefer: 'LOWER_WORKLOAD' })
-    await screen.findByText('Trao đổi với chuyên gia', { exact: false })
-    expect(titles()[0]).toMatch(/^Trao đổi với chuyên gia/)
-    expect(titles()[1]).toMatch(/^Làm nhẹ bớt/)
+    await screen.findByText('Giữ kế hoạch này thêm 14 ngày', { exact: false })
+    expect(titles()[0]).toMatch(/^Làm nhẹ bớt/)
+    expect(screen.queryByText(/chuyên gia/i)).not.toBeInTheDocument()
   })
 
   it('changes nothing when no option has that kind', async () => {

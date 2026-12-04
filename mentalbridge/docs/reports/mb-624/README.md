@@ -44,18 +44,18 @@ passing test.
 
 ```text
 code-delivery closure = count(implementation_closure_state == CLOSED) / 162 * 100
-                      = 76 / 162 * 100
-                      = 46.91%
+                      = 75 / 162 * 100
+                      = 46.30%
 ```
 
 | State            | Count | Meaning                                                                                                                |
 | ---------------- | ----: | ---------------------------------------------------------------------------------------------------------------------- |
-| `CLOSED`         |    76 | Current contract, owner evidence and exact applicable-channel scenario evidence are present.                           |
+| `CLOSED`         |    75 | Current contract, owner evidence and exact applicable-channel scenario evidence are present.                           |
 | `PARTIAL`        |    42 | Some authoritative behavior exists, but a required channel, surface, contract or exact executable scenario is missing. |
 | `GAP`            |    15 | No complete authoritative runtime/contract evidence exists on the pinned `dev` revisions.                              |
-| `SCOPE_RESOLVED` |    29 | An accepted decision replaced or removed the old source behavior; these rows are explained but are not counted closed. |
+| `SCOPE_RESOLVED` |    30 | An accepted decision replaced or removed the old source behavior; these rows are explained but are not counted closed. |
 
-The 46.91% result is pinned **contract and executable code delivery closure**.
+The 46.30% result is pinned **contract and executable code delivery closure**.
 It is not a deployed-staging pass rate. A row can be implementation-`CLOSED`
 while its mobile state remains `E2E_AUTHORED_NOT_RUN`.
 
@@ -97,7 +97,7 @@ describe the strongest evidence retained by this audit:
 
 | Channel | Applicable denominator | `CODE_READY` | `E2E_AUTHORED_NOT_RUN` | `STAGING_VERIFIED` | `NONE` | `NOT_APPLICABLE` | Staging coverage |
 | ------- | ---------------------: | -----------: | ---------------------: | -----------------: | -----: | ---------------: | ---------------: |
-| Web     |                    133 |           95 |                      0 |                  0 |     38 |               29 |  0 / 133 = 0.00% |
+| Web     |                    132 |           94 |                      0 |                  0 |     38 |               30 |  0 / 132 = 0.00% |
 | Mobile  |                     83 |           24 |                     35 |                  0 |     24 |               79 |   0 / 83 = 0.00% |
 
 No row claims `STAGING_VERIFIED`. In particular, a skipped protected Android

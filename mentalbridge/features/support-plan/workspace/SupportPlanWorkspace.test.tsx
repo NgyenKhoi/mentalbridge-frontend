@@ -1,6 +1,6 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { StrictMode, useEffect } from 'react'
+import { StrictMode, useEffect, type ReactNode } from 'react'
 import { nativeSupportPlanReviewFixture } from '../testing/native-support-plan-review-fixture'
 import {
   isMamFeatureHiding,
@@ -33,6 +33,7 @@ import {
   adaptiveConfirmationFixture,
   adaptiveReviewFixture,
 } from '../testing/adaptive-review-fixture'
+import { preferenceRefreshReviewFixture } from '../testing/preference-refresh-fixture'
 
 // MB-897: what Mầm is told about a confirmed support step or reassessment.
 const mamEvents = vi.hoisted(() => ({ dispatch: vi.fn() }))
@@ -60,6 +61,8 @@ const api = vi.hoisted(() => ({
   replaceNativeOccurrenceEngagement: vi.fn(),
   replaceWithNativeSupportPlan: vi.fn(),
   reviewNativeSupportPlanReplacement: vi.fn(),
+  reviewSupportPlanPreferenceRefresh: vi.fn(),
+  applySupportPlanPreferenceRefresh: vi.fn(),
   getSupportPlanActionModel: vi.fn(),
 }))
 const legacy = vi.hoisted(() => ({
@@ -75,7 +78,10 @@ const legacy = vi.hoisted(() => ({
   requestSupportPlanActionCompanionExplanation: vi.fn(),
 }))
 const journey = vi.hoisted(() => ({ getGuidedJourney: vi.fn() }))
-const feedback = vi.hoisted(() => ({ confirm: vi.fn() }))
+const feedback = vi.hoisted(() => ({
+  confirm: vi.fn(),
+  showActionToast: vi.fn(),
+}))
 const care = vi.hoisted(() => ({ getCurrentReassessmentSummary: vi.fn() }))
 
 const planAccess = vi.hoisted(() => ({
@@ -111,11 +117,14 @@ vi.mock('../components/SupportPlanPersonalization', () => ({
   default: ({
     onSaved,
     onReviewPlan,
+    planRefresh,
   }: {
     onSaved?: (saved: unknown) => void
     onReviewPlan: (reason: string) => void
+    planRefresh?: (revision: number) => ReactNode
   }) => (
     <>
+      {planRefresh?.(2)}
       <button
         type="button"
         onClick={() =>
@@ -397,6 +406,10 @@ describe('SupportPlan workspace', () => {
     await screen.findByRole('tab', { name: 'Hôm nay' })
     const [first, second] = api.activateNativeSupportPlan.mock.calls
     expect(first[2]).toBe(second[2])
+    expect(feedback.showActionToast).toHaveBeenCalledTimes(1)
+    expect(feedback.showActionToast).toHaveBeenCalledWith({
+      title: 'Đã tạo kế hoạch',
+    })
   })
 
   it('shows the plan grouped by focus with plain cadence', async () => {
@@ -1547,7 +1560,7 @@ describe('SupportPlan workspace', () => {
     expect(api.confirmAdaptiveReviewOption).not.toHaveBeenCalled()
   })
 
-  it('offers professional support as navigation only and explains missing reassessment', async () => {
+  it('does not list professional support as a review choice and explains missing reassessment', async () => {
     const user = userEvent.setup()
     const review = adaptiveReviewFixture()
     review.reassessment = {
@@ -1571,14 +1584,15 @@ describe('SupportPlan workspace', () => {
       'href',
       '/initial-check?purpose=reassessment&returnTo=plan-review',
     )
-    await user.click(
-      screen.getByRole('radio', { name: /Trao đổi với chuyên gia/ }),
-    )
+    expect(screen.getAllByRole('radio').length).toBeGreaterThan(0)
     expect(
-      within(document.getElementById('mbw-review')!).getByRole('link', {
+      screen.queryByRole('radio', { name: /chuyên gia/i }),
+    ).not.toBeInTheDocument()
+    expect(
+      within(document.getElementById('mbw-review')!).queryByRole('link', {
         name: 'Tìm chuyên gia',
       }),
-    ).toHaveAttribute('href', '/specialists')
+    ).toBeNull()
     expect(api.confirmAdaptiveReviewOption).not.toHaveBeenCalled()
   })
 })
@@ -1975,6 +1989,53 @@ describe('SupportPlan workspace recovery', () => {
     expect(api.reconcileEmotionCheckInOccurrence).not.toHaveBeenCalled()
   })
 
+  it('applies changed preferences to the live plan from tomorrow and shows the returned plan', async () => {
+    const user = userEvent.setup()
+    const plan = nativeSupportPlanFixture()
+    withCurrent(plan, [occurrence()])
+    api.reviewSupportPlanPreferenceRefresh.mockResolvedValue(
+      preferenceRefreshReviewFixture(),
+    )
+    api.applySupportPlanPreferenceRefresh.mockResolvedValue({
+      ...plan,
+      version: plan.version + 1,
+    })
+    render(<SupportPlanWorkspace />)
+    await screen.findByRole('heading', { name: 'Check-in cảm xúc' })
+    await user.click(screen.getByRole('tab', { name: 'Điều chỉnh' }))
+    await user.click(
+      screen.getByRole('button', { name: /Điều bạn muốn ưu tiên/ }),
+    )
+    expect(
+      await screen.findByText(/thêm Bài thở có hướng dẫn; dừng Đọc ngắn/),
+    ).toBeVisible()
+    expect(api.reviewSupportPlanPreferenceRefresh).toHaveBeenCalledWith(
+      plan.supportPlanId,
+      plan.version,
+      2,
+    )
+    await user.click(
+      screen.getByRole('button', { name: 'Áp dụng từ ngày mai' }),
+    )
+    await waitFor(() =>
+      expect(api.applySupportPlanPreferenceRefresh).toHaveBeenCalledWith(
+        plan.supportPlanId,
+        plan.version,
+        2,
+        expect.any(String),
+      ),
+    )
+    expect(feedback.showActionToast).toHaveBeenCalledWith({
+      title: 'Đã cập nhật hoạt động từ ngày mai',
+    })
+    // The occurrences are read again for the returned plan, and it is not reviewed a second time.
+    await waitFor(() =>
+      expect(api.getSupportPlanActionOccurrences).toHaveBeenCalledTimes(2),
+    )
+    expect(api.reviewSupportPlanPreferenceRefresh).toHaveBeenCalledTimes(1)
+    expect(await screen.findByText('Đã áp dụng lựa chọn mới')).toBeVisible()
+  })
+
   it('keeps a command result when an older read lands afterwards', async () => {
     const user = userEvent.setup()
     const plan = nativeSupportPlanFixture()
@@ -1988,7 +2049,7 @@ describe('SupportPlan workspace recovery', () => {
     await screen.findByRole('heading', { name: 'Check-in cảm xúc' })
     api.getSupportPlanActionOccurrences.mockReturnValueOnce(late.promise)
     await user.click(screen.getByRole('tab', { name: 'Điều chỉnh' }))
-    await user.click(screen.getByText('Lịch và thời lượng'))
+    await user.click(screen.getByRole('button', { name: /Lịch và thời lượng/ }))
     await user.click(screen.getByRole('button', { name: 'Lưu lịch' }))
     await waitFor(() =>
       expect(api.getSupportPlanActionOccurrences).toHaveBeenCalledTimes(2),
@@ -2035,7 +2096,7 @@ describe('SupportPlan workspace recovery', () => {
       ...plan,
       version: 2,
     })
-    await user.click(screen.getByText('Lịch và thời lượng'))
+    await user.click(screen.getByRole('button', { name: /Lịch và thời lượng/ }))
     await user.click(screen.getByRole('button', { name: 'Lưu lịch' }))
     await waitFor(() =>
       expect(api.getSupportPlanActionOccurrences).toHaveBeenCalledTimes(2),
@@ -3006,7 +3067,7 @@ describe('SupportPlan workspace with the global Mầm', () => {
     withCurrent(nativeSupportPlanFixture(), [occurrence()])
     render(<SupportPlanWorkspace mamEnabled />)
     await user.click(await screen.findByRole('tab', { name: 'Điều chỉnh' }))
-    await user.click(screen.getByText('Lịch và thời lượng'))
+    await user.click(screen.getByRole('button', { name: /Lịch và thời lượng/ }))
     expect(isMamFeatureSuppressed()).toBe(false)
     await user.click(screen.getByRole('button', { name: 'Sửa giờ' }))
     expect(isMamFeatureSuppressed()).toBe(true)
@@ -3137,7 +3198,7 @@ describe('SupportPlan workspace with the global Mầm', () => {
     withCurrent(nativeSupportPlanFixture(), [occurrence()])
     render(<SupportPlanWorkspace />)
     await user.click(await screen.findByRole('tab', { name: 'Điều chỉnh' }))
-    await user.click(screen.getByText('Lịch và thời lượng'))
+    await user.click(screen.getByRole('button', { name: /Lịch và thời lượng/ }))
     await user.click(screen.getByRole('button', { name: 'Sửa giờ' }))
     expect(isMamFeatureSuppressed()).toBe(false)
   })
@@ -3215,7 +3276,7 @@ describe('SupportPlan workspace Today checklist and cycle header', () => {
       new Error('offline'),
     )
     await user.click(screen.getByRole('tab', { name: 'Điều chỉnh' }))
-    await user.click(screen.getByText('Lịch và thời lượng'))
+    await user.click(screen.getByRole('button', { name: /Lịch và thời lượng/ }))
     await user.click(screen.getByRole('button', { name: 'Lưu lịch' }))
     await user.click(screen.getByRole('tab', { name: 'Hôm nay' }))
 

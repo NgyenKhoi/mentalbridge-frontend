@@ -9,6 +9,7 @@ import {
   emotionOccurrenceFixture,
   nativeSupportPlanFixture,
 } from '@/features/support-plan/testing/native-support-plan-fixture'
+import { preferenceRefreshReviewFixture } from '@/features/support-plan/testing/preference-refresh-fixture'
 import { supportPlanActionClient } from './support-plan-action-client'
 
 describe('Care native action transport', () => {
@@ -207,6 +208,63 @@ describe('Care native action transport', () => {
       supportPlanActionClient.reconcile(
         'owner-token',
         emotionOccurrenceId,
+        'correlation',
+      ),
+    ).rejects.toMatchObject({ status: 502, code: 'CARE_MALFORMED_RESPONSE' })
+  })
+  it('reviews and applies the saved preference revision on the v2 plan path with the plan ETag and a retry key', async () => {
+    vi.stubEnv('CARE_API_BASE_URL', 'http://care.test')
+    const review = preferenceRefreshReviewFixture()
+    const plan = { ...nativeSupportPlanFixture(), version: 5 }
+    const base = `http://care.test/api/v2/support-plans/${plan.supportPlanId}`
+    mockServer.use(
+      http.post(`${base}/preference-refresh-review`, async ({ request }) => {
+        expect(request.headers.get('if-match')).toBe('"4"')
+        expect(await request.json()).toEqual({ personalizationRevision: 3 })
+        return HttpResponse.json(review)
+      }),
+      http.post(`${base}/preference-refresh`, async ({ request }) => {
+        expect(request.headers.get('if-match')).toBe('"4"')
+        expect(request.headers.get('idempotency-key')).toBe(
+          'native-refresh-retry-01',
+        )
+        expect(await request.json()).toEqual({ personalizationRevision: 3 })
+        return HttpResponse.json(plan)
+      }),
+    )
+    const body = { personalizationRevision: 3 }
+    expect(
+      await supportPlanActionClient.preferenceRefreshReview(
+        'owner-token',
+        plan.supportPlanId,
+        4,
+        body,
+        'correlation',
+      ),
+    ).toEqual(review)
+    expect(
+      await supportPlanActionClient.preferenceRefresh(
+        'owner-token',
+        plan.supportPlanId,
+        4,
+        body,
+        'native-refresh-retry-01',
+        'correlation',
+      ),
+    ).toEqual(plan)
+    // A plan that is not the requested one is never passed on.
+    mockServer.use(
+      http.post(`${base}/preference-refresh`, () =>
+        HttpResponse.json({ ...plan, supportPlanId: emotionActionId }),
+      ),
+    )
+    await expect(
+      supportPlanActionClient.preferenceRefresh(
+        'owner-token',
+        plan.supportPlanId,
+        4,
+        body,
+        'native-refresh-retry-01',
         'correlation',
       ),
     ).rejects.toMatchObject({ status: 502, code: 'CARE_MALFORMED_RESPONSE' })

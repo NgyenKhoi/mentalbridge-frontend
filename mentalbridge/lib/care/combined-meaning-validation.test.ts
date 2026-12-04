@@ -5,6 +5,7 @@ import { mockServer } from '@/tests/mocks/server'
 
 import { careClient } from './care-client'
 import {
+  parseAnonymousCombinedScreeningMeaning,
   parseCombinedScreeningMeaning,
   parseScreeningEpisodeHistory,
 } from './combined-meaning-validation'
@@ -128,6 +129,48 @@ describe('Care-owned combined screening meaning boundary', () => {
     expect(parsed).toEqual(value)
     expect(parsed?.baseMeaning.supportTier).toBe('SELF_GUIDED_SUPPORT')
     expect(parsed?.presentationPriority).toBe('SAFETY')
+  })
+
+  it('accepts the anonymous pair only for the exact requested assessments and without saved ids', () => {
+    const {
+      supportEvaluationId,
+      evaluatedAt,
+      episodeId: ignoredEpisode,
+      episodePurpose,
+      episodeCompletedAt,
+      domainSupportEvaluationId,
+      supportGuideId,
+      ...anonymous
+    } = result('MINIMAL', 'MINIMAL', true)
+    void [
+      supportEvaluationId,
+      evaluatedAt,
+      ignoredEpisode,
+      episodePurpose,
+      episodeCompletedAt,
+      domainSupportEvaluationId,
+      supportGuideId,
+    ]
+    const pair = [phq9Id, gad7Id] as const
+
+    expect(parseAnonymousCombinedScreeningMeaning(anonymous, pair)).toEqual(
+      anonymous,
+    )
+    expect(
+      parseAnonymousCombinedScreeningMeaning(anonymous, [gad7Id, phq9Id]),
+    ).toBeNull()
+    expect(
+      parseAnonymousCombinedScreeningMeaning(
+        { ...anonymous, supportEvaluationId: evaluationId },
+        pair,
+      ),
+    ).toBeNull()
+    expect(
+      parseAnonymousCombinedScreeningMeaning(
+        { ...anonymous, presentationPriority: 'SELF_GUIDED' },
+        pair,
+      ),
+    ).toBeNull()
   })
 
   it('rejects another evaluation, incomplete pair, duplicates, and unsupported GAD band', () => {

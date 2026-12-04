@@ -2,8 +2,9 @@
 
 import { ArrowLeft, ChevronRight } from 'lucide-react'
 import Link from 'next/link'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Disclosure } from '@/components/ui/Disclosure'
+import { useFeedback } from '@/components/ui/FeedbackProvider'
 import type {
   AdaptiveReviewConfirmation,
   NativeSupportPlanReplacementReview,
@@ -11,6 +12,7 @@ import type {
 } from '../api/support-plan-contract'
 import SupportPlanMamReview from '../components/SupportPlanMamReview'
 import AdaptiveReview from './AdaptiveReview'
+import { SettingDialog } from './ProposalPreview'
 import { dayLabel } from './TodayPanel'
 import { REASSESSMENT_HREF, type ReviewPreference } from './workspace-links'
 import { planActions, replacementDiff } from './workspace-model'
@@ -40,7 +42,9 @@ type Props = Readonly<{
   onEnd: () => void
 }>
 
-type Detail = 'schedule' | 'preferences' | 'alternatives'
+/** Opens its own screen inside the tab; schedule and preferences open in a dialog (Setting). */
+type Detail = 'alternatives'
+type Setting = 'schedule' | 'preferences'
 
 const reviewOutcome = {
   CURRENT_PLAN_VALID_ALTERNATIVES_AVAILABLE:
@@ -52,18 +56,15 @@ const reviewOutcome = {
 } as const
 
 const detailCopy: Record<Detail, { title: string; lead: string }> = {
-  schedule: {
-    title: 'Lịch và thời lượng',
-    lead: 'Đổi ngày, giờ và thời lượng của từng hoạt động cho hợp với nhịp sinh hoạt của bạn.',
-  },
-  preferences: {
-    title: 'Điều bạn muốn ưu tiên',
-    lead: 'Chọn điều bạn muốn tập trung để các hoạt động gợi ý hợp với bạn hơn.',
-  },
   alternatives: {
     title: 'Phương án khác',
     lead: 'Phương án dựa trên bài đánh giá lại gần nhất. Kế hoạch hiện tại không đổi cho đến khi bạn xác nhận.',
   },
+}
+
+const settingTitle: Record<Setting, string> = {
+  schedule: 'Lịch và thời lượng',
+  preferences: 'Điều bạn muốn ưu tiên',
 }
 
 function AdjustRow({
@@ -71,17 +72,20 @@ function AdjustRow({
   meta,
   onOpen,
   rowRef,
+  dialog = false,
 }: Readonly<{
   title: string
   meta: string
   onOpen: () => void
   rowRef: (node: HTMLButtonElement | null) => void
+  dialog?: boolean
 }>) {
   return (
     <button
       type="button"
       ref={rowRef}
       className="mbw-adjust-row"
+      aria-haspopup={dialog ? 'dialog' : undefined}
       onClick={onOpen}
     >
       <span>
@@ -117,10 +121,15 @@ export default function AdjustPanel({
 }: Props) {
   const cycle = plan.cycle
   const locked = busy || dirty
+  const dirtyReasonId = useId()
   const due = cycle?.state === 'REVIEW_DUE'
   const [reviewShown, setReviewShown] = useState(reviewOpen || due)
   const [wasDue, setWasDue] = useState(due)
+  const { confirm } = useFeedback()
+  const scheduleTitleId = useId()
+  const preferencesTitleId = useId()
   const [detail, setDetail] = useState<Detail>()
+  const [setting, setSetting] = useState<Setting | null>(null)
   const [blockedBack, setBlockedBack] = useState(false)
   const [awaitingProposal, setAwaitingProposal] = useState(false)
   const [wasBusy, setWasBusy] = useState(busy)
@@ -143,7 +152,9 @@ export default function AdjustPanel({
     onProposeReplacement()
   }
 
-  const rows = useRef<Partial<Record<Detail, HTMLButtonElement | null>>>({})
+  const rows = useRef<
+    Partial<Record<Detail | Setting, HTMLButtonElement | null>>
+  >({})
   const detailTitle = useRef<HTMLHeadingElement>(null)
   const returnTo = useRef<Detail | undefined>(undefined)
   useEffect(() => {
@@ -155,6 +166,20 @@ export default function AdjustPanel({
   function openDetail(next: Detail) {
     setBlockedBack(false)
     setDetail(next)
+  }
+
+  async function closeSetting() {
+    if (
+      dirty &&
+      !(await confirm({
+        title: 'Bỏ thay đổi chưa lưu?',
+        description: 'Những gì bạn vừa chọn sẽ không được giữ.',
+        confirmLabel: 'Bỏ thay đổi',
+        cancelLabel: 'Tiếp tục chỉnh',
+      }))
+    )
+      return
+    setSetting(null)
   }
 
   function back() {
@@ -218,25 +243,21 @@ export default function AdjustPanel({
           </h2>
           <p>{copy.lead}</p>
         </header>
-        {/* The schedule and preference editors bring their own surface; only the alternatives need a card. */}
-        {detail === 'schedule' && schedule}
-        {detail === 'preferences' && preferences}
-        {detail === 'alternatives' && (
-          <div className="mbw-tile mbw-detail-card">
-            <Alternatives
-              plan={plan}
-              replacement={replacement}
-              review={review}
-              mamReview={mamReview}
-              busy={busy}
-              locked={locked}
-              onProposeReplacement={propose}
-              onReviewReplacement={onReviewReplacement}
-              onConfirmReplacement={onConfirmReplacement}
-              onDiscardReplacement={onDiscardReplacement}
-            />
-          </div>
-        )}
+        <div className="mbw-tile mbw-detail-card">
+          <Alternatives
+            plan={plan}
+            replacement={replacement}
+            review={review}
+            mamReview={mamReview}
+            busy={busy}
+            locked={locked}
+            dirty={dirty}
+            onProposeReplacement={propose}
+            onReviewReplacement={onReviewReplacement}
+            onConfirmReplacement={onConfirmReplacement}
+            onDiscardReplacement={onDiscardReplacement}
+          />
+        </div>
       </section>
     )
   }
@@ -285,13 +306,15 @@ export default function AdjustPanel({
                   : `${actionCount} hoạt động`
               }
               rowRef={(node) => (rows.current.schedule = node)}
-              onOpen={() => openDetail('schedule')}
+              dialog
+              onOpen={() => setSetting('schedule')}
             />
             <AdjustRow
               title="Điều bạn muốn ưu tiên"
               meta="Chọn điều bạn muốn tập trung"
               rowRef={(node) => (rows.current.preferences = node)}
-              onOpen={() => openDetail('preferences')}
+              dialog
+              onOpen={() => setSetting('preferences')}
             />
             <AdjustRow
               title="Phương án khác"
@@ -332,11 +355,17 @@ export default function AdjustPanel({
               meta={plan.status === 'PAUSED' ? 'Đang tạm dừng' : 'Khi cần nghỉ'}
             >
               <p>Tạm dừng khi bạn cần nghỉ, tiếp tục lúc nào cũng được.</p>
+              {dirty && (
+                <p id={dirtyReasonId} className="mbw-quiet">
+                  Lưu hoặc bỏ thay đổi đang dở trước khi tiếp tục.
+                </p>
+              )}
               <div className="mbw-actions">
                 <button
                   type="button"
                   className="mbw-secondary"
                   disabled={locked}
+                  aria-describedby={dirty ? dirtyReasonId : undefined}
                   onClick={onTogglePause}
                 >
                   {plan.status === 'PAUSED'
@@ -347,6 +376,7 @@ export default function AdjustPanel({
                   type="button"
                   className="mbw-text-button"
                   disabled={locked}
+                  aria-describedby={dirty ? dirtyReasonId : undefined}
                   onClick={onEnd}
                 >
                   Kết thúc kế hoạch
@@ -356,6 +386,27 @@ export default function AdjustPanel({
           </div>
         </section>
       </div>
+      <SettingDialog
+        open={setting === 'schedule'}
+        title={settingTitle.schedule}
+        titleId={scheduleTitleId}
+        onClose={() => void closeSetting()}
+      >
+        {schedule}
+      </SettingDialog>
+      <SettingDialog
+        open={setting === 'preferences'}
+        title={settingTitle.preferences}
+        titleId={preferencesTitleId}
+        onClose={() => void closeSetting()}
+      >
+        <p className="mbw-quiet">
+          {plan.representationMode === 'NATIVE_V3'
+            ? 'Lưu lựa chọn xong, bạn sẽ thấy điều gì đổi và có thể áp dụng từ ngày mai.'
+            : 'Thay đổi này áp dụng từ chu kỳ kế tiếp. Chu kỳ đang chạy giữ nguyên.'}
+        </p>
+        {preferences}
+      </SettingDialog>
     </div>
   )
 }
@@ -367,6 +418,7 @@ function Alternatives({
   mamReview,
   busy,
   locked,
+  dirty,
   onProposeReplacement,
   onReviewReplacement,
   onConfirmReplacement,
@@ -378,11 +430,19 @@ function Alternatives({
   mamReview?: boolean
   busy: boolean
   locked: boolean
+  dirty: boolean
   onProposeReplacement: () => void
   onReviewReplacement: () => void
   onConfirmReplacement: () => void
   onDiscardReplacement: () => void
 }>) {
+  const reasonId = useId()
+  const describedBy = dirty ? reasonId : undefined
+  const dirtyReason = dirty && (
+    <p id={reasonId} className="mbw-quiet">
+      Lưu hoặc bỏ thay đổi đang dở trước khi tiếp tục.
+    </p>
+  )
   if (!replacement)
     return (
       <>
@@ -390,11 +450,13 @@ function Alternatives({
           Chưa có phương án mới. Phương án được lập từ bài đánh giá lại gần
           nhất, và bạn xem trước khi áp dụng.
         </p>
+        {dirtyReason}
         <div className="mbw-actions">
           <button
             type="button"
             className="mbw-secondary"
             disabled={locked}
+            aria-describedby={describedBy}
             onClick={onProposeReplacement}
           >
             Xem phương án mới
@@ -439,6 +501,7 @@ function Alternatives({
       ) : (
         outcome
       )}
+      {dirtyReason}
       <div className="mbw-actions mbw-detail-actions">
         <button
           type="button"
@@ -456,6 +519,7 @@ function Alternatives({
               locked ||
               review.outcome === 'CURRENT_PLAN_VALID_NO_BETTER_ALTERNATIVE'
             }
+            aria-describedby={describedBy}
             onClick={onConfirmReplacement}
           >
             Chuyển sang phương án mới
@@ -465,6 +529,7 @@ function Alternatives({
             type="button"
             className="mbw-primary"
             disabled={locked}
+            aria-describedby={describedBy}
             onClick={onReviewReplacement}
           >
             Kiểm tra phương án này
