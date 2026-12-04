@@ -20,6 +20,12 @@ export type ReconcileJournalOccurrenceRequest =
   careOperations['reconcileOwnJournalOccurrence']['requestBody']['content']['application/json']
 export type NativeSupportPlanReplacementReview =
   care['schemas']['NativeSupportPlanReplacementReview']
+export type SupportPlanPreferenceRefreshRequest =
+  care['schemas']['SupportPlanPreferenceRefreshRequest']
+export type SupportPlanPreferenceRefreshReview =
+  care['schemas']['SupportPlanPreferenceRefreshReview']
+export type SupportPlanPreferenceRefreshAction =
+  care['schemas']['SupportPlanPreferenceRefreshAction']
 export type AdaptiveSupportPlanReview =
   care['schemas']['AdaptiveSupportPlanReview']
 export type AdaptiveReviewOption = care['schemas']['AdaptiveReviewOption']

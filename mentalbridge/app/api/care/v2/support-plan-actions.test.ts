@@ -6,6 +6,7 @@ import {
   emotionOccurrenceFixture,
   nativeSupportPlanFixture,
 } from '@/features/support-plan/testing/native-support-plan-fixture'
+import { preferenceRefreshReviewFixture } from '@/features/support-plan/testing/preference-refresh-fixture'
 import {
   adaptiveConfirmationFixture,
   adaptiveReviewFixture,
@@ -21,6 +22,8 @@ const client = vi.hoisted(() => ({
   status: vi.fn(),
   review: vi.fn(),
   replace: vi.fn(),
+  preferenceRefreshReview: vi.fn(),
+  preferenceRefresh: vi.fn(),
   occurrences: vi.fn(),
   occurrenceState: vi.fn(),
   reconcile: vi.fn(),
@@ -614,6 +617,70 @@ describe('Native SupportPlan bounded BFF', () => {
       ).toBe(400)
     }
     expect(client.continueCycle).toHaveBeenCalledTimes(1)
+  })
+  it('reviews and applies saved preferences only with If-Match, the exact revision body and (to apply) a key', async () => {
+    const body = { personalizationRevision: 4 }
+    const headers = { 'if-match': '"3"', 'idempotency-key': key }
+    client.preferenceRefreshReview.mockResolvedValue(
+      preferenceRefreshReviewFixture(),
+    )
+    const review = await supportPlanActionHandler(
+      request('POST', body, { 'if-match': '"3"' }),
+      'preferenceRefreshReview',
+      id,
+    )
+    expect(review.status).toBe(200)
+    expect(client.preferenceRefreshReview).toHaveBeenCalledWith(
+      'server-token-only',
+      id,
+      3,
+      body,
+      expect.any(String),
+    )
+    const plan = { ...nativeSupportPlanFixture(), version: 4 }
+    client.preferenceRefresh.mockResolvedValue(plan)
+    const applied = await supportPlanActionHandler(
+      request('POST', body, headers),
+      'preferenceRefresh',
+      id,
+    )
+    expect(applied.status).toBe(200)
+    expect(applied.headers.get('etag')).toBe('"4"')
+    expect(client.preferenceRefresh).toHaveBeenCalledWith(
+      'server-token-only',
+      id,
+      3,
+      body,
+      key,
+      expect.any(String),
+    )
+    for (const [bad, extra] of [
+      [body, {}],
+      [{ personalizationRevision: -1 }, headers],
+      [{ personalizationRevision: 1.5 }, headers],
+      [{ personalizationRevision: 4, extra: true }, headers],
+      [{}, headers],
+    ] as const) {
+      expect(
+        (
+          await supportPlanActionHandler(
+            request('POST', bad, extra),
+            'preferenceRefresh',
+            id,
+          )
+        ).status,
+      ).toBe(400)
+    }
+    expect(
+      (
+        await supportPlanActionHandler(
+          request('POST', body, { 'if-match': '"3"' }),
+          'preferenceRefresh',
+          id,
+        )
+      ).status,
+    ).toBe(400)
+    expect(client.preferenceRefresh).toHaveBeenCalledTimes(1)
   })
   it('reads the adaptive review with optional If-Match and summary id, exposing the plan ETag', async () => {
     client.adaptiveReview.mockResolvedValue(adaptiveReviewFixture())

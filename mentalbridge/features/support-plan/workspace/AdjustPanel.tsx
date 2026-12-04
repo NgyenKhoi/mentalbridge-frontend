@@ -401,7 +401,9 @@ export default function AdjustPanel({
         onClose={() => void closeSetting()}
       >
         <p className="mbw-quiet">
-          Thay đổi này áp dụng từ chu kỳ kế tiếp. Chu kỳ đang chạy giữ nguyên.
+          {plan.representationMode === 'NATIVE_V3'
+            ? 'Lưu lựa chọn xong, bạn sẽ thấy điều gì đổi và có thể áp dụng từ ngày mai.'
+            : 'Thay đổi này áp dụng từ chu kỳ kế tiếp. Chu kỳ đang chạy giữ nguyên.'}
         </p>
         {preferences}
       </SettingDialog>
