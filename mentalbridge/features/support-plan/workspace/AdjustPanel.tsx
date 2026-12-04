@@ -402,7 +402,7 @@ export default function AdjustPanel({
       >
         <p className="mbw-quiet">
           {plan.representationMode === 'NATIVE_V3'
-            ? 'Lưu lựa chọn xong, bạn sẽ thấy điều gì đổi và có thể áp dụng từ ngày mai.'
+            ? 'Nếu lựa chọn mới làm đổi hoạt động, bạn sẽ xem trước và có thể áp dụng từ ngày mai.'
             : 'Thay đổi này áp dụng từ chu kỳ kế tiếp. Chu kỳ đang chạy giữ nguyên.'}
         </p>
         {preferences}
