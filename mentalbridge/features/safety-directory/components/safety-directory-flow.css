@@ -232,6 +232,10 @@
   color: #fff;
 }
 .sd-segment {
+  /* Equal columns on one row: wrapping left the last option alone inside the pill at 375px. */
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
   padding: 4px;
   border: 1px solid var(--line);
   border-radius: 999px;
@@ -240,6 +244,8 @@
 }
 .sd-segment button {
   min-height: 44px;
+  padding: 0 8px;
+  white-space: nowrap;
   border-color: transparent;
   background: transparent;
 }
@@ -360,5 +366,10 @@
   }
   .sd-number {
     font-size: 28px;
+  }
+  /* Result cards can carry several numbers in one string; keep them from dominating the card. */
+  .sd-number-sm {
+    font-size: 18px;
+    line-height: 1.3;
   }
 }
