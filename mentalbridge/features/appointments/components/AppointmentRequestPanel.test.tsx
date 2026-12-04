@@ -1137,4 +1137,32 @@ describe('AppointmentRequestPanel', () => {
       ),
     ).toBeInTheDocument()
   })
+  it('keeps the booking submit disabled when there is no free slot to choose', async () => {
+    appointmentClient.slots.mockResolvedValue({
+      items: [],
+      count: 0,
+      generatedAt: '2099-01-01T00:00:00Z',
+      videoEnabled: false,
+    })
+    appointmentClient.list.mockResolvedValue({
+      items: [],
+      count: 0,
+      generatedAt: '2099-01-01T00:00:00Z',
+    })
+    render(<AppointmentRequestPanel />)
+
+    act(() =>
+      window.dispatchEvent(new Event('mentalbridge:open-appointment-booking')),
+    )
+
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Chọn khung giờ tư vấn',
+    })
+    expect(
+      await within(dialog).findByText(/Hiện chưa có khung giờ trống/),
+    ).toBeVisible()
+    expect(
+      within(dialog).getByRole('button', { name: 'Gửi yêu cầu đặt lịch' }),
+    ).toBeDisabled()
+  })
 })

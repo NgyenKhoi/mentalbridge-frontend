@@ -84,6 +84,19 @@
   gap: 18px;
 }
 
+/* Only the appointment list scrolls: the quick-book aside sits below the 72px shell topbar. */
+@media (min-width: 1081px) {
+  .rightCol {
+    position: sticky;
+    top: 88px;
+    align-self: start;
+    max-height: calc(100dvh - 104px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+}
+
 /* Hero Card (Next / Upcoming Spotlight) */
 .heroCard {
   background: #12382c !important;
@@ -1301,9 +1314,58 @@
 }
 
 .primaryAction {
-  background: #12382c;
-  color: #ffffff !important;
-  border: 1px solid #12382c;
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 20px;
+  border: 1px solid var(--color-primary);
+  border-radius: 10px;
+  background: var(--color-primary);
+  color: var(--color-on-primary) !important;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    transform var(--motion-fast) var(--ease-standard);
+}
+
+.primaryAction:hover:not(:disabled) {
+  background: var(--color-primary-hover);
+}
+
+.primaryAction:active:not(:disabled) {
+  transform: scale(var(--motion-scale-enter));
+}
+
+.primaryAction:focus-visible {
+  outline: 3px solid #165b44;
+  outline-offset: 2px;
+}
+
+.primaryAction:disabled {
+  border-color: #d1d5db;
+  background: #e5e7eb;
+  color: #6b7280 !important;
+  cursor: not-allowed;
+}
+
+.dialogActions .outlineBtn {
+  min-height: 44px;
+  justify-content: center;
+  padding: 0 18px;
+  border-radius: 10px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .primaryAction {
+    transition: none;
+  }
+
+  .primaryAction:active:not(:disabled) {
+    transform: none;
+  }
 }
 
 .secondaryAction {

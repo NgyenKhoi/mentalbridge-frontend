@@ -366,13 +366,14 @@
 }
 .apo-table article > .apo-row-actions {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   grid-column: 1 / -1;
   justify-self: start;
   gap: 8px;
 }
 .apo-row-actions .apo-link {
-  flex: 1 1 120px;
+  flex: 0 0 auto;
+  min-width: 132px;
   min-height: 44px;
   padding: 0 16px;
   border: 1px solid var(--line);

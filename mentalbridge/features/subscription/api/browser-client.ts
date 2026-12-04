@@ -43,6 +43,18 @@ export const browserSubscription = {
       ),
     )
   },
+  async cancelPayment(paymentId: string) {
+    return responseJson<PlanPayment>(
+      await fetch(
+        `/api/consultation/payments/${encodeURIComponent(paymentId)}/cancellation`,
+        {
+          method: 'POST',
+          cache: 'no-store',
+          headers: { Accept: 'application/json, application/problem+json' },
+        },
+      ),
+    )
+  },
   async adminPayments() {
     return responseJson<AdminPaymentList>(
       await fetch('/api/consultation/admin/payments', { cache: 'no-store' }),

@@ -771,6 +771,15 @@ export const consultationClient = {
       parse: parsePlanPayment,
     })
   },
+  cancelPlanPayment(token: string, correlationId: string, paymentId: string) {
+    return request<PlanPayment>({
+      method: 'POST',
+      path: `/api/v1/payments/${encodeURIComponent(paymentId)}/cancellation`,
+      token,
+      correlationId,
+      parse: parsePlanPayment,
+    })
+  },
   planPayments(token: string, correlationId: string) {
     return request({
       method: 'GET',

@@ -265,4 +265,21 @@ describe('SupportPlanScheduleEditor', () => {
     ).toBeDisabled()
     expect(screen.getByRole('checkbox', { name: 'Thứ Hai' })).toBeChecked()
   })
+  it('reports clean when it unmounts with unsaved edits, so a closed dialog leaves nothing dirty', () => {
+    const onDirtyChange = vi.fn()
+    const { unmount } = render(
+      <SupportPlanScheduleEditor
+        plan={plan()}
+        onDirtyChange={onDirtyChange}
+        onSave={vi.fn()}
+        onReload={vi.fn()}
+      />,
+    )
+    fireEvent.change(screen.getByLabelText('Giờ địa phương'), {
+      target: { value: '09:30' },
+    })
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true)
+    unmount()
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false)
+  })
 })
