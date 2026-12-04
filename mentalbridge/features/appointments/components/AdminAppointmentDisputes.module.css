@@ -201,6 +201,9 @@
 }
 
 .decision select {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
   color: var(--ink);
   font-size: 1rem;
   font-weight: 500;
