@@ -1,6 +1,9 @@
+import { ConversationSettings } from './ConversationSettings'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { randomUUID } from 'expo-crypto'
-import { router } from 'expo-router'
+import { router, useLocalSearchParams } from 'expo-router'
+import { z } from 'zod'
+import { AppIcon } from '@/components/AppIcon'
 import { useContext, useEffect, useRef, useState } from 'react'
 import {
   ActivityIndicator,
@@ -100,12 +103,23 @@ export function AiCompanionScreen({
   const serif = fonts ? s.serif : s.serifFallback
   const setCrisisOffset = useContext(CrisisSupportOffsetContext)
   useEffect(() => () => setCrisisOffset(0), [setCrisisOffset])
-  const [selected, setSelected] = useState<string | null>(null)
+  const params = useLocalSearchParams<{ conversationId?: string }>()
+  const requestedConversation = z.uuid().safeParse(params.conversationId)
+  const [selected, setSelected] = useState<string | null>(
+    requestedConversation.success ? requestedConversation.data : null,
+  )
   const [startNew, setStartNew] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const [draft, setDraft] = useState('')
   const [pendingTurn, setPendingTurn] = useState<Turn | null>(null)
   const [notice, setNotice] = useState('')
+  const [quota, setQuota] =
+    useState<
+      Awaited<
+        ReturnType<ReturnType<typeof createCompanionApi>['send']>
+      >['quota']
+    >()
   const [consentRequired, setConsentRequired] = useState(false)
   const listRef = useRef<FlatList<ChatMessage>>(null)
   const sending = useRef(false)
@@ -157,6 +171,7 @@ export function AiCompanionScreen({
   const send = useMutation({
     mutationFn: (turn: Turn) => api.send(turn.id, turn.text, turn.key),
     onSuccess: (reply, turn) => {
+      setQuota(reply.quota)
       const key = ['ai-companion', subject, 'conversation', turn.id]
       client.setQueryData<CompanionConversation>(key, (current) => {
         if (
@@ -207,7 +222,7 @@ export function AiCompanionScreen({
     },
   })
   const [creating, setCreating] = useState(false)
-  const locked = creating || send.isPending
+  const locked = creating || send.isPending || settingsOpen
   const blocked =
     locked ||
     mustConsent ||
@@ -274,22 +289,45 @@ export function AiCompanionScreen({
             </Text>
             <Text style={[s.meta, sans]}>Trò chuyện hỗ trợ cùng AI</Text>
           </View>
+          {id && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Cài đặt cuộc trò chuyện"
+              disabled={creating || send.isPending || Boolean(pendingTurn)}
+              onPress={() => {
+                setSettingsOpen(!settingsOpen)
+                setHistoryOpen(false)
+              }}
+              style={s.round}
+            >
+              <AppIcon name="sliders" size={21} />
+            </Pressable>
+          )}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Lịch sử trò chuyện"
             accessibilityState={{ expanded: historyOpen }}
-            onPress={() => setHistoryOpen((value) => !value)}
+            onPress={() => {
+              setSettingsOpen(false)
+              setHistoryOpen((value) => !value)
+            }}
             style={s.round}
           >
             <Text style={s.icon}>≡</Text>
           </Pressable>
           <Pressable
             accessibilityRole="link"
-            accessibilityLabel="Nhật ký"
-            onPress={() => router.push('/(user)/journal')}
+            accessibilityLabel="Gọi cho Mầm"
+            disabled={locked || Boolean(pendingTurn)}
+            onPress={() =>
+              router.push({
+                pathname: '/(user)/voice',
+                params: id ? { conversationId: id } : {},
+              })
+            }
             style={s.round}
           >
-            <Text style={s.icon}>✎</Text>
+            <AppIcon name="phone" size={22} />
           </Pressable>
         </View>
         <View style={s.companion}>
@@ -297,23 +335,34 @@ export function AiCompanionScreen({
           <View style={s.flex}>
             <Text style={[s.name, sans]}>An Yên • AI Companion</Text>
             <Text style={[s.meta, sans]}>
-              {locked ? 'Đang xử lý tin nhắn…' : 'Không gian chia sẻ riêng tư'}
+              {creating || send.isPending
+                ? 'Đang xử lý tin nhắn…'
+                : 'Không gian chia sẻ riêng tư'}
             </Text>
           </View>
         </View>
         <FlatList
           ref={listRef}
-          data={historyOpen ? [] : (detail.data?.messages ?? [])}
+          data={
+            historyOpen || settingsOpen ? [] : (detail.data?.messages ?? [])
+          }
           keyExtractor={({ messageId }) => messageId}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={s.messages}
           onContentSizeChange={() => {
-            if (!historyOpen && !mustConsent)
+            if (!historyOpen && !settingsOpen && !mustConsent)
               listRef.current?.scrollToEnd({ animated: false })
           }}
           ListHeaderComponent={
             <>
-              {historyOpen ? (
+              {settingsOpen && id ? (
+                <ConversationSettings
+                  key={id}
+                  subject={subject}
+                  id={id}
+                  onClose={() => setSettingsOpen(false)}
+                />
+              ) : historyOpen ? (
                 <View style={s.panel}>
                   <Text style={[s.name, sans]}>Các cuộc trò chuyện</Text>
                   {draft.trim() && (
@@ -354,6 +403,16 @@ export function AiCompanionScreen({
                   <Text style={[s.privacy, sans]}>
                     Không gian chia sẻ • Chỉ hiển thị trong tài khoản của bạn
                   </Text>
+                  {quota?.limitDisplayed && quota.remaining !== null && (
+                    <Text style={[s.meta, sans]}>
+                      Hạn mức AI còn lại:{' '}
+                      {quota.remaining.toLocaleString('vi-VN')}{' '}
+                      {quota.policyVersion === 'companion-quota-v2'
+                        ? 'token'
+                        : 'lượt'}{' '}
+                      · Làm mới {clock.format(new Date(quota.resetAt))}
+                    </Text>
+                  )}
                   {detail.data && (
                     <Text style={[s.date, sans]}>
                       {new Date(detail.data.createdAt).toLocaleDateString(
@@ -439,6 +498,7 @@ export function AiCompanionScreen({
                   </View>
                   <Text style={[s.meta, sans, user && s.right]}>
                     {clock.format(new Date(item.createdAt))}
+                    {item.channel === 'VOICE' ? ' · Cuộc gọi AI' : ''}
                   </Text>
                 </View>
               </View>

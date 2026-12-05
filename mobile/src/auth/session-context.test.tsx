@@ -17,6 +17,7 @@ import { useCompanionSessionPreferences } from '@/support-plan-companion/compani
 function createSessionService(): jest.Mocked<SessionService> {
   return {
     signIn: jest.fn(),
+    signInWithGoogle: jest.fn(),
     restore: jest.fn(),
     refresh: jest.fn(),
     logout: jest.fn(),

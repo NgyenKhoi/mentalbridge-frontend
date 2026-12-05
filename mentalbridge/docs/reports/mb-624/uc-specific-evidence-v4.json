@@ -1017,7 +1017,8 @@
         "scenario": "renders the exact persisted slot time, modality, timezone and readiness",
         "assertions": [
           "screen.getByText('Chat trong ứng dụng · 60 phút')",
-          "screen.getByText('Asia/Ho_Chi_Minh')",
+          "expect(slotTime).toHaveTextContent(/^09:00/)",
+          "expect(slotTime).toHaveTextContent(/10:00$/)",
           "screen.getByText('Có thể đặt')"
         ]
       }

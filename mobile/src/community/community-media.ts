@@ -10,6 +10,9 @@ import {
   type UploadWrite,
 } from './community-contract'
 
+/** Matches the community service limit (mentalbridge.community.media.max-video-duration-seconds). */
+export const MAX_VIDEO_DURATION_MS = 600_000
+
 export type SelectedMedia = { uri: string; request: UploadWrite }
 export interface CommunityMediaTransport {
   pick(): Promise<SelectedMedia | null>
@@ -42,7 +45,7 @@ export const communityMediaTransport: CommunityMediaTransport = {
       throw new Error('UNSUPPORTED_MEDIA')
     if (
       asset.type === 'video' &&
-      (asset.duration == null || asset.duration > 60_000)
+      (asset.duration == null || asset.duration > MAX_VIDEO_DURATION_MS)
     )
       throw new Error('UNSUPPORTED_VIDEO_DURATION')
     const request = uploadWriteSchema.parse({

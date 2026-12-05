@@ -5,7 +5,11 @@ import type {
 } from '@/security/credential-store'
 
 import type { IdentityApi } from './identity-api'
-import type { AccountDetail, TokenPair } from './identity-contract'
+import type {
+  AccountDetail,
+  GoogleSignInRequest,
+  TokenPair,
+} from './identity-contract'
 import type { AppSession } from './session'
 
 const ACCESS_EXPIRY_SKEW_MS = 60_000
@@ -17,6 +21,7 @@ export type AuthenticatedSession = Readonly<{
 
 export interface SessionService {
   signIn(email: string, password: string): Promise<AuthenticatedSession>
+  signInWithGoogle(request: GoogleSignInRequest): Promise<AuthenticatedSession>
   restore(): Promise<AuthenticatedSession | null>
   refresh(): Promise<AuthenticatedSession | null>
   logout(): Promise<void>
@@ -145,19 +150,25 @@ export function createSessionService({
     }
   }
 
+  async function establish(pair: TokenPair) {
+    const stored = await persistTokenPair(pair)
+    try {
+      return await resolveAccount(stored)
+    } catch (error) {
+      await api.logout(pair.refreshToken).catch(() => undefined)
+      await credentials.clear()
+      throw error
+    }
+  }
+
   const operations: SessionService = {
     async signIn(email, password) {
       pendingRotation = undefined
-      const pair = await api.login({ email, password })
-      const stored = await persistTokenPair(pair)
-
-      try {
-        return await resolveAccount(stored)
-      } catch (error) {
-        await api.logout(pair.refreshToken).catch(() => undefined)
-        await credentials.clear()
-        throw error
-      }
+      return establish(await api.login({ email, password }))
+    },
+    async signInWithGoogle(request) {
+      pendingRotation = undefined
+      return establish(await api.signInWithGoogle(request))
     },
     async restore() {
       const stored = await credentials.getCredentials()
@@ -227,6 +238,8 @@ export function createSessionService({
     ...operations,
     signIn: (email, password) =>
       serialize(() => operations.signIn(email, password)),
+    signInWithGoogle: (request) =>
+      serialize(() => operations.signInWithGoogle(request)),
     restore: () => serialize(operations.restore),
     refresh: () => serialize(operations.refresh),
     logout: () => serialize(operations.logout),

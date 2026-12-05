@@ -44,8 +44,9 @@ export function Avatar({
   /** Chat group: group glyph on a soft surface. */
   group?: boolean
 }>) {
-  const [failed, setFailed] = useState(false)
+  const [failedUrl, setFailedUrl] = useState<string | null>(null)
   const image = author?.state === 'ACTIVE' ? author.avatarImage : undefined
+  const failed = Boolean(image && failedUrl === image.url)
   const preset = author?.avatarPreset ? presets[author.avatarPreset] : undefined
   const glyph = Math.round(size * 0.55)
   const variant = group
@@ -85,9 +86,10 @@ export function Avatar({
     >
       {variant === 'image' && image ? (
         <Image
+          testID="community-avatar-photo"
           source={{ uri: image.url }}
           style={{ width: size, height: size }}
-          onError={() => setFailed(true)}
+          onError={() => setFailedUrl(image.url)}
         />
       ) : variant === 'preset' && preset ? (
         <CommunityIcon

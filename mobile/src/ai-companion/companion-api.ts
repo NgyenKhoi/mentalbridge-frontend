@@ -8,6 +8,12 @@ const summary = z.object({
   conversationId: z.uuid(),
   title: z.string().min(1).max(80),
   createdAt: instant,
+  titleVersion: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{43}$/)
+    .optional(),
+  updatedAt: instant.optional(),
+  expiresAt: instant.optional(),
 })
 const suggestion = z.object({
   destination: z.enum([
@@ -27,6 +33,11 @@ const message = z.object({
   content: z.string().min(1).max(2000),
   createdAt: instant,
   suggestion: suggestion.nullable().optional(),
+  contextKinds: z
+    .array(z.enum(['JOURNAL', 'SUPPORT_PLAN', 'REASSESSMENT', 'RESOURCE']))
+    .max(4)
+    .optional(),
+  channel: z.literal('VOICE').optional(),
 })
 const conversation = summary.extend({ messages: z.array(message).max(400) })
 const reply = z.object({
@@ -34,6 +45,15 @@ const reply = z.object({
   userMessageId: z.uuid(),
   assistantMessageId: z.uuid(),
   assistant: z.string().min(1).max(1500),
+  quota: z
+    .object({
+      plan: z.enum(['FREE', 'PLUS', 'PREMIUM']),
+      policyVersion: z.enum(['companion-quota-v1', 'companion-quota-v2']),
+      remaining: z.number().int().nonnegative().nullable(),
+      resetAt: instant,
+      limitDisplayed: z.boolean(),
+    })
+    .optional(),
   createdAt: instant,
   suggestion: suggestion.nullable().optional(),
 })

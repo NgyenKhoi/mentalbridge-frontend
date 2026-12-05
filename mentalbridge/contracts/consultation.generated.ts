@@ -2718,7 +2718,7 @@ export interface components {
             version?: number;
             /** Format: date-time */
             updatedAt?: string;
-            /** @description True only for the exact current confirmed revision compatible with the configured provider. */
+            /** @description True only for the exact current confirmed revision compatible with the configured provider and readable with the configured encryption key. Earnings reads retain masked destination metadata when decryption is unavailable with null bank details and usableForPayout false. */
             usableForPayout?: boolean;
         };
         /**

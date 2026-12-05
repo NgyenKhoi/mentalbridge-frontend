@@ -15,6 +15,7 @@ import type {
   AuthenticatedSession,
   SessionService,
 } from './identity-session-service'
+import type { GoogleSignInRequest } from './identity-contract'
 import type { AppSession } from './session'
 import { resetCompanionSessionPreferences } from '@/support-plan-companion/companion-session'
 
@@ -26,6 +27,7 @@ type SessionContextValue = Readonly<{
   status: SessionStatus
   notice: string | null
   signIn(email: string, password: string): Promise<void>
+  signInWithGoogle(request: GoogleSignInRequest): Promise<void>
   signOut(): Promise<void>
   retryRestore(): Promise<void>
   registerUser(
@@ -214,6 +216,13 @@ export function SessionProvider({
         setNotice(null)
         const version = ++operationVersion.current
         const authenticated = await service.signIn(email, password)
+        if (version === operationVersion.current)
+          applyAuthenticated(authenticated)
+      },
+      async signInWithGoogle(request) {
+        setNotice(null)
+        const version = ++operationVersion.current
+        const authenticated = await service.signInWithGoogle(request)
         if (version === operationVersion.current)
           applyAuthenticated(authenticated)
       },

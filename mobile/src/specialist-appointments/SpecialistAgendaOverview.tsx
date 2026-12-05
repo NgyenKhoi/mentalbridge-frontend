@@ -1,3 +1,4 @@
+import { NotificationBell } from '@/notifications/NotificationBell'
 import { router } from 'expo-router'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 
@@ -107,16 +108,7 @@ export function SpecialistAgendaHeader({
             <View style={s.searchHandle} />
           </View>
         </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Thông báo chuyên môn"
-          onPress={() => router.push('/(specialist)/notifications')}
-          style={s.headerButton}
-        >
-          <Text style={s.icon} aria-hidden>
-            🔔︎
-          </Text>
-        </Pressable>
+        <NotificationBell accessibilityLabel="Thông báo chuyên môn" />
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Hồ sơ chuyên gia"

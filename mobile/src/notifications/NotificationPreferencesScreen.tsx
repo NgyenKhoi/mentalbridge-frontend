@@ -20,6 +20,8 @@ import {
 } from '@/components/motion'
 import { PressableScale } from '@/components/PressableScale'
 import { Screen } from '@/components/Screen'
+import { AppIcon, type AppIconName } from '@/components/AppIcon'
+import { NotificationSurface } from './NotificationSurface'
 import type { PushApi } from '@/push/push-api'
 import { PUSH_STATE_KEY, type PushState } from '@/push/push-constants'
 import {
@@ -38,6 +40,7 @@ import {
 } from './notification-contract'
 import {
   NotificationButton,
+  NotificationIconButton,
   notificationError,
   styles,
 } from './notification-ui'
@@ -64,6 +67,60 @@ const specialistGroupLabels: Record<(typeof specialistGroups)[number], string> =
     appointmentMessage: 'Lịch hẹn và tin nhắn',
     resourceSystem: 'Tài khoản và hệ thống',
   }
+
+const toggleDetails: Record<
+  string,
+  {
+    icon: AppIconName
+    description?: string
+    color?: string
+    background?: string
+  }
+> = {
+  'Nhận thông báo': {
+    icon: 'bell',
+    description: 'Duy trì kết nối và nhắc nhở đúng giờ',
+  },
+  'Trong ứng dụng': {
+    icon: 'phone',
+    description: 'Hộp thư và cập nhật trong MentalBridge',
+  },
+  Email: {
+    icon: 'mail',
+    description: 'Bản tin, tài nguyên và nhắc lịch hẹn',
+    color: '#2E5BC0',
+    background: '#EFF4FF',
+  },
+  'Thông báo đẩy': { icon: 'send', color: '#BE7B22', background: '#FFF8E7' },
+  'Nhắc viết nhật ký': { icon: 'book' },
+  'Nhắc ghi nhận cảm xúc': {
+    icon: 'smile',
+    color: '#B84969',
+    background: '#FFF0F4',
+  },
+  'Cột mốc hoạt động': {
+    icon: 'award',
+    color: '#8061B1',
+    background: '#F6F0FF',
+  },
+  'Sàng lọc lại': {
+    icon: 'clipboard',
+    color: '#2E5BC0',
+    background: '#EFF4FF',
+  },
+  'Lịch hẹn và tin nhắn': { icon: 'calendar' },
+  'Tài nguyên và hệ thống': { icon: 'book' },
+  'Tài khoản và hệ thống': { icon: 'user' },
+  'Tương tác cộng đồng': { icon: 'chat' },
+  'Kế hoạch hỗ trợ hôm nay': { icon: 'clipboard' },
+  'Bật giờ yên lặng': {
+    icon: 'moon',
+    description: 'Tạm ngưng làm phiền trong khung giờ bạn chọn',
+  },
+  'Email nhắc chăm sóc bản thân': { icon: 'mail' },
+  'Email nhắc tài nguyên': { icon: 'book' },
+  'Email nhắc lịch hẹn': { icon: 'calendar' },
+}
 
 function preferencePatch(
   draft: NotificationPreferences,
@@ -98,6 +155,8 @@ function Toggle({
   disabled: boolean
   change: (value: boolean) => void
 }>) {
+  const detail = toggleDetails[label]
+  const master = label === 'Nhận thông báo'
   // The whole row is the switch for assistive tech; the native Switch stays tappable but is hidden from them.
   return (
     <PressableScale
@@ -106,9 +165,55 @@ function Toggle({
       accessibilityState={{ checked: value, disabled }}
       disabled={disabled}
       onPress={() => change(!value)}
-      style={[styles.row, { minHeight: 48 }, disabled && { opacity: 0.5 }]}
+      style={[
+        preferenceStyles.toggle,
+        master && preferenceStyles.master,
+        disabled && { opacity: 0.5 },
+      ]}
     >
-      <Text style={[styles.body, { flex: 1 }]}>{label}</Text>
+      {detail ? (
+        <View
+          style={[
+            preferenceStyles.toggleIcon,
+            {
+              backgroundColor: master
+                ? 'rgba(255,255,255,0.12)'
+                : (detail.background ?? '#EDFAF3'),
+            },
+          ]}
+        >
+          <AppIcon
+            name={detail.icon}
+            size={21}
+            color={master ? colors.white : (detail.color ?? colors.tealDeep)}
+          />
+        </View>
+      ) : null}
+      <View style={preferenceStyles.toggleCopy}>
+        <View style={preferenceStyles.toggleTitleRow}>
+          <Text
+            style={[
+              preferenceStyles.toggleLabel,
+              master && preferenceStyles.masterLabel,
+            ]}
+          >
+            {master ? 'Bật tất cả thông báo' : label}
+          </Text>
+          {label === 'Thông báo đẩy' ? (
+            <Text style={preferenceStyles.recommended}>Khuyên dùng</Text>
+          ) : null}
+        </View>
+        {detail?.description ? (
+          <Text
+            style={[
+              preferenceStyles.toggleDescription,
+              master && preferenceStyles.masterDescription,
+            ]}
+          >
+            {detail.description}
+          </Text>
+        ) : null}
+      </View>
       <View
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
@@ -118,6 +223,8 @@ function Toggle({
           disabled={disabled}
           value={value}
           onValueChange={change}
+          trackColor={{ false: '#D9DEDA', true: '#4BB587' }}
+          thumbColor={colors.white}
         />
       </View>
     </PressableScale>
@@ -177,7 +284,7 @@ function PushRow({
         ? state
         : 'default')
   return (
-    <View style={styles.column}>
+    <View>
       <Toggle
         label="Thông báo đẩy"
         value={value}
@@ -188,12 +295,14 @@ function PushRow({
         <Animated.View
           key={key}
           {...(reduceMotion ? {} : { entering: FadeIn.duration(160) })}
-          style={styles.row}
+          style={preferenceStyles.pushDescription}
         >
           {key === 'busy' && (
             <ActivityIndicator size="small" color={colors.teal} />
           )}
-          <Text style={[styles.muted, { flex: 1 }]}>{pushCopy[key]}</Text>
+          <Text style={[preferenceStyles.helper, { flex: 1 }]}>
+            {pushCopy[key]}
+          </Text>
         </Animated.View>
       </View>
       {key === 'DENIED' && (
@@ -217,8 +326,8 @@ function Field({
   disabled: boolean
 }>) {
   return (
-    <View style={styles.column}>
-      <Text style={styles.body}>{label}</Text>
+    <View style={preferenceStyles.field}>
+      <Text style={preferenceStyles.fieldLabel}>{label}</Text>
       <TextInput
         accessibilityLabel={label}
         value={value}
@@ -226,7 +335,7 @@ function Field({
         editable={!disabled}
         autoCapitalize="none"
         autoCorrect={false}
-        style={styles.input}
+        style={preferenceStyles.input}
       />
     </View>
   )
@@ -258,9 +367,9 @@ function SaveButton({
 const saveButton = StyleSheet.create({
   base: {
     alignItems: 'center',
-    alignSelf: 'flex-start',
+    alignSelf: 'stretch',
     backgroundColor: colors.tealDeep,
-    borderRadius: radii.control,
+    borderRadius: radii.pill,
     justifyContent: 'center',
     minHeight: 48,
     paddingHorizontal: spacing.xl,
@@ -276,7 +385,7 @@ function Reveal({
 }: Readonly<{ step: number; animate: boolean; children: React.ReactNode }>) {
   const motion = useStaggerProps(step, animate)
   return (
-    <Animated.View {...motion} style={styles.column}>
+    <Animated.View {...motion} style={preferenceStyles.section}>
       {children}
     </Animated.View>
   )
@@ -303,9 +412,9 @@ function DailyTimeField({
   return (
     <View
       accessibilityState={{ disabled }}
-      style={[styles.column, disabled && { opacity: 0.5 }]}
+      style={[preferenceStyles.field, disabled && { opacity: 0.5 }]}
     >
-      <Text style={styles.body}>Giờ nhắc (HH:mm)</Text>
+      <Text style={preferenceStyles.fieldLabel}>Giờ nhắc (HH:mm)</Text>
       <TextInput
         accessibilityLabel="Giờ nhắc mỗi ngày"
         value={value}
@@ -322,7 +431,7 @@ function DailyTimeField({
         autoCorrect={false}
         keyboardType="numbers-and-punctuation"
         style={[
-          styles.input,
+          preferenceStyles.input,
           focused && {
             borderColor: colors.teal,
             borderWidth: 2,
@@ -338,8 +447,8 @@ function DailyTimeField({
           </Text>
         </Animated.View>
       )}
-      <Text style={styles.muted}>
-        {`Nhắc viết nhật ký, ghi cảm xúc và kế hoạch hỗ trợ vào giờ này, theo múi giờ ${timeZone}.`}
+      <Text style={preferenceStyles.helper}>
+        {`Nhắc viết nhật ký, ghi cảm xúc và kế hoạch hỗ trợ vào giờ này, theo giờ Việt Nam.`}
       </Text>
     </View>
   )
@@ -390,7 +499,13 @@ function PreferenceEditor({
 }>) {
   useEffect(() => onEntered(), [onEntered])
   const reveal = useRevealProps()
-  const [draft, setDraft] = useState(initial.preferences)
+  const [draft, setDraft] = useState({
+    ...initial.preferences,
+    quietHours: {
+      ...initial.preferences.quietHours,
+      timeZone: 'Asia/Ho_Chi_Minh',
+    },
+  })
   const [busy, setBusy] = useState(false)
   const [attempted, setAttempted] = useState(false)
   const pending = useRef(false)
@@ -531,7 +646,7 @@ function PreferenceEditor({
     }
   }
   return (
-    <View style={styles.column}>
+    <View style={preferenceStyles.editor}>
       {notice && (
         <Text accessibilityRole="alert" style={styles.body}>
           {notice}
@@ -553,194 +668,231 @@ function PreferenceEditor({
         )}
       </Reveal>
       <Reveal step={1} animate={animate}>
-        <Text accessibilityRole="header" style={styles.heading}>
-          Kênh nhận
-        </Text>
-        {channels.map((channel) => (
-          <Toggle
-            key={channel}
-            label={{ inApp: 'Trong ứng dụng', email: 'Email' }[channel]}
-            value={draft.channels[channel]}
+        <View style={preferenceStyles.sectionHeading}>
+          <Text
+            accessibilityRole="header"
+            style={preferenceStyles.sectionTitle}
+          >
+            Kênh nhận thông báo
+          </Text>
+          <Text style={preferenceStyles.sectionMeta}>
+            {channels.length + 1} kênh
+          </Text>
+        </View>
+        <View style={preferenceStyles.card}>
+          {channels.map((channel) => (
+            <Toggle
+              key={channel}
+              label={{ inApp: 'Trong ứng dụng', email: 'Email' }[channel]}
+              value={draft.channels[channel]}
+              disabled={disabled || !draft.notificationsEnabled}
+              change={(value) =>
+                channel === 'inApp'
+                  ? changeInApp(value)
+                  : setDraft({
+                      ...draft,
+                      channels: { ...draft.channels, [channel]: value },
+                    })
+              }
+            />
+          ))}
+          <PushRow
+            value={pushOn}
             disabled={disabled || !draft.notificationsEnabled}
-            change={(value) =>
-              channel === 'inApp'
-                ? changeInApp(value)
-                : setDraft({
-                    ...draft,
-                    channels: { ...draft.channels, [channel]: value },
-                  })
-            }
+            line={pushBusy ? 'busy' : pushLine}
+            masterOff={!draft.notificationsEnabled}
+            state={pushState}
+            change={(value) => void changePush(value)}
           />
-        ))}
-        <PushRow
-          value={pushOn}
-          disabled={disabled || !draft.notificationsEnabled}
-          line={pushBusy ? 'busy' : pushLine}
-          masterOff={!draft.notificationsEnabled}
-          state={pushState}
-          change={(value) => void changePush(value)}
-        />
+        </View>
       </Reveal>
       <Reveal step={2} animate={animate}>
-        <Text accessibilityRole="header" style={styles.heading}>
+        <Text accessibilityRole="header" style={preferenceStyles.sectionTitle}>
           Nội dung muốn nhận
         </Text>
-        {groups.map((group) => (
-          <Toggle
-            key={group}
-            label={
-              role === 'SPECIALIST'
-                ? specialistGroupLabels[
-                    group as (typeof specialistGroups)[number]
-                  ]
-                : groupLabels[group]
-            }
-            value={draft.contentGroups[group]}
-            disabled={disabled || !draft.notificationsEnabled}
-            change={(value) =>
-              setDraft({
-                ...draft,
-                contentGroups: { ...draft.contentGroups, [group]: value },
-              })
-            }
-          />
-        ))}
-        <Text style={styles.muted}>
+        <View style={preferenceStyles.card}>
+          {groups.map((group) => (
+            <Toggle
+              key={group}
+              label={
+                role === 'SPECIALIST'
+                  ? specialistGroupLabels[
+                      group as (typeof specialistGroups)[number]
+                    ]
+                  : groupLabels[group]
+              }
+              value={draft.contentGroups[group]}
+              disabled={disabled || !draft.notificationsEnabled}
+              change={(value) =>
+                setDraft({
+                  ...draft,
+                  contentGroups: { ...draft.contentGroups, [group]: value },
+                })
+              }
+            />
+          ))}
+        </View>
+        <Text style={preferenceStyles.helper}>
           Tắt một nhóm áp dụng cho thông báo mới, không xóa lịch sử đã lưu.
         </Text>
       </Reveal>
       {role === 'USER' && (
         <>
           <Reveal step={3} animate={animate}>
-            <Text accessibilityRole="header" style={styles.heading}>
+            <Text
+              accessibilityRole="header"
+              style={preferenceStyles.sectionTitle}
+            >
               Giờ nhắc mỗi ngày
             </Text>
-            <DailyTimeField
-              value={draft.dailyReminderTime}
-              timeZone={draft.quietHours.timeZone}
-              disabled={disabled || !draft.notificationsEnabled}
-              attempted={attempted}
-              change={(dailyReminderTime) =>
-                setDraft({ ...draft, dailyReminderTime })
-              }
-            />
+            <View style={preferenceStyles.formCard}>
+              <DailyTimeField
+                value={draft.dailyReminderTime}
+                timeZone={draft.quietHours.timeZone}
+                disabled={disabled || !draft.notificationsEnabled}
+                attempted={attempted}
+                change={(dailyReminderTime) =>
+                  setDraft({ ...draft, dailyReminderTime })
+                }
+              />
+            </View>
           </Reveal>
           <Reveal step={4} animate={animate}>
-            <Text accessibilityRole="header" style={styles.heading}>
+            <Text
+              accessibilityRole="header"
+              style={preferenceStyles.sectionTitle}
+            >
               Giờ yên lặng
             </Text>
-            <Toggle
-              label="Bật giờ yên lặng"
-              value={draft.quietHours.enabled}
-              disabled={disabled}
-              change={(enabled) =>
-                setDraft({
-                  ...draft,
-                  quietHours: { ...draft.quietHours, enabled },
-                })
-              }
-            />
-            {(['start', 'end', 'timeZone'] as const).map((field) => (
-              <Field
-                key={field}
-                label={
-                  {
-                    start: 'Bắt đầu (HH:mm)',
-                    end: 'Kết thúc (HH:mm)',
-                    timeZone: 'Múi giờ (IANA, ví dụ Asia/Ho_Chi_Minh)',
-                  }[field]
-                }
-                value={draft.quietHours[field]}
+            <View style={preferenceStyles.card}>
+              <Toggle
+                label="Bật giờ yên lặng"
+                value={draft.quietHours.enabled}
                 disabled={disabled}
-                change={(value) =>
+                change={(enabled) =>
                   setDraft({
                     ...draft,
-                    quietHours: { ...draft.quietHours, [field]: value },
+                    quietHours: { ...draft.quietHours, enabled },
                   })
                 }
               />
-            ))}
-            <Text style={styles.muted}>
-              Khung giờ có thể đi qua nửa đêm. Hệ thống áp dụng theo múi giờ đã
-              lưu.
-            </Text>
-            <Text accessibilityRole="header" style={styles.heading}>
+              <View style={preferenceStyles.formInset}>
+                {(['start', 'end'] as const).map((field) => (
+                  <Field
+                    key={field}
+                    label={
+                      {
+                        start: 'Bắt đầu (HH:mm)',
+                        end: 'Kết thúc (HH:mm)',
+                        timeZone: 'Múi giờ (IANA, ví dụ Asia/Ho_Chi_Minh)',
+                      }[field]
+                    }
+                    value={draft.quietHours[field]}
+                    disabled={disabled}
+                    change={(value) =>
+                      setDraft({
+                        ...draft,
+                        quietHours: { ...draft.quietHours, [field]: value },
+                      })
+                    }
+                  />
+                ))}
+                <Text style={preferenceStyles.helper}>
+                  Khung giờ có thể đi qua nửa đêm. Hệ thống áp dụng theo múi giờ
+                  đã lưu.
+                </Text>
+              </View>
+            </View>
+          </Reveal>
+          <Reveal step={5} animate={animate}>
+            <Text
+              accessibilityRole="header"
+              style={preferenceStyles.sectionTitle}
+            >
               Tùy chọn email
             </Text>
-            {(['IMMEDIATE', 'DAILY_DIGEST', 'WEEKLY_DIGEST'] as const).map(
-              (cadence) => (
-                <NotificationButton
-                  key={cadence}
-                  label={`${draft.email.cadence === cadence ? 'Đang chọn: ' : ''}${{ IMMEDIATE: 'Nhận ngay', DAILY_DIGEST: 'Tổng hợp mỗi ngày', WEEKLY_DIGEST: 'Tổng hợp mỗi tuần' }[cadence]}`}
-                  disabled={
-                    disabled ||
-                    !draft.notificationsEnabled ||
-                    !draft.channels.email
-                  }
-                  onPress={() =>
-                    setDraft({ ...draft, email: { ...draft.email, cadence } })
-                  }
-                />
-              ),
-            )}
-            {(
-              [
-                'wellbeingDigestEnabled',
-                'resourceRemindersEnabled',
-                'appointmentRemindersEnabled',
-              ] as const
-            ).map((field) =>
-              draft.email[field] === undefined ? null : (
-                <Toggle
-                  key={field}
-                  label={
-                    {
-                      wellbeingDigestEnabled: 'Email nhắc chăm sóc bản thân',
-                      resourceRemindersEnabled: 'Email nhắc tài nguyên',
-                      appointmentRemindersEnabled: 'Email nhắc lịch hẹn',
-                    }[field]
-                  }
-                  value={draft.email[field]}
-                  disabled={
-                    disabled ||
-                    !draft.notificationsEnabled ||
-                    !draft.channels.email
-                  }
-                  change={(value) =>
-                    setDraft({
-                      ...draft,
-                      email: { ...draft.email, [field]: value },
-                    })
-                  }
-                />
-              ),
-            )}
-            {(['dailyDigestTime', 'resourceReminderTime'] as const).map(
-              (field) => (
-                <Field
-                  key={field}
-                  label={
-                    {
-                      dailyDigestTime: 'Giờ email tổng hợp (HH:mm)',
-                      resourceReminderTime: 'Giờ nhắc tài nguyên (HH:mm)',
-                    }[field]
-                  }
-                  value={draft.email[field]}
-                  disabled={disabled}
-                  change={(value) =>
-                    setDraft({
-                      ...draft,
-                      email: { ...draft.email, [field]: value },
-                    })
-                  }
-                />
-              ),
-            )}
+            <View style={preferenceStyles.formCard}>
+              <View style={preferenceStyles.cadenceChoices}>
+                {(['IMMEDIATE', 'DAILY_DIGEST', 'WEEKLY_DIGEST'] as const).map(
+                  (cadence) => (
+                    <NotificationButton
+                      key={cadence}
+                      label={`${draft.email.cadence === cadence ? 'Đang chọn: ' : ''}${{ IMMEDIATE: 'Nhận ngay', DAILY_DIGEST: 'Tổng hợp mỗi ngày', WEEKLY_DIGEST: 'Tổng hợp mỗi tuần' }[cadence]}`}
+                      disabled={
+                        disabled ||
+                        !draft.notificationsEnabled ||
+                        !draft.channels.email
+                      }
+                      compact
+                      onPress={() =>
+                        setDraft({
+                          ...draft,
+                          email: { ...draft.email, cadence },
+                        })
+                      }
+                    />
+                  ),
+                )}
+              </View>
+              {(
+                [
+                  'wellbeingDigestEnabled',
+                  'resourceRemindersEnabled',
+                  'appointmentRemindersEnabled',
+                ] as const
+              ).map((field) =>
+                draft.email[field] === undefined ? null : (
+                  <Toggle
+                    key={field}
+                    label={
+                      {
+                        wellbeingDigestEnabled: 'Email nhắc chăm sóc bản thân',
+                        resourceRemindersEnabled: 'Email nhắc tài nguyên',
+                        appointmentRemindersEnabled: 'Email nhắc lịch hẹn',
+                      }[field]
+                    }
+                    value={draft.email[field]}
+                    disabled={
+                      disabled ||
+                      !draft.notificationsEnabled ||
+                      !draft.channels.email
+                    }
+                    change={(value) =>
+                      setDraft({
+                        ...draft,
+                        email: { ...draft.email, [field]: value },
+                      })
+                    }
+                  />
+                ),
+              )}
+              {(['dailyDigestTime', 'resourceReminderTime'] as const).map(
+                (field) => (
+                  <Field
+                    key={field}
+                    label={
+                      {
+                        dailyDigestTime: 'Giờ email tổng hợp (HH:mm)',
+                        resourceReminderTime: 'Giờ nhắc tài nguyên (HH:mm)',
+                      }[field]
+                    }
+                    value={draft.email[field]}
+                    disabled={disabled}
+                    change={(value) =>
+                      setDraft({
+                        ...draft,
+                        email: { ...draft.email, [field]: value },
+                      })
+                    }
+                  />
+                ),
+              )}
+            </View>
           </Reveal>
         </>
       )}
       {/* Reserved slot: the save button must not move under the finger when the status appears. */}
-      <View style={{ minHeight: 24 }} accessibilityLiveRegion="polite">
+      <View style={{ minHeight: 22 }} accessibilityLiveRegion="polite">
         {savedNotice && !changed && (
           <Animated.View {...reveal}>
             <Text style={styles.body}>{savedNotice}</Text>
@@ -762,12 +914,16 @@ function AccountPreferences({
   subject,
   role,
   onBack,
+  embedded = false,
+  onClose,
 }: Readonly<{
   api: NotificationApi
   pushApi: PushApi
   subject: string
   role: MobileRole
   onBack: () => void
+  embedded?: boolean
+  onClose?: (() => void) | undefined
 }>) {
   const client = useQueryClient()
   const key = ['notifications', subject, role, 'preferences'] as const
@@ -793,19 +949,50 @@ function AccountPreferences({
     await query.refetch()
   }
   return (
-    <Screen clearSafetyButton>
-      <View style={styles.column}>
-        <NotificationButton label="Về thông báo" onPress={onBack} />
-        <Text accessibilityRole="header" style={styles.title}>
-          {role === 'SPECIALIST'
-            ? 'Tùy chọn thông báo chuyên môn'
-            : 'Nhận thông báo theo ý bạn'}
-        </Text>
-        <Text style={styles.muted}>
-          {role === 'SPECIALIST'
-            ? 'Chọn các cập nhật về lịch hẹn, tin nhắn và tài khoản chuyên gia.'
-            : 'Chọn nội dung, kênh nhận và khoảng thời gian bạn muốn yên lặng.'}
-        </Text>
+    <NotificationSurface
+      embedded={embedded}
+      header={
+        <View style={preferenceStyles.toolbar}>
+          <PressableScale
+            accessibilityRole="button"
+            accessibilityLabel="Về thông báo"
+            onPress={onBack}
+            style={preferenceStyles.backButton}
+          >
+            <AppIcon name="sliders" size={18} />
+            <Text style={preferenceStyles.backLabel}>Về thông báo</Text>
+          </PressableScale>
+          <View style={preferenceStyles.toolbarActions}>
+            <NotificationIconButton
+              name="refresh"
+              label="Tải lại tùy chọn (bỏ thay đổi chưa lưu)"
+              disabled={query.isFetching}
+              onPress={() => void query.refetch()}
+            />
+            {embedded && onClose ? (
+              <NotificationIconButton
+                name="close"
+                label="Đóng thông báo"
+                onPress={onClose}
+              />
+            ) : null}
+          </View>
+        </View>
+      }
+    >
+      <View style={preferenceStyles.page}>
+        <View style={preferenceStyles.intro}>
+          <Text accessibilityRole="header" style={preferenceStyles.pageTitle}>
+            {role === 'SPECIALIST'
+              ? 'Tùy chọn thông báo chuyên môn'
+              : 'Nhận thông báo theo ý bạn'}
+          </Text>
+          <Text style={preferenceStyles.introCopy}>
+            {role === 'SPECIALIST'
+              ? 'Chọn các cập nhật về lịch hẹn, tin nhắn và tài khoản chuyên gia.'
+              : 'Tùy chỉnh nội dung nhắc nhở, kênh nhận và khung giờ yên tĩnh phù hợp với bạn.'}
+          </Text>
+        </View>
         {notice && (
           <Text accessibilityLiveRegion="polite" style={styles.body}>
             {notice}
@@ -823,11 +1010,6 @@ function AccountPreferences({
             </Text>
           </Animated.View>
         )}
-        <NotificationButton
-          label="Tải lại tùy chọn (bỏ thay đổi chưa lưu)"
-          disabled={query.isFetching}
-          onPress={() => void query.refetch()}
-        />
         {query.isSuccess && !query.isFetching && (
           <PreferenceEditor
             key={`${subject}:${role}:${query.data.etag}`}
@@ -852,9 +1034,163 @@ function AccountPreferences({
           />
         )}
       </View>
-    </Screen>
+    </NotificationSurface>
   )
 }
+const preferenceStyles = StyleSheet.create({
+  page: { gap: 20 },
+  intro: { gap: 10, paddingVertical: 8 },
+  pageTitle: {
+    color: '#16231B',
+    fontSize: 25,
+    lineHeight: 33,
+    fontWeight: '800',
+  },
+  introCopy: { color: '#667269', fontSize: 15, lineHeight: 23 },
+  toolbar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: 12,
+    backgroundColor: colors.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: '#EDF1ED',
+    gap: 8,
+  },
+  toolbarActions: { flexDirection: 'row', gap: 8 },
+  backButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    minHeight: 44,
+    borderRadius: 24,
+    paddingHorizontal: 14,
+    backgroundColor: '#EFF8F2',
+    borderWidth: 1,
+    borderColor: '#DCEDE1',
+  },
+  backLabel: { color: colors.tealDeep, fontSize: 14, fontWeight: '600' },
+  editor: { gap: 22 },
+  section: { gap: 12 },
+  sectionHeading: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 12,
+  },
+  sectionTitle: {
+    color: '#52604F',
+    fontSize: 12,
+    lineHeight: 19,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
+  },
+  sectionMeta: { color: colors.teal, fontSize: 12, fontWeight: '600' },
+  card: {
+    backgroundColor: colors.surface,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: '#E5EBE6',
+    overflow: 'hidden',
+  },
+  formCard: {
+    backgroundColor: colors.surface,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: '#E5EBE6',
+    padding: 16,
+    gap: 16,
+  },
+  formInset: { padding: 16, gap: 14 },
+  toggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 74,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: '#EDF1EE',
+  },
+  toggleIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  toggleCopy: { flex: 1, minWidth: 0, gap: 4 },
+  toggleTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  toggleLabel: {
+    color: '#1C2B22',
+    fontSize: 15,
+    lineHeight: 22,
+    fontWeight: '600',
+    flexShrink: 1,
+  },
+  toggleDescription: { color: '#52604F', fontSize: 12, lineHeight: 18 },
+  master: {
+    backgroundColor: '#1C513C',
+    borderRadius: 22,
+    borderBottomWidth: 0,
+    paddingVertical: 20,
+    minHeight: 98,
+  },
+  masterLabel: {
+    color: colors.white,
+    fontSize: 18,
+    lineHeight: 26,
+    fontWeight: '700',
+  },
+  masterDescription: { color: '#D3E9DB', fontSize: 13, lineHeight: 20 },
+  recommended: {
+    color: '#8D641D',
+    backgroundColor: '#FFF3C9',
+    fontSize: 10,
+    lineHeight: 16,
+    fontWeight: '600',
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  pushDescription: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    paddingLeft: 68,
+    paddingRight: 16,
+    paddingBottom: 16,
+  },
+  helper: { color: '#52604F', fontSize: 12, lineHeight: 19 },
+  field: { gap: 8 },
+  fieldLabel: {
+    color: colors.inkSoft,
+    fontSize: 13,
+    lineHeight: 20,
+    fontWeight: '600',
+  },
+  input: {
+    minHeight: 48,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 13,
+    borderWidth: 1,
+    borderColor: '#DDE7DF',
+    backgroundColor: '#F7FAF8',
+    color: colors.ink,
+    fontSize: 15,
+  },
+  cadenceChoices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+})
+
 export function NotificationPreferencesScreen(
   props: Omit<
     React.ComponentProps<typeof AccountPreferences>,

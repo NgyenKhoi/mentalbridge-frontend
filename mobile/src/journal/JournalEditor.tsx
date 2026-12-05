@@ -1,3 +1,4 @@
+import { NotificationBell } from '@/notifications/NotificationBell'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { randomUUID } from 'expo-crypto'
 import { useContext, useEffect, useRef, useState, type ReactNode } from 'react'
@@ -335,14 +336,7 @@ export function JournalEditor({
               Không gian viết tĩnh lặng &amp; bảo mật
             </Text>
           </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Thông báo"
-            onPress={() => router.push('/(user)/notifications')}
-            style={e.iconButton}
-          >
-            <Text style={e.heading}>♧</Text>
-          </Pressable>
+          <NotificationBell accessibilityLabel="Thông báo" />
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Cá nhân"

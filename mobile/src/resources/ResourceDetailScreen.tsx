@@ -19,6 +19,8 @@ import { colors, radii, spacing, typography } from '@/theme/tokens'
 
 import type { ResourceApi } from './resource-api'
 import { BreathingResourceDetail } from './BreathingResourceDetail'
+import { MindfulnessResourceDetail } from './MindfulnessResourceDetail'
+import { isMindfulnessResource } from './mindfulness-stages'
 import type {
   ResourceProgressItem,
   ResourceProgressUpdate,
@@ -433,6 +435,41 @@ export function ResourceDetailScreen({
       running: true,
     })
     setNotice(null)
+  }
+
+  if (isMindfulnessResource(resource)) {
+    return (
+      <MindfulnessResourceDetail
+        key={`${subject}:${resource.id}:${resource.contentVersion}:${localDate}`}
+        resource={resource}
+        completed={completed}
+        progressReady={progressQuery.isSuccess}
+        progressError={progressQuery.isError}
+        saving={saveMutation.isPending}
+        message={notice}
+        onRetryProgress={() => {
+          void progressQuery.refetch()
+        }}
+        onComplete={(update) => saveMutation.mutateAsync(update)}
+        onBack={onBack}
+        bookmarked={bookmarked}
+        bookmarkEnabled={
+          !bookmarkQuery.isPending && !bookmarkMutation.isPending
+        }
+        bookmarkUnavailable={bookmarkQuery.isError || bookmarkUncertain}
+        {...(rewardApi
+          ? {
+              onBookmark: () => {
+                if (bookmarkQuery.isError || bookmarkUncertain) {
+                  void bookmarkQuery.refetch().then((result) => {
+                    if (result.isSuccess) setBookmarkUncertain(false)
+                  })
+                } else bookmarkMutation.mutate(bookmarked)
+              },
+            }
+          : {})}
+      />
+    )
   }
 
   if (resource.interactionType === 'BREATHING_PACER') {
@@ -852,7 +889,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.md,
   },
   errorText: {
-    color: '#9B352D',
+    color: '#B3402F',
   },
   successText: {
     color: colors.tealDeep,
