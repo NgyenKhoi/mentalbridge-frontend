@@ -17,7 +17,6 @@ import type {
 } from '../api/support-plan-contract'
 import { REASSESSMENT_HREF } from '../workspace/workspace-links'
 import SupportPlanIcon from './SupportPlanIcon'
-
 type Remedy = 'retry' | 'reload' | 'reassess' | 'upgrade' | 'none'
 type Problem = Readonly<{ message: string; remedy: Remedy; blocking: boolean }>
 type Phase = 'loading' | 'ready' | 'unchanged' | 'applied' | 'failed'
@@ -101,6 +100,7 @@ export default function PlanPreferenceRefresh({
   const [problem, setProblem] = useState<Problem>()
   const [applying, setApplying] = useState(false)
   const [attempt, setAttempt] = useState(0)
+  const [reloading, setReloading] = useState(false)
   const key = useRef<string | undefined>(undefined)
   const done = useRef(false)
   const status = useRef<HTMLDivElement>(null)
@@ -207,8 +207,11 @@ export default function PlanPreferenceRefresh({
         name={phase === 'applied' ? 'check_circle' : 'info'}
         size={20}
       />
-      <div role="status" ref={status} tabIndex={-1}>
-        {body}
+      <div>
+        <div role="status" ref={status} tabIndex={-1}>
+          {body}
+        </div>
+        {/* A sibling of the status region, so an error is announced once. */}
         {problem && <p role="alert">{problem.message}</p>}
       </div>
       {phase === 'ready' && (
@@ -238,9 +241,17 @@ export default function PlanPreferenceRefresh({
         <button
           type="button"
           className="btn btn-outline"
-          onClick={() => void onReload()}
+          disabled={reloading}
+          onClick={async () => {
+            setReloading(true)
+            try {
+              await onReload()
+            } finally {
+              setReloading(false)
+            }
+          }}
         >
-          Tải lại
+          {reloading ? 'Đang tải lại…' : 'Tải lại'}
         </button>
       )}
       {remedy === 'reassess' && (
