@@ -1,11 +1,26 @@
 import Link from 'next/link'
 
+import GoogleSignInButton from '@/features/auth/components/GoogleSignInButton'
 import LoginForm from '@/features/auth/components/LoginForm'
 
 import './auth.css'
 
+const GOOGLE_NOTICES: Readonly<Record<string, string>> = {
+  failed: 'Chưa đăng nhập được bằng Google. Bạn hãy thử lại.',
+  unverified:
+    'Google chưa xác minh email này. Hãy đăng nhập bằng email và mật khẩu, hoặc chọn tài khoản Google khác.',
+  blocked:
+    'Tài khoản gắn với email này hiện không đăng nhập được. Hãy liên hệ đội hỗ trợ MentalBridge.',
+  unavailable:
+    'Đăng nhập bằng Google đang tạm gián đoạn. Hãy đăng nhập bằng email và mật khẩu.',
+  'role-mismatch':
+    'Email này đã có tài khoản với vai trò khác. Hãy đăng nhập vào tài khoản hiện có hoặc dùng email khác để đăng ký với vai trò đã chọn.',
+}
+
 export default async function LoginPage(props: PageProps<'/login'>) {
-  const { credential } = await props.searchParams
+  const { credential, logout, google } = await props.searchParams
+  const googleNotice =
+    typeof google === 'string' ? GOOGLE_NOTICES[google] : undefined
   const notice =
     credential === 'reset'
       ? 'Mật khẩu đã được đặt lại. Hãy đăng nhập bằng mật khẩu mới.'
@@ -44,12 +59,20 @@ export default async function LoginPage(props: PageProps<'/login'>) {
               </p>
             </div>
 
-            <LoginForm notice={notice} />
+            <LoginForm
+              notice={notice}
+              warning={
+                logout === 'unconfirmed'
+                  ? 'Đã đăng xuất trên thiết bị này. Chưa xác nhận được trạng thái đăng xuất trên các thiết bị khác; vui lòng thử lại sau khi đăng nhập.'
+                  : googleNotice
+              }
+            />
 
             <div className="anonymous-cta">
               <div className="divider">
                 <span>hoặc</span>
               </div>
+              <GoogleSignInButton />
               <Link
                 href="/assessment/anonymous"
                 className="btn btn-outline anonymous-btn"

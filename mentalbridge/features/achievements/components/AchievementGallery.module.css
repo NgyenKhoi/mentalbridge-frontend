@@ -1,0 +1,454 @@
+.page {
+  display: grid;
+  gap: var(--space-6);
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: var(--space-6);
+  color: var(--ink);
+}
+.page h1,
+.page h2,
+.page h3 {
+  font-family: var(--font-display);
+  color: var(--ink);
+  margin: 0;
+}
+.page h1 {
+  font-size: clamp(26px, 3vw, 34px);
+  line-height: 1.25;
+}
+.page h2 {
+  font-size: 22px;
+  line-height: 1.35;
+}
+.page h3 {
+  font-size: 18px;
+  line-height: 1.4;
+}
+.page p {
+  font-size: 16px;
+  line-height: 1.65;
+  margin: 8px 0;
+}
+.page small {
+  color: var(--ink-soft);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.page button,
+.page a.primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  padding: 8px 14px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+  text-decoration: none;
+  transition:
+    background var(--motion-fast),
+    transform var(--motion-fast);
+}
+.page button:focus-visible,
+.page a:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+.page button:active,
+.page a.primary:active {
+  transform: scale(var(--motion-scale-enter));
+}
+.page button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.page .primary {
+  background: var(--color-primary-action);
+  color: var(--color-on-primary);
+  border-color: transparent;
+}
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr);
+  gap: var(--space-6);
+  align-items: center;
+  padding: var(--space-6);
+  background: var(--surface);
+  border-radius: var(--radius-shell);
+}
+.hero .privacy {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--ink-soft);
+  margin-top: 12px;
+}
+.hero .quote {
+  color: var(--ink-soft);
+  font-style: italic;
+}
+.hero .latest {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: baseline;
+  font-size: 13px;
+  margin-top: 16px;
+}
+.progress {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+}
+.progress p {
+  margin: 0 0 4px;
+  font-weight: 600;
+}
+.progress button {
+  margin-top: 12px;
+}
+.ring {
+  flex-shrink: 0;
+  width: 96px;
+  height: 96px;
+  position: relative;
+}
+.ring svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+  fill: none;
+  stroke: var(--surface-soft);
+  stroke-width: 7;
+}
+.ring .ringFill {
+  stroke: var(--primary);
+  stroke-linecap: round;
+  transition: stroke-dashoffset 500ms ease-out;
+}
+.ring strong {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.ring small {
+  font-size: 11px;
+  font-weight: 400;
+}
+.garden {
+  padding: var(--space-6);
+  background: var(--surface);
+  border-radius: var(--radius-shell);
+  scroll-margin-top: 24px;
+}
+.gardenHeader {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  justify-content: space-between;
+  align-items: end;
+  margin-bottom: 16px;
+}
+.gardenHeader p {
+  color: var(--ink-soft);
+}
+.counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.counts span {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  color: var(--primary-strong);
+  font-size: 13px;
+}
+.story {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-top: 16px;
+  padding: 20px;
+  border-radius: var(--radius-panel);
+  background: var(--surface-soft);
+}
+.story button,
+.story a {
+  flex-shrink: 0;
+}
+.page .meta {
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+.reward {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--primary-strong);
+}
+.page .reward {
+  font-size: 13px;
+}
+.catalog {
+  display: grid;
+  gap: 16px;
+}
+.filterRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.filterRow p {
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+}
+.filters button {
+  border-color: transparent;
+}
+.filters button[aria-selected='true'] {
+  color: var(--color-on-primary);
+  background: var(--color-primary-action);
+}
+.cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  scroll-margin-top: 24px;
+}
+.card[data-selected='true'] {
+  border-color: var(--primary);
+  background: var(--surface-soft);
+}
+.cardMeta {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+.page .cardSelect {
+  justify-content: start;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  padding: 4px 0;
+  font-family: var(--font-display);
+  font-size: 18px;
+  line-height: 1.4;
+}
+.flowerDot {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+.card p {
+  margin: 0;
+}
+.cardActions {
+  margin-top: auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 12px;
+}
+.page .cardActions button {
+  font-size: 12px;
+  padding: 8px;
+  background: transparent;
+}
+.disclosure {
+  display: flex;
+  gap: 12px;
+  padding: 16px;
+}
+.disclosure > svg {
+  flex-shrink: 0;
+  margin-top: 4px;
+}
+.disclosure h2 {
+  font-family: var(--font-body);
+  font-size: 16px;
+}
+.disclosure p {
+  max-width: 75ch;
+  font-size: 14px;
+  color: var(--ink-soft);
+}
+.fullState,
+.sceneLoading {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  min-height: 360px;
+  padding: 24px;
+  text-align: center;
+  background: var(--surface);
+  border-radius: var(--radius-shell);
+}
+.sceneLoading {
+  min-height: 510px;
+  color: var(--ink-soft);
+}
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px; /* taste-skill-ignore: visually hidden live-status text, not a divider */
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.celebration {
+  position: relative;
+  display: grid;
+  gap: 16px;
+  justify-items: center;
+  padding: 36px;
+  color: var(--ink);
+  text-align: center;
+}
+.celebration h2 {
+  font-family: var(--font-display);
+}
+.celebration p {
+  line-height: 1.65;
+}
+.celebration button {
+  min-height: 44px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+.celebration .primary {
+  color: var(--color-on-primary);
+  background: var(--color-primary-action);
+}
+.celebration .close {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+}
+.celebrationFlower {
+  color: var(--primary);
+  animation: gardenBloom var(--motion-slow) var(--ease-standard);
+}
+@keyframes gardenBloom {
+  from {
+    transform: scale(var(--motion-scale-enter));
+    opacity: 0.5;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .page button:hover:not(:disabled) {
+    background: var(--surface-soft);
+  }
+  .page .primary:hover:not(:disabled) {
+    background: var(--color-primary-hover);
+  }
+}
+@media (max-width: 1100px) {
+  .hero {
+    grid-template-columns: 1fr;
+  }
+  .progress {
+    justify-self: start;
+  }
+  .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 767px) {
+  .page {
+    padding: 12px;
+    gap: 16px;
+  }
+  .hero,
+  .garden {
+    padding: 16px;
+  }
+  .cards {
+    grid-template-columns: 1fr;
+  }
+  .progress {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+  .story {
+    flex-direction: column;
+    align-items: start;
+    padding: 16px;
+  }
+  .filterRow {
+    align-items: start;
+  }
+  .filters button {
+    padding: 8px 10px;
+  }
+  .sceneLoading {
+    min-height: 540px;
+  }
+  .celebration {
+    padding: 24px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .page button,
+  .ring .ringFill {
+    transition: none;
+  }
+  .page button:active {
+    transform: none;
+  }
+  .celebrationFlower {
+    animation: none;
+  }
+}

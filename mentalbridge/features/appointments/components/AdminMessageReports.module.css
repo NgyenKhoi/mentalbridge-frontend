@@ -1,0 +1,160 @@
+.muted,
+.error,
+.errorText {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.muted {
+  color: var(--ink-soft);
+}
+
+.error,
+.errorText {
+  color: var(--color-danger);
+}
+
+.error {
+  border-radius: var(--radius-panel);
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-danger-soft);
+}
+
+.toggle,
+.submit {
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  padding-inline: var(--space-4);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    transform var(--motion-fast) var(--ease-standard);
+}
+
+.toggle:hover {
+  background: var(--teal-pale);
+}
+
+.submit {
+  justify-self: start;
+  border-color: var(--teal-deep);
+  background: var(--teal-deep);
+  color: var(--primary-foreground);
+  font-weight: 700;
+}
+
+.toggle:active,
+.submit:active:not(:disabled) {
+  transform: scale(var(--motion-scale-enter));
+}
+
+.toggle:focus-visible,
+.submit:focus-visible,
+.reason textarea:focus-visible,
+.choices input:focus-visible {
+  outline: 3px solid var(--teal-pale);
+  outline-offset: 2px;
+}
+
+.submit:disabled {
+  cursor: wait;
+  opacity: 0.64;
+}
+
+/* Spans both columns of the shared row grid. */
+.detail {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: var(--space-4);
+  min-width: 0;
+  border-radius: var(--radius-panel);
+  padding: var(--space-4);
+  background: var(--surface-soft);
+}
+
+.label {
+  margin: 0 0 var(--space-1);
+  color: var(--ink-soft);
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+/* Reported text is untrusted: plain text, wrapped, never interpreted. */
+.content {
+  margin: 0 0 var(--space-1);
+  border-left: 3px solid var(--line);
+  padding-left: var(--space-3);
+  color: var(--ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.form {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+
+.choices legend {
+  padding: 0;
+}
+
+.choices label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.reason {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.reason textarea {
+  min-height: 88px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  padding: var(--space-3);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  resize: vertical;
+}
+
+.reason textarea[aria-invalid='true'] {
+  border-color: var(--color-danger);
+}
+
+@media (max-width: 640px) {
+  .toggle,
+  .submit {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toggle,
+  .submit {
+    transition: none;
+  }
+
+  .toggle:active,
+  .submit:active:not(:disabled) {
+    transform: none;
+  }
+}
