@@ -183,27 +183,6 @@ export function GardenCanvas3D({
     onSelectRef.current = onSelectMilestone
   }, [onSelectMilestone])
 
-  // Trigger bloom replay animation from 0.05 -> 1.0 when requested
-  useEffect(() => {
-    if (replayNonce === 0 || !replayTargetId) return
-    const handle = handlesRef.current.get(replayTargetId)
-    if (handle) {
-      handle.growthProgress = 0.02
-      handle.growthVelocity = 0
-      handle.targetGrowth = 1
-      handle.bloomBurstTimer = 1.8
-      const pos = handle.root.position
-      cameraGlideRef.current.camPos.set(
-        pos.x * 0.65 + 0.5,
-        pos.y + 2.35,
-        pos.z + 4.35,
-      )
-      cameraGlideRef.current.lookAt.set(pos.x, pos.y + 0.55, pos.z)
-      cameraGlideRef.current.active = true
-    }
-    wakeRef.current?.()
-  }, [replayNonce, replayTargetId])
-
   // Trigger smooth camera glide back to overview
   useEffect(() => {
     if (overviewNonce === 0) return
@@ -917,6 +896,27 @@ export function GardenCanvas3D({
   }, [attempt])
 
   const selectedMilestone = milestones.find((m) => m.id === selectedId) ?? null
+
+  // Trigger bloom replay animation from 0.05 -> 1.0 when requested
+  useEffect(() => {
+    if (replayNonce === 0 || !replayTargetId) return
+    const handle = handlesRef.current.get(replayTargetId)
+    if (handle) {
+      handle.growthProgress = 0.02
+      handle.growthVelocity = 0
+      handle.targetGrowth = 1
+      handle.bloomBurstTimer = 1.8
+      const pos = handle.root.position
+      cameraGlideRef.current.camPos.set(
+        pos.x * 0.65 + 0.5,
+        pos.y + 2.35,
+        pos.z + 4.35,
+      )
+      cameraGlideRef.current.lookAt.set(pos.x, pos.y + 0.55, pos.z)
+      cameraGlideRef.current.active = true
+    }
+    wakeRef.current?.()
+  }, [replayNonce, replayTargetId])
 
   return (
     <div
