@@ -40,6 +40,9 @@ describe('MB-774 achievements read feeds the Mầm director', () => {
       headers: { etag: '"3"' },
     })
     const result = await getAchievements('Asia/Ho_Chi_Minh')
+    expect(client.get).toHaveBeenCalledWith(
+      '/achievements?timezone=Asia%2FHo_Chi_Minh&garden=true',
+    )
     expect(result.etag).toBe('"3"')
     expect(reads).toMatchObject([
       {
