@@ -1,3 +1,4 @@
+import { NotificationBell } from '@/notifications/NotificationBell'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router'
 import { useCallback, useMemo, useState } from 'react'
@@ -372,14 +373,7 @@ export function AssessmentHubRoute() {
                 Sàng Lọc
               </Text>
             </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Thông báo"
-              style={s.iconButton}
-              onPress={() => router.push('/(user)/notifications')}
-            >
-              <Text style={s.icon}>🔔︎</Text>
-            </Pressable>
+            <NotificationBell accessibilityLabel="Thông báo" />
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Cá nhân"

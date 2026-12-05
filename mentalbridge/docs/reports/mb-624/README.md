@@ -5,6 +5,12 @@ frontend `dev` branches. It records current executable evidence and does not
 treat the workbook status column, Jira status, a merged pull request, or a file
 existence check as closure proof.
 
+WBS-058's live mobile evidence binding follows the localized availability UI:
+the persisted 02:00–03:00 UTC fixture must render as 09:00–10:00 in its
+Asia/Ho_Chi_Minh snapshot. The raw IANA identifier stays hidden. This assertion
+maintenance does not change frozen revisions, closure counts or verification
+states, and does not claim staging execution.
+
 ## Frozen inputs
 
 | Input             | Frozen revision                                                                                                                                                  |

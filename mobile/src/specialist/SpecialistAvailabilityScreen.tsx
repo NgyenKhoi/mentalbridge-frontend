@@ -1,3 +1,4 @@
+import { NotificationBell } from '@/notifications/NotificationBell'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { randomUUID } from 'expo-crypto'
 import { router } from 'expo-router'
@@ -297,7 +298,7 @@ export function SpecialistAvailabilityScreen({
     setSeededProfileVersion(profile.version)
     setForm((current) => ({
       ...current,
-      timezone: profile.timezone,
+      timezone: 'Asia/Ho_Chi_Minh',
     }))
   }
 
@@ -444,10 +445,14 @@ export function SpecialistAvailabilityScreen({
     if (!profileApproved || governedBusy || authorityLockedRef.current) return
     try {
       new Intl.DateTimeFormat('vi-VN', { timeZone: form.timezone }).format()
-      const range = localSlotToUtc(form.date, form.startTime, form.timezone)
+      const range = localSlotToUtc(
+        form.date,
+        form.startTime,
+        'Asia/Ho_Chi_Minh',
+      )
       const input: PublishAvailabilityRequest = {
         ...range,
-        timezone: form.timezone.trim(),
+        timezone: 'Asia/Ho_Chi_Minh',
         modality: selectedModality,
       }
       const signature = availabilitySignature(input)
@@ -576,16 +581,7 @@ export function SpecialistAvailabilityScreen({
             ▦
           </Text>
         </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Thông báo chuyên môn"
-          onPress={() => router.push('/(specialist)/notifications')}
-          style={styles.modeButton}
-        >
-          <Text style={styles.modeLabel} aria-hidden>
-            🔔︎
-          </Text>
-        </Pressable>
+        <NotificationBell accessibilityLabel="Thông báo chuyên môn" />
       </View>
       <Text style={styles.eyebrow}>KHÔNG GIAN CHUYÊN GIA</Text>
       <Text accessibilityRole="header" style={[styles.title, serif]}>
@@ -692,20 +688,6 @@ export function SpecialistAvailabilityScreen({
               placeholderTextColor={colors.inkFaint}
               style={styles.input}
               value={form.startTime}
-            />
-          </View>
-
-          <View style={styles.field}>
-            <Text style={styles.label}>Múi giờ hiển thị</Text>
-            <TextInput
-              accessibilityLabel="Múi giờ hiển thị"
-              accessibilityState={{ disabled: governedBusy }}
-              autoCapitalize="none"
-              editable={!governedBusy}
-              maxLength={64}
-              onChangeText={(value) => updateForm('timezone', value)}
-              style={styles.input}
-              value={form.timezone}
             />
           </View>
 
@@ -935,7 +917,7 @@ export function SpecialistAvailabilityScreen({
                         )}{' '}
                         phút
                       </Text>
-                      <Text style={styles.slotMeta}>{slot.timezone}</Text>
+
                       <Text
                         style={[
                           styles.slotReadiness,
@@ -949,7 +931,7 @@ export function SpecialistAvailabilityScreen({
                 )}
                 {calendar && expanded && (
                   <Text style={styles.slotMeta}>
-                    {displayAvailabilityDay(slotDay)} · {slot.timezone}
+                    {displayAvailabilityDay(slotDay)}
                   </Text>
                 )}
                 {canWithdraw && (!calendar || expanded) && (
@@ -1230,7 +1212,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.lg,
   },
   errorMessage: {
-    color: '#9B352D',
+    color: '#B3402F',
   },
   successMessage: {
     color: colors.tealDeep,
@@ -1309,7 +1291,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   fieldError: {
-    color: '#9B352D',
+    color: '#B3402F',
     fontSize: 14,
     lineHeight: 20,
   },

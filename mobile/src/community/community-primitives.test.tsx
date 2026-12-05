@@ -25,6 +25,39 @@ describe('Avatar', () => {
     avatarPreset: null,
     state: 'ACTIVE',
   } as const
+  it('tries a new photo URL after the previous photo failed', async () => {
+    const view = await render(
+      <Avatar
+        author={{
+          ...base,
+          avatarImage: { url: 'https://cdn.invalid/old.png' },
+        }}
+      />,
+    )
+    await fireEvent(
+      screen.getByTestId('community-avatar-photo', hidden),
+      'error',
+    )
+    expect(
+      screen.getByTestId('community-avatar-initial', hidden),
+    ).toBeOnTheScreen()
+    await view.rerender(
+      <Avatar
+        author={{
+          ...base,
+          avatarImage: { url: 'https://cdn.invalid/new.png' },
+        }}
+      />,
+    )
+    expect(
+      screen.getByTestId('community-avatar-image', hidden),
+    ).toBeOnTheScreen()
+    expect(
+      screen.getByTestId('community-avatar-photo', hidden).props.source,
+    ).toEqual({
+      uri: 'https://cdn.invalid/new.png',
+    })
+  })
   it.each([
     [
       'image',

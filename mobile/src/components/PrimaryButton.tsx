@@ -49,6 +49,7 @@ export function PrimaryButton({
           styles.label,
           tone === 'light' && styles.lightLabel,
           labelStyle,
+          disabled && styles.disabledLabel,
         ]}
       >
         {leadingIcon ? leadingIcon + '  ' : null}
@@ -90,8 +91,13 @@ const styles = StyleSheet.create({
   pressed: {
     opacity: 0.82,
   },
+  // Mirrors the web .saveBtn:disabled — a quiet neutral fill with readable
+  // muted text instead of a washed-out primary colour.
   disabled: {
-    opacity: 0.55,
+    backgroundColor: '#E6EAE7',
+  },
+  disabledLabel: {
+    color: '#5B6470',
   },
   label: {
     color: colors.white,

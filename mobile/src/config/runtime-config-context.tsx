@@ -24,3 +24,8 @@ export function useRuntimeConfig(): RuntimeConfig {
 
   return config
 }
+
+/** For optional features that simply hide when no provider is mounted. */
+export function useOptionalRuntimeConfig(): RuntimeConfig | null {
+  return useContext(RuntimeConfigContext)
+}

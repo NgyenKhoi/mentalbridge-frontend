@@ -49,6 +49,7 @@ function createApi(): jest.Mocked<IdentityApi> {
   return {
     getCurrentAccount: jest.fn(),
     login: jest.fn(),
+    signInWithGoogle: jest.fn(),
     logout: jest.fn(),
     refresh: jest.fn(),
     registerUser: jest.fn(),

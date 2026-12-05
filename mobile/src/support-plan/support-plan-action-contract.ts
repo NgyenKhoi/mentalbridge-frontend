@@ -225,6 +225,8 @@ const evidenceKinds = {
   APPOINTMENT_FULFILMENT: 'CONSULTATION',
   ASSESSMENT_HISTORY: 'CARE',
   SELF_REPORT_REVIEW: 'CARE',
+  RESOURCE_PRACTICE_SESSION: 'CONTENT',
+  RESOURCE_COMPLETION: 'CONTENT',
 } as const
 export const completionEvidenceSchema = z
   .object({
@@ -235,8 +237,10 @@ export const completionEvidenceSchema = z
       'APPOINTMENT_FULFILMENT',
       'ASSESSMENT_HISTORY',
       'SELF_REPORT_REVIEW',
+      'RESOURCE_PRACTICE_SESSION',
+      'RESOURCE_COMPLETION',
     ]),
-    ownerDomain: z.enum(['CARE', 'JOURNAL_AI', 'CONSULTATION']),
+    ownerDomain: z.enum(['CARE', 'JOURNAL_AI', 'CONSULTATION', 'CONTENT']),
     factId: z.string().min(1).max(255),
     factRevision: nullableText(128),
     occurredAt: instant,
@@ -246,7 +250,10 @@ export const completionEvidenceSchema = z
   .refine(
     (value) =>
       evidenceKinds[value.kind] === value.ownerDomain &&
-      Date.parse(value.verifiedAt) >= Date.parse(value.occurredAt),
+      Date.parse(value.verifiedAt) >= Date.parse(value.occurredAt) &&
+      (value.ownerDomain !== 'CONTENT' ||
+        (/^(0|[1-9][0-9]*)$/.test(value.factRevision ?? '') &&
+          (value.factRevision?.length ?? 0) <= 19)),
     'Invalid fact attribution.',
   )
 
@@ -286,6 +293,7 @@ export const actionOccurrenceSchema = z
         'PLAN_REPLACED',
         'ACTION_ENDED',
         'SCHEDULE_CHANGED',
+        'REVIEW_DUE',
       ])
       .nullable(),
     completionEvidence: completionEvidenceSchema.nullable(),
@@ -329,7 +337,15 @@ export const actionOccurrenceSchema = z
       (value.state === 'COMPLETED'
         ? !value.completionEvidence ||
           !value.outcomeRecordedAt ||
-          value.completionEvidence.kind !== actionEvidence[value.actionType]
+          !(
+            value.actionType === 'RESOURCE'
+              ? [
+                  'USER_ACKNOWLEDGEMENT',
+                  'RESOURCE_PRACTICE_SESSION',
+                  'RESOURCE_COMPLETION',
+                ]
+              : [actionEvidence[value.actionType]]
+          ).includes(value.completionEvidence.kind)
         : value.completionEvidence !== null)
     )
       context.addIssue({

@@ -1830,7 +1830,7 @@ const styles = StyleSheet.create({
     lineHeight: typography.bodyLineHeight,
     marginBottom: spacing.lg,
   },
-  errorText: { color: '#9B352D' },
+  errorText: { color: '#B3402F' },
   successText: { color: colors.tealDeep },
   body: {
     color: colors.ink,
