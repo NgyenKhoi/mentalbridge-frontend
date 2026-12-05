@@ -243,9 +243,7 @@ export function SupportPlanCompanion({
       })
     } finally {
       inFlight.current = false
-      if (requestSequence.current === sequence) {
-        setPending(false)
-      }
+      setPending(false)
     }
   }
 
