@@ -30,7 +30,6 @@ import type {
 } from './discovery-contract'
 import {
   discoveryError,
-  languageLabels,
   modalityLabels,
   selectedHandoff,
   supportAreaLabels,
@@ -650,28 +649,6 @@ function AccountDiscoveryScreen({
                   accessibilityRole="header"
                   style={styles.filterGroupTitle}
                 >
-                  Ngôn ngữ ưu tiên
-                </Text>
-                <View style={styles.choices}>
-                  <Choice
-                    label="Mọi ngôn ngữ"
-                    selected={!draft.language}
-                    onPress={() => setDraft({ ...draft, language: undefined })}
-                  />
-                  {(['vi', 'en', 'zh', 'fr'] as const).map((language) => (
-                    <Choice
-                      key={language}
-                      label={languageLabels[language]}
-                      selected={draft.language === language}
-                      onPress={() => setDraft({ ...draft, language })}
-                    />
-                  ))}
-                </View>
-
-                <Text
-                  accessibilityRole="header"
-                  style={styles.filterGroupTitle}
-                >
                   Hình thức
                 </Text>
                 <View style={styles.choices}>
@@ -690,27 +667,6 @@ function AccountDiscoveryScreen({
                       />
                     ),
                   )}
-                </View>
-
-                <Text
-                  accessibilityRole="header"
-                  style={styles.filterGroupTitle}
-                >
-                  Múi giờ ưu tiên
-                </Text>
-                <View style={styles.choices}>
-                  <Choice
-                    label="Không ưu tiên múi giờ"
-                    selected={!draft.timezone}
-                    onPress={() => setDraft({ ...draft, timezone: undefined })}
-                  />
-                  <Choice
-                    label="Giờ Việt Nam"
-                    selected={draft.timezone === 'Asia/Ho_Chi_Minh'}
-                    onPress={() =>
-                      setDraft({ ...draft, timezone: 'Asia/Ho_Chi_Minh' })
-                    }
-                  />
                 </View>
 
                 <View style={styles.filterActionsRow}>
@@ -1179,12 +1135,12 @@ const styles = StyleSheet.create({
   mainTitle: {
     fontSize: 21,
     fontWeight: '800',
-    color: '#191C1B',
+    color: '#1A1C1E',
     lineHeight: 26,
   },
   mainSubtitle: {
     fontSize: 12,
-    color: '#57615C',
+    color: '#52604F',
     marginTop: 1,
   },
   onlineBadge: {
@@ -1205,7 +1161,7 @@ const styles = StyleSheet.create({
   onlineLabel: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#191C1B',
+    color: '#1A1C1E',
   },
 
   /* 3. Highlight Grid */
@@ -1309,11 +1265,11 @@ const styles = StyleSheet.create({
   featureTitle: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#191C1B',
+    color: '#1A1C1E',
   },
   featureDesc: {
     fontSize: 11,
-    color: '#57615C',
+    color: '#52604F',
     marginTop: 1,
   },
 
@@ -1339,7 +1295,7 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     fontSize: 13,
-    color: '#191C1B',
+    color: '#1A1C1E',
     paddingVertical: 4,
   },
   sliderBtn: {
@@ -1384,7 +1340,7 @@ const styles = StyleSheet.create({
   filterGroupTitle: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#191C1B',
+    color: '#1A1C1E',
   },
   filterActionsRow: {
     gap: 6,
@@ -1417,11 +1373,11 @@ const styles = StyleSheet.create({
   aiTitle: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#191C1B',
+    color: '#1A1C1E',
   },
   aiDesc: {
     fontSize: 11,
-    color: '#57615C',
+    color: '#52604F',
     marginTop: 1,
   },
   aiActionBtn: {
@@ -1481,7 +1437,7 @@ const styles = StyleSheet.create({
   specialistNameText: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#191C1B',
+    color: '#1A1C1E',
     flex: 1,
   },
   verifiedPill: {
@@ -1505,7 +1461,7 @@ const styles = StyleSheet.create({
   },
   specialistRoleLabel: {
     fontSize: 12,
-    color: '#57615C',
+    color: '#52604F',
     marginTop: 2,
   },
   statsRow: {
@@ -1518,11 +1474,11 @@ const styles = StyleSheet.create({
   ratingNumber: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#191C1B',
+    color: '#1A1C1E',
   },
   statsLabel: {
     fontSize: 11,
-    color: '#57615C',
+    color: '#52604F',
   },
 
   tagsRow: {
@@ -1564,12 +1520,12 @@ const styles = StyleSheet.create({
   },
   scheduleLabel: {
     fontSize: 12,
-    color: '#57615C',
+    color: '#52604F',
   },
   scheduleBoldTime: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#191C1B',
+    color: '#1A1C1E',
   },
   slotCountBadge: {
     backgroundColor: '#D4F1E4',
@@ -1604,7 +1560,7 @@ const styles = StyleSheet.create({
   profileBtnText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#191C1B',
+    color: '#1A1C1E',
   },
   bookBtn: {
     flex: 1.25,
@@ -1647,11 +1603,11 @@ const styles = StyleSheet.create({
   trustHeader: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#191C1B',
+    color: '#1A1C1E',
   },
   trustBody: {
     fontSize: 11,
-    color: '#57615C',
+    color: '#52604F',
     marginTop: 2,
     lineHeight: 16,
   },

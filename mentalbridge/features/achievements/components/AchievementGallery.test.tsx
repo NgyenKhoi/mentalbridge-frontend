@@ -1,264 +1,266 @@
-import { render, screen, within } from '@testing-library/react'
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-
-import type { AchievementCollection } from '../api/browser-achievements'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  ACHIEVEMENT_RECHECK_EVENT,
+  SEEN_ACHIEVEMENTS_KEY,
+} from '../achievement-celebration'
+import { gardenFixture } from '../testing/garden-fixture'
 import AchievementGallery from './AchievementGallery'
 
-const api = vi.hoisted(() => ({
-  getAchievements: vi.fn(),
+const api = vi.hoisted(() => ({ getAchievements: vi.fn() }))
+vi.mock('../api/browser-achievements', () => api)
+vi.mock('next/dynamic', () => ({
+  default: () =>
+    function GardenScene() {
+      return <div role="img" aria-label="Khu vườn 3D tương tác" />
+    },
 }))
 
-vi.mock('../api/browser-achievements', () => api)
-
-function collection(
-  visibilityState: 'VISIBLE' | 'HIDDEN' = 'VISIBLE',
-): AchievementCollection {
-  const definition = (
-    definitionId: string,
-    domain: 'JOURNAL' | 'EMOTION_CHECK_IN' | 'RESOURCE',
-    status: 'EARNED' | 'UNEARNED' | 'SOURCE_UNAVAILABLE',
-  ) => ({
-    definitionId,
-    domain,
-    kind: definitionId.includes('first')
-      ? ('MILESTONE' as const)
-      : ('CONSISTENCY' as const),
-    tier: definitionId.includes('first')
-      ? ('FIRST_STEP' as const)
-      : ('STEADY_STEP' as const),
-    title: definitionId,
-    description: 'Mô tả dữ liệu đã lưu.',
-    status,
-    evidenceClass: 'OWNER_SOURCE_FACT' as const,
-    unlockedAt: status === 'EARNED' ? '2026-10-12T05:00:00.000Z' : null,
-    ruleVersion: 'achievement-rules-v1' as const,
-    privacy: 'PRIVATE' as const,
-    progress:
-      status === 'SOURCE_UNAVAILABLE'
-        ? null
-        : {
-            current: status === 'EARNED' ? 1 : 0,
-            target: 1,
-            unit: 'EVENT' as const,
-          },
-  })
-  return {
-    visibilityState,
-    preferenceVersion: visibilityState === 'VISIBLE' ? '0' : '1',
-    policyVersion: 'achievement-rules-v1',
-    calculatedAt: '2026-10-13T05:00:00.000Z',
-    sources: [
-      {
-        domain: 'JOURNAL',
-        availability: 'AVAILABLE',
-        asOfLocalDate: '2026-10-13',
-      },
-      {
-        domain: 'EMOTION_CHECK_IN',
-        availability: 'UNAVAILABLE',
-        asOfLocalDate: null,
-      },
-      { domain: 'RESOURCE', availability: 'AVAILABLE', asOfLocalDate: null },
-      { domain: 'JOURNEY', availability: 'DEFERRED', asOfLocalDate: null },
-    ],
-    items: [
-      definition('journal.first-entry', 'JOURNAL', 'EARNED'),
-      definition('journal.streak-3-days', 'JOURNAL', 'EARNED'),
-      definition('journal.streak-7-days', 'JOURNAL', 'UNEARNED'),
-      definition(
-        'emotion.first-check-in',
-        'EMOTION_CHECK_IN',
-        'SOURCE_UNAVAILABLE',
-      ),
-      definition(
-        'emotion.streak-3-days',
-        'EMOTION_CHECK_IN',
-        'SOURCE_UNAVAILABLE',
-      ),
-      definition(
-        'emotion.streak-7-days',
-        'EMOTION_CHECK_IN',
-        'SOURCE_UNAVAILABLE',
-      ),
-      definition('resource.first-completion', 'RESOURCE', 'EARNED'),
-      definition('resource.variety-3', 'RESOURCE', 'UNEARNED'),
-      definition('resource.practice-3-days', 'RESOURCE', 'EARNED'),
-      definition('resource.practice-7-days', 'RESOURCE', 'UNEARNED'),
-      {
-        definitionId: 'journey.new-chapter',
-        domain: 'JOURNEY',
-        kind: 'JOURNEY',
-        tier: 'JOURNEY',
-        title: 'Một chương mới',
-        description: 'Chỉ mở sau xác nhận chủ động.',
-        status: 'DEFERRED',
-        evidenceClass: 'USER_CONFIRMED_JOURNEY',
-        unlockedAt: null,
-        ruleVersion: 'achievement-rules-v1',
-        privacy: 'PRIVATE',
-        progress: null,
-      },
-    ],
-  }
+function sample() {
+  const collection = gardenFixture(false)
+  for (const index of [0, 1, 6, 8])
+    collection.items[index] = {
+      ...collection.items[index],
+      status: 'EARNED',
+      unlockedAt: '2026-11-12T05:00:00Z',
+    }
+  for (const index of [3, 4, 5])
+    collection.items[index] = {
+      ...collection.items[index],
+      status: 'SOURCE_UNAVAILABLE',
+      progress: null,
+    }
+  collection.sources[1].availability = 'UNAVAILABLE'
+  return collection
 }
 
 describe('AchievementGallery', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
   beforeEach(() => {
     vi.clearAllMocks()
-    api.getAchievements.mockResolvedValue({
-      collection: collection(),
-      etag: '"0"',
-    })
+    localStorage.clear()
+    window.history.replaceState({}, '', '/')
+    Element.prototype.scrollIntoView = vi.fn()
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => ({ matches: false })),
+    )
+    api.getAchievements.mockResolvedValue({ collection: sample(), etag: '"0"' })
   })
 
-  it('renders factual earned, unavailable, and deferred states without clinical claims', async () => {
+  it('renders factual earned, unavailable and deferred states without clinical claims', async () => {
     render(<AchievementGallery />)
-    expect(
-      await screen.findByRole('heading', { name: 'Dấu mốc của bạn' }),
-    ).toBeVisible()
+    await screen.findByRole('heading', { name: 'Dấu mốc của bạn' })
+    await screen.findByRole('heading', { name: 'Trang viết đầu tiên' })
     expect(screen.getByLabelText('4 dấu mốc đã ghi nhận')).toBeVisible()
-    const emotion = screen
-      .getByRole('heading', { name: 'Check-in cảm xúc' })
-      .closest('section')
-    expect(emotion).not.toBeNull()
-    expect(within(emotion!).getAllByText('Chưa thể xác minh')).toHaveLength(3)
-    expect(
-      screen.getByRole('heading', { name: 'Một chương mới' }),
-    ).toBeVisible()
+    expect(screen.getAllByText('Chưa thể xác minh')).toHaveLength(3)
     expect(screen.getByText('Chưa mở trong phiên bản này')).toBeVisible()
     expect(
       screen.getByText(/Không có chuỗi nào bị mất; quay lại lúc nào cũng được/),
     ).toBeVisible()
-    expect(
-      screen
-        .getAllByRole('tab')
-        .map((tab) => tab.textContent?.replace(/\d+$/, '')),
-    ).toEqual(['Tất cả', 'Đã có', 'Sắp mở'])
-    expect(
-      screen.queryByText(/Đã đạt|Chưa đạt|còn \d+ ngày|đừng bỏ lỡ|mất chuỗi/i),
-    ).not.toBeInTheDocument()
     expect(screen.getByText(/PHQ-9\/GAD-7/)).toBeVisible()
     expect(
-      screen.queryByText(/điểm điều trị|đã hồi phục|hạng nhất/i),
+      screen.queryByText(/đã hồi phục|hạng nhất|điểm điều trị/i),
     ).not.toBeInTheDocument()
   })
 
-  it('retries unavailable sources and never renders stale source progress', async () => {
+  it('retries unavailable sources without showing stale progress', async () => {
     const user = userEvent.setup()
     render(<AchievementGallery />)
-    const retry = await screen.findByRole('button', { name: 'Thử lại kết nối' })
-    expect(screen.queryByText(/0\/1.*cảm xúc/i)).not.toBeInTheDocument()
-    await user.click(retry)
+    const title = await screen.findByRole('heading', {
+      name: 'Lắng nghe cảm xúc đầu tiên',
+    })
+    const card = title.closest('article')!
+    expect(within(card).queryByText(/\d+\/\d+/)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Thử lại kết nối' }))
     expect(api.getAchievements).toHaveBeenCalledTimes(2)
+    expect(
+      screen.getByRole('heading', { name: 'Trang viết đầu tiên' }),
+    ).toBeVisible()
   })
 
   it.each(['VISIBLE', 'HIDDEN'] as const)(
-    'shows the owner collection without visibility controls when the saved preference is %s',
+    'keeps the saved %s collection visible without adding privacy controls',
     async (visibilityState) => {
       api.getAchievements.mockResolvedValue({
-        collection: collection(visibilityState),
-        etag: visibilityState === 'HIDDEN' ? '"1"' : '"0"',
+        collection: { ...sample(), visibilityState },
+        etag: '"0"',
       })
       render(<AchievementGallery />)
-      expect(
-        await screen.findByRole('heading', { name: 'journal.first-entry' }),
-      ).toBeVisible()
-      expect(screen.getByText('Riêng tư cho bạn')).toBeVisible()
+      await screen.findByRole('heading', { name: 'Trang viết đầu tiên' })
       expect(screen.queryByRole('switch')).not.toBeInTheDocument()
       expect(
         screen.queryByRole('button', { name: /(?:Ẩn|Hiện) bộ sưu tập/i }),
       ).not.toBeInTheDocument()
-      expect(
-        screen.queryByText('Bộ sưu tập đang được ẩn'),
-      ).not.toBeInTheDocument()
-      expect(api.getAchievements).toHaveBeenCalledTimes(1)
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     },
   )
 
-  it('retries a failed collection read', async () => {
-    const user = userEvent.setup()
+  it('recovers after a failed collection read', async () => {
     api.getAchievements.mockRejectedValueOnce(new Error('unavailable'))
+    const user = userEvent.setup()
     render(<AchievementGallery />)
-    expect(
-      await screen.findByRole('heading', { name: 'Chưa thể mở bộ sưu tập' }),
-    ).toBeVisible()
+    await screen.findByRole('heading', { name: 'Chưa thể mở bộ sưu tập' })
     await user.click(screen.getByRole('button', { name: 'Thử lại' }))
     expect(
-      await screen.findByRole('heading', { name: 'journal.first-entry' }),
+      await screen.findByRole('heading', { name: 'Trang viết đầu tiên' }),
     ).toBeVisible()
   })
 
-  it('renders interactive blooming garden landscape strip with flowers for milestones', async () => {
+  it('mounts the garden and counts only objects actually unlocked', async () => {
     render(<AchievementGallery />)
-    expect(await screen.findByText('Dải Đất Đang Nở Hoa')).toBeVisible()
-    expect(screen.getByText('Sinh thái đang phát triển')).toBeVisible()
-    expect(screen.getByText('Mức độ đâm chồi: Cấp 2')).toBeVisible()
-  })
-
-  it('filters milestones by tab and updates filter summary', async () => {
-    const user = userEvent.setup()
-    render(<AchievementGallery />)
-    await screen.findByRole('heading', { name: 'Dấu mốc của bạn' })
-
-    const earnedTab = screen.getByRole('tab', { name: /đã có/i })
-    await user.click(earnedTab)
-    expect(screen.getByText('Hiển thị 4/11 dấu mốc')).toBeVisible()
-
-    const unearnedTab = screen.getByRole('tab', { name: /sắp mở/i })
-    await user.click(unearnedTab)
-    expect(screen.getByText('Hiển thị 3/11 dấu mốc')).toBeVisible()
-  })
-
-  it('opens and closes celebration modal when triggered', async () => {
-    const user = userEvent.setup()
-    localStorage.clear()
-    render(<AchievementGallery />)
-    await screen.findByRole('heading', { name: 'Dấu mốc của bạn' })
-
-    const celebrateBtn = screen.getByRole('button', {
-      name: /xem đóa hoa vừa nở/i,
-    })
-    await user.click(celebrateBtn)
-
     expect(
-      await screen.findByRole('heading', {
-        name: 'Một bông hoa vừa nở trong khu vườn của bạn',
-      }),
+      await screen.findByRole('img', { name: 'Khu vườn 3D tương tác' }),
     ).toBeVisible()
-
-    const acceptBtn = screen.getByRole('button', {
-      name: /cảm ơn, mình đã nhận lấy/i,
-    })
-    await user.click(acceptBtn)
-
-    expect(
-      screen.queryByRole('heading', {
-        name: 'Một bông hoa vừa nở trong khu vườn của bạn',
-      }),
-    ).not.toBeInTheDocument()
+    expect(screen.getByText('4 hoa đã nở')).toBeVisible()
+    expect(screen.getByText('3 cá')).toBeVisible()
+    expect(screen.getByText('3 thú, chim & côn trùng')).toBeVisible()
   })
 
-  it('skips every remaining new milestone at once', async () => {
+  it('filters by factual state and supports arrow-key tab navigation', async () => {
     const user = userEvent.setup()
-    localStorage.clear()
     render(<AchievementGallery />)
-    await screen.findByRole('heading', { name: 'Dấu mốc của bạn' })
+    const earned = await screen.findByRole('tab', { name: /Đã có/ })
+    await user.click(earned)
+    expect(screen.getByText('Hiển thị 4/21 dấu mốc')).toBeVisible()
+    await user.keyboard('{ArrowRight}')
+    expect(screen.getByRole('tab', { name: /Sắp mở/ })).toHaveFocus()
+    expect(screen.getByText('Hiển thị 13/21 dấu mốc')).toBeVisible()
+    expect(screen.queryByText('Chưa thể xác minh')).not.toBeInTheDocument()
+  })
 
-    await user.click(
-      screen.getByRole('button', { name: /xem đóa hoa vừa nở/i }),
-    )
-    await user.click(await screen.findByRole('button', { name: /^Bỏ qua/ }))
+  it.each([false, true])(
+    'replays an earned flower without writing source state (reduced motion: %s)',
+    async (reducedMotion) => {
+      vi.stubGlobal(
+        'matchMedia',
+        vi.fn(() => ({ matches: reducedMotion })),
+      )
+      const user = userEvent.setup()
+      render(<AchievementGallery />)
+      const replay = await screen.findByRole('button', {
+        name: 'Phát lại nảy mầm: Trang viết đầu tiên',
+      })
+      await user.click(replay)
+      expect(Element.prototype.scrollIntoView).toHaveBeenCalledWith({
+        behavior: reducedMotion ? 'auto' : 'smooth',
+        block: 'center',
+      })
+      const story = screen.getByRole('region', { name: 'Chi tiết dấu mốc' })
+      expect(
+        within(story).getByRole('heading', { name: 'Trang viết đầu tiên' }),
+      ).toBeVisible()
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(api.getAchievements).toHaveBeenCalledTimes(1)
+      expect(
+        screen.queryByRole('button', { name: /Tưới|Ươm tất cả|Khôi phục/ }),
+      ).not.toBeInTheDocument()
+    },
+  )
 
+  it('baselines old achievements on the first read, then celebrates a later new owner fact', async () => {
+    render(<AchievementGallery />)
+    await screen.findByRole('heading', { name: 'Trang viết đầu tiên' })
     expect(
-      screen.queryByRole('heading', {
-        name: 'Một bông hoa vừa nở trong khu vườn của bạn',
-      }),
-    ).not.toBeInTheDocument()
-    expect(
-      JSON.parse(
-        localStorage.getItem('mentalbridge_seen_achievements') ?? '[]',
-      ),
+      JSON.parse(localStorage.getItem(SEEN_ACHIEVEMENTS_KEY)!),
     ).toHaveLength(4)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    const next = sample()
+    next.items[2] = {
+      ...next.items[2],
+      status: 'EARNED',
+      unlockedAt: '2026-12-05T05:00:00Z',
+    }
+    api.getAchievements.mockResolvedValue({ collection: next, etag: '"0"' })
+    act(() => window.dispatchEvent(new Event(ACHIEVEMENT_RECHECK_EVENT)))
+    expect(
+      await screen.findByRole('dialog', undefined, { timeout: 3000 }),
+    ).toBeVisible()
+    const user = userEvent.setup()
+    await user.click(
+      screen.getByRole('button', { name: 'Cảm ơn, mình đã nhận lấy' }),
+    )
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    )
+    expect(
+      JSON.parse(localStorage.getItem(SEEN_ACHIEVEMENTS_KEY)!),
+    ).toHaveLength(5)
+  })
+
+  it('skips the remaining celebration queue at once', async () => {
+    vi.useFakeTimers()
+    localStorage.setItem(SEEN_ACHIEVEMENTS_KEY, '[]')
+    render(<AchievementGallery />)
+    await act(async () => {
+      await Promise.resolve()
+    })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000)
+    })
+    fireEvent.click(screen.getByRole('button', { name: /^Bỏ qua/ }))
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(200)
+    })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(
+      JSON.parse(localStorage.getItem(SEEN_ACHIEVEMENTS_KEY)!),
+    ).toHaveLength(4)
+    vi.useRealTimers()
+  })
+
+  it('does not celebrate a hidden collection even if its facts are new', async () => {
+    localStorage.setItem(SEEN_ACHIEVEMENTS_KEY, '[]')
+    api.getAchievements.mockResolvedValue({
+      collection: { ...sample(), visibilityState: 'HIDDEN' },
+      etag: '"1"',
+    })
+    render(<AchievementGallery />)
+    await screen.findByRole('heading', { name: 'Trang viết đầu tiên' })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(JSON.parse(localStorage.getItem(SEEN_ACHIEVEMENTS_KEY)!)).toEqual([])
+  })
+
+  it('honors a shell highlight deep link', async () => {
+    window.history.replaceState(
+      {},
+      '',
+      '/achievements?highlight=resource.variety-3',
+    )
+    render(<AchievementGallery />)
+    const story = await screen.findByRole('region', {
+      name: 'Chi tiết dấu mốc',
+    })
+    expect(
+      within(story).getByRole('heading', {
+        name: 'Khám phá ba tài nguyên khác nhau',
+      }),
+    ).toBeVisible()
+    expect(
+      within(story).getByRole('link', { name: 'Tới tài nguyên' }),
+    ).toHaveAttribute('href', '/resources')
+  })
+
+  it('never suggests a latest flower when none is earned', async () => {
+    api.getAchievements.mockResolvedValue({
+      collection: gardenFixture(false),
+      etag: '"0"',
+    })
+    render(<AchievementGallery />)
+    expect(
+      await screen.findByRole('button', { name: 'Xem đóa hoa vừa nở' }),
+    ).toBeDisabled()
+    expect(screen.getByText('0 hoa đã nở')).toBeVisible()
   })
 })

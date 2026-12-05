@@ -10,6 +10,8 @@ import { useSession } from '@/auth/session-context'
 import { useRuntimeConfig } from '@/config/runtime-config-context'
 import type { RuntimeConfig } from '@/config/runtime-config'
 import { createResourceApi } from '@/resources/resource-api'
+import { createCareProfileApi } from '@/profile/profile-api'
+import { createProfileAvatarApi } from '@/profile/avatar-api'
 import { resourceDetailHref } from '@/resources/resource-route'
 import { localDateInTimeZone } from '@/resources/resource-model'
 import { secureCredentialStore } from '@/security/credential-store'
@@ -48,6 +50,8 @@ function AccountCommunityRoute({
       client,
       api: createCommunityApi(client),
       resources: createResourceApi(client),
+      accountProfile: createCareProfileApi(client),
+      avatarApi: createProfileAvatarApi(client),
       safety: createAssessmentApi(client),
     }
   })
@@ -84,10 +88,7 @@ function AccountCommunityRoute({
             router.push(
               resourceDetailHref(
                 resourceId,
-                localDateInTimeZone(
-                  new Date(),
-                  Intl.DateTimeFormat().resolvedOptions().timeZone,
-                ),
+                localDateInTimeZone(new Date(), 'Asia/Ho_Chi_Minh'),
                 'ALL',
               ),
             )

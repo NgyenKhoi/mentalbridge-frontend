@@ -201,7 +201,7 @@ export const uploadWriteSchema = z
         file.sizeBytes <= 10_485_760
       : ['video/mp4', 'video/webm', 'video/quicktime'].includes(
           file.mimeType,
-        ) && file.sizeBytes <= 52_428_800,
+        ) && file.sizeBytes <= 104_857_600,
   )
 export const uploadIntentSchema = z.strictObject({
   mediaId: id,

@@ -1,5 +1,6 @@
 import type { AxiosInstance } from 'axios'
 import { z } from 'zod'
+import { validateCommand, type Engagement } from '@/parity/contracts'
 import { ApiError } from '@/api/api-error'
 import { screeningEpisodeSchema } from '@/assessment/assessment-contract'
 import {
@@ -114,6 +115,13 @@ export interface SupportPlanActionApi {
     id: string,
     version: number,
     state: 'SCHEDULED' | 'COMPLETED' | 'SKIPPED',
+  ): Promise<ActionOccurrence>
+  replaceOccurrenceEngagement?(
+    occurrence: ActionOccurrence,
+    body: Engagement,
+  ): Promise<ActionOccurrence>
+  clearOccurrenceEngagement?(
+    occurrence: ActionOccurrence,
   ): Promise<ActionOccurrence>
   reconcileEmotion(id: string): Promise<EmotionReconciliation>
   reconcileJournal(
@@ -402,6 +410,53 @@ export function createSupportPlanActionApi(
       )
         throw new Error('Occurrence response identity mismatch.')
       return parsed
+    },
+    async replaceOccurrenceEngagement(occurrence, body) {
+      validateCommand(
+        'care_ReplaceSupportPlanOccurrenceEngagementRequest',
+        body,
+      )
+      if (
+        body.state !== occurrence.state ||
+        (body.helpfulness && body.state !== 'COMPLETED') ||
+        (body.barrierCode && body.state !== 'SKIPPED')
+      )
+        throw new Error('INVALID_ENGAGEMENT_STATE')
+      const value = actionOccurrenceSchema.parse(
+        (
+          await client.put(
+            occurrencePath(occurrence.occurrenceId) + '/engagement',
+            body,
+            { headers: validator(occurrence.version) },
+          )
+        ).data,
+      )
+      if (
+        value.occurrenceId !== occurrence.occurrenceId ||
+        value.actionId !== occurrence.actionId ||
+        value.localDate !== occurrence.localDate ||
+        value.state !== occurrence.state
+      )
+        throw new Error('ENGAGEMENT_IDENTITY_MISMATCH')
+      return value
+    },
+    async clearOccurrenceEngagement(occurrence) {
+      const value = actionOccurrenceSchema.parse(
+        (
+          await client.delete(
+            occurrencePath(occurrence.occurrenceId) + '/engagement',
+            { headers: validator(occurrence.version) },
+          )
+        ).data,
+      )
+      if (
+        value.occurrenceId !== occurrence.occurrenceId ||
+        value.actionId !== occurrence.actionId ||
+        value.localDate !== occurrence.localDate ||
+        value.state !== occurrence.state
+      )
+        throw new Error('ENGAGEMENT_IDENTITY_MISMATCH')
+      return value
     },
     async reconcileEmotion(id) {
       const parsed = emotionReconciliationSchema.parse(

@@ -44,15 +44,24 @@ import { matchesFilter } from '@/appointments/appointment-model'
 import type { DiscoveryApi } from '@/discovery/discovery-api'
 import { supportAreaLabels } from '@/discovery/discovery-model'
 import { loadCareProfile, type CareProfileApi } from '@/profile/profile-api'
+import type { ProfileAvatarApi } from '@/profile/avatar-api'
+import { OwnAccountAvatar } from '@/profile/OwnAccountAvatar'
 import { useSession } from '@/auth/session-context'
 import { PrimaryButton } from '@/components/PrimaryButton'
+import { AppIcon } from '@/components/AppIcon'
 import { Screen } from '@/components/Screen'
 import { useReducedMotion } from 'react-native-reanimated'
-import { PushInviteCard } from '@/home/PushInviteCard'
+import { NotificationBell } from '@/notifications/NotificationBell'
 import { HomeShortcuts } from '@/home/HomeShortcuts'
 import { MamHomePet } from '@/mam/MamHomePet'
 import type { HomeApi } from '@/home/home-api'
 import { homePresentation } from '@/home/home-model'
+import type { SupportPlanActionApi } from '@/support-plan/support-plan-action-api'
+import {
+  parseEmotionPlanOrigin,
+  resolveEmotionPlanOrigin,
+  type OriginInput,
+} from '@/support-plan/emotion-plan-context'
 import {
   colors as baseColors,
   radii,
@@ -96,19 +105,15 @@ function appointmentDay(start: Date, now: Date) {
 }
 
 function deviceTimeZone() {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined
-  } catch {
-    return undefined
-  }
+  return 'Asia/Ho_Chi_Minh'
 }
 
 const moods = [
   { value: 'GREAT', label: 'Rất tốt', emoji: '😄', background: '#FDF3DC' },
-  { value: 'GOOD', label: 'Tốt', emoji: '😊', background: '#DDF3F0' },
-  { value: 'OKAY', label: 'Bình thường', emoji: '😌', background: '#E3EDF8' },
-  { value: 'LOW', label: 'Không tốt', emoji: '🥱', background: '#F5DED2' },
-  { value: 'VERY_LOW', label: 'Rất tệ', emoji: '😟', background: '#E5E3F1' },
+  { value: 'GOOD', label: 'Tốt', emoji: '😊', background: '#EAFAF2' },
+  { value: 'OKAY', label: 'Bình thường', emoji: '😌', background: '#FCFBE5' },
+  { value: 'LOW', label: 'Không tốt', emoji: '🥱', background: '#FFF2EC' },
+  { value: 'VERY_LOW', label: 'Rất tệ', emoji: '😟', background: '#FCF0F4' },
 ] as const
 
 const weekdays = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']
@@ -146,20 +151,24 @@ function SecondaryAction({
 export function UserHomeScreen({
   api,
   profileApi,
+  avatarApi,
   appointmentApi,
   discoveryApi,
   emotionApi,
+  planApi,
   notificationApi,
   resourceApi,
   rewardApi,
 }: Readonly<{
   api: HomeApi
   profileApi?: Pick<CareProfileApi, 'getProfile'>
+  avatarApi?: Pick<ProfileAvatarApi, 'profile'>
   appointmentApi?:
     | (Pick<AppointmentApi, 'list'> & Partial<Pick<AppointmentApi, 'credits'>>)
     | undefined
   discoveryApi?: Pick<DiscoveryApi, 'detail'>
   emotionApi?: EmotionApi
+  planApi?: Pick<SupportPlanActionApi, 'getCurrent' | 'getOccurrences'>
   notificationApi?: Pick<NotificationApi, 'list'>
   resourceApi?: Pick<ResourceApi, 'listResources'>
   rewardApi?: Pick<
@@ -182,7 +191,14 @@ export function UserHomeScreen({
   const [showMore, setShowMore] = useState(false)
   const firstFocus = useRef(true)
   const scrollRef = useRef<ScrollView>(null)
-  const { focus } = useLocalSearchParams<{ focus?: string }>()
+  const { focus, occurrenceId, actionId } = useLocalSearchParams<{
+    focus?: string
+    occurrenceId?: string
+    actionId?: string
+  }>()
+  const [emotionOrigin, setEmotionOrigin] = useState<OriginInput>({
+    state: 'none',
+  })
   const reduceMotion = useReducedMotion()
   const [emotionCardY, setEmotionCardY] = useState<number | null>(null)
   const timeZone = deviceTimeZone()
@@ -193,18 +209,75 @@ export function UserHomeScreen({
     refetchOnMount: 'always',
   })
   const refetchHome = query.refetch
+  const originOccurrenceId =
+    emotionOrigin.state === 'valid'
+      ? emotionOrigin.value.occurrenceId
+      : undefined
+  const originActionId =
+    emotionOrigin.state === 'valid' ? emotionOrigin.value.actionId : undefined
+  const emotionContext = useQuery({
+    queryKey: [
+      'support-plan-v3',
+      session?.subject,
+      'emotion-origin',
+      originOccurrenceId,
+      originActionId,
+    ],
+    enabled: Boolean(
+      session?.subject && planApi && emotionOrigin.state === 'valid',
+    ),
+    retry: false,
+    refetchOnMount: 'always',
+    queryFn: () =>
+      planApi && emotionOrigin.state === 'valid'
+        ? resolveEmotionPlanOrigin(planApi, emotionOrigin.value, new Date())
+        : Promise.resolve(null),
+  })
+  const openEmotion = useCallback(
+    (origin: OriginInput) => {
+      setEmotionOrigin(origin)
+      setInlineSelection({ mood: null })
+      if (emotionCardY !== null)
+        scrollRef.current?.scrollTo({
+          y: emotionCardY,
+          animated: !reduceMotion,
+        })
+    },
+    [emotionCardY, reduceMotion],
+  )
+  const returnToPlan = () =>
+    router.push({
+      pathname: '/(user)/support-plan',
+      params: emotionOrigin.state === 'valid' ? emotionOrigin.value : {},
+    })
 
   useEffect(() => {
     if (focus !== 'emotion' || emotionCardY === null || query.isFetching) return
     const frame = requestAnimationFrame(() => {
-      scrollRef.current?.scrollTo({ y: emotionCardY, animated: !reduceMotion })
-      setInlineSelection({ mood: null })
-      router.setParams({ focus: undefined })
+      openEmotion(parseEmotionPlanOrigin(occurrenceId, actionId))
+      router.setParams(
+        occurrenceId !== undefined || actionId !== undefined
+          ? { focus: undefined, occurrenceId: undefined, actionId: undefined }
+          : { focus: undefined },
+      )
     })
     return () => cancelAnimationFrame(frame)
-  }, [focus, emotionCardY, query.isFetching, reduceMotion])
+  }, [
+    focus,
+    occurrenceId,
+    actionId,
+    emotionCardY,
+    query.isFetching,
+    openEmotion,
+  ])
 
   const presentation = query.data ? homePresentation(query.data) : null
+  const readyEmotionContext =
+    emotionOrigin.state === 'valid' &&
+    !emotionContext.isError &&
+    emotionContext.data?.isToday
+      ? emotionContext.data
+      : null
   const today = new Date()
   const hour = Number(
     new Intl.DateTimeFormat('en-GB', {
@@ -343,10 +416,81 @@ export function UserHomeScreen({
   const featured = Boolean(presentation) && !safety
   const progress = plan?.today && plan.today.total > 0 ? plan.today : null
 
+  const moodPicker = (
+    <>
+      <View style={styles.sectionHeader}>
+        <Text accessibilityRole="header" style={styles.weekTitle}>
+          ☺ Bạn đang cảm thấy thế nào?
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: Boolean(inlineSelection) }}
+          style={({ pressed }) => [
+            styles.emotionToggle,
+            pressed && styles.pressed,
+          ]}
+          onPress={() => {
+            setEmotionOrigin({ state: 'none' })
+            setInlineSelection(inlineSelection ? null : { mood: null })
+          }}
+        >
+          <Text style={styles.appointmentLinkLabel}>
+            {inlineSelection
+              ? 'Thu gọn'
+              : byDate.has(localDate)
+                ? 'Xem ghi nhận'
+                : 'Chạm để ghi'}
+          </Text>
+        </Pressable>
+      </View>
+      <View style={styles.weekRow}>
+        {moods.map(({ value, label, emoji, background }) => {
+          const selected =
+            (inlineSelection?.mood ?? byDate.get(localDate)) === value
+          return (
+            <Pressable
+              key={value}
+              accessibilityRole="button"
+              accessibilityLabel={label}
+              accessibilityState={{ selected }}
+              style={styles.moodItem}
+              onPress={() => setInlineSelection({ mood: value })}
+            >
+              <View
+                style={[
+                  styles.moodCircle,
+                  { width: moodSize, height: moodSize },
+                  selected && styles.moodCircleSelected,
+                  {
+                    backgroundColor: selected ? colors.tealDeep : background,
+                  },
+                ]}
+              >
+                <Text style={styles.moodEmoji}>{emoji}</Text>
+              </View>
+              <Text style={styles.quickLabel}>{label}</Text>
+            </Pressable>
+          )
+        })}
+      </View>
+      {byDate.has(localDate) && !inlineSelection && (
+        <View style={styles.emotionSaved}>
+          <AppIcon name="check" size={16} />
+          <Text style={styles.appointmentLinkLabel}>
+            Đã ghi nhận cảm xúc hôm nay
+          </Text>
+        </View>
+      )}
+    </>
+  )
+
   const weekSummary = (
     <View style={styles.weekInset}>
       <View style={styles.sectionHeader}>
-        <Text style={styles.weekTitle}>▣ Tuần này của bạn</Text>
+        <View style={styles.weekHeading}>
+          <AppIcon name="calendar" size={17} />
+          <Text style={styles.weekTitle}>Tuần này của bạn</Text>
+        </View>
         {checkIns.data && (
           <Text style={styles.cycle}>Nhịp điệu: {checkedDays}/7 ngày</Text>
         )}
@@ -374,7 +518,11 @@ export function UserHomeScreen({
                 (active ? ', hôm nay' : '') +
                 (checked ? ', đã ghi nhận' : '')
               }
-              style={[styles.day, active && styles.dayActive]}
+              style={[
+                styles.day,
+                checked && !active && styles.dayRecorded,
+                active && styles.dayActive,
+              ]}
             >
               <Text style={[styles.dayLabel, active && styles.lightText]}>
                 {label}
@@ -386,7 +534,7 @@ export function UserHomeScreen({
                   active && styles.dayToday,
                 ]}
               >
-                {active ? '●' : checked ? '✓' : '·'}
+                {checked ? '✓' : active ? '○' : '·'}
               </Text>
               <Text style={[styles.dayNumber, active && styles.lightText]}>
                 {Number(date.slice(-2))}
@@ -470,26 +618,39 @@ export function UserHomeScreen({
               </Pressable>
             </View>
           ) : null}
-          {plan?.cycleDay != null && plan.cycleLengthDays != null && (
-            <Text style={styles.cycle}>
-              Chu kỳ {plan.cycleDay}/{plan.cycleLengthDays} ngày
+          <View style={styles.sectionHeader}>
+            <Text
+              style={[styles.cardEyebrow, featured && styles.featuredEyebrow]}
+            >
+              {presentation.eyebrow}
             </Text>
-          )}
-          <Text
-            style={[styles.cardEyebrow, featured && styles.featuredEyebrow]}
-          >
-            {presentation.eyebrow}
-          </Text>
-          <Text
-            accessibilityRole="header"
-            style={[styles.cardTitle, featured && styles.featuredTitle]}
-          >
-            {presentation.title}
-          </Text>
+            {plan?.cycleDay != null && plan.cycleLengthDays != null && (
+              <Text style={styles.cycle}>
+                Chu kỳ {plan.cycleDay}/{plan.cycleLengthDays} ngày
+              </Text>
+            )}
+          </View>
+          <View style={styles.activityHeading}>
+            {featured ? (
+              <View style={styles.activityIcon}>
+                <AppIcon name="clipboard" size={22} />
+              </View>
+            ) : null}
+            <Text
+              accessibilityRole="header"
+              style={[
+                styles.cardTitle,
+                featured && styles.featuredTitle,
+                styles.activityTitle,
+              ]}
+            >
+              {presentation.title}
+            </Text>
+          </View>
           <Text style={[styles.body, featured && styles.featuredBody]}>
             {presentation.description}
           </Text>
-          {presentation.progress ? (
+          {presentation.progress && (!featured || !progress) ? (
             <Text
               style={[styles.progress, featured && styles.featuredProgress]}
             >
@@ -497,38 +658,60 @@ export function UserHomeScreen({
             </Text>
           ) : null}
           {featured && progress && (
-            <View
-              accessibilityRole="progressbar"
-              accessibilityLabel="Tiến độ hôm nay"
-              accessibilityValue={{
-                min: 0,
-                max: progress.total,
-                now: progress.completed,
-              }}
-              style={styles.progressTrack}
-            >
+            <View style={styles.activityProgress}>
+              <View style={styles.sectionHeader}>
+                <Text style={styles.activityProgressLabel}>
+                  Hoạt động hôm nay
+                </Text>
+                <Text style={styles.activityProgressValue}>
+                  {progress.completed}/{progress.total} hoàn thành
+                </Text>
+              </View>
               <View
-                style={[
-                  styles.progressFill,
-                  {
-                    width: `${(progress.completed / progress.total) * 100}%`,
-                  },
-                ]}
-              />
+                accessible
+                accessibilityRole="progressbar"
+                accessibilityLabel="Tiến độ hôm nay"
+                accessibilityValue={{
+                  min: 0,
+                  max: progress.total,
+                  now: progress.completed,
+                }}
+                style={styles.progressTrack}
+              >
+                <View
+                  style={[
+                    styles.progressFill,
+                    {
+                      width: `${(progress.completed / progress.total) * 100}%`,
+                    },
+                  ]}
+                />
+              </View>
             </View>
           )}
           <PrimaryButton
-            tone={featured ? 'light' : 'default'}
+            tone={featured ? 'darkPill' : 'default'}
             labelStyle={styles.ctaLabel}
             label={presentation.primaryLabel}
             testID="home-primary-action"
-            onPress={() => router.push(presentation.primaryHref)}
+            onPress={() => {
+              if (
+                typeof presentation.primaryHref === 'object' &&
+                presentation.primaryHref.pathname === '/(user)/user'
+              ) {
+                openEmotion(
+                  parseEmotionPlanOrigin(
+                    plan?.nextOccurrence?.occurrenceId,
+                    plan?.nextOccurrence?.actionId,
+                  ),
+                )
+              } else router.push(presentation.primaryHref)
+            }}
           />
           {query.data?.journey.supportGuideId &&
           presentation.primaryHref !== '/(user)/assessment' ? (
             <SecondaryAction
               styles={styles}
-              light={featured}
               label="Xem lại gợi ý sau sàng lọc"
               href="/(user)/assessment"
             />
@@ -542,9 +725,17 @@ export function UserHomeScreen({
     <Screen layout="dashboard" backgroundColor="#F8FAF8" scrollRef={scrollRef}>
       <View style={styles.masthead}>
         <View style={styles.avatar}>
-          <Text accessible={false} style={styles.avatarText}>
-            {displayName?.trim().charAt(0).toUpperCase() || 'M'}
-          </Text>
+          {avatarApi ? (
+            <OwnAccountAvatar
+              subject={subject}
+              api={avatarApi}
+              initials={displayName?.trim().charAt(0).toUpperCase() || 'M'}
+            />
+          ) : (
+            <Text accessible={false} style={styles.avatarText}>
+              {displayName?.trim().charAt(0).toUpperCase() || 'M'}
+            </Text>
+          )}
           {session && <View style={styles.avatarDot} />}
         </View>
         <Pressable
@@ -571,21 +762,10 @@ export function UserHomeScreen({
         >
           <Text style={styles.searchMark}>⌕</Text>
         </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Mở thông báo"
-          onPress={() => router.push('/(user)/notifications')}
-          style={styles.inbox}
-        >
-          {notifications.data && notifications.data.unreadCount > 0 ? (
-            <View style={styles.unreadDot} />
-          ) : null}
-          <View accessible={false} style={styles.bell}>
-            <View style={styles.bellDome} />
-            <View style={styles.bellRim} />
-            <View style={styles.bellClapper} />
-          </View>
-        </Pressable>
+        <NotificationBell
+          unreadCount={notifications.data?.unreadCount ?? 0}
+          allowPushInvite={!safety}
+        />
       </View>
       {!safety && (
         <>
@@ -630,81 +810,94 @@ export function UserHomeScreen({
                     ? 'Buổi chiều'
                     : 'Buổi tối an yên'}
             </Text>
-            <Text accessibilityRole="header" style={styles.featuredTitle}>
+            <Text
+              accessibilityRole="header"
+              style={[styles.featuredTitle, styles.heroGreeting]}
+            >
               {greeting}
               {displayName ? ', ' + displayName.trim().split(/\s+/).at(-1) : ''}
             </Text>
             <Text style={styles.heroNote}>“Một bước nhỏ hôm nay là đủ.”</Text>
           </View>
           <View
-            style={styles.weekCard}
+            style={styles.emotionAnchor}
             testID="home-emotion-anchor"
             onLayout={(event) => setEmotionCardY(event.nativeEvent.layout.y)}
           >
-            <View style={styles.sectionHeader}>
-              <Text accessibilityRole="header" style={styles.weekTitle}>
-                ☺ Bạn đang cảm thấy thế nào?
-              </Text>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityState={{ expanded: Boolean(inlineSelection) }}
-                onPress={() =>
-                  setInlineSelection(inlineSelection ? null : { mood: null })
-                }
-              >
-                <Text style={styles.appointmentLinkLabel}>
-                  {inlineSelection ? 'Thu gọn' : 'Chạm để ghi'}
-                </Text>
-              </Pressable>
-            </View>
-            <View style={styles.weekRow}>
-              {moods.map(({ value, label, emoji, background }) => {
-                const selected =
-                  (inlineSelection?.mood ?? byDate.get(localDate)) === value
-                return (
-                  <Pressable
-                    key={value}
-                    accessibilityRole="button"
-                    accessibilityLabel={label}
-                    accessibilityState={{ selected }}
-                    style={styles.moodItem}
-                    onPress={() => setInlineSelection({ mood: value })}
-                  >
-                    <View
-                      style={[
-                        styles.moodCircle,
-                        { width: moodSize, height: moodSize },
-                        selected && styles.moodCircleSelected,
-                        {
-                          backgroundColor: selected
-                            ? colors.tealDeep
-                            : background,
-                        },
-                      ]}
-                    >
-                      <Text style={styles.moodEmoji}>{emoji}</Text>
-                    </View>
-                    <Text style={styles.quickLabel}>{label}</Text>
-                  </Pressable>
-                )
-              })}
-            </View>
-            {emotionApi && inlineSelection && (
-              <EmotionCheckInScreen
-                api={emotionApi}
-                timezone={appointmentTimeZone}
-                inlineSelection={inlineSelection}
-                useDashboardFont={fontsLoaded}
-                beforeProgress={weekSummary}
-                savedAppearance={{
-                  surface: colors.surfaceSoft,
-                  title: styles.moreTitle,
-                  supporting: styles.appointmentMeta,
-                  action: styles.appointmentLinkLabel,
-                }}
-              />
+            {emotionApi &&
+              inlineSelection &&
+              emotionOrigin.state !== 'none' &&
+              !readyEmotionContext && (
+                <View style={styles.weekCard} testID="home-emotion-plan-status">
+                  <Text accessibilityRole="header" style={styles.weekTitle}>
+                    Cảm xúc hôm nay
+                  </Text>
+                  {emotionOrigin.state === 'valid' &&
+                  planApi &&
+                  emotionContext.isPending ? (
+                    <ActivityIndicator
+                      accessibilityLabel="Đang tải hoạt động bạn vừa chọn"
+                      color={colors.tealDeep}
+                    />
+                  ) : (
+                    <>
+                      <Text
+                        accessibilityLiveRegion="polite"
+                        style={styles.body}
+                      >
+                        {emotionContext.isError
+                          ? 'Chưa tải được hoạt động. Kế hoạch và cảm xúc đã lưu vẫn được giữ; hãy thử lại.'
+                          : emotionContext.data && !emotionContext.data.isToday
+                            ? 'Hoạt động này thuộc ngày khác. Ở đây chỉ ghi nhận cảm xúc hôm nay; hãy quay lại kế hoạch để xem hoạt động đã chọn.'
+                            : 'Không tìm thấy hoạt động còn phù hợp. Hãy mở lại từ kế hoạch hiện tại.'}
+                      </Text>
+                      {emotionContext.isError && (
+                        <PrimaryButton
+                          label="Thử tải lại hoạt động"
+                          onPress={() => void emotionContext.refetch()}
+                        />
+                      )}
+                      <PrimaryButton
+                        label="Quay lại kế hoạch"
+                        onPress={returnToPlan}
+                      />
+                    </>
+                  )}
+                </View>
+              )}
+            {emotionApi &&
+              inlineSelection &&
+              (emotionOrigin.state === 'none' || readyEmotionContext) && (
+                <EmotionCheckInScreen
+                  key={`${session?.subject}:${originOccurrenceId ?? 'daily'}:${originActionId ?? ''}`}
+                  api={emotionApi}
+                  timezone={
+                    readyEmotionContext?.timezone ?? appointmentTimeZone
+                  }
+                  {...(readyEmotionContext
+                    ? {
+                        planOrigin: readyEmotionContext,
+                        onReturnToPlan: returnToPlan,
+                      }
+                    : {})}
+                  inlineSelection={inlineSelection}
+                  useDashboardFont={fontsLoaded}
+                  beforeProgress={weekSummary}
+                  formHeader={moodPicker}
+                  savedAppearance={{
+                    surface: colors.surfaceSoft,
+                    title: styles.moreTitle,
+                    supporting: styles.appointmentMeta,
+                    action: styles.appointmentLinkLabel,
+                  }}
+                />
+              )}
+            {(!emotionApi || !inlineSelection) && (
+              <>
+                <View style={styles.weekCard}>{moodPicker}</View>
+                {weekSummary}
+              </>
             )}
-            {(!emotionApi || !inlineSelection) && weekSummary}
           </View>
         </>
       )}
@@ -773,7 +966,6 @@ export function UserHomeScreen({
               </Pressable>
             </View>
           </View>
-          <PushInviteCard />
           <HomeShortcuts
             key={`home-shortcuts-${subject}`}
             subject={subject}
@@ -892,9 +1084,6 @@ export function UserHomeScreen({
           )}
         </View>
       )}
-      <Text style={[styles.appointmentMeta, { marginTop: spacing.lg }]}>
-        MentalBridge Health • Modern Bento Hub
-      </Text>
       {!safety && nextStepCard}
       {!safety && (appointment || showMore) && (
         <View style={styles.quickSection}>
@@ -1258,6 +1447,7 @@ const dashboardStyles = {
     paddingRight: 100,
     backgroundColor: '#0D372C',
   },
+  heroGreeting: { color: colors.white },
   leafMedallion: {
     position: 'absolute',
     top: spacing.md,
@@ -1288,16 +1478,35 @@ const dashboardStyles = {
   moodCircle: {
     borderWidth: 1,
     borderColor: colors.line,
-    borderRadius: radii.pill,
+    borderRadius: radii.panel,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  moodCircleSelected: { borderWidth: 2, borderColor: '#8FB8A6' },
-  moodEmoji: { fontSize: 20 },
-  weekInset: {
-    backgroundColor: colors.surfaceSoft,
-    borderRadius: radii.panel,
+  moodCircleSelected: { borderWidth: 3, borderColor: '#B9E9CC' },
+  moodEmoji: { fontSize: 24 },
+  emotionSaved: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: '#F0F9F3',
+    borderRadius: radii.control,
     padding: spacing.sm,
+  },
+  emotionToggle: {
+    minHeight: 44,
+    minWidth: 64,
+    paddingHorizontal: spacing.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radii.pill,
+    backgroundColor: '#F0F9F3',
+  },
+  weekInset: {
+    backgroundColor: colors.surface,
+    borderRadius: radii.shell,
+    borderWidth: 1,
+    borderColor: '#E3F2E9',
+    padding: spacing.lg,
     gap: spacing.sm,
   },
   dayDot: {
@@ -1411,6 +1620,8 @@ const dashboardStyles = {
     alignItems: 'center',
     justifyContent: 'center',
   },
+  emotionAnchor: { gap: spacing.lg },
+  weekHeading: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   weekCard: {
     backgroundColor: colors.surface,
     borderRadius: radii.shell,
@@ -1442,19 +1653,53 @@ const dashboardStyles = {
     alignItems: 'center',
     justifyContent: 'center',
     minHeight: 62,
-    backgroundColor: colors.surface,
+    backgroundColor: '#F6F8F7',
+    borderWidth: 1,
+    borderColor: 'transparent',
     borderRadius: radii.control,
     paddingVertical: spacing.xs,
     gap: spacing.xs,
   },
   dayActive: { backgroundColor: colors.tealDeep },
+  dayRecorded: { backgroundColor: '#EEFBF4', borderColor: '#D9F1E4' },
   dayLabel: { color: colors.inkSoft, fontSize: 11, fontWeight: '600' },
   dayNumber: { color: colors.ink, fontSize: 14, fontWeight: '700' },
   lightText: { color: colors.white },
-  featured: { backgroundColor: '#174E3E', borderRadius: radii.shell },
+  featured: {
+    backgroundColor: colors.surface,
+    borderRadius: radii.shell,
+    padding: 20,
+    gap: spacing.lg,
+  },
+  activityHeading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  activityIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: '#E7F1EB',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  activityTitle: { flex: 1, minWidth: 0 },
+  activityProgress: { gap: spacing.sm, paddingVertical: spacing.sm },
+  activityProgressLabel: {
+    color: colors.inkSoft,
+    fontSize: 12,
+    lineHeight: 18,
+  },
+  activityProgressValue: {
+    color: colors.tealDeep,
+    fontSize: 12,
+    lineHeight: 18,
+    fontWeight: '700',
+  },
   featuredEyebrow: {
-    color: colors.tealPale,
-    backgroundColor: 'rgba(255,255,255,0.12)',
+    color: colors.tealDeep,
+    backgroundColor: '#E7F1EB',
     alignSelf: 'flex-start',
     borderRadius: radii.pill,
     paddingHorizontal: spacing.sm,
@@ -1462,20 +1707,20 @@ const dashboardStyles = {
     fontSize: 11,
   },
   featuredTitle: {
-    color: colors.white,
+    color: colors.tealDeep,
     fontFamily: 'serif',
-    fontSize: 21,
+    fontSize: 23,
     fontWeight: '600',
   },
-  featuredBody: { color: colors.tealPale },
-  featuredProgress: { backgroundColor: '#32645A', color: colors.white },
+  featuredBody: { color: colors.inkSoft, fontSize: 14, lineHeight: 21 },
+  featuredProgress: { backgroundColor: '#E7F1EB', color: colors.tealDeep },
   progressTrack: {
     height: 6,
     borderRadius: radii.pill,
-    backgroundColor: '#48746B',
+    backgroundColor: '#E7F1EB',
     overflow: 'hidden',
   },
-  progressFill: { height: '100%', backgroundColor: colors.tealPale },
+  progressFill: { height: '100%', backgroundColor: colors.tealDeep },
   appointmentHeader: {
     flexDirection: 'row',
     alignItems: 'flex-start',

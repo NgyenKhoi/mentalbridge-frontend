@@ -1,6 +1,9 @@
 import { expect } from '@playwright/test'
 
 import { test } from './test-fixtures'
+import { gardenFixture } from '../../features/achievements/testing/garden-fixture'
+
+test.describe.configure({ timeout: 90_000 })
 
 const response = {
   visibilityState: 'VISIBLE',
@@ -19,6 +22,7 @@ const response = {
       asOfLocalDate: null,
     },
     { domain: 'RESOURCE', availability: 'AVAILABLE', asOfLocalDate: null },
+    { domain: 'COMPANION', availability: 'AVAILABLE', asOfLocalDate: null },
     { domain: 'JOURNEY', availability: 'DEFERRED', asOfLocalDate: null },
   ],
   items: [
@@ -103,6 +107,14 @@ const response = {
       'UNEARNED',
     ],
     [
+      'companion.first-message',
+      'COMPANION',
+      'MILESTONE',
+      'FIRST_STEP',
+      'Lời chào đầu tiên với Mầm',
+      'UNEARNED',
+    ],
+    [
       'journey.new-chapter',
       'JOURNEY',
       'JOURNEY',
@@ -139,6 +151,81 @@ const response = {
           },
   })),
 }
+
+test('renders the complete garden catalog with keyboard camera controls and source-only replay', async ({
+  context,
+  page,
+}) => {
+  await context.addCookies([
+    {
+      name: 'mentalbridge_access',
+      value: 'synthetic-resource-e2e-access',
+      domain: '127.0.0.1',
+      path: '/',
+      httpOnly: true,
+      sameSite: 'Lax',
+    },
+  ])
+  await page.route('**/api/achievements?*', async (route) => {
+    expect(route.request().method()).toBe('GET')
+    expect(new URL(route.request().url()).searchParams.get('garden')).toBe(
+      'true',
+    )
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      headers: { ETag: '"0"' },
+      body: JSON.stringify(gardenFixture()),
+    })
+  })
+  let releaseScene: () => void = () => undefined
+  const sceneGate = new Promise<void>((resolve) => {
+    releaseScene = resolve
+  })
+  await page.route('**/_next/static/chunks/*.js', async (route) => {
+    const response = await route.fetch()
+    if ((await response.text()).includes('data-garden-motion')) await sceneGate
+    await route.fulfill({ response })
+  })
+  try {
+    await page.goto('/achievements', { waitUntil: 'domcontentloaded' })
+    await page
+      .getByRole('button', {
+        name: 'Xem \u0111\u00f3a hoa v\u1eeba n\u1edf',
+        exact: true,
+      })
+      .click()
+  } finally {
+    releaseScene()
+  }
+  const scene = page.locator('[data-garden-motion]')
+  await expect(scene.locator('canvas')).toBeVisible({ timeout: 30_000 })
+  await scene.scrollIntoViewIfNeeded()
+  await expect(page.getByText('20 hoa đã nở')).toBeVisible()
+  await expect(page.getByText('8 cá')).toBeVisible()
+  await expect(
+    page.getByRole('button', { name: 'Xoay sang trái', exact: true }),
+  ).toBeVisible()
+  const zoom = page.getByRole('button', {
+    name: 'Phóng to khu vườn',
+    exact: true,
+  })
+  await zoom.focus()
+  await page.keyboard.press('Enter')
+  await expect(zoom).toBeFocused()
+  await page
+    .getByRole('button', {
+      name: 'Xem trong vườn: Trang viết đầu tiên',
+      exact: true,
+    })
+    .click()
+  await expect(
+    page.getByRole('region', { name: 'Khu vườn đang nở hoa của bạn' }),
+  ).toBeInViewport()
+  await expect(
+    page.getByRole('button', { name: /Tưới|Ươm tất cả|Khôi phục/ }),
+  ).toHaveCount(0)
+})
 
 for (const visibilityState of ['VISIBLE', 'HIDDEN'] as const) {
   test(`renders the private gallery accessibly with saved ${visibilityState} preference`, async ({
@@ -186,6 +273,9 @@ for (const visibilityState of ['VISIBLE', 'HIDDEN'] as const) {
         page.getByRole('button', { name: /(?:Ẩn|Hiện) bộ sưu tập/i }),
       ).toHaveCount(0)
       await expect(page.getByText('Bộ sưu tập đang được ẩn')).toHaveCount(0)
+      const scene = page.locator('[data-garden-motion]')
+      await expect(scene.locator('canvas')).toBeVisible({ timeout: 30_000 })
+      await scene.scrollIntoViewIfNeeded()
       await page.evaluate(() => document.fonts.ready)
       const typography = await page.evaluate(() => {
         const body = document.querySelector('main p')

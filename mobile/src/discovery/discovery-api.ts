@@ -36,6 +36,8 @@ export function createDiscoveryApi(client: AxiosInstance): DiscoveryApi {
     async list(criteria, cursor) {
       const params = {
         ...discoveryCriteriaSchema.parse(criteria),
+        language: 'vi',
+        timezone: 'Asia/Ho_Chi_Minh',
         limit: 20,
         ...(cursor
           ? { cursor: z.string().min(1).max(2048).parse(cursor) }
@@ -47,8 +49,11 @@ export function createDiscoveryApi(client: AxiosInstance): DiscoveryApi {
     },
     async detail(id, criteria) {
       const expectedId = z.uuid().parse(id)
-      const { supportArea: _area, ...params } =
-        discoveryCriteriaSchema.parse(criteria)
+      const { supportArea: _area, ...params } = discoveryCriteriaSchema.parse({
+        ...criteria,
+        language: 'vi',
+        timezone: 'Asia/Ho_Chi_Minh',
+      })
       const item = discoveryItemSchema.parse(
         (
           await client.get(

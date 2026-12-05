@@ -1,11 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { router } from 'expo-router'
 import { useEffect, useRef, useState } from 'react'
+import { AccountFeatures } from '@/parity/AccountFeatures'
 import { GuideReplayButton } from '@/onboarding/OnboardingGuide'
 import {
   ActivityIndicator,
   Pressable,
-  type ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -14,6 +14,9 @@ import {
 
 import { ApiError } from '@/api/api-error'
 import { useSession } from '@/auth/session-context'
+import type { IdentityApi } from '@/auth/identity-api'
+import { AppIcon } from '@/components/AppIcon'
+import { NotificationBell } from '@/notifications/NotificationBell'
 import { AccountSignOutButton } from '@/components/AccountSignOutButton'
 import { PrimaryButton } from '@/components/PrimaryButton'
 import { Screen } from '@/components/Screen'
@@ -23,6 +26,12 @@ import { useDashboardFonts } from '@/theme/useDashboardFonts'
 
 import { loadCareProfile, type CareProfileApi } from './profile-api'
 import type { CareProfile } from './profile-contract'
+import type { ProfileAvatarApi } from './avatar-api'
+import { AccountAvatarEditor } from './AccountAvatarEditor'
+import {
+  ProfilePrivacyStatus,
+  type ProfilePrivacyApi,
+} from './ProfilePrivacyStatus'
 import {
   profileErrorsFromProblem,
   type ProfileFieldErrors,
@@ -94,14 +103,17 @@ type RuntimeNotice = Readonly<{
 
 type StaleRecovery = 'idle' | 'refreshing' | 'blocked'
 
-const profileSections = [
-  ['profile', 'Hồ sơ'],
-  ['notifications', 'Thông báo'],
-  ['security', 'Bảo mật'],
-] as const
-type ProfileSection = (typeof profileSections)[number][0]
-
-export function UserProfileScreen({ api }: Readonly<{ api: CareProfileApi }>) {
+export function UserProfileScreen({
+  api,
+  accountApi,
+  avatarApi,
+  privacyApi,
+}: Readonly<{
+  api: CareProfileApi
+  accountApi?: Pick<IdentityApi, 'getCurrentAccount'>
+  avatarApi?: ProfileAvatarApi
+  privacyApi?: ProfilePrivacyApi
+}>) {
   const { session, signOut } = useSession()
   const queryClient = useQueryClient()
   const subject = session?.subject
@@ -116,12 +128,6 @@ export function UserProfileScreen({ api }: Readonly<{ api: CareProfileApi }>) {
     null,
   )
   const fontsLoaded = useDashboardFonts()
-  const scrollRef = useRef<ScrollView>(null)
-  const sectionOffset = useRef<Record<ProfileSection, number>>({
-    profile: 0,
-    notifications: 0,
-    security: 0,
-  })
   const staleRecoveryRef = useRef(false)
 
   useEffect(() => {
@@ -137,6 +143,17 @@ export function UserProfileScreen({ api }: Readonly<{ api: CareProfileApi }>) {
     enabled: Boolean(subject),
     refetchOnMount: 'always',
     queryFn: () => loadCareProfile(api),
+  })
+
+  const accountQuery = useQuery({
+    queryKey: ['profile-account', subject],
+    enabled: Boolean(subject && accountApi),
+    queryFn: async () => {
+      if (!accountApi) throw new Error('Account API unavailable')
+      const account = await accountApi.getCurrentAccount()
+      if (account.accountId !== subject) throw new Error('Account changed')
+      return account
+    },
   })
 
   const profile = profileQuery.data ?? null
@@ -278,6 +295,7 @@ export function UserProfileScreen({ api }: Readonly<{ api: CareProfileApi }>) {
             Thông tin đã lưu của bạn đang được tải.
           </Text>
         </View>
+        <AccountFeatures />
         <AccountSignOutButton />
       </Screen>
     )
@@ -344,14 +362,33 @@ export function UserProfileScreen({ api }: Readonly<{ api: CareProfileApi }>) {
         timeZone: 'Asia/Ho_Chi_Minh',
       }).format(new Date(profile.createdAt))
     : null
+  const updated = profile
+    ? new Intl.DateTimeFormat('vi-VN', {
+        dateStyle: 'short',
+        timeStyle: 'short',
+        timeZone: 'Asia/Ho_Chi_Minh',
+      }).format(new Date(profile.updatedAt))
+    : null
+  const identityDetails = (
+    <View style={styles.fieldGrow}>
+      <Text style={styles.accountBadge}>TÀI KHOẢN CÁ NHÂN</Text>
+      <Text
+        accessibilityRole="header"
+        numberOfLines={2}
+        style={[styles.profileName, fontsLoaded && styles.serif]}
+      >
+        {profile?.displayName ?? 'Hồ sơ cá nhân'}
+      </Text>
+      {joined ? <Text style={styles.caption}>Tạo hồ sơ {joined}</Text> : null}
+      {updated ? <Text style={styles.caption}>Cập nhật {updated}</Text> : null}
+    </View>
+  )
 
   return (
-    <Screen layout="dashboard" backgroundColor="#f5f9f6" scrollRef={scrollRef}>
+    <Screen layout="dashboard" backgroundColor="#F8FAF8" clearSafetyButton>
       <View style={styles.masthead}>
         <View style={styles.brandIcon}>
-          <Text accessible={false} style={styles.secondaryLabel}>
-            ✿
-          </Text>
+          <AppIcon name="user" size={20} color={colors.white} />
         </View>
         <View style={styles.fieldGrow}>
           <Text style={[styles.brand, fontsLoaded && styles.serif]}>
@@ -359,84 +396,83 @@ export function UserProfileScreen({ api }: Readonly<{ api: CareProfileApi }>) {
           </Text>
           <Text style={styles.caption}>Tài khoản cá nhân</Text>
         </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Mở thông báo"
-          onPress={() => router.push('/(user)/notifications')}
-          style={styles.headerButton}
-        >
-          <Text accessible={false} style={styles.secondaryLabel}>
-            ♧
-          </Text>
-        </Pressable>
+        <NotificationBell />
       </View>
-      <GuideReplayButton />
+      <View style={styles.pageHeading}>
+        <Text style={styles.eyebrow}>KHÔNG GIAN CỦA BẠN</Text>
+        <Text
+          accessibilityRole="header"
+          style={[styles.title, fontsLoaded && styles.serif]}
+        >
+          Cá nhân
+        </Text>
+        <Text style={styles.securityDescription}>
+          Thông tin và cài đặt của bạn
+        </Text>
+      </View>
       <View style={[styles.card, styles.overview]}>
-        <View style={styles.profileHeading}>
-          <View style={styles.avatar}>
-            <Text accessible={false} style={styles.avatarText}>
-              {initials || '◎'}
-            </Text>
-          </View>
-          <View style={styles.fieldGrow}>
-            <Text style={styles.accountBadge}>HỒ SƠ CÁ NHÂN</Text>
-            <Text
-              accessibilityRole="header"
-              numberOfLines={2}
-              style={[styles.profileName, fontsLoaded && styles.serif]}
-            >
-              {profile?.displayName ?? 'Hồ sơ cá nhân'}
-            </Text>
-            {joined ? (
-              <Text style={styles.caption}>Tạo hồ sơ {joined}</Text>
-            ) : null}
-          </View>
-        </View>
-        {profile ? (
-          <View style={styles.facts}>
-            <View style={styles.fact}>
-              <Text style={styles.caption}>Múi giờ</Text>
-              <Text style={styles.factValue}>
-                {profile.timezone === 'Asia/Ho_Chi_Minh'
-                  ? 'Giờ Việt Nam'
-                  : profile.timezone}
+        {avatarApi ? (
+          <AccountAvatarEditor
+            key={`account-avatar-${subject}`}
+            subject={subject}
+            api={avatarApi}
+            displayName={profile?.displayName ?? 'Bạn'}
+            initials={initials || 'M'}
+          >
+            {identityDetails}
+          </AccountAvatarEditor>
+        ) : (
+          <View style={styles.profileHeading}>
+            <View style={styles.avatar}>
+              <Text accessible={false} style={styles.avatarText}>
+                {initials || 'M'}
               </Text>
             </View>
-            <View style={styles.fact}>
-              <Text style={styles.caption}>Nhắc nhở hồ sơ</Text>
-              <Text style={styles.factValue}>
-                {profile.reminderEnabled ? 'Đang bật' : 'Đang tắt'}
+            {identityDetails}
+          </View>
+        )}
+        {privacyApi ? (
+          <ProfilePrivacyStatus
+            key={`account-privacy-${subject}`}
+            api={privacyApi}
+            subject={subject}
+          />
+        ) : null}
+        {accountApi ? (
+          <View style={styles.accountEmail}>
+            <Text style={styles.caption}>Email đăng nhập</Text>
+            {accountQuery.isSuccess ? (
+              <>
+                <Text selectable style={styles.emailValue}>
+                  {accountQuery.data.email}
+                </Text>
+                <Text style={styles.verification}>
+                  {accountQuery.data.emailVerified
+                    ? 'Đã xác minh email'
+                    : 'Email chưa xác minh'}
+                </Text>
+              </>
+            ) : accountQuery.isError ? (
+              <>
+                <Text style={styles.securityDescription}>
+                  Chưa thể tải thông tin tài khoản.
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Tải lại thông tin tài khoản"
+                  onPress={() => void accountQuery.refetch()}
+                  style={styles.retryButton}
+                >
+                  <Text style={styles.secondaryLabel}>Thử lại</Text>
+                </Pressable>
+              </>
+            ) : (
+              <Text accessibilityLiveRegion="polite" style={styles.caption}>
+                Đang tải email…
               </Text>
-            </View>
+            )}
           </View>
         ) : null}
-      </View>
-      <View style={styles.sectionLinks}>
-        {profileSections.map(([key, label], index) => (
-          <Pressable
-            accessibilityRole="button"
-            key={key}
-            onPress={() =>
-              scrollRef.current?.scrollTo({
-                y: sectionOffset.current[key],
-                animated: true,
-              })
-            }
-            style={[
-              styles.sectionLink,
-              index === 0 && styles.sectionLinkPrimary,
-            ]}
-          >
-            <Text
-              style={[
-                styles.sectionLinkText,
-                index === 0 && styles.sectionLinkPrimaryText,
-              ]}
-            >
-              {label}
-            </Text>
-          </Pressable>
-        ))}
       </View>
 
       {!profile && (
@@ -481,23 +517,18 @@ export function UserProfileScreen({ api }: Readonly<{ api: CareProfileApi }>) {
         />
       )}
 
-      <View
-        style={styles.card}
-        onLayout={(event) => {
-          sectionOffset.current.profile = event.nativeEvent.layout.y
-        }}
-      >
+      <View style={styles.card}>
         <View style={styles.cardHeading}>
           <View style={styles.cardIcon}>
-            <Text accessible={false} style={styles.secondaryLabel}>
-              ◎
-            </Text>
+            <AppIcon name="user" size={20} />
           </View>
           <View style={styles.fieldGrow}>
             <Text accessibilityRole="header" style={styles.securityTitle}>
               Thông tin cá nhân
             </Text>
-            <Text style={styles.caption}>Cập nhật thông tin hồ sơ của bạn</Text>
+            <Text style={styles.caption}>
+              Ngày sinh và giới tính không bắt buộc
+            </Text>
           </View>
         </View>
         <View style={styles.form}>
@@ -529,7 +560,7 @@ export function UserProfileScreen({ api }: Readonly<{ api: CareProfileApi }>) {
 
           <View style={styles.fieldRow}>
             <View style={[styles.field, styles.sideField]}>
-              <Text style={styles.label}>Ngày sinh (không bắt buộc)</Text>
+              <Text style={styles.label}>Ngày sinh</Text>
               <TextInput
                 accessibilityLabel="Ngày sinh"
                 accessibilityState={{ disabled: formLocked }}
@@ -557,12 +588,14 @@ export function UserProfileScreen({ api }: Readonly<{ api: CareProfileApi }>) {
             </View>
 
             <View style={[styles.field, styles.sideField]}>
-              <Text style={styles.label}>Giới tính (không bắt buộc)</Text>
+              <Text style={styles.label}>Giới tính</Text>
               <TextInput
                 accessibilityLabel="Giới tính"
                 accessibilityState={{ disabled: formLocked }}
                 editable={!formLocked}
                 maxLength={32}
+                placeholder="Chưa cung cấp"
+                placeholderTextColor={colors.inkFaint}
                 onChangeText={(value) => updateField('gender', value)}
                 style={[styles.input, fieldErrors.gender && styles.inputError]}
                 value={form.gender}
@@ -577,6 +610,9 @@ export function UserProfileScreen({ api }: Readonly<{ api: CareProfileApi }>) {
               )}
             </View>
           </View>
+          <Text style={styles.caption}>
+            Ngày sinh theo định dạng năm-tháng-ngày, ví dụ 1998-05-12.
+          </Text>
         </View>
 
         <View style={styles.actions}>
@@ -609,26 +645,32 @@ export function UserProfileScreen({ api }: Readonly<{ api: CareProfileApi }>) {
             </Pressable>
           )}
         </View>
+        {profile ? (
+          <Text style={styles.caption}>
+            Cập nhật lần cuối{' '}
+            {new Intl.DateTimeFormat('vi-VN', {
+              day: '2-digit',
+              month: '2-digit',
+              year: 'numeric',
+              timeZone: 'Asia/Ho_Chi_Minh',
+            }).format(new Date(profile.updatedAt))}
+          </Text>
+        ) : null}
       </View>
 
-      <View
-        style={styles.card}
-        onLayout={(event) => {
-          sectionOffset.current.notifications = event.nativeEvent.layout.y
-        }}
-      >
+      <View style={styles.card}>
         <View style={styles.cardHeading}>
           <View style={styles.cardIcon}>
-            <Text accessible={false} style={styles.secondaryLabel}>
-              ♧
-            </Text>
+            <AppIcon name="bell" size={20} />
           </View>
           <View style={styles.fieldGrow}>
             <Text accessibilityRole="header" style={styles.securityTitle}>
               Thông báo và nhắc nhở
             </Text>
             <Text style={styles.caption}>
-              Quản lý thông báo nhận trong ứng dụng
+              {profile
+                ? `Nhắc nhở hồ sơ ${profile.reminderEnabled ? 'đang bật' : 'đang tắt'}`
+                : 'Quản lý thông báo nhận trong ứng dụng'}
             </Text>
           </View>
         </View>
@@ -638,22 +680,13 @@ export function UserProfileScreen({ api }: Readonly<{ api: CareProfileApi }>) {
           style={styles.softLink}
         >
           <Text style={styles.secondaryLabel}>Cài đặt thông báo</Text>
-          <Text accessible={false} style={styles.secondaryLabel}>
-            ›
-          </Text>
+          <AppIcon name="chevron" size={18} />
         </Pressable>
       </View>
-      <View
-        style={styles.card}
-        onLayout={(event) => {
-          sectionOffset.current.security = event.nativeEvent.layout.y
-        }}
-      >
+      <View style={styles.card}>
         <View style={styles.cardHeading}>
           <View style={styles.cardIcon}>
-            <Text accessible={false} style={styles.secondaryLabel}>
-              ◇
-            </Text>
+            <AppIcon name="lock" size={20} />
           </View>
           <View style={styles.fieldGrow}>
             <Text accessibilityRole="header" style={styles.securityTitle}>
@@ -676,14 +709,13 @@ export function UserProfileScreen({ api }: Readonly<{ api: CareProfileApi }>) {
           ]}
         >
           <Text style={styles.secondaryLabel}>Đổi mật khẩu</Text>
-          <Text accessible={false} style={styles.secondaryLabel}>
-            ›
-          </Text>
+          <AppIcon name="chevron" size={18} />
         </Pressable>
       </View>
       {passwordSheetOwner === subject ? (
         <ChangePasswordScreen onClose={() => setPasswordSheetOwner(null)} />
       ) : null}
+      <GuideReplayButton />
       <AccountSignOutButton />
     </Screen>
   )
@@ -700,11 +732,12 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: radii.pill,
-    backgroundColor: '#deede5',
+    backgroundColor: colors.tealDeep,
     alignItems: 'center',
     justifyContent: 'center',
   },
   brand: { fontSize: 18, fontWeight: '700', color: colors.tealDeep },
+  pageHeading: { gap: spacing.xs, marginBottom: spacing.xl },
   serif: { fontFamily: 'DashboardSerif' },
   headerButton: {
     width: 44,
@@ -720,36 +753,50 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#e4ece6',
     backgroundColor: colors.surface,
-    borderRadius: radii.panel,
-    padding: spacing.lg,
-    gap: spacing.md,
-    marginBottom: spacing.md,
+    borderRadius: radii.shell,
+    padding: 20,
+    gap: spacing.lg,
+    marginBottom: spacing.lg,
   },
-  overview: { backgroundColor: '#f0f6f2' },
+  overview: { backgroundColor: colors.surface },
+  accountEmail: {
+    backgroundColor: '#F3F7F4',
+    padding: spacing.md,
+    borderRadius: radii.control,
+    gap: spacing.xs,
+  },
+  emailValue: {
+    color: colors.ink,
+    fontSize: 15,
+    fontWeight: '600',
+    lineHeight: 22,
+    flexShrink: 1,
+  },
+  verification: { color: colors.tealDeep, fontSize: 12, lineHeight: 18 },
   profileHeading: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
   },
   avatar: {
-    width: 54,
-    height: 54,
-    borderRadius: radii.panel,
-    backgroundColor: colors.tealPale,
+    width: 64,
+    height: 64,
+    borderRadius: radii.pill,
+    backgroundColor: colors.tealDeep,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarText: { color: colors.tealDeep, fontSize: 19, fontWeight: '700' },
+  avatarText: { color: colors.white, fontSize: 23, fontWeight: '700' },
   accountBadge: {
     color: colors.tealDeep,
-    fontSize: 10,
+    fontSize: 11,
     letterSpacing: 1,
     fontWeight: '800',
   },
   profileName: {
     color: colors.ink,
-    fontSize: 21,
-    lineHeight: 28,
+    fontSize: 24,
+    lineHeight: 32,
     fontWeight: '700',
   },
   caption: { color: colors.inkSoft, fontSize: 12, lineHeight: 18 },
@@ -757,37 +804,20 @@ const styles = StyleSheet.create({
   fact: {
     minWidth: 116,
     flex: 1,
-    backgroundColor: colors.surface,
-    borderRadius: radii.control,
-    padding: spacing.md,
+    gap: spacing.xs,
+    paddingVertical: spacing.xs,
   },
   factValue: { color: colors.tealDeep, fontSize: 14, fontWeight: '700' },
-  sectionLinks: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-    marginBottom: spacing.md,
-  },
-  sectionLink: {
-    minHeight: 44,
-    justifyContent: 'center',
-    paddingHorizontal: spacing.md,
-    borderRadius: radii.pill,
-    backgroundColor: '#e9f1ed',
-  },
-  sectionLinkPrimary: { backgroundColor: colors.tealDeep },
-  sectionLinkText: { color: colors.tealDeep, fontSize: 13, fontWeight: '700' },
-  sectionLinkPrimaryText: { color: colors.white },
   cardHeading: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   cardIcon: {
-    width: 32,
-    height: 32,
+    width: 38,
+    height: 38,
     borderRadius: radii.control,
     backgroundColor: '#e4efe9',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  fieldGrow: { flex: 1 },
+  fieldGrow: { flex: 1, minWidth: 0 },
   fieldRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
   sideField: { flex: 1, minWidth: 120 },
   eyebrow: {
@@ -795,7 +825,7 @@ const styles = StyleSheet.create({
     fontSize: typography.eyebrow,
     fontWeight: '800',
     letterSpacing: 1.2,
-    marginBottom: spacing.md,
+    marginBottom: 0,
   },
   title: {
     color: colors.ink,
@@ -806,7 +836,7 @@ const styles = StyleSheet.create({
   },
   centeredState: {
     alignItems: 'center',
-    gap: spacing.md,
+    gap: spacing.lg,
   },
   stateTitle: {
     color: colors.ink,
@@ -846,7 +876,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.lg,
   },
   errorMessage: {
-    color: '#9B352D',
+    color: '#B3402F',
   },
   successMessage: {
     color: colors.tealDeep,
@@ -863,7 +893,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   input: {
-    backgroundColor: '#f0f4f1',
+    backgroundColor: '#FAFCFA',
     borderColor: colors.line,
     borderRadius: radii.control,
     borderWidth: 1,
@@ -877,7 +907,7 @@ const styles = StyleSheet.create({
     borderColor: '#9B352D',
   },
   fieldError: {
-    color: '#9B352D',
+    color: '#B3402F',
     fontSize: 14,
     lineHeight: 20,
   },

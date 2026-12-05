@@ -21,8 +21,9 @@ function occurrenceHref(
 ): Href {
   if (occurrence.actionType === 'EMOTION_CHECK_IN') {
     return {
-      pathname: '/(user)/emotion',
+      pathname: '/(user)/user',
       params: {
+        focus: 'emotion',
         occurrenceId: occurrence.occurrenceId,
         actionId: occurrence.actionId,
       },

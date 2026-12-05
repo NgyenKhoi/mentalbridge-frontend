@@ -77,7 +77,11 @@ export const privacyDisclosureSchema = z
 export const consentDecisionSchema = z
   .object({
     decisionId: z.uuid(),
-    consentType: z.enum(['PRIVACY_POLICY', 'AI_PROCESSING']),
+    consentType: z.enum([
+      'PRIVACY_POLICY',
+      'AI_PROCESSING',
+      'AI_CONTEXT_PROCESSING',
+    ]),
     policyVersion: z.string().min(1).max(64),
     granted: z.boolean(),
     decidedAt: z.iso.datetime(),
@@ -85,7 +89,7 @@ export const consentDecisionSchema = z
   .strict()
 
 export const consentCollectionSchema = z
-  .object({ decisions: z.array(consentDecisionSchema).max(2) })
+  .object({ decisions: z.array(consentDecisionSchema).max(3) })
   .strict()
 
 export const assessmentSubmissionSchema = z
@@ -340,6 +344,18 @@ export const guidedJourneySchema = z
       .nullable(),
     currentSupportPlanId: z.uuid().nullable(),
     entitlementStatus: z.enum(['NOT_REQUIRED', 'VERIFIED', 'UNAVAILABLE']),
+    latestScreening: z
+      .object({
+        episodeId: z.uuid(),
+        purpose: z.enum(['INITIAL_CHECK', 'REASSESSMENT']),
+        completedAt: z.iso.datetime({ offset: true }),
+        presentationEvaluationId: z.uuid(),
+        supportEvaluationId: z.uuid(),
+      })
+      .strict()
+      .nullable()
+      // Older local backends omit this field; staging returns it explicitly.
+      .optional(),
   })
   .strict()
   .superRefine((journey, context) => {

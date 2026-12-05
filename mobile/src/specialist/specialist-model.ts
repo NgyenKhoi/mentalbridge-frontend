@@ -88,9 +88,9 @@ export function profileForm(
     displayName: profile.displayName,
     bio: profile.bio,
     supportAreas: [...profile.supportAreas],
-    languages: [...profile.languages],
+    languages: ['vi'],
     yearsOfExperience: String(profile.yearsOfExperience),
-    timezone: profile.timezone,
+    timezone: 'Asia/Ho_Chi_Minh',
   }
 }
 
@@ -105,9 +105,9 @@ export function validateSpecialistProfileForm(form: SpecialistProfileForm):
     displayName: form.displayName,
     bio: form.bio,
     supportAreas: [...form.supportAreas],
-    languages: [...form.languages],
+    languages: ['vi'],
     yearsOfExperience: years,
-    timezone: form.timezone,
+    timezone: 'Asia/Ho_Chi_Minh',
   }
   const parsed = specialistProfileRequestSchema.safeParse(candidate)
   const errors: SpecialistProfileFieldErrors = {}
@@ -128,7 +128,7 @@ export function validateSpecialistProfileForm(form: SpecialistProfileForm):
 
   try {
     new Intl.DateTimeFormat('vi-VN', {
-      timeZone: form.timezone.trim(),
+      timeZone: 'Asia/Ho_Chi_Minh',
     }).format()
   } catch {
     errors.timezone = fieldMessages.timezone
@@ -164,7 +164,7 @@ export function toggleValue<Value extends string>(
 }
 
 export function defaultTimezone(): string {
-  return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Ho_Chi_Minh'
+  return 'Asia/Ho_Chi_Minh'
 }
 
 function datePartsAt(instant: Date, timezone: string) {
