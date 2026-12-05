@@ -266,6 +266,7 @@ jobs:
           distribution: temurin
           java-version: '17.0.20+8'
           cache: gradle
+          cache-dependency-path: mobile/package-lock.json
 
       - name: Install dependencies
         run: npm ci

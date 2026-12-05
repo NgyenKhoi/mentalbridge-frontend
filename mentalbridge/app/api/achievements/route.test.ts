@@ -62,7 +62,37 @@ describe('/api/achievements BFF', () => {
       'identity-access-secret',
       'Asia/Ho_Chi_Minh',
       expect.any(String),
+      false,
     )
+  })
+
+  it('forwards the garden catalog only when explicitly requested', async () => {
+    contentMocks.get.mockResolvedValue({
+      collection: { items: [] },
+      etag: '"0"',
+    })
+    const response = await GET(
+      new NextRequest(
+        'http://localhost/api/achievements?timezone=UTC&garden=true',
+        { headers: { cookie: `${ACCESS_COOKIE_NAME}=identity-access-secret` } },
+      ),
+    )
+    expect(response.status).toBe(200)
+    expect(contentMocks.get).toHaveBeenCalledWith(
+      'identity-access-secret',
+      'UTC',
+      expect.any(String),
+      true,
+    )
+    contentMocks.get.mockClear()
+    const invalid = await GET(
+      new NextRequest(
+        'http://localhost/api/achievements?timezone=UTC&garden=all',
+        { headers: { cookie: `${ACCESS_COOKIE_NAME}=identity-access-secret` } },
+      ),
+    )
+    expect(invalid.status).toBe(400)
+    expect(contentMocks.get).not.toHaveBeenCalled()
   })
 
   it('forwards an exact privacy replacement and strong version', async () => {
