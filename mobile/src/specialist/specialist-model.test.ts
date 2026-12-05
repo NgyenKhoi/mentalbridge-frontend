@@ -36,7 +36,7 @@ describe('SPECIALIST mobile model', () => {
         displayName: 'Chuyên gia An',
         bio: 'Đồng hành an toàn.',
         supportAreas: ['ANXIETY_SYMPTOMS'],
-        languages: ['vi', 'en'],
+        languages: ['vi'],
         yearsOfExperience: 5,
         timezone: 'Asia/Ho_Chi_Minh',
       },
@@ -55,9 +55,7 @@ describe('SPECIALIST mobile model', () => {
       expect(Object.keys(invalid.errors).sort()).toEqual([
         'bio',
         'displayName',
-        'languages',
         'supportAreas',
-        'timezone',
         'yearsOfExperience',
       ])
     }

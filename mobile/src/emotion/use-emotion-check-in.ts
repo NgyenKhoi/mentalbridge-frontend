@@ -81,10 +81,7 @@ export function useEmotionCheckIn({
   const queryClient = useQueryClient()
   const subject = session?.subject
   const timezone = useMemo(
-    () =>
-      timezoneOverride ??
-      Intl.DateTimeFormat().resolvedOptions().timeZone ??
-      'UTC',
+    () => timezoneOverride ?? 'Asia/Ho_Chi_Minh',
     [timezoneOverride],
   )
   const localDate = useMemo(

@@ -60,6 +60,38 @@ const toggle = (label: string) =>
   fireEvent.press(screen.getByRole('switch', { name: label }))
 const save = () =>
   fireEvent.press(screen.getByRole('button', { name: 'Lưu tùy chọn' }))
+it('keeps back, reload and close in the sheet toolbar', async () => {
+  const onBack = jest.fn()
+  const onClose = jest.fn()
+  const api = fixtureApi()
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: Infinity } },
+  })
+  await render(
+    <QueryClientProvider client={client}>
+      <NotificationPreferencesScreen
+        api={api}
+        pushApi={pushApi}
+        embedded
+        onBack={onBack}
+        onClose={onClose}
+      />
+    </QueryClientProvider>,
+  )
+  await screen.findByRole('switch', { name: 'Nhận thông báo' })
+  expect(screen.getByText('Bật tất cả thông báo')).toBeOnTheScreen()
+  expect(screen.getByText('3 kênh')).toBeOnTheScreen()
+  await fireEvent.press(screen.getByRole('button', { name: 'Về thông báo' }))
+  expect(onBack).toHaveBeenCalledTimes(1)
+  await fireEvent.press(
+    screen.getByRole('button', {
+      name: 'Tải lại tùy chọn (bỏ thay đổi chưa lưu)',
+    }),
+  )
+  await waitFor(() => expect(api.preferences).toHaveBeenCalledTimes(2))
+  await fireEvent.press(screen.getByRole('button', { name: 'Đóng thông báo' }))
+  expect(onClose).toHaveBeenCalledTimes(1)
+})
 it('saves supported channels, disabled category and overnight quiet hours with the server ETag', async () => {
   const next = preferences(1)
   next.preferences.channels.push = true
@@ -151,7 +183,7 @@ it.each(['25:00', '22:60', 'bad'])(
     expect(api.savePreferences).not.toHaveBeenCalled()
   },
 )
-it('rejects invalid time zone and an enabled empty quiet window', async () => {
+it('keeps Vietnam time fixed and rejects an enabled empty quiet window', async () => {
   const { api } = await mount()
   await screen.findByLabelText('Bật giờ yên lặng')
   await toggle('Bật giờ yên lặng')
@@ -159,12 +191,16 @@ it('rejects invalid time zone and an enabled empty quiet window', async () => {
   await save()
   expect(api.savePreferences).not.toHaveBeenCalled()
   await fireEvent.changeText(screen.getByLabelText('Kết thúc (HH:mm)'), '07:00')
-  await fireEvent.changeText(
-    screen.getByLabelText('Múi giờ (IANA, ví dụ Asia/Ho_Chi_Minh)'),
-    'Not/AZone',
-  )
+  expect(
+    screen.queryByLabelText('Múi giờ (IANA, ví dụ Asia/Ho_Chi_Minh)'),
+  ).toBeNull()
   await save()
-  expect(api.savePreferences).not.toHaveBeenCalled()
+  expect(api.savePreferences).toHaveBeenCalledWith(
+    expect.objectContaining({
+      quietHours: expect.objectContaining({ timeZone: 'Asia/Ho_Chi_Minh' }),
+    }),
+    '"0"',
+  )
 })
 it('refreshes the authoritative version on 412 instead of replaying an obsolete draft', async () => {
   const latest = preferences(4)
@@ -651,7 +687,7 @@ describe('daily reminder time', () => {
     expect(timeField()).toHaveDisplayValue('20:00')
     expect(
       screen.getByText(
-        'Nhắc viết nhật ký, ghi cảm xúc và kế hoạch hỗ trợ vào giờ này, theo múi giờ Asia/Ho_Chi_Minh.',
+        'Nhắc viết nhật ký, ghi cảm xúc và kế hoạch hỗ trợ vào giờ này, theo giờ Việt Nam.',
       ),
     ).toBeOnTheScreen()
     expect(screen.queryByText(/Đã lưu giờ nhắc/)).toBeNull()

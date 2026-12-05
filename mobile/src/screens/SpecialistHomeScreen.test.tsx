@@ -10,7 +10,13 @@ jest.mock('expo-router', () => ({
 }))
 
 jest.mock('@/auth/session-context', () => ({
-  useSession: () => ({ signOut: mockSignOut }),
+  useSession: () => ({
+    signOut: mockSignOut,
+    session: { subject: 'specialist-1', role: 'SPECIALIST' },
+  }),
+}))
+jest.mock('@/notifications/NotificationRoute', () => ({
+  NotificationRoute: () => null,
 }))
 
 describe('SPECIALIST home screen', () => {
@@ -54,7 +60,8 @@ describe('SPECIALIST home screen', () => {
       screen.getByRole('button', { name: 'Thông báo chuyên môn' }),
     )
 
-    expect(mockPush).toHaveBeenCalledWith('./notifications')
+    expect(screen.getByTestId('notification-panel')).toBeOnTheScreen()
+    expect(mockPush).not.toHaveBeenCalled()
   })
 
   it('opens operational analytics from the overview shortcuts', async () => {

@@ -1,3 +1,5 @@
+import { NotificationBell } from '@/notifications/NotificationBell'
+import { AccountFeatures } from '@/parity/AccountFeatures'
 import { GuideReplayButton } from '@/onboarding/OnboardingGuide'
 import {
   skipToken,
@@ -29,7 +31,6 @@ import { useDashboardFonts } from '@/theme/useDashboardFonts'
 
 import type { SpecialistApi } from './specialist-api'
 import type {
-  SpecialistLanguage,
   SpecialistProfile,
   SpecialistProfileRequest,
   SupportArea,
@@ -62,14 +63,6 @@ const supportAreaOptions: readonly Readonly<{
 }>[] = [
   { value: 'DEPRESSIVE_SYMPTOMS', label: 'Khó khăn liên quan trầm cảm' },
   { value: 'ANXIETY_SYMPTOMS', label: 'Khó khăn liên quan lo âu' },
-]
-
-const languageOptions: readonly Readonly<{
-  value: SpecialistLanguage
-  label: string
-}>[] = [
-  { value: 'vi', label: 'Tiếng Việt' },
-  { value: 'en', label: 'Tiếng Anh' },
 ]
 
 function isMissingProfile(error: unknown): boolean {
@@ -414,19 +407,6 @@ export function SpecialistProfileScreen({
     setConfirmPendingEdit(false)
   }
 
-  const toggleLanguage = (value: SpecialistLanguage) => {
-    setForm((current) => ({
-      ...current,
-      languages: toggleValue(current.languages, value, 2),
-    }))
-    setFieldErrors((current) => {
-      const { languages: _languages, ...remaining } = current
-      return remaining
-    })
-    setRuntimeNotice(null)
-    setConfirmPendingEdit(false)
-  }
-
   const save = () => {
     if (formLocked || authorityLockedRef.current) return
     const validation = validateSpecialistProfileForm(form)
@@ -552,7 +532,6 @@ export function SpecialistProfileScreen({
   const stats = [
     { label: 'Năm kinh nghiệm', value: form.yearsOfExperience || '—' },
     { label: 'Lĩnh vực hỗ trợ', value: form.supportAreas.length },
-    { label: 'Ngôn ngữ', value: form.languages.length },
     {
       label: 'Đã hoàn thiện',
       value:
@@ -576,15 +555,10 @@ export function SpecialistProfileScreen({
           <Text style={styles.avatarText}>{initials}</Text>
         </Pressable>
         <Text style={[styles.mastheadTitle, serif && styles.serif]}>Hồ sơ</Text>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => router.push('/(specialist)/notifications')}
-          style={styles.chip}
-        >
-          <Text style={styles.chipText}>Thông báo</Text>
-        </Pressable>
+        <NotificationBell accessibilityLabel="Thông báo" />
       </View>
       <GuideReplayButton />
+      <AccountFeatures specialist />
       <View style={styles.heroBar}>
         <Text style={styles.eyebrow}>KHÔNG GIAN CHUYÊN GIA</Text>
         <Pressable
@@ -763,48 +737,13 @@ export function SpecialistProfileScreen({
         </ProfileSection>
         <ProfileSection
           number="03"
-          title="Ngôn ngữ & Thiết lập lịch phiên"
+          title="Phiên tư vấn trực tuyến"
           detail={'60 phút / phiên tư vấn trực tuyến'}
           expanded={sections.includes('03')}
           onPress={() => toggleSection('03')}
           serif={serif}
         >
-          <View style={styles.field}>
-            <Text style={styles.label}>Ngôn ngữ hỗ trợ</Text>
-            <View style={styles.choiceGroup}>
-              {languageOptions.map((option) => (
-                <SelectionButton
-                  key={option.value}
-                  disabled={formLocked}
-                  label={option.label}
-                  onPress={toggleLanguage}
-                  selected={form.languages.includes(option.value)}
-                  value={option.value}
-                />
-              ))}
-            </View>
-            {fieldError(fieldErrors, 'languages')}
-          </View>
-
-          <View style={styles.field}>
-            <Text style={styles.label}>Múi giờ làm việc</Text>
-            <TextInput
-              accessibilityLabel="Múi giờ làm việc"
-              accessibilityState={{ disabled: formLocked }}
-              autoCapitalize="none"
-              editable={!formLocked}
-              maxLength={64}
-              onChangeText={(value) => updateField('timezone', value)}
-              placeholder="Asia/Ho_Chi_Minh"
-              placeholderTextColor={colors.inkFaint}
-              style={[styles.input, fieldErrors.timezone && styles.inputError]}
-              value={form.timezone}
-            />
-            <Text style={styles.helpText}>
-              Dùng tên múi giờ IANA để lịch hiển thị ổn định.
-            </Text>
-            {fieldError(fieldErrors, 'timezone')}
-          </View>
+          <Text style={styles.helpText}>Mỗi phiên tư vấn kéo dài 60 phút.</Text>
         </ProfileSection>
         <ProfileSection
           number="04"
@@ -1164,7 +1103,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.lg,
   },
   errorMessage: {
-    color: '#9B352D',
+    color: '#B3402F',
   },
   successMessage: {
     color: colors.tealDeep,
@@ -1201,7 +1140,7 @@ const styles = StyleSheet.create({
     borderColor: '#9B352D',
   },
   fieldError: {
-    color: '#9B352D',
+    color: '#B3402F',
     fontSize: 14,
     lineHeight: 20,
   },

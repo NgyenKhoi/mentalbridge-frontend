@@ -173,7 +173,12 @@ export function createCommunityApi(client: AxiosInstance): CommunityApi {
         const response = await client.get(`${root}/profile`)
         return versionedProfile(response.data, response.headers.etag)
       } catch (error) {
-        if (error instanceof ApiError && error.status === 404) return null
+        if (
+          error instanceof ApiError &&
+          error.status === 404 &&
+          error.code === 'COMMUNITY_PROFILE_NOT_FOUND'
+        )
+          return null
         throw error
       }
     },

@@ -13,6 +13,7 @@ import Animated, {
 } from 'react-native-reanimated'
 
 import { PressableScale } from '@/components/PressableScale'
+import { AppIcon } from '@/components/AppIcon'
 import {
   PUSH_INVITE_DISMISSED_KEY,
   PUSH_STATE_KEY,
@@ -33,7 +34,10 @@ async function wasDismissed() {
 }
 
 /** Invites a USER to turn on push once; the caller mounts it only outside safety mode. */
-export function PushInviteCard() {
+export function PushInviteCard({
+  onEnable,
+  variant = 'default',
+}: Readonly<{ onEnable?: () => void; variant?: 'default' | 'sheet' }> = {}) {
   const [dismissed, setDismissed] = useState<boolean | null>(null)
   const [deviceOn, setDeviceOn] = useState<boolean | null>(null)
   // PushBridge and the preferences screen write the push state here, often before SecureStore is re-read.
@@ -94,43 +98,73 @@ export function PushInviteCard() {
       onLayout={(event) => {
         if (progress.get() === 1) measured.set(event.nativeEvent.layout.height)
       }}
-      style={[styles.card, collapse]}
+      style={[styles.card, variant === 'sheet' && styles.sheetCard, collapse]}
       testID="push-invite-card"
     >
-      <View style={styles.copy}>
-        <Txt accessibilityRole="header" style={styles.title}>
-          Nhận nhắc nhở trên điện thoại
-        </Txt>
-        <Txt style={styles.body}>
-          MentalBridge sẽ nhắc bạn ghi nhận cảm xúc và viết nhật ký, kể cả khi
-          ứng dụng đang đóng.
-        </Txt>
-      </View>
-      <View style={styles.actions}>
-        <PressableScale
-          accessibilityRole="button"
-          accessibilityLabel="Bật thông báo"
-          scaleTo={0.97}
-          onPress={() => router.push('/(user)/notification-preferences')}
-          style={styles.primary}
-        >
-          <Txt style={styles.primaryLabel}>Bật thông báo</Txt>
-        </PressableScale>
-        <PressableScale
-          accessibilityRole="button"
-          accessibilityLabel="Để sau"
-          scaleTo={0.97}
-          onPress={dismiss}
-          style={styles.ghost}
-        >
-          <Txt style={styles.ghostLabel}>Để sau</Txt>
-        </PressableScale>
+      {variant === 'sheet' ? (
+        <View style={styles.phoneIcon}>
+          <AppIcon name="phone" size={26} color="#C9F8DD" />
+        </View>
+      ) : null}
+      <View style={variant === 'sheet' ? styles.sheetCopy : styles.content}>
+        <View style={styles.copy}>
+          <Txt accessibilityRole="header" style={styles.title}>
+            Nhận nhắc nhở trên điện thoại
+          </Txt>
+          <Txt style={styles.body}>
+            MentalBridge sẽ nhắc bạn ghi nhận cảm xúc và viết nhật ký, kể cả khi
+            ứng dụng đang đóng.
+          </Txt>
+        </View>
+        <View style={styles.actions}>
+          <PressableScale
+            accessibilityRole="button"
+            accessibilityLabel="Bật thông báo"
+            scaleTo={0.97}
+            onPress={
+              onEnable ??
+              (() => router.push('/(user)/notification-preferences'))
+            }
+            style={styles.primary}
+          >
+            <Txt style={styles.primaryLabel}>Bật thông báo</Txt>
+          </PressableScale>
+          <PressableScale
+            accessibilityRole="button"
+            accessibilityLabel="Để sau"
+            scaleTo={0.97}
+            onPress={dismiss}
+            style={styles.ghost}
+          >
+            <Txt style={styles.ghostLabel}>Để sau</Txt>
+          </PressableScale>
+        </View>
       </View>
     </Animated.View>
   )
 }
 
 const styles = StyleSheet.create({
+  content: { gap: spacing.md },
+  sheetCard: {
+    marginTop: 0,
+    backgroundColor: '#F1FCF5',
+    borderColor: '#C6F0D3',
+    borderRadius: 24,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 14,
+    padding: 18,
+  },
+  phoneIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 16,
+    backgroundColor: '#194B36',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sheetCopy: { flex: 1, minWidth: 0, gap: 14 },
   card: {
     backgroundColor: colors.surface,
     borderColor: colors.line,

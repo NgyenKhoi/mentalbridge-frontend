@@ -80,6 +80,24 @@ type ShortcutId = (typeof defaultOrder)[number]
 
 const additionalLinks = [
   {
+    label: 'Nhìn lại hành trình',
+    href: '/(user)/look-back',
+    icon: require('../../assets/home-shortcuts/analytics.png'),
+    tint: '#E2EEE8',
+  },
+  {
+    label: 'Gói dịch vụ',
+    href: '/(user)/subscription',
+    icon: require('../../assets/home-shortcuts/rewards.png'),
+    tint: '#FFF9E7',
+  },
+  {
+    label: 'Gợi ý hỗ trợ đã lưu',
+    href: '/(user)/support-guide-history',
+    icon: require('../../assets/icons/book.png'),
+    tint: '#F8F1FF',
+  },
+  {
     label: 'Kế hoạch hỗ trợ',
     href: '/(user)/support-plan',
     icon: require('../../assets/icons/clipboard.png'),

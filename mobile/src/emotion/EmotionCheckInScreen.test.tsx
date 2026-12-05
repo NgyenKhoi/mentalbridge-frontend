@@ -197,6 +197,44 @@ describe('mobile daily emotion check-in journey', () => {
     mockSubject = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
   })
 
+  it('saves the compact Home form with a quick context choice through the existing API', async () => {
+    const api = emotionApi({
+      getCheckIn: jest
+        .fn()
+        .mockRejectedValue(
+          new ApiError({ code: 'NOT_FOUND', message: 'Missing', status: 404 }),
+        ),
+    })
+    await renderEmotion(
+      <EmotionCheckInScreen
+        api={api}
+        timezone="Asia/Ho_Chi_Minh"
+        now={() => new Date('2026-10-07T03:00:00Z')}
+        inlineSelection={{ mood: 'GOOD' }}
+      />,
+    )
+    await screen.findByRole('radio', { name: 'Mức cảm nhận 2' })
+    await fireEvent.press(screen.getByRole('radio', { name: 'Mức cảm nhận 2' }))
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Công việc' }))
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Lưu nhật ký cảm xúc' }),
+    )
+    await waitFor(() =>
+      expect(api.createCheckIn).toHaveBeenCalledWith(
+        {
+          emotion: 'GOOD',
+          intensity: 2,
+          factors: ['work'],
+          note: null,
+          localDate: '2026-10-07',
+          timezone: 'Asia/Ho_Chi_Minh',
+        },
+        expect.any(String),
+      ),
+    )
+    expect(await screen.findByText('Đã ghi nhận: Tốt')).toBeOnTheScreen()
+  })
+
   it('records the first check-in and refreshes authoritative history and progress', async () => {
     const api = emotionApi({
       getCheckIn: jest

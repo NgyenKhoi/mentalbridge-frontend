@@ -18,8 +18,7 @@ export function AnalyticsRoute() {
   const subject = session?.role === 'USER' ? session.subject : undefined
   const queryClient = useQueryClient()
   const [range, setRange] = useState<ActivityRange>(30)
-  const timezone =
-    new Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Ho_Chi_Minh'
+  const timezone = 'Asia/Ho_Chi_Minh'
   const [services] = useState(() => {
     const client = createApiClient({
       config,

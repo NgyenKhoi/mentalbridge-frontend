@@ -937,7 +937,7 @@ const baseStyles = StyleSheet.create({
   sectionTitle: { color: colors.ink, fontSize: 19, lineHeight: 27 },
   small: { color: colors.inkSoft, fontSize: 12, lineHeight: 18 },
   copy: { color: colors.inkSoft, fontSize: 13, lineHeight: 20 },
-  error: { color: '#9b352d' },
+  error: { color: '#B3402F' },
   link: { color: colors.tealDeep, fontSize: 12, fontWeight: '600' },
   searchRow: {
     backgroundColor: colors.surface,

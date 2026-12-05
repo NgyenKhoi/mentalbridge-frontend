@@ -30,6 +30,10 @@ describe('USER sign-in screen', () => {
     mockSignIn.mockResolvedValue(undefined)
     await render(<SignInScreen />)
 
+    expect(
+      screen.getByRole('button', { name: 'Tiếp tục với Google' }),
+    ).toBeOnTheScreen()
+
     expect(screen.getByTestId('sign-in-email-input')).toEqual(
       screen.getByLabelText('Email'),
     )

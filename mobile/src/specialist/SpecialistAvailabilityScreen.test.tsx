@@ -89,10 +89,7 @@ async function enterSlot() {
     '2030-10-15',
   )
   await fireEvent.changeText(screen.getByLabelText('Giờ bắt đầu'), '09:00')
-  await fireEvent.changeText(
-    screen.getByLabelText('Múi giờ hiển thị'),
-    'Asia/Ho_Chi_Minh',
-  )
+  expect(screen.queryByLabelText('Múi giờ hiển thị')).toBeNull()
 }
 
 describe('SPECIALIST availability screen', () => {
@@ -133,9 +130,11 @@ describe('SPECIALIST availability screen', () => {
     })
     await renderScreen(<SpecialistAvailabilityScreen api={api} />)
 
-    expect(await screen.findByText(/15\/10\/2030/)).toBeOnTheScreen()
+    const slotTime = await screen.findByText(/15\/10\/2030/)
+    expect(slotTime).toHaveTextContent(/^09:00/)
+    expect(slotTime).toHaveTextContent(/10:00$/)
     expect(screen.getByText('Chat trong ứng dụng · 60 phút')).toBeOnTheScreen()
-    expect(screen.getByText('Asia/Ho_Chi_Minh')).toBeOnTheScreen()
+    expect(screen.queryByText('Asia/Ho_Chi_Minh')).toBeNull()
     expect(screen.getByText('Có thể đặt')).toBeOnTheScreen()
   })
 

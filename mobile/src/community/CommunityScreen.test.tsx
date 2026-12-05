@@ -160,6 +160,51 @@ async function draft() {
 }
 
 describe('mobile Community peer-support journey', () => {
+  it('refreshes the current owner identity when entering Trang của tôi', async () => {
+    const value = api()
+    await mount(value)
+    await screen.findByText(fixturePost.content)
+    jest.mocked(value.profile).mockResolvedValue({
+      ...fixtureProfile,
+      profile: { ...fixtureProfile.profile, displayName: 'Tên mới của tôi' },
+    })
+    await tab('Trang của tôi')
+    expect(await screen.findByText('Tên mới của tôi')).toBeOnTheScreen()
+    expect(value.saveProfile).not.toHaveBeenCalled()
+  })
+
+  it('does not invent an identity after profile loading fails and lets the owner retry', async () => {
+    const value = api({ profile: jest.fn().mockRejectedValue(unavailable()) })
+    await mount(value)
+    await screen.findByText(fixturePost.content)
+    await tab('Trang của tôi')
+    expect(
+      await screen.findByText('Chưa tải được thông tin cộng đồng của bạn'),
+    ).toBeOnTheScreen()
+    expect(screen.queryByText('Chưa có tên hiển thị')).toBeNull()
+    jest.mocked(value.profile).mockResolvedValue(fixtureProfile)
+    await press('Tải lại thông tin')
+    expect(
+      await screen.findByText(fixtureProfile.profile.displayName),
+    ).toBeOnTheScreen()
+    expect(value.saveProfile).not.toHaveBeenCalled()
+  })
+
+  it('offers setup only after the owner has no saved community identity', async () => {
+    const value = api({ profile: jest.fn().mockResolvedValue(null) })
+    await mount(value)
+    await screen.findByText(fixturePost.content)
+    await tab('Trang của tôi')
+    expect(
+      await screen.findByText('Bạn chưa tạo danh tính cộng đồng'),
+    ).toBeOnTheScreen()
+    await press('Thiết lập danh tính')
+    expect(
+      await screen.findByLabelText('Tên hiển thị cộng đồng'),
+    ).toHaveDisplayValue('')
+    expect(value.saveProfile).not.toHaveBeenCalled()
+  })
+
   it('switches the tab panels and hands the Tin nhắn tab to the route', async () => {
     const value = await mount(api())
     await screen.findByText(fixturePost.content)
