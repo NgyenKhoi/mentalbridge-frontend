@@ -98,7 +98,9 @@ describe('useSpecialistAssist', () => {
     if (body?.kind !== 'slots') throw new Error('slots expected')
     expect(body.rows).toHaveLength(1)
     expect(body.rows[0]).toMatchObject({ title: 'ThS. An' })
-    expect(body.rows[0].time).toMatch(/^\d{2}:\d{2} thứ .+ \d{2}\/\d{2}$/)
+    expect(body.rows[0].time).toMatch(
+      /^\d{2}:\d{2} (thứ .+|chủ nhật) \d{2}\/\d{2}$/,
+    )
   })
 
   it('shows at most three slots, in the server order', async () => {
