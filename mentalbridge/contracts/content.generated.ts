@@ -668,8 +668,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Revalidate one currently eligible specialist inbox notification
-         * @description Realtime forwards the socket's existing Identity bearer. Only exact SPECIALIST role is admitted; the owner comes exclusively from verified sub, never from recipient input. The row must be owned by that SPECIALIST, APPOINTMENT kind, CONSULTATION_APPOINTMENT_V1 source, DELIVERED, undeleted and unexpired, with current master, in-app and appointment-group preferences enabled. Absent, foreign or suppressed rows uniformly return 404 NOTIFICATION_NOT_FOUND. Eligibility is authoritative at the owner query; subsequent concurrent changes are reconciled through REST. This read supplies no socket receipt or replay.
+         * Revalidate one currently eligible appointment inbox notification
+         * @description Realtime forwards the socket's existing Identity bearer. Only exact USER or SPECIALIST role is admitted; the owner comes exclusively from verified sub, never from recipient input. The row must be owned by that actor, APPOINTMENT kind, CONSULTATION_APPOINTMENT_V1 source, DELIVERED, undeleted and unexpired, with current master, in-app and appointment-group preferences enabled. Absent, foreign or suppressed rows uniformly return 404 NOTIFICATION_NOT_FOUND. Eligibility is authoritative at the owner query; subsequent concurrent changes are reconciled through REST. This read supplies no socket receipt or replay.
          */
         get: operations["getNotificationLiveEligibility"];
         put?: never;
@@ -3401,7 +3401,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
-            /** @description Authenticated actor does not have exact SPECIALIST role */
+            /** @description Authenticated actor does not have exact USER or SPECIALIST role */
             403: {
                 headers: {
                     [name: string]: unknown;

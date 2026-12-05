@@ -5,7 +5,13 @@ import {
 } from '@tanstack/react-query'
 import { randomUUID } from 'expo-crypto'
 import { router, useFocusEffect } from 'expo-router'
-import { useCallback, useRef, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+} from 'react'
 import {
   ActivityIndicator,
   AccessibilityInfo,
@@ -19,6 +25,7 @@ import type { ScrollView } from 'react-native'
 import { ApiError } from '@/api/api-error'
 import { useSession } from '@/auth/session-context'
 import { PrimaryButton } from '@/components/PrimaryButton'
+import { AppIcon } from '@/components/AppIcon'
 import { Screen } from '@/components/Screen'
 import type { EmotionApi } from '@/emotion/emotion-api'
 import { colors, radii, spacing, typography } from '@/theme/tokens'
@@ -51,6 +58,7 @@ import { SupportPlanPersonalizationCard } from './SupportPlanPersonalizationCard
 import { SupportPlanScheduleEditor } from './SupportPlanScheduleEditor'
 import { SupportPlanScreen } from './SupportPlanScreen'
 import { AdaptiveReviewPanel } from './AdaptiveReviewPanel'
+import { ActivityFeedback } from './ActivityFeedback'
 import { PlanActivityHistory } from './PlanActivityHistory'
 import {
   planDayLabel,
@@ -152,16 +160,32 @@ const activityTypes: Record<
 
 function Secondary({
   label,
+  accessibilityLabel,
   onPress,
   disabled = false,
+  compact = false,
 }: {
   label: string
+  accessibilityLabel?: string
   onPress: () => void
   disabled?: boolean
+  compact?: boolean
 }) {
+  if (compact)
+    return (
+      <ActivityButton
+        compact
+        outline
+        label={label}
+        accessibilityLabel={accessibilityLabel ?? label}
+        onPress={onPress}
+        disabled={disabled}
+      />
+    )
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
@@ -172,6 +196,53 @@ function Secondary({
       ]}
     >
       <Text style={styles.secondaryText}>{label}</Text>
+    </Pressable>
+  )
+}
+
+function ActivityButton({
+  compact = false,
+  outline = false,
+  ...props
+}: ComponentProps<typeof PrimaryButton> & {
+  compact?: boolean
+  outline?: boolean
+}) {
+  if (!compact) return <PrimaryButton {...props} />
+  const light = outline || props.tone === 'light'
+  const label =
+    props.label === 'Đã làm xong'
+      ? '✓ Đã xong'
+      : props.label === 'Bỏ qua'
+        ? 'Bỏ qua'
+        : props.label.startsWith('Ghi nhận cảm xúc:')
+          ? 'Ghi nhận ngay'
+          : props.label
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={props.accessibilityLabel ?? props.label}
+      accessibilityState={{ disabled: Boolean(props.disabled) }}
+      disabled={props.disabled}
+      onPress={props.onPress}
+      testID={props.testID}
+      style={({ pressed }) => [
+        styles.compactButton,
+        light ? styles.compactButtonLight : styles.compactButtonDark,
+        props.label === 'Bỏ qua' && styles.compactButtonQuiet,
+        props.disabled && styles.disabled,
+        pressed && styles.pressed,
+      ]}
+    >
+      <Text
+        style={[
+          styles.compactButtonLabel,
+          light && styles.compactButtonLightLabel,
+        ]}
+      >
+        {props.leadingIcon ? props.leadingIcon + '  ' : ''}
+        {label}
+      </Text>
     </Pressable>
   )
 }
@@ -480,6 +551,7 @@ export function NativeSupportPlanScreen({
         ? 'today'
         : 'adjust')
   const [showAllEarlier, setShowAllEarlier] = useState(false)
+  const [showEmotionHistory, setShowEmotionHistory] = useState<boolean>()
   const selectTab = (next: PlanTab) => {
     setSelectedTab(next)
     scrollRef.current?.scrollTo({ y: 0, animated: false })
@@ -565,6 +637,15 @@ export function NativeSupportPlanScreen({
     retry: false,
     queryFn: () => emotionApi.getProgress(timezone),
   })
+  const { refetch: refreshOccurrences } = occurrences
+  const { refetch: refreshEmotionProgress } = progress
+  const hasCurrentPlan = Boolean(subject && current)
+  useFocusEffect(
+    useCallback(() => {
+      if (hasCurrentPlan) void refreshOccurrences({ cancelRefetch: false })
+      if (subject) void refreshEmotionProgress({ cancelRefetch: false })
+    }, [hasCurrentPlan, subject, refreshOccurrences, refreshEmotionProgress]),
+  )
   const actions = current?.focuses.flatMap((x) => x.actions) ?? []
   const matching =
     occurrences.data?.supportPlanId === current?.supportPlanId &&
@@ -624,24 +705,36 @@ export function NativeSupportPlanScreen({
           (action) =>
             action.actionId === item.actionId && action.status === 'ACTIVE',
         ) &&
-        [
-          'RESOURCE',
-          'ROUTINE_SELF_MANAGEMENT',
-          'JOURNAL',
-          'EMOTION_CHECK_IN',
-        ].includes(item.actionType),
+        ['RESOURCE', 'ROUTINE_SELF_MANAGEMENT', 'JOURNAL'].includes(
+          item.actionType,
+        ),
     )
     .sort((a, b) => Date.parse(b.scheduledAt) - Date.parse(a.scheduledAt))
   const earlierIds = new Set(earlier.map((item) => item.occurrenceId))
+  const pastEmotions = ordered
+    .filter(
+      (item) =>
+        item.actionType === 'EMOTION_CHECK_IN' &&
+        item.localDate < localToday &&
+        item.state !== 'CANCELLED',
+    )
+    .sort((a, b) => b.localDate.localeCompare(a.localDate))
+  const pastEmotionIds = new Set(pastEmotions.map((item) => item.occurrenceId))
+  const emotionHistoryOpen =
+    showEmotionHistory ??
+    Boolean(returned && pastEmotionIds.has(returned.occurrenceId))
   const todayItems = ordered.filter(
     (item) =>
-      item.occurrenceId === returned?.occurrenceId ||
-      item.localDate === localToday,
+      !pastEmotionIds.has(item.occurrenceId) &&
+      (item.occurrenceId === returned?.occurrenceId ||
+        item.localDate === localToday),
   )
   const todayIds = new Set(todayItems.map((item) => item.occurrenceId))
   const otherItems = ordered.filter(
     (item) =>
-      !todayIds.has(item.occurrenceId) && !earlierIds.has(item.occurrenceId),
+      !todayIds.has(item.occurrenceId) &&
+      !earlierIds.has(item.occurrenceId) &&
+      !pastEmotionIds.has(item.occurrenceId),
   )
   const getKey = (signature: string) => {
     if (key.current?.signature !== signature)
@@ -702,7 +795,7 @@ export function NativeSupportPlanScreen({
     review.proposedPlan.supportPlanId === draft.supportPlanId &&
     review.proposedPlan.version === draft.version,
   )
-  const renderActivity = (item: ActionOccurrence) => {
+  const renderActivity = (item: ActionOccurrence, historyOnly = false) => {
     const action = actions.find((entry) => entry.actionId === item.actionId)
     if (!current || !action) return null
     const isReturned = returned?.occurrenceId === item.occurrenceId
@@ -717,6 +810,21 @@ export function NativeSupportPlanScreen({
         purposeCode={action.purposeCode}
         actionActive={action.status === 'ACTIVE'}
         source={action.source}
+        compact={tab === 'today' && item.localDate === localToday}
+        pastEmotion={historyOnly}
+        emotionRecordedDate={
+          progress.data?.currentEmotion
+            ? progress.data.asOfLocalDate
+            : undefined
+        }
+        emotionSnapshotAt={progress.dataUpdatedAt}
+        autoCheckEmotion={
+          (tab === 'today' || (historyOnly && tab === 'plan')) &&
+          !occurrences.isFetching &&
+          !occurrences.isError &&
+          !progress.isFetching &&
+          !progress.isError
+        }
         fontsLoaded={fontsLoaded}
         journalEligible={
           isSupportedJournalAction(action) &&
@@ -747,19 +855,24 @@ export function NativeSupportPlanScreen({
         }
         navigationBlocked={dirty || busy}
         onReturnLayout={focusReturnedActivity}
-        onRefresh={() =>
-          queryClient.invalidateQueries(
-            {
-              queryKey: [
-                'support-plan-v3',
-                subject,
-                'occurrences',
-                current.supportPlanId,
-              ],
-            },
-            { throwOnError: true },
-          )
-        }
+        onRefresh={async () => {
+          await Promise.all([
+            queryClient.invalidateQueries(
+              {
+                queryKey: [
+                  'support-plan-v3',
+                  subject,
+                  'occurrences',
+                  current.supportPlanId,
+                ],
+              },
+              { throwOnError: true },
+            ),
+            queryClient.invalidateQueries({
+              queryKey: ['home-next-step', subject],
+            }),
+          ])
+        }}
         now={now}
       />
     )
@@ -772,6 +885,7 @@ export function NativeSupportPlanScreen({
       contentRef={contentRef}
     >
       <SupportPlanHeader
+        compact={tab === 'today' && current?.representationMode === 'NATIVE_V3'}
         cycle={cycle}
         status={plan ? statusLabels[plan.status] : undefined}
         tab={tab}
@@ -911,7 +1025,7 @@ export function NativeSupportPlanScreen({
             <Text accessibilityRole="header" style={styles.sectionTitle}>
               Lịch hoạt động
             </Text>
-            {otherItems.map(renderActivity)}
+            {otherItems.map((item) => renderActivity(item))}
           </View>
         ) : null}
         {!current && historyReady ? (
@@ -970,9 +1084,24 @@ export function NativeSupportPlanScreen({
         {current?.representationMode === 'NATIVE_V3' ? (
           <View style={styles.section}>
             {todayItems.length > 0 ? (
-              <Text accessibilityRole="header" style={styles.sectionTitle}>
-                Hoạt động hôm nay
-              </Text>
+              <View style={styles.todayHeading}>
+                <View style={styles.flex}>
+                  <Text
+                    accessibilityRole="header"
+                    style={[styles.todayTitle, fontsLoaded && styles.sans]}
+                  >
+                    Hôm nay của bạn
+                  </Text>
+                  <Text
+                    style={[styles.todaySubtitle, fontsLoaded && styles.sans]}
+                  >
+                    {planDayLabel(localToday)} · Lắng nghe và bước từng bước nhỏ
+                  </Text>
+                </View>
+                <Text style={styles.todayCount}>
+                  {todayItems.length} hoạt động
+                </Text>
+              </View>
             ) : null}
             {origin.state === 'invalid' ||
             homeOrigin.state === 'invalid' ||
@@ -1019,22 +1148,34 @@ export function NativeSupportPlanScreen({
                 Không có hoạt động nào được lên lịch hôm nay.
               </Text>
             ) : null}
-            {todayItems.map(renderActivity)}
+            <View style={styles.todayTimeline}>
+              {todayItems.map((item) => (
+                <View key={item.occurrenceId} style={styles.timelineEntry}>
+                  <View
+                    style={[
+                      styles.todayDot,
+                      item.state === 'COMPLETED' && styles.todayDotDone,
+                    ]}
+                  />
+                  {renderActivity(item)}
+                </View>
+              ))}
+            </View>
             {earlier.length > 0 ? (
-              <View style={styles.earlier}>
+              <View style={styles.earlier} testID="plan-carry-forward">
                 <View style={styles.earlierHeading}>
                   <Text
                     accessibilityRole="header"
                     style={[styles.sectionTitle, fontsLoaded && styles.sans]}
                   >
-                    Còn lại từ những ngày trước
+                    Bạn có thể tiếp tục
                   </Text>
                   <Text style={styles.activityType}>
                     {earlier.length} hoạt động
                   </Text>
                 </View>
                 <Text style={styles.deck}>
-                  Bạn có thể hoàn thành theo nhịp của mình.
+                  Những hoạt động trước đây bạn vẫn có thể làm tiếp.
                 </Text>
                 <View style={styles.timeline}>
                   {(showAllEarlier ? earlier : earlier.slice(0, 3)).map(
@@ -1081,6 +1222,47 @@ export function NativeSupportPlanScreen({
           </View>
         ) : null}
       </View>
+      {pastEmotions.length > 0 && (
+        <View
+          style={[
+            styles.emotionHistory,
+            tab !== 'today' && tab !== 'plan' && styles.hidden,
+          ]}
+        >
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Lịch sử check-in"
+            accessibilityState={{ expanded: emotionHistoryOpen }}
+            onPress={() => setShowEmotionHistory(!emotionHistoryOpen)}
+            style={({ pressed }) => [
+              styles.emotionHistoryToggle,
+              pressed && styles.pressed,
+            ]}
+          >
+            <AppIcon name="clock" size={20} />
+            <Text
+              style={[styles.emotionHistoryTitle, fontsLoaded && styles.sans]}
+            >
+              Lịch sử check-in
+            </Text>
+            <Text style={styles.activityType}>{pastEmotions.length} mục</Text>
+            <Text accessible={false} style={styles.state}>
+              {emotionHistoryOpen ? '−' : '+'}
+            </Text>
+          </Pressable>
+          <View
+            style={[
+              styles.emotionHistoryContent,
+              !emotionHistoryOpen && styles.hidden,
+            ]}
+          >
+            <Text style={styles.deck}>
+              Ngày đã qua không cần làm bù. Bạn có thể tiếp tục hôm nay.
+            </Text>
+            {pastEmotions.map((item) => renderActivity(item, true))}
+          </View>
+        </View>
+      )}
       <View style={tab !== 'progress' && styles.hidden}>
         {tab === 'progress' &&
           current &&
@@ -1461,6 +1643,11 @@ function NativeActivity({
   purposeCode,
   actionActive,
   source,
+  compact = false,
+  pastEmotion = false,
+  emotionRecordedDate,
+  emotionSnapshotAt = 0,
+  autoCheckEmotion = false,
   fontsLoaded,
   journalEligible,
   returnSource,
@@ -1478,6 +1665,11 @@ function NativeActivity({
   purposeCode: string
   actionActive: boolean
   source: CanonicalSupportPlan['focuses'][number]['actions'][number]['source']
+  compact?: boolean
+  pastEmotion?: boolean
+  emotionRecordedDate?: string | undefined
+  emotionSnapshotAt?: number
+  autoCheckEmotion?: boolean
   fontsLoaded: boolean
   journalEligible: boolean
   returnSource: 'home' | 'journal' | 'emotion' | null
@@ -1496,6 +1688,7 @@ function NativeActivity({
   const activityRef = useRef<View>(null)
   const headingRef = useRef<Text>(null)
   const returnFocused = useRef(false)
+  const autoCheckedSnapshot = useRef<string | null>(null)
   const returned = returnSource !== null
   const focusReturn = useCallback(() => {
     if (
@@ -1530,7 +1723,7 @@ function NativeActivity({
         ? occurrence.completionEvidence.factId
         : undefined
   const candidate = acceptedJournalId ?? journalOrigin?.journalId
-  const check = async () => {
+  const check = useCallback(async () => {
     if (running.current || !eligible || (journal && !candidate)) return
     running.current = true
     setBusy(true)
@@ -1554,14 +1747,32 @@ function NativeActivity({
           updated.occurrenceState === 'COMPLETED',
         ),
       )
+      try {
+        await onRefresh()
+      } catch {
+        setNotice(
+          updated.occurrenceState === 'COMPLETED'
+            ? 'Đã xác nhận hoàn thành. Chưa thể làm mới toàn bộ kế hoạch; bạn có thể tải lại để xem số liệu mới nhất.'
+            : 'Đã kiểm tra ghi nhận. Chưa thể làm mới kế hoạch; bạn có thể tải lại để xem trạng thái mới nhất.',
+        )
+      }
     } catch (error) {
       setNotice(message(error))
     } finally {
       running.current = false
       setBusy(false)
     }
-  }
-  const change = async (state: 'COMPLETED' | 'SKIPPED') => {
+  }, [
+    api,
+    candidate,
+    eligible,
+    journal,
+    occurrence.occurrenceId,
+    occurrence.actionId,
+    occurrence.localDate,
+    onRefresh,
+  ])
+  const change = async (state: 'SCHEDULED' | 'COMPLETED' | 'SKIPPED') => {
     if (
       running.current ||
       navigationBlocked ||
@@ -1581,7 +1792,9 @@ function NativeActivity({
       setNotice(
         state === 'COMPLETED'
           ? 'Đã ghi nhận hoạt động.'
-          : 'Đã bỏ qua hoạt động.',
+          : state === 'SCHEDULED'
+            ? 'Đã mở lại hoạt động.'
+            : 'Đã bỏ qua hoạt động.',
       )
     } catch (error) {
       setNotice(message(error))
@@ -1601,6 +1814,34 @@ function NativeActivity({
   const today = schedule
     ? localPlanDate(now(), schedule.timezone) === occurrence.localDate
     : false
+  const emotionSaved =
+    emotion && today && emotionRecordedDate === occurrence.localDate
+  useEffect(() => {
+    if (
+      !autoCheckEmotion ||
+      (!emotionSaved && !pastEmotion) ||
+      completed ||
+      !eligible ||
+      !actionActive ||
+      navigationBlocked
+    )
+      return
+    const snapshot = `${occurrence.occurrenceId}:${emotionSnapshotAt}`
+    if (autoCheckedSnapshot.current === snapshot || running.current) return
+    autoCheckedSnapshot.current = snapshot
+    void check()
+  }, [
+    autoCheckEmotion,
+    emotionSaved,
+    pastEmotion,
+    completed,
+    eligible,
+    actionActive,
+    navigationBlocked,
+    occurrence.occurrenceId,
+    emotionSnapshotAt,
+    check,
+  ])
   const origin: EmotionPlanOrigin = {
     occurrenceId: occurrence.occurrenceId,
     actionId: occurrence.actionId,
@@ -1612,11 +1853,57 @@ function NativeActivity({
       : purposeCode.includes('SUPPORT_ACTIVITY')
         ? activityTypes.ROUTINE_SELF_MANAGEMENT
         : activityTypes[occurrence.actionType]
+  if (pastEmotion) {
+    const unavailable = !busy && Boolean(notice) && !result
+    const status = completed
+      ? 'Đã ghi nhận hoàn thành'
+      : busy
+        ? 'Đang đối chiếu…'
+        : unavailable
+          ? 'Chưa thể kiểm tra ghi nhận'
+          : result?.sourceState === 'MISSING'
+            ? 'Chưa ghi nhận ngày này'
+            : result?.sourceState === 'DELETED'
+              ? 'Ghi nhận đã được xóa'
+              : occurrence.state === 'SKIPPED'
+                ? 'Đã bỏ qua'
+                : 'Chưa ghi nhận hoàn thành'
+    return (
+      <View
+        ref={activityRef}
+        onLayout={focusReturn}
+        style={styles.emotionHistoryRow}
+        testID={`past-emotion-${occurrence.occurrenceId}`}
+      >
+        <View style={styles.flex}>
+          <Text
+            ref={headingRef}
+            accessibilityRole="header"
+            style={styles.emotionHistoryDate}
+          >
+            {planDayLabel(occurrence.localDate)}
+          </Text>
+          <Text accessibilityLiveRegion="polite" style={styles.deck}>
+            {status}
+          </Text>
+        </View>
+        {completed ? <AppIcon name="check" size={20} /> : null}
+        {unavailable && eligible && actionActive && (
+          <Secondary
+            label="Thử lại"
+            accessibilityLabel={`Thử kiểm tra check-in ${planDayLabel(occurrence.localDate)}`}
+            disabled={navigationBlocked}
+            onPress={() => void check()}
+          />
+        )}
+      </View>
+    )
+  }
   return (
     <View
       ref={activityRef}
       onLayout={focusReturn}
-      style={styles.activityCard}
+      style={[styles.activityCard, compact && styles.compactCard]}
       testID={`plan-activity-${occurrence.occurrenceId}`}
     >
       {returned ? (
@@ -1629,33 +1916,58 @@ function NativeActivity({
         </Text>
       ) : null}
       <View style={styles.activityMeta}>
-        <Text style={styles.activityType}>{label}</Text>
+        <Text
+          style={[
+            styles.activityType,
+            compact && styles.compactType,
+            compact && emotion && styles.compactEmotionType,
+          ]}
+        >
+          {label}
+        </Text>
         {schedule?.estimatedDurationMinutes != null ? (
-          <Text style={styles.activityDate}>
+          <Text
+            style={[styles.activityDate, compact && styles.compactDuration]}
+          >
             ◷ {schedule.estimatedDurationMinutes} phút
           </Text>
         ) : null}
-        <Text style={styles.activityDate}>
-          {planDayLabel(occurrence.localDate)}
-        </Text>
+        {!compact && (
+          <Text style={styles.activityDate}>
+            {planDayLabel(occurrence.localDate)}
+          </Text>
+        )}
       </View>
       <View style={styles.activityHeading}>
-        <View style={styles.activityIcon}>
-          <Text accessible={false} style={styles.iconInk}>
-            {icon}
-          </Text>
-        </View>
+        {!compact && (
+          <View style={styles.activityIcon}>
+            <Text accessible={false} style={styles.iconInk}>
+              {icon}
+            </Text>
+          </View>
+        )}
         <View style={styles.flex}>
           <Text
             ref={headingRef}
             accessible
             accessibilityRole="header"
-            style={[styles.itemTitle, fontsLoaded && styles.sans]}
+            style={[
+              styles.itemTitle,
+              compact && styles.compactTitle,
+              fontsLoaded && styles.sans,
+            ]}
           >
             {title}
           </Text>
           {summary ? (
-            <Text style={[styles.deck, fontsLoaded && styles.sans]}>
+            <Text
+              numberOfLines={compact && !emotion ? 3 : undefined}
+              style={[
+                styles.deck,
+                compact && styles.compactSummary,
+                fontsLoaded && styles.sans,
+              ]}
+            >
               {summary}
             </Text>
           ) : null}
@@ -1665,14 +1977,27 @@ function NativeActivity({
           occurrence.state !== 'SCHEDULED' ? (
             <Text
               accessibilityLiveRegion="polite"
-              style={styles.activityStatus}
+              style={[
+                styles.activityStatus,
+                compact && styles.compactStatus,
+                compact && completed && styles.compactStatusDone,
+              ]}
             >
               {completed
                 ? 'Đã ghi nhận hoàn thành'
-                : occurrenceLabels[occurrence.displayState]}
+                : emotionSaved && eligible
+                  ? busy
+                    ? 'Đã lưu cảm xúc · Đang đồng bộ kế hoạch'
+                    : 'Đã lưu cảm xúc'
+                  : occurrenceLabels[occurrence.displayState]}
             </Text>
           ) : null}
         </View>
+        {compact && !emotion && (
+          <View style={styles.compactArtwork}>
+            <AppIcon name="book" size={23} />
+          </View>
+        )}
       </View>
       {notice ? (
         <Text accessibilityLiveRegion="polite" style={styles.body}>
@@ -1681,36 +2006,54 @@ function NativeActivity({
       ) : null}
       {emotion ? (
         <>
-          {!completed && today && eligible ? (
-            <Secondary
-              label={`Ghi nhận cảm xúc: ${title}`}
-              disabled={busy}
-              onPress={() =>
-                router.push({ pathname: '/(user)/emotion', params: origin })
-              }
-            />
-          ) : null}
-          {!today ? (
-            <Text style={styles.body}>
-              Ghi nhận cảm xúc mới chỉ được lưu cho hôm nay. Bạn vẫn có thể kiểm
-              tra ghi nhận đã có của ngày này.
-            </Text>
-          ) : null}
-          <PrimaryButton
-            label={
-              busy
-                ? 'Đang kiểm tra ghi nhận…'
-                : returned
-                  ? 'Kiểm tra ghi nhận cho hoạt động vừa mở'
-                  : 'Kiểm tra ghi nhận'
-            }
-            testID={`reconcile-${occurrence.occurrenceId}`}
-            disabled={busy || !eligible}
-            onPress={() => void check()}
-          />
-          <Text style={styles.deck}>
-            Lưu cảm xúc không tự hoàn thành hoạt động. Chọn kiểm tra để cập nhật
-            đúng mục này.
+          <View style={compact ? styles.compactEmotionActions : undefined}>
+            {!completed && today && eligible ? (
+              <Secondary
+                compact={compact}
+                label={
+                  emotionSaved
+                    ? 'Xem cảm xúc đã lưu'
+                    : `Ghi nhận cảm xúc: ${title}`
+                }
+                disabled={busy}
+                onPress={() =>
+                  router.push({
+                    pathname: '/(user)/user',
+                    params: { ...origin, focus: 'emotion' },
+                  })
+                }
+              />
+            ) : null}
+            {!today ? (
+              <Text style={styles.body}>
+                Ghi nhận cảm xúc mới chỉ được lưu cho hôm nay. Bạn vẫn có thể
+                kiểm tra ghi nhận đã có của ngày này.
+              </Text>
+            ) : null}
+            {(!emotionSaved || (!completed && notice && !busy)) && (
+              <ActivityButton
+                compact={compact}
+                label={
+                  busy
+                    ? 'Đang kiểm tra ghi nhận…'
+                    : emotionSaved && !completed
+                      ? 'Thử đồng bộ lại'
+                      : returned
+                        ? 'Kiểm tra ghi nhận cho hoạt động vừa mở'
+                        : 'Kiểm tra ghi nhận'
+                }
+                testID={`reconcile-${occurrence.occurrenceId}`}
+                disabled={busy || !eligible}
+                onPress={() => void check()}
+              />
+            )}
+          </View>
+          <Text style={[styles.deck, compact && styles.compactFootnote]}>
+            {completed
+              ? 'Hoạt động đã được xác nhận từ ghi nhận cảm xúc đã lưu.'
+              : emotionSaved
+                ? 'Cảm xúc đã được lưu. Kế hoạch tự cập nhật khi kiểm tra ghi nhận thành công.'
+                : 'Sau khi bạn lưu cảm xúc hôm nay, kế hoạch sẽ tự kiểm tra và cập nhật hoạt động này.'}
           </Text>
         </>
       ) : journal ? (
@@ -1732,7 +2075,8 @@ function NativeActivity({
             </Text>
           ) : null}
           {!completed && today && eligible && !candidate ? (
-            <PrimaryButton
+            <ActivityButton
+              compact={compact}
               testID={`journal-write-${occurrence.occurrenceId}`}
               label={`Viết nhật ký: ${title}`}
               disabled={busy || navigationBlocked}
@@ -1756,7 +2100,8 @@ function NativeActivity({
             </Text>
           ) : null}
           {candidate ? (
-            <PrimaryButton
+            <ActivityButton
+              compact={compact}
               label={
                 busy ? 'Đang kiểm tra ghi nhận…' : 'Kiểm tra ghi nhận nhật ký'
               }
@@ -1808,9 +2153,12 @@ function NativeActivity({
           ) : null}
         </>
       ) : (
-        <View style={styles.activityActions}>
+        <View
+          style={[styles.activityActions, compact && styles.compactActions]}
+        >
           {occurrence.actionType === 'RESOURCE' && source ? (
-            <PrimaryButton
+            <ActivityButton
+              compact={compact}
               label="Mở nội dung"
               accessibilityLabel={`Mở ${title}`}
               leadingIcon="▷"
@@ -1834,21 +2182,35 @@ function NativeActivity({
           plan.status === 'ACTIVE' &&
           occurrence.state === 'SCHEDULED' ? (
             <>
-              <PrimaryButton
+              <ActivityButton
+                compact={compact}
                 label="Đã làm xong"
                 tone="light"
                 labelStyle={styles.activityActionText}
                 disabled={busy || navigationBlocked}
                 onPress={() => void change('COMPLETED')}
               />
-              <PrimaryButton
-                label="Để hôm khác"
+              <ActivityButton
+                compact={compact}
+                label="Bỏ qua"
                 tone="light"
                 labelStyle={styles.activityActionText}
                 disabled={busy || navigationBlocked}
                 onPress={() => void change('SKIPPED')}
               />
             </>
+          ) : null}
+          {actionActive &&
+          plan.status === 'ACTIVE' &&
+          ['RESOURCE', 'ROUTINE_SELF_MANAGEMENT'].includes(
+            occurrence.actionType,
+          ) &&
+          ['COMPLETED', 'SKIPPED'].includes(occurrence.state) ? (
+            <Secondary
+              label="Mở lại hoạt động"
+              disabled={busy || navigationBlocked}
+              onPress={() => void change('SCHEDULED')}
+            />
           ) : null}
           {occurrence.actionType === 'PROFESSIONAL_SUPPORT' ? (
             <Secondary
@@ -1858,11 +2220,199 @@ function NativeActivity({
           ) : null}
         </View>
       )}
+      <ActivityFeedback
+        api={api}
+        occurrence={occurrence}
+        disabled={busy || navigationBlocked || plan.status !== 'ACTIVE'}
+        onRefresh={onRefresh}
+      />
     </View>
   )
 }
 
 const styles = StyleSheet.create({
+  emotionHistory: {
+    backgroundColor: colors.surface,
+    borderColor: colors.line,
+    borderWidth: 1,
+    borderRadius: radii.panel,
+    marginTop: spacing.md,
+    overflow: 'hidden',
+  },
+  emotionHistoryToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    minHeight: 56,
+    padding: spacing.md,
+  },
+  emotionHistoryTitle: {
+    flex: 1,
+    color: colors.tealDeep,
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  emotionHistoryContent: {
+    paddingHorizontal: spacing.md,
+    paddingBottom: spacing.sm,
+  },
+  emotionHistoryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.line,
+    paddingVertical: spacing.md,
+  },
+  emotionHistoryDate: {
+    color: colors.ink,
+    fontSize: 14,
+    lineHeight: 22,
+    fontWeight: '600',
+  },
+  todayHeading: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
+  todayTitle: {
+    fontSize: 20,
+    lineHeight: 28,
+    fontWeight: '700',
+    color: colors.ink,
+  },
+  todaySubtitle: {
+    fontSize: 12,
+    lineHeight: 18,
+    color: '#607067',
+    marginTop: 2,
+  },
+  todayCount: {
+    fontSize: 11,
+    lineHeight: 16,
+    color: colors.tealDeep,
+    backgroundColor: '#E8EEE5',
+    borderRadius: radii.pill,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  todayTimeline: {
+    borderLeftWidth: 2,
+    borderLeftColor: '#94B19D',
+    marginLeft: 7,
+    paddingLeft: 17,
+    gap: spacing.lg,
+  },
+  todayDot: {
+    position: 'absolute',
+    top: 13,
+    left: -25,
+    height: 13,
+    width: 13,
+    borderRadius: radii.pill,
+    borderWidth: 3,
+    borderColor: colors.surface,
+    backgroundColor: '#4A7D60',
+  },
+  todayDotDone: { backgroundColor: '#7BAE8D' },
+  compactCard: {
+    padding: spacing.lg,
+    borderRadius: radii.shell,
+    borderColor: '#E3EDE5',
+    gap: spacing.md,
+    boxShadow: '0 5px 16px rgba(31, 77, 69, 0.035)',
+  },
+  compactType: {
+    fontSize: 10,
+    lineHeight: 15,
+    backgroundColor: '#EFF6F0',
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    color: '#426B58',
+  },
+  compactEmotionType: { backgroundColor: '#FFF9E8', color: '#98732C' },
+  compactDuration: { marginLeft: 'auto', color: '#708078', fontSize: 10 },
+  compactTitle: { fontSize: 16, lineHeight: 23, color: '#18332A' },
+  compactSummary: {
+    fontSize: 12,
+    lineHeight: 19,
+    marginTop: spacing.xs,
+    color: '#64746B',
+  },
+  compactStatus: {
+    borderWidth: 1,
+    borderColor: '#F3E8C2',
+    borderRadius: radii.control,
+    paddingHorizontal: 9,
+    paddingVertical: 7,
+    backgroundColor: '#FFFBEF',
+    fontSize: 11,
+    lineHeight: 17,
+    fontWeight: '500',
+    color: '#8B671F',
+    marginTop: spacing.md,
+  },
+  compactStatusDone: {
+    borderColor: '#D6EADB',
+    backgroundColor: '#F0F8F1',
+    color: colors.tealDeep,
+  },
+  compactArtwork: {
+    width: 48,
+    height: 48,
+    marginTop: spacing.lg,
+    borderRadius: radii.panel,
+    borderWidth: 1,
+    borderColor: '#DDE9E1',
+    backgroundColor: '#F2F7F3',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  compactEmotionActions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+  },
+  compactFootnote: {
+    fontSize: 10,
+    lineHeight: 16,
+    color: '#75827A',
+    textAlign: 'center',
+  },
+  compactActions: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: '#E8EEE9',
+    paddingTop: spacing.sm,
+    gap: 6,
+  },
+  compactButton: {
+    flexBasis: 0,
+    flexGrow: 1,
+    minWidth: 58,
+    minHeight: 44,
+    borderWidth: 1,
+    borderRadius: 13,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  compactButtonDark: {
+    backgroundColor: '#386A52',
+    borderColor: '#386A52',
+    flexGrow: 1.35,
+  },
+  compactButtonLight: { backgroundColor: '#FAFDFC', borderColor: '#CFDFD4' },
+  compactButtonQuiet: {
+    backgroundColor: '#F6F8F7',
+    borderColor: '#F6F8F7',
+    flexGrow: 0.8,
+  },
+  compactButtonLabel: {
+    color: colors.white,
+    fontSize: 12,
+    lineHeight: 17,
+    fontWeight: '600',
+    textAlign: 'center',
+  },
+  compactButtonLightLabel: { color: colors.tealDeep },
   draftPanel: { padding: spacing.lg, gap: spacing.md },
   title: {
     color: colors.ink,

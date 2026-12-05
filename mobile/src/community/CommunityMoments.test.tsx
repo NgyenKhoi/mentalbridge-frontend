@@ -314,7 +314,9 @@ describe('moments strip and viewer', () => {
     await fireEvent.press(screen.getByRole('tab', { name: 'Khoảnh khắc' }))
     expect(screen.getByText('Chưa có khoảnh khắc nào')).toBeOnTheScreen()
     expect(
-      screen.getByText('Đăng một video ngắn để chia sẻ khoảnh khắc của bạn.'),
+      screen.getByText(
+        'Đăng video (tối đa 10 phút) để chia sẻ khoảnh khắc của bạn.',
+      ),
     ).toBeOnTheScreen()
     await press('Tạo khoảnh khắc')
     expect(

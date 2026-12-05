@@ -899,7 +899,7 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
   },
   sourceContent: { gap: spacing.md, paddingTop: spacing.md },
-  error: { color: '#9b352d' },
+  error: { color: '#B3402F' },
   boundary: {
     color: colors.inkFaint,
     fontSize: 11,

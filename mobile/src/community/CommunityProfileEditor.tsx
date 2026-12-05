@@ -6,6 +6,9 @@ import { PressableScale } from '@/components/PressableScale'
 import { Screen } from '@/components/Screen'
 import { Txt } from '@/theme/dashboard'
 import { spacing } from '@/theme/tokens'
+import { loadCareProfile, type CareProfileApi } from '@/profile/profile-api'
+import type { ProfileAvatarApi } from '@/profile/avatar-api'
+import { AccountAvatarEditor } from '@/profile/AccountAvatarEditor'
 import { communityColors } from './community-theme'
 
 import type { CommunityApi } from './community-api'
@@ -110,28 +113,64 @@ function ProfileForm({
   initial,
   onSaved,
   onReload,
+  accountName,
+  avatarApi,
+  subject,
 }: Readonly<{
   api: CommunityApi
   initial: VersionedProfile | null
   onSaved: () => Promise<void>
   onReload: () => void
+  accountName?: string | undefined
+  avatarApi?: ProfileAvatarApi | undefined
+  subject: string
 }>) {
   const [name, setName] = useState(initial?.profile.displayName ?? '')
-  const [baseline] = useState(initial)
+  const [baseline, setBaseline] = useState(initial)
+  const [customIdentity, setCustomIdentity] = useState<boolean | null>(null)
   const [avatar, setAvatar] = useState<ProfileWrite['avatarPreset']>(
     initial?.profile.avatarPreset ?? null,
   )
   const [saved, setSaved] = useState(false)
+  const [photoBusy, setPhotoBusy] = useState(false)
   const action = useCommunityAction()
   const body = { displayName: name.trim(), avatarPreset: avatar }
+  const custom =
+    customIdentity ?? (!accountName || body.displayName !== accountName)
   return (
     <View style={styles.column}>
+      {accountName && (
+        <View style={styles.row}>
+          <CommunityButton
+            variant="secondary"
+            selected={!custom}
+            label="Dùng thông tin tài khoản"
+            disabled={action.busy || photoBusy}
+            onPress={() => {
+              setName(accountName)
+              setAvatar(baseline?.profile.avatarPreset ?? null)
+              setCustomIdentity(false)
+              setSaved(false)
+            }}
+          />
+          <CommunityButton
+            variant="secondary"
+            selected={custom}
+            label="Tự đặt tên và ảnh"
+            disabled={action.busy || photoBusy}
+            onPress={() => setCustomIdentity(true)}
+          />
+        </View>
+      )}
       <View style={local.preview}>
         <Avatar
           size={96}
           author={{
             displayName: body.displayName,
             avatarPreset: avatar,
+            ...(baseline?.profile.avatarImage
+              ? { avatarImage: baseline.profile.avatarImage }
+              : {}),
             state: 'ACTIVE',
           }}
         />
@@ -142,17 +181,45 @@ function ProfileForm({
           accessibilityLabel="Tên hiển thị cộng đồng"
           maxLength={80}
           value={name}
-          editable={!action.busy}
+          editable={!action.busy && !photoBusy}
           style={local.input}
           onChangeText={(value) => {
             setName(value)
+            setCustomIdentity(true)
             setSaved(false)
           }}
         />
+        <Txt style={communityText.meta}>
+          Tên này hiển thị khi bạn đăng bài có tên. Thay đổi chỉ được lưu khi
+          bạn xác nhận bên dưới.
+        </Txt>
       </View>
+      {custom && avatarApi && baseline && (
+        <AccountAvatarEditor
+          api={avatarApi}
+          subject={subject}
+          displayName={body.displayName || baseline.profile.displayName}
+          initials={
+            Array.from(body.displayName || baseline.profile.displayName)[0] ??
+            'M'
+          }
+          disabled={action.busy}
+          onBusyChange={setPhotoBusy}
+          onCommitted={(value) => {
+            setBaseline(value)
+            setAvatar(value.profile.avatarPreset)
+            setSaved(false)
+          }}
+        >
+          <Txt style={local.title}>Tự chọn ảnh đại diện</Txt>
+        </AccountAvatarEditor>
+      )}
       <View style={local.field}>
         <Txt accessibilityRole="header" style={local.title}>
           Biểu tượng
+        </Txt>
+        <Txt style={communityText.meta}>
+          Biểu tượng hiển thị khi bạn chưa dùng ảnh tải lên.
         </Txt>
         <View accessibilityRole="radiogroup" style={local.grid}>
           <PresetTile
@@ -160,7 +227,7 @@ function ProfileForm({
             name={body.displayName}
             preset={null}
             selected={avatar === null}
-            disabled={action.busy}
+            disabled={action.busy || photoBusy}
             onPress={() => {
               setAvatar(null)
               setSaved(false)
@@ -173,7 +240,7 @@ function ProfileForm({
               name={body.displayName}
               preset={value}
               selected={avatar === value}
-              disabled={action.busy}
+              disabled={action.busy || photoBusy}
               onPress={() => {
                 setAvatar(value)
                 setSaved(false)
@@ -187,7 +254,7 @@ function ProfileForm({
           <CommunityMessage>{action.error}</CommunityMessage>
           <CommunityButton
             label="Tải lại danh tính"
-            disabled={action.busy}
+            disabled={action.busy || photoBusy}
             onPress={onReload}
           />
         </>
@@ -197,7 +264,10 @@ function ProfileForm({
         large
         variant="primary"
         disabled={
-          action.busy || saved || !profileWriteSchema.safeParse(body).success
+          action.busy ||
+          photoBusy ||
+          saved ||
+          !profileWriteSchema.safeParse(body).success
         }
         label={action.busy ? 'Đang lưu…' : 'Lưu danh tính cộng đồng'}
         onPress={() =>
@@ -215,8 +285,16 @@ function ProfileForm({
 export function CommunityProfileEditor({
   api,
   subject,
+  accountProfile,
+  avatarApi,
   onBack,
-}: Readonly<{ api: CommunityApi; subject: string; onBack: () => void }>) {
+}: Readonly<{
+  api: CommunityApi
+  subject: string
+  accountProfile?: Pick<CareProfileApi, 'getProfile'>
+  avatarApi?: ProfileAvatarApi
+  onBack: () => void
+}>) {
   const client = useQueryClient()
   const query = useQuery({
     queryKey: ['community', subject, 'profile'],
@@ -225,6 +303,18 @@ export function CommunityProfileEditor({
   })
   const [generation, setGeneration] = useState(0)
   const [savedMessage, setSavedMessage] = useState(false)
+  const account = useQuery({
+    queryKey: ['care-profile', subject],
+    queryFn: () =>
+      accountProfile ? loadCareProfile(accountProfile) : Promise.resolve(null),
+    enabled: Boolean(accountProfile),
+    retry: false,
+    refetchOnMount: 'always',
+  })
+  const accountName = account.data?.displayName.trim().normalize('NFC')
+  const suggestedName = accountName
+    ? Array.from(accountName).slice(0, 80).join('').trim()
+    : undefined
   const verified = query.isFetchedAfterMount
   return (
     <Screen
@@ -245,8 +335,23 @@ export function CommunityProfileEditor({
             Tên và biểu tượng chỉ dành cho cộng đồng, không thay đổi hồ sơ sức
             khỏe hay tài khoản đăng nhập.
           </Txt>
+          <Txt style={communityText.meta}>
+            Ảnh đại diện dùng chung với tài khoản. Đổi ảnh tại đây cũng cập nhật
+            ảnh tài khoản; ảnh không hiển thị khi bạn đăng ẩn danh.
+          </Txt>
         </Reveal>
         {savedMessage && <Saved />}
+        {accountProfile && account.isError && (
+          <>
+            <CommunityMessage>
+              Chưa tải được tên tài khoản. Bạn vẫn có thể nhập tên hiển thị.
+            </CommunityMessage>
+            <CommunityButton
+              label="Tải lại tên tài khoản"
+              onPress={() => void account.refetch()}
+            />
+          </>
+        )}
         {query.isFetching && verified && (
           <ProfileSkeleton label="Đang tải lại danh tính…" />
         )}
@@ -271,6 +376,9 @@ export function CommunityProfileEditor({
               key={generation}
               api={api}
               initial={query.data ?? null}
+              accountName={suggestedName}
+              subject={subject}
+              avatarApi={avatarApi}
               onReload={() => {
                 void query
                   .refetch()

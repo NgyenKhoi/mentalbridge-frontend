@@ -76,6 +76,27 @@ it('refetches persisted inbox when returning to the focused route without a remo
   expect(await screen.findByText(/Chưa có thông báo/)).toBeOnTheScreen()
   expect(mockApi.list).toHaveBeenCalledTimes(2)
 })
+it('keeps notification preferences inside the bell panel', async () => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: Infinity } },
+  })
+  await render(
+    <QueryClientProvider client={client}>
+      <NotificationRoute embedded onClose={jest.fn()} allowPushInvite={false} />
+    </QueryClientProvider>,
+  )
+  await screen.findByText('1 thông báo chưa đọc')
+  expect(
+    screen.queryByRole('button', { name: 'Về không gian của bạn' }),
+  ).toBeNull()
+  await fireEvent.press(
+    screen.getByRole('button', { name: 'Tùy chọn nhận thông báo' }),
+  )
+  expect(await screen.findByText('Nhận thông báo theo ý bạn')).toBeOnTheScreen()
+  expect(mockPush).not.toHaveBeenCalled()
+  await fireEvent.press(screen.getByRole('button', { name: 'Về thông báo' }))
+  expect(await screen.findByText('1 thông báo chưa đọc')).toBeOnTheScreen()
+})
 it('aborts old-subject requests and detaches credentials on identity change and unmount', async () => {
   const value = await mount()
   await screen.findByText('1 thông báo chưa đọc')

@@ -6,6 +6,7 @@ import {
   registrationResponseSchema,
   tokenPairSchema,
   type AccountDetail,
+  type GoogleSignInRequest,
   type LoginRequest,
   type PasswordChangeRequest,
   type PasswordResetRequest,
@@ -16,6 +17,7 @@ import {
 
 export interface IdentityApi {
   login(request: LoginRequest): Promise<TokenPair>
+  signInWithGoogle(request: GoogleSignInRequest): Promise<TokenPair>
   refresh(refreshToken: string, idempotencyKey: string): Promise<TokenPair>
   getCurrentAccount(): Promise<AccountDetail>
   logout(refreshToken: string): Promise<void>
@@ -34,6 +36,12 @@ export function createIdentityApi(client: AxiosInstance): IdentityApi {
   return {
     async login(request) {
       const response = await client.post('/api/v1/auth/login', request, {
+        headers: { Authorization: false },
+      })
+      return tokenPairSchema.parse(response.data)
+    },
+    async signInWithGoogle(request) {
+      const response = await client.post('/api/v1/auth/google', request, {
         headers: { Authorization: false },
       })
       return tokenPairSchema.parse(response.data)

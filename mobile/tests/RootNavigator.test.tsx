@@ -38,6 +38,7 @@ function sessionValue(
     status,
     notice: null,
     signIn: noOp,
+    signInWithGoogle: noOp,
     signOut: noOp,
     retryRestore: noOp,
     registerUser: noOp,

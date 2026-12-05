@@ -120,8 +120,12 @@ describe('Home presentation', () => {
     [
       'EMOTION_CHECK_IN',
       {
-        pathname: '/(user)/emotion',
-        params: { occurrenceId: ids.occurrence, actionId: ids.action },
+        pathname: '/(user)/user',
+        params: {
+          focus: 'emotion',
+          occurrenceId: ids.occurrence,
+          actionId: ids.action,
+        },
       },
     ],
     [

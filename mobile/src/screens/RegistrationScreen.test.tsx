@@ -31,6 +31,10 @@ describe('USER registration screen', () => {
     mockRegisterUser.mockResolvedValue(undefined)
     await render(<RegistrationScreen />)
 
+    expect(
+      screen.getByRole('button', { name: 'Tiếp tục với Google' }),
+    ).toBeOnTheScreen()
+
     await fireEvent.changeText(
       screen.getByLabelText('Địa chỉ email'),
       ' User@Example.com ',

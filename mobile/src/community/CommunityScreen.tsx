@@ -13,6 +13,8 @@ import { useSession } from '@/auth/session-context'
 import { PressableScale } from '@/components/PressableScale'
 import { Screen } from '@/components/Screen'
 import type { ResourceApi } from '@/resources/resource-api'
+import type { CareProfileApi } from '@/profile/profile-api'
+import type { ProfileAvatarApi } from '@/profile/avatar-api'
 import { Txt } from '@/theme/dashboard'
 import { spacing } from '@/theme/tokens'
 
@@ -57,6 +59,8 @@ type Props = Readonly<{
   initialPanel?: 'feed' | 'moments' | 'me' | 'composer'
   api: CommunityApi
   resources: ResourceApi
+  accountProfile?: Pick<CareProfileApi, 'getProfile'>
+  avatarApi?: ProfileAvatarApi
   safety: AssessmentApi
   media: CommunityMediaTransport
   onBack: () => void
@@ -107,6 +111,8 @@ function AccountCommunityScreen({
   initialPanel = 'feed',
   api,
   resources,
+  accountProfile,
+  avatarApi,
   safety,
   media,
   onBack,
@@ -196,7 +202,10 @@ function AccountCommunityScreen({
   const selectTab = (tab: CommunityTab) => {
     if (tab === 'compose') compose()
     else if (tab === 'chat') onChat?.()
-    else setPanel(tab)
+    else {
+      if (tab === 'me') void profileQuery.refetch({ cancelRefetch: false })
+      setPanel(tab)
+    }
   }
   const tabBar = (active: Exclude<CommunityTab, 'compose' | 'chat'>) => (
     <CommunityTabBar active={active} onSelect={selectTab} />
@@ -294,6 +303,8 @@ function AccountCommunityScreen({
       <CommunityProfileEditor
         api={api}
         subject={subject}
+        {...(accountProfile ? { accountProfile } : {})}
+        {...(avatarApi ? { avatarApi } : {})}
         onBack={() => setPanel('me')}
       />
     )
@@ -322,6 +333,19 @@ function AccountCommunityScreen({
         subject={subject}
         own={own || undefined}
         footer={tabBar('me')}
+        profileState={
+          profileQuery.isPending
+            ? 'loading'
+            : profileQuery.isError && !profileQuery.data
+              ? 'error'
+              : !profile
+                ? 'missing'
+                : profile.status === 'DELETED'
+                  ? 'deleted'
+                  : 'ready'
+        }
+        profileStale={profileQuery.isError && Boolean(profileQuery.data)}
+        onReloadProfile={() => void profileQuery.refetch()}
         onEditProfile={() => setPanel('profile')}
         onHelp={() => setPanel('help')}
         onOpenPost={(id) => openPost(id, 'me')}

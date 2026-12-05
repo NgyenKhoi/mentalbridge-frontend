@@ -80,7 +80,7 @@ export const journalStyles = StyleSheet.create({
     lineHeight: typography.bodyLineHeight,
   },
   label: { color: colors.ink, fontSize: typography.body, fontWeight: '700' },
-  error: { color: '#9B352D' },
+  error: { color: '#B3402F' },
   input: {
     borderWidth: 1,
     borderColor: colors.inkFaint,
