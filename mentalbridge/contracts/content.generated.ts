@@ -1254,12 +1254,12 @@ export interface components {
             current: number;
             target: number;
             /** @enum {string} */
-            unit: "EVENT" | "CONSECUTIVE_DAY" | "DISTINCT_RESOURCE" | "PRACTICE_DAY";
+            unit: "EVENT" | "CONSECUTIVE_DAY" | "DISTINCT_DAY" | "DISTINCT_RESOURCE" | "PRACTICE_DAY";
         };
         AchievementItem: {
             definitionId: string;
             /** @enum {string} */
-            domain: "JOURNAL" | "EMOTION_CHECK_IN" | "RESOURCE" | "JOURNEY";
+            domain: "JOURNAL" | "EMOTION_CHECK_IN" | "RESOURCE" | "COMPANION" | "JOURNEY";
             /** @enum {string} */
             kind: "MILESTONE" | "CONSISTENCY" | "JOURNEY";
             /** @enum {string} */
@@ -1280,7 +1280,7 @@ export interface components {
         };
         AchievementSource: {
             /** @enum {string} */
-            domain: "JOURNAL" | "EMOTION_CHECK_IN" | "RESOURCE" | "JOURNEY";
+            domain: "JOURNAL" | "EMOTION_CHECK_IN" | "RESOURCE" | "COMPANION" | "JOURNEY";
             /** @enum {string} */
             availability: "AVAILABLE" | "UNAVAILABLE" | "DEFERRED";
             /** Format: date */
@@ -2737,6 +2737,8 @@ export interface operations {
     getAchievements: {
         parameters: {
             query: {
+                /** @description Opt in to the 21-definition garden catalog and DISTINCT_DAY progress. Omit for the unchanged 11-definition catalog and legacy progress units. */
+                garden?: "true";
                 timezone: string;
             };
             header?: never;

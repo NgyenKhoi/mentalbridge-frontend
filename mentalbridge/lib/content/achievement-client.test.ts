@@ -22,23 +22,28 @@ const base = {
       asOfLocalDate: '2026-10-13',
     },
     { domain: 'RESOURCE', availability: 'AVAILABLE', asOfLocalDate: null },
+    { domain: 'COMPANION', availability: 'AVAILABLE', asOfLocalDate: null },
     { domain: 'JOURNEY', availability: 'DEFERRED', asOfLocalDate: null },
   ],
-  items: Array.from({ length: 11 }, (_, index) => ({
+  items: Array.from({ length: 12 }, (_, index) => ({
     definitionId:
-      index === 10 ? 'journey.new-chapter' : `journal.item-${String(index)}`,
-    domain: index === 10 ? 'JOURNEY' : 'JOURNAL',
-    kind: index === 10 ? 'JOURNEY' : 'MILESTONE',
-    tier: index === 10 ? 'JOURNEY' : 'FIRST_STEP',
+      index === 11
+        ? 'journey.new-chapter'
+        : index === 10
+          ? 'companion.first-message'
+          : `journal.item-${String(index)}`,
+    domain: index === 11 ? 'JOURNEY' : index === 10 ? 'COMPANION' : 'JOURNAL',
+    kind: index === 11 ? 'JOURNEY' : 'MILESTONE',
+    tier: index === 11 ? 'JOURNEY' : 'FIRST_STEP',
     title: `Item ${String(index)}`,
     description: 'A factual item',
-    status: index === 10 ? 'DEFERRED' : 'UNEARNED',
+    status: index === 11 ? 'DEFERRED' : 'UNEARNED',
     evidenceClass:
-      index === 10 ? 'USER_CONFIRMED_JOURNEY' : 'OWNER_SOURCE_FACT',
+      index === 11 ? 'USER_CONFIRMED_JOURNEY' : 'OWNER_SOURCE_FACT',
     unlockedAt: null,
     ruleVersion: 'achievement-rules-v1',
     privacy: 'PRIVATE',
-    progress: index === 10 ? null : { current: 0, target: 1, unit: 'EVENT' },
+    progress: index === 11 ? null : { current: 0, target: 1, unit: 'EVENT' },
   })),
 }
 
