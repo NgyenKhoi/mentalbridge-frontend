@@ -15,10 +15,19 @@ import {
   CommunityMediaView,
 } from './CommunityMedia'
 
+const mockPlayer = {
+  status: 'readyToPlay',
+  duration: 0,
+  muted: true,
+  play: jest.fn(),
+  pause: jest.fn(),
+  addListener: jest.fn(() => ({ remove: jest.fn() })),
+}
 jest.mock('expo-video', () => ({
-  useVideoPlayer: jest.fn(),
+  useVideoPlayer: jest.fn(() => mockPlayer),
   VideoView: 'VideoView',
 }))
+jest.mock('expo-router', () => ({ useFocusEffect: jest.fn() }))
 const record = (state: MediaRecord['state']): MediaRecord => ({
   mediaId: fixturePostId,
   mediaType: 'IMAGE',
@@ -163,13 +172,32 @@ describe('Community media view', () => {
       return StyleSheet.flatten(node?.props.style).aspectRatio
     }
     const view = await render(<CommunityMediaPreview media={[video]} />)
-    expect(ratio('icon-play-circle-outline')).toBeCloseTo(16 / 9)
+    expect(ratio('icon-play')).toBeCloseTo(16 / 9)
     await view.rerender(<CommunityMediaPreview media={[image(1)]} />)
     expect(
       StyleSheet.flatten(
         screen.getByLabelText('Ảnh được chia sẻ').parent?.props.style,
       ).aspectRatio,
     ).toBeCloseTo(16 / 10)
+  })
+  it('plays a feed video in place, muted first, with its length shown', async () => {
+    const video: CommunityMedia = {
+      ...image(1),
+      type: 'VIDEO',
+      durationSeconds: 754,
+    }
+    await render(<CommunityMediaPreview media={[video]} />)
+    expect(screen.getByText('12:34')).toBeOnTheScreen()
+    await fireEvent.press(screen.getByRole('button', { name: 'Phát video' }))
+    expect(mockPlayer.play).toHaveBeenCalled()
+    expect(mockPlayer.muted).toBe(true)
+    await fireEvent.press(screen.getByRole('button', { name: 'Bật âm thanh' }))
+    expect(mockPlayer.muted).toBe(false)
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Tạm dừng video' }),
+    )
+    expect(mockPlayer.pause).toHaveBeenCalled()
+    expect(screen.getByText('12:34')).toBeOnTheScreen()
   })
   it('squares the corners only when the media runs edge to edge', async () => {
     const radius = () =>

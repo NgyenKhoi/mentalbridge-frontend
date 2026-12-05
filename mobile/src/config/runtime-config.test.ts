@@ -10,6 +10,9 @@ describe('mobile runtime configuration', () => {
     ).toEqual({
       apiBaseUrl: 'https://api.test.mentalbridge',
       apiTimeoutMs: 2500,
+      googleClientId: null,
+      googleRedirectUri:
+        'https://api.test.mentalbridge/api/identity/google/mobile-callback',
     })
   })
 

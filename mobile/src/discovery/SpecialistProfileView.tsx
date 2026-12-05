@@ -19,7 +19,6 @@ import type { DiscoveryBadge } from './discovery-api'
 import type { DiscoveryItem, DiscoverySlot } from './discovery-contract'
 import {
   explanationText,
-  languageLabels,
   modalityLabels,
   slotLabel,
   supportAreaLabels,
@@ -68,7 +67,7 @@ export function SpecialistProfileView({
   const slots = [...(item?.selectableSlots ?? [])].sort(
     (left, right) => Date.parse(left.startAt) - Date.parse(right.startAt),
   )
-  const timeZone = item?.timezone ?? 'Asia/Ho_Chi_Minh'
+  const timeZone = 'Asia/Ho_Chi_Minh'
   const days = new Map<string, DiscoverySlot[]>()
   for (const slot of slots) {
     const day = localDateInTimeZone(new Date(slot.startAt), timeZone)
@@ -90,12 +89,6 @@ export function SpecialistProfileView({
     ? [
         { label: 'Kinh nghiệm', value: `${item.yearsOfExperience} năm` },
         { label: 'Phương pháp', value: 'Chưa được cung cấp riêng' },
-        {
-          label: 'Ngôn ngữ trao đổi',
-          value: item.languages
-            .map((language) => languageLabels[language])
-            .join(', '),
-        },
         {
           label: 'Hình thức',
           value: modalities.length
@@ -313,7 +306,7 @@ export function SpecialistProfileView({
                   {activeDay ? (
                     <>
                       <Text style={styles.meta}>
-                        Giờ hiển thị theo múi giờ {timeZone}.
+                        Giờ hiển thị theo giờ Việt Nam.
                       </Text>
                       <ScrollView
                         horizontal

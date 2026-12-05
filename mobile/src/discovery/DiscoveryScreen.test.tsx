@@ -103,9 +103,8 @@ describe('MB-629 daily-current public discovery', () => {
     await fireEvent.press(
       screen.getByRole('button', { name: `Xem hồ sơ ${profile.displayName}` }),
     )
-    expect(
-      await screen.findByText('Tiếng Việt, 中文, Français'),
-    ).toBeOnTheScreen()
+    expect(screen.queryByText('Ngôn ngữ trao đổi')).toBeNull()
+    expect(await screen.findByText(profile.displayName)).toBeOnTheScreen()
     await fireEvent.press(screen.getByRole('tab', { name: 'Lịch trống' }))
     expect(screen.getByText(/Hiện chưa có lịch trống/)).toBeOnTheScreen()
   })
@@ -152,7 +151,7 @@ describe('MB-629 daily-current public discovery', () => {
     await screen.findByText(fixtureSpecialist.displayName)
     await openFilters()
     await fireEvent.press(screen.getByRole('radio', { name: 'Lo âu' }))
-    await fireEvent.press(screen.getByRole('radio', { name: 'Tiếng Việt' }))
+    expect(screen.queryByRole('radio', { name: 'Tiếng Việt' })).toBeNull()
     await fireEvent.press(
       screen.getByRole('radio', { name: 'Chat trong ứng dụng' }),
     )
@@ -163,7 +162,6 @@ describe('MB-629 daily-current public discovery', () => {
       expect(service.list).toHaveBeenLastCalledWith(
         {
           supportArea: 'ANXIETY_SYMPTOMS',
-          language: 'vi',
           modality: 'IN_APP_CHAT',
         },
         undefined,
@@ -172,7 +170,6 @@ describe('MB-629 daily-current public discovery', () => {
     await openProfile()
     expect(service.detail).toHaveBeenCalledWith(specialistId, {
       supportArea: 'ANXIETY_SYMPTOMS',
-      language: 'vi',
       modality: 'IN_APP_CHAT',
     })
     await fireEvent.press(

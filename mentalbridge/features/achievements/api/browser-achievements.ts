@@ -39,7 +39,7 @@ function getHeader(headers: unknown, name: string): string | undefined {
 export async function getAchievements(timezone: string) {
   const session = mamAwardSession()
   const response = await browserApiClient.get<AchievementCollection>(
-    `/achievements?timezone=${encodeURIComponent(timezone)}`,
+    `/achievements?timezone=${encodeURIComponent(timezone)}&garden=true`,
   )
   const etag = requiredEtag(getHeader(response.headers, 'etag'))
   // MB-774: a successful read is an owner read for the Mầm director.

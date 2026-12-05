@@ -1,6 +1,36 @@
 import { Pressable, StyleSheet, Text } from 'react-native'
 import { ApiError } from '@/api/api-error'
 import { colors, radii, spacing, typography } from '@/theme/tokens'
+import { AppIcon, type AppIconName } from '@/components/AppIcon'
+
+export function NotificationIconButton({
+  name,
+  label,
+  onPress,
+  disabled = false,
+}: Readonly<{
+  name: AppIconName
+  label: string
+  onPress: () => void
+  disabled?: boolean
+}>) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.iconButton,
+        pressed && styles.pressed,
+        disabled && styles.disabled,
+      ]}
+    >
+      <AppIcon name={name} size={20} />
+    </Pressable>
+  )
+}
 
 export function notificationError(error: unknown) {
   if (error instanceof ApiError) {
@@ -20,7 +50,13 @@ export function NotificationButton({
   label,
   onPress,
   disabled = false,
-}: Readonly<{ label: string; onPress: () => void; disabled?: boolean }>) {
+  compact = false,
+}: Readonly<{
+  label: string
+  onPress: () => void
+  disabled?: boolean
+  compact?: boolean
+}>) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -29,15 +65,33 @@ export function NotificationButton({
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
+        compact && styles.compactButton,
         pressed && styles.pressed,
         disabled && styles.disabled,
       ]}
     >
-      <Text style={styles.buttonText}>{label}</Text>
+      <Text style={[styles.buttonText, compact && styles.compactButtonText]}>
+        {label}
+      </Text>
     </Pressable>
   )
 }
 export const styles = StyleSheet.create({
+  iconButton: {
+    minWidth: 48,
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#F3F4F3',
+    borderRadius: radii.pill,
+  },
+  compactButton: {
+    borderWidth: 0,
+    backgroundColor: '#EDF5F0',
+    borderRadius: radii.control,
+    minHeight: 44,
+  },
+  compactButtonText: { fontSize: 13, lineHeight: 20 },
   column: { gap: spacing.lg },
   row: {
     flexDirection: 'row',

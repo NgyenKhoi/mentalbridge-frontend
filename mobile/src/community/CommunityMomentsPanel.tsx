@@ -79,7 +79,7 @@ export function CommunityMomentsPanel({
           <StateCard
             icon="play-box-outline"
             title="Chưa có khoảnh khắc nào"
-            body="Đăng một video ngắn để chia sẻ khoảnh khắc của bạn."
+            body="Đăng video (tối đa 10 phút) để chia sẻ khoảnh khắc của bạn."
             actionLabel="Tạo khoảnh khắc"
             onAction={onCreate}
           />
@@ -93,6 +93,7 @@ export function CommunityMomentsPanel({
                 moment={moment}
                 width={tile}
                 height={tile * (4 / 3)}
+                poster={index < 9}
                 onPress={() => onOpen(index)}
               />
             ))}

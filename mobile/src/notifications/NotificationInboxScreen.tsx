@@ -5,6 +5,7 @@ import type { MobileRole } from '@/auth/session'
 import { useForegroundRefresh } from '@/api/use-foreground-refresh'
 import { useSession } from '@/auth/session-context'
 import { Screen } from '@/components/Screen'
+import { NotificationPanelInbox } from './NotificationPanelInbox'
 import type { NotificationApi } from './notification-api'
 import { notificationDestination } from './notification-link'
 import {
@@ -21,6 +22,8 @@ function AccountInbox({
   onPreferences,
   onOpen,
   initialAppointmentFilter,
+  embedded = false,
+  allowPushInvite = true,
 }: Readonly<{
   api: NotificationApi
   subject: string
@@ -28,6 +31,8 @@ function AccountInbox({
   onBack: () => void
   onPreferences: () => void
   initialAppointmentFilter?: boolean
+  embedded?: boolean
+  allowPushInvite?: boolean
   onOpen: (
     destination: NonNullable<ReturnType<typeof notificationDestination>>,
   ) => void
@@ -70,6 +75,7 @@ function AccountInbox({
         ).values(),
       ].filter(
         (item) =>
+          embedded ||
           !onlyAppointments ||
           item.kind === 'APPOINTMENT' ||
           item.action?.type === 'OPEN_APPOINTMENTS' ||
@@ -112,6 +118,30 @@ function AccountInbox({
       if (mounted.current) setBusy(false)
     }
   }
+  if (embedded)
+    return (
+      <NotificationPanelInbox
+        items={items}
+        unreadCount={query.isSuccess ? unreadCount : undefined}
+        loading={query.isPending}
+        refreshing={query.isFetching}
+        busy={busy}
+        error={query.isError ? notificationError(query.error) : null}
+        notice={notice}
+        hasMore={query.hasNextPage}
+        loadingMore={query.isFetchingNextPage}
+        allowPushInvite={role === 'USER' && allowPushInvite}
+        initialAppointmentFilter={initialAppointmentFilter ?? false}
+        onClose={onBack}
+        onReload={() => void query.refetch()}
+        onPreferences={onPreferences}
+        onRead={(id) => void run(id)}
+        onReadAll={() => void run()}
+        onOpen={(id) => void run(id, true)}
+        onLoadMore={() => void query.fetchNextPage()}
+        canOpen={(item) => notificationDestination(item.action, role) !== null}
+      />
+    )
   return (
     <Screen>
       <View style={styles.column}>

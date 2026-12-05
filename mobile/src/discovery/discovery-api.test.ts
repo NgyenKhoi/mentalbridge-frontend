@@ -33,7 +33,7 @@ describe('public-edge discovery GETs', () => {
     await expect(api.list({ language: 'fr' })).resolves.toEqual(publicPage)
     await expect(api.detail(specialistId, {})).resolves.toEqual(profile)
     expect(get).toHaveBeenCalledWith('/api/v1/specialists', {
-      params: { language: 'fr', limit: 20 },
+      params: { language: 'vi', timezone: 'Asia/Ho_Chi_Minh', limit: 20 },
     })
   })
   it('sends supported criteria and opaque cursor with no identity/health payload', async () => {
@@ -78,7 +78,11 @@ describe('public-edge discovery GETs', () => {
       }),
     ).toEqual(fixtureSpecialist)
     expect(get).toHaveBeenCalledWith(`/api/v1/specialists/${specialistId}`, {
-      params: { supportEvaluationId, language: 'vi' },
+      params: {
+        supportEvaluationId,
+        language: 'vi',
+        timezone: 'Asia/Ho_Chi_Minh',
+      },
     })
   })
   it('fails closed on wrong public identity, invalid IDs and private responses', async () => {

@@ -1365,7 +1365,7 @@ export interface components {
             /** @enum {string} */
             mediaType: "IMAGE" | "VIDEO";
             mimeType: string;
-            /** @description Browser-observed size in bytes. Images are limited to 10 MiB and videos to 50 MiB. */
+            /** @description Browser-observed size in bytes. Images are limited to 10 MiB and videos to 100 MiB and 10 minutes. */
             sizeBytes: number;
         };
         MediaUploadIntent: {

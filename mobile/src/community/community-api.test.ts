@@ -74,9 +74,21 @@ describe('direct public Community API', () => {
   it('requires profile ETag matching its returned version and treats only authoritative 404 as missing', async () => {
     const { api, get, put } = setup()
     get.mockRejectedValue(
-      new ApiError({ message: 'missing', code: 'NOT_FOUND', status: 404 }),
+      new ApiError({
+        message: 'missing',
+        code: 'COMMUNITY_PROFILE_NOT_FOUND',
+        status: 404,
+      }),
     )
     expect(await api.profile()).toBeNull()
+    get.mockRejectedValue(
+      new ApiError({
+        message: 'proxy route missing',
+        code: 'HTTP_404',
+        status: 404,
+      }),
+    )
+    await expect(api.profile()).rejects.toMatchObject({ code: 'HTTP_404' })
     get.mockRejectedValue(
       new ApiError({ message: 'down', code: 'UNAVAILABLE', status: 503 }),
     )

@@ -8,13 +8,16 @@ export default ({ config }: { config: ExpoConfig }): ExpoConfig => {
       ? './google-services.json'
       : undefined)
   const development = process.env.APP_VARIANT === 'development'
+  const staging = process.env.APP_VARIANT === 'staging'
   return {
     ...config,
+    ...(staging ? { version: '1.0.3-staging' } : {}),
     ...(development
       ? { name: 'MentalBridge Dev', scheme: 'mentalbridge-dev' }
       : {}),
     android: {
       ...config.android,
+      ...(staging ? { versionCode: 5 } : {}),
       ...(googleServicesFile ? { googleServicesFile } : {}),
       ...(development ? { package: 'com.mentalbridge.mobile.dev' } : {}),
     },

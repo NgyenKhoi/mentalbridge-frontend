@@ -12,7 +12,8 @@ import type {
   ReactElement,
   ReactNode,
 } from 'react'
-import { Linking } from 'react-native'
+import { AppState, Linking } from 'react-native'
+import { randomUUID } from 'expo-crypto'
 
 import { ApiError } from '@/api/api-error'
 import type { AppSession } from '@/auth/session'
@@ -32,6 +33,7 @@ const mockSignOut = jest.fn()
 jest.mock('./BreathingMedia', () => ({
   BreathingMedia: ({ children }: { children: ReactNode }) => children,
 }))
+jest.mock('./MindfulnessSound', () => ({ MindfulnessSound: () => null }))
 jest.mock('@/theme/useDashboardFonts', () => ({
   useDashboardFonts: () => false,
 }))
@@ -158,6 +160,197 @@ const screenFor = (resourceApi: ResourceApi, resourceId: string) => (
     timezone="Asia/Ho_Chi_Minh"
   />
 )
+
+function mindfulnessDetail() {
+  return detail({
+    id: '00000000-0000-4000-8000-000000000222',
+    title: 'Ba phút nhận biết hiện tại',
+    category: 'MEDITATION',
+    resourceKind: 'PRACTICE',
+    interactionType: 'GROUNDING_GUIDE',
+    repeatability: 'REPEATABLE',
+    completionMode: 'STEPS',
+    expectedDurationMinutes: 3,
+    interactionConfig: {
+      steps: [
+        { id: 'see', label: 'Nhận biết một điều đang thấy' },
+        { id: 'hear', label: 'Nhận biết một âm thanh' },
+        { id: 'touch', label: 'Nhận biết một cảm giác chạm' },
+        { id: 'return', label: 'Quay về hoạt động đang làm' },
+      ],
+    },
+  })
+}
+
+describe('featured mindfulness parity with web', () => {
+  beforeEach(() => {
+    jest.clearAllMocks()
+    jest.useRealTimers()
+    mockSession = {
+      subject: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      role: 'USER',
+    }
+  })
+  afterEach(() => {
+    jest.useRealTimers()
+    jest.restoreAllMocks()
+  })
+
+  it('advances three phases, pauses/resumes, resets, and never saves at timer end', async () => {
+    jest.useFakeTimers()
+    const resource = mindfulnessDetail()
+    const owner = api(resource)
+    await renderDetail(screenFor(owner, resource.id))
+    await screen.findByRole('button', { name: 'Bắt đầu 3 phút' })
+    expect(screen.getByTestId('mindfulness-remaining')).toHaveTextContent(
+      '03:00',
+    )
+    expect(screen.queryByRole('checkbox')).toBeNull()
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Bắt đầu 3 phút' }),
+    )
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(60_000)
+    })
+    expect(screen.getByTestId('mindfulness-remaining')).toHaveTextContent(
+      '02:00',
+    )
+    expect(
+      screen.getByRole('header', { name: 'Cảm nhận điểm chạm' }),
+    ).toBeOnTheScreen()
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Tạm dừng bài tập' }),
+    )
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(20_000)
+    })
+    expect(screen.getByTestId('mindfulness-remaining')).toHaveTextContent(
+      '02:00',
+    )
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Tiếp tục bài tập' }),
+    )
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(120_000)
+    })
+    expect(screen.getByTestId('mindfulness-remaining')).toHaveTextContent(
+      '00:00',
+    )
+    expect(
+      screen.getByRole('header', { name: 'Quay về việc đang làm' }),
+    ).toBeOnTheScreen()
+    expect(owner.saveProgress).not.toHaveBeenCalled()
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Bắt đầu lại bài tập' }),
+    )
+    expect(screen.getByTestId('mindfulness-remaining')).toHaveTextContent(
+      '03:00',
+    )
+  })
+
+  it('pauses on background without counting time away from the app', async () => {
+    jest.useFakeTimers()
+    const stateSpy = jest.spyOn(AppState, 'addEventListener')
+    const resource = mindfulnessDetail()
+    await renderDetail(screenFor(api(resource), resource.id))
+    await fireEvent.press(
+      await screen.findByRole('button', { name: 'Bắt đầu 3 phút' }),
+    )
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(10_000)
+    })
+    const listener = stateSpy.mock.calls.find(
+      ([event]) => event === 'change',
+    )?.[1]
+    await act(async () => {
+      listener?.('background')
+    })
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(40_000)
+    })
+    expect(screen.getByTestId('mindfulness-remaining')).toHaveTextContent(
+      '02:50',
+    )
+    expect(
+      screen.getByRole('button', { name: 'Tiếp tục bài tập' }),
+    ).toBeOnTheScreen()
+  })
+
+  it('keeps practice usable when progress fails, then retries only that dependency', async () => {
+    const resource = mindfulnessDetail()
+    const owner = api(resource, {
+      listProgress: jest
+        .fn()
+        .mockRejectedValueOnce(new Error('offline'))
+        .mockResolvedValue([]),
+    })
+    await renderDetail(screenFor(owner, resource.id))
+    const retry = await screen.findByRole('button', { name: 'Thử tải tiến độ' })
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Bắt đầu 3 phút' }),
+    )
+    expect(
+      screen.getByRole('button', { name: 'Tạm dừng bài tập' }),
+    ).toBeOnTheScreen()
+    expect(owner.saveProgress).not.toHaveBeenCalled()
+    await fireEvent.press(retry)
+    expect(
+      await screen.findByRole('button', { name: 'Đánh dấu hoàn tất' }),
+    ).toBeEnabled()
+    expect(owner.getResource).toHaveBeenCalledTimes(1)
+  })
+
+  it('requires confirmation, retains one repeatable session on failure and saves real IDs/version', async () => {
+    const resource = mindfulnessDetail()
+    const save = jest
+      .fn()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue(
+        progress(resource, {
+          completedActionIds: ['see', 'hear', 'touch', 'return'],
+        }),
+      )
+    const owner = api(resource, {
+      saveProgress: save,
+      listProgress: jest
+        .fn()
+        .mockResolvedValueOnce([])
+        .mockResolvedValue([
+          progress(resource, {
+            completedActionIds: ['see', 'hear', 'touch', 'return'],
+          }),
+        ]),
+    })
+    await renderDetail(screenFor(owner, resource.id))
+    await fireEvent.press(
+      await screen.findByRole('button', { name: 'Đánh dấu hoàn tất' }),
+    )
+    expect(save).not.toHaveBeenCalled()
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Xác nhận hoàn thành' }),
+    )
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /Chưa thể lưu tiến độ/,
+    )
+    expect(
+      screen.getByRole('button', { name: 'Xác nhận hoàn thành' }),
+    ).toBeEnabled()
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Xác nhận hoàn thành' }),
+    )
+    expect(
+      await screen.findByRole('button', { name: 'Đã ghi nhận' }),
+    ).toBeDisabled()
+    expect(save.mock.calls[0]?.[2]).toEqual(save.mock.calls[1]?.[2])
+    expect(save).toHaveBeenLastCalledWith(resource.id, '2026-10-07', {
+      status: 'COMPLETED',
+      resourceVersion: resource.contentVersion,
+      completedActionIds: ['see', 'hear', 'touch', 'return'],
+      practiceSessionId: expect.any(String),
+    })
+    expect(randomUUID).toHaveBeenCalledTimes(1)
+  })
+})
 
 function bookmarkApi(
   overrides: Partial<

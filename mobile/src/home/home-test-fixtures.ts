@@ -10,6 +10,14 @@ export const ids = {
   completedPlan: '70000000-0000-4000-8000-000000000101',
 } as const
 
+export const latestScreening = {
+  episodeId: ids.episode,
+  purpose: 'REASSESSMENT',
+  completedAt: '2026-12-04T20:30:00+07:00',
+  presentationEvaluationId: ids.evaluation,
+  supportEvaluationId: '80000000-0000-4000-8000-000000000101',
+} as const
+
 export const firstUseHome: HomeNextStep = {
   homePolicyVersion: 'mb-home-next-step-v1',
   journey: {

@@ -6,20 +6,29 @@ import { spacing } from '@/theme/tokens'
 
 import type { CommunitySummary } from './community-contract'
 import { CommunityIcon, Avatar } from './community-ui'
+import { formatVideoDuration, VideoPoster } from './CommunityMedia'
 import { communityColors } from './community-theme'
 
-/** Dark flat tile for one moment: author avatar top-left, two-line caption at the bottom. No video is decoded. */
+/**
+ * One moment tile: the video's first frame (when `poster` is on) under a soft
+ * bottom shade, author avatar top-left, two-line caption at the bottom.
+ */
 export function MomentTile({
   moment,
   width,
   height,
   onPress,
+  poster = false,
 }: Readonly<{
   moment: CommunitySummary
   width: number
   height: number
   onPress: () => void
+  /** Decode the first frame; keep it to the first few tiles to save players. */
+  poster?: boolean
 }>) {
+  const video = moment.media.find((item) => item.type === 'VIDEO')
+  const showPoster = poster && video !== undefined
   return (
     <PressableScale
       accessibilityRole="button"
@@ -29,16 +38,23 @@ export function MomentTile({
       onPress={onPress}
       style={[tile.box, { height, width }]}
     >
+      {showPoster && <VideoPoster uri={video.url} />}
+      {showPoster && <View pointerEvents="none" style={tile.shade} />}
       <View style={tile.ring}>
         <Avatar author={moment.author} size={22} />
       </View>
       <View style={tile.play}>
         <CommunityIcon
           name="play-circle-outline"
-          size={34}
+          size={showPoster ? 28 : 34}
           color={communityColors.onDarkSoft}
         />
       </View>
+      {video?.durationSeconds ? (
+        <Txt style={tile.duration}>
+          {formatVideoDuration(video.durationSeconds)}
+        </Txt>
+      ) : null}
       <Txt numberOfLines={2} style={tile.caption}>
         {moment.contentPreview.replace(/\s+/g, ' ')}
       </Txt>
@@ -71,6 +87,22 @@ const tile = StyleSheet.create({
     position: 'absolute',
     right: 0,
     top: 0,
+  },
+  shade: {
+    backgroundColor: 'rgba(11, 15, 13, 0.32)',
+    bottom: 0,
+    height: '55%',
+    left: 0,
+    position: 'absolute',
+    right: 0,
+  },
+  duration: {
+    color: communityColors.white,
+    fontSize: 10.5,
+    fontWeight: '700',
+    position: 'absolute',
+    right: 8,
+    top: 9,
   },
   // 11.5 is the mock's tile caption size.
   caption: {
@@ -115,6 +147,7 @@ export function CommunityMomentsStrip({
           moment={moment}
           width={86}
           height={128}
+          poster={index < 6}
           onPress={() => onOpen(index)}
         />
       ))}

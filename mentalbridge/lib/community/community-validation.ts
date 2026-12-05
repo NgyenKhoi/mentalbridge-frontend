@@ -809,7 +809,7 @@ export function parseCreateMediaUploadIntent(
   }
   const allowed =
     input.mediaType === 'IMAGE' ? IMAGE_MIME_TYPES : VIDEO_MIME_TYPES
-  const maximum = input.mediaType === 'IMAGE' ? 10_485_760 : 52_428_800
+  const maximum = input.mediaType === 'IMAGE' ? 10_485_760 : 104_857_600
   if (!allowed.has(input.mimeType) || Number(input.sizeBytes) > maximum) {
     return null
   }
