@@ -34,7 +34,8 @@ export async function GET(request: NextRequest) {
   const user = await authenticated(request, correlationId)
   if (user instanceof Response) return user
   const timeZone = timezone(request)
-  if (!timeZone) {
+  const gardenValue = request.nextUrl.searchParams.get('garden')
+  if (!timeZone || (gardenValue !== null && gardenValue !== 'true')) {
     return carryContentSession(
       localProblem(
         400,
@@ -50,6 +51,7 @@ export async function GET(request: NextRequest) {
       user.accessToken,
       timeZone,
       correlationId,
+      request.nextUrl.searchParams.get('garden') === 'true',
     )
     const response = contentSuccessResponse(result.collection, correlationId)
     response.headers.set('ETag', result.etag)

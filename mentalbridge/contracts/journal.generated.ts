@@ -614,7 +614,7 @@ export interface paths {
         put?: never;
         /**
          * Resolve one owner's minimized activity for the Content reminder scheduler.
-         * @description Requires the configured Content/Notification service credential. The response excludes optional factors and notes and reuses the authoritative emotion progress calculation.
+         * @description Requires the configured Content/Notification service credential. The response excludes optional factors and notes and reuses the authoritative emotion progress calculation. With include=companion it also returns only the instant of the owner's first retained AI Companion text message, never message content.
          */
         post: operations["resolveNotificationActivityForScheduler"];
         delete?: never;
@@ -1898,6 +1898,12 @@ export interface components {
         };
         NotificationActivityAchievementFact: {
             distinctDays: number;
+            /** @description Present only for the authenticated internal caller with garden=true; exact owner source instants for distinct local days, never a current streak. */
+            distinctDayMilestones?: {
+                /** @enum {integer} */
+                days: 3 | 7 | 14;
+                reachedAt: string | null;
+            }[];
             longestStreak: number;
             firstOccurredAt: string | null;
             streakMilestones: components["schemas"]["NotificationActivityAchievementMilestone"][];
@@ -1907,6 +1913,12 @@ export interface components {
             ownerAccountId: string;
             journal: components["schemas"]["NotificationActivityAchievementFact"];
             emotionCheckIn: components["schemas"]["NotificationActivityAchievementFact"];
+            companion?: components["schemas"]["NotificationActivityCompanionFact"];
+        };
+        /** @description Present only when the internal caller requests include=companion. */
+        NotificationActivityCompanionFact: {
+            /** @description Creation instant of the owner's earliest retained USER message in an AI Companion conversation, or null. */
+            firstMessageAt: string | null;
         };
         NotificationActivity: {
             /** Format: date */
@@ -3758,7 +3770,12 @@ export interface operations {
     };
     resolveNotificationActivityForScheduler: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Opt-in for achievementFacts.companion. When omitted, the response shape is unchanged for older consumers. */
+                include?: "companion";
+                /** @description Opt-in for aggregate distinctDayMilestones at 3, 7 and 14 days. Omit to retain the legacy response shape. */
+                garden?: "true";
+            };
             header?: {
                 "x-correlation-id"?: components["parameters"]["CorrelationId"];
             };
