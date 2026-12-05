@@ -641,9 +641,11 @@ export function parseAchievementCollection(
     collection.policyVersion !== 'achievement-rules-v1' ||
     !dateTime(collection.calculatedAt) ||
     !Array.isArray(collection.sources) ||
-    collection.sources.length !== 4 ||
+    collection.sources.length < 4 ||
+    collection.sources.length > 5 ||
     !Array.isArray(collection.items) ||
-    collection.items.length !== 11
+    collection.items.length < 11 ||
+    collection.items.length > 21
   ) {
     return null
   }
@@ -654,9 +656,13 @@ export function parseAchievementCollection(
     if (
       !source ||
       !exactKeys(source, ['domain', 'availability', 'asOfLocalDate']) ||
-      !['JOURNAL', 'EMOTION_CHECK_IN', 'RESOURCE', 'JOURNEY'].includes(
-        source.domain as string,
-      ) ||
+      ![
+        'JOURNAL',
+        'EMOTION_CHECK_IN',
+        'RESOURCE',
+        'COMPANION',
+        'JOURNEY',
+      ].includes(source.domain as string) ||
       sourceDomains.has(source.domain as string) ||
       !['AVAILABLE', 'UNAVAILABLE', 'DEFERRED'].includes(
         source.availability as string,
@@ -671,6 +677,13 @@ export function parseAchievementCollection(
     }
     sourceDomains.add(source.domain as string)
   }
+
+  if (
+    !['JOURNAL', 'EMOTION_CHECK_IN', 'RESOURCE', 'JOURNEY'].every((domain) =>
+      sourceDomains.has(domain),
+    )
+  )
+    return null
 
   const definitionIds = new Set<string>()
   const sanitizedItems: AchievementItem[] = []
@@ -698,9 +711,13 @@ export function parseAchievementCollection(
       typeof item.definitionId !== 'string' ||
       !/^[a-z]+[a-z0-9.-]{2,79}$/.test(item.definitionId) ||
       definitionIds.has(item.definitionId) ||
-      !['JOURNAL', 'EMOTION_CHECK_IN', 'RESOURCE', 'JOURNEY'].includes(
-        item.domain as string,
-      ) ||
+      ![
+        'JOURNAL',
+        'EMOTION_CHECK_IN',
+        'RESOURCE',
+        'COMPANION',
+        'JOURNEY',
+      ].includes(item.domain as string) ||
       !['MILESTONE', 'CONSISTENCY', 'JOURNEY'].includes(item.kind as string) ||
       !['FIRST_STEP', 'STEADY_STEP', 'DEEPENING_STEP', 'JOURNEY'].includes(
         item.tier as string,
@@ -741,6 +758,7 @@ export function parseAchievementCollection(
         ![
           'EVENT',
           'CONSECUTIVE_DAY',
+          'DISTINCT_DAY',
           'DISTINCT_RESOURCE',
           'PRACTICE_DAY',
         ].includes(progress.unit as string)

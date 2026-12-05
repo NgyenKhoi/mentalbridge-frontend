@@ -488,9 +488,15 @@ function achievementResult(
 }
 
 export const contentAchievementClient = {
-  async get(accessToken: string, timezone: string, correlationId: string) {
+  async get(
+    accessToken: string,
+    timezone: string,
+    correlationId: string,
+    garden = false,
+  ) {
     let etag: string | undefined
     const query = new URLSearchParams({ timezone })
+    if (garden) query.set('garden', 'true')
     const collection = await contentRequest<AchievementCollection>({
       method: 'GET',
       path: `/api/v1/achievements?${query.toString()}`,
