@@ -66,6 +66,8 @@ function AccountDiscoveryRoute({
     <DiscoveryScreen
       api={binding.api}
       appointmentApi={binding.appointments}
+      mamAssist
+      originatingPlanActionId={originatingPlanActionId}
       onBack={() => router.back()}
       onBook={setSelection}
       {...(returnProfileId ? { returnProfileId } : {})}

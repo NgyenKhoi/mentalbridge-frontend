@@ -1,12 +1,12 @@
 import { useState, type ReactNode } from 'react'
 import {
-  Pressable,
   StyleSheet,
   Text,
   TextInput,
   useWindowDimensions,
   View,
 } from 'react-native'
+import { Pressable } from '@/mam/Pressable'
 import Animated from 'react-native-reanimated'
 
 import { useRevealProps } from '@/components/motion'

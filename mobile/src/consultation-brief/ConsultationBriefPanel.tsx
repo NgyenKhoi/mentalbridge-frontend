@@ -2,13 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AccessibilityInfo,
   Modal,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native'
+import { Pressable } from '@/mam/Pressable'
 
 import { ApiError } from '@/api/api-error'
 import { colors, radii, spacing, typography } from '@/theme/tokens'

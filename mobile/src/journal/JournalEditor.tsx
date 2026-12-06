@@ -2,20 +2,16 @@ import { NotificationBell } from '@/notifications/NotificationBell'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { randomUUID } from 'expo-crypto'
 import { useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import {
-  Alert,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native'
+import { Alert, StyleSheet, Text, TextInput, View } from 'react-native'
+import { Pressable } from '@/mam/Pressable'
 
 import { ApiError } from '@/api/api-error'
 import { router } from 'expo-router'
 import { PrimaryButton } from '@/components/PrimaryButton'
 import { CrisisSupportOffsetContext } from '@/crisis-support/crisis-support-offset'
 import { Screen } from '@/components/Screen'
+import { dispatchMamEvent } from '@/mam/core/mam-events'
+import { dispatchMamGuide } from '@/mam/core/mam-guide'
 import { colors, radii, spacing } from '@/theme/tokens'
 import { useDashboardFonts } from '@/theme/useDashboardFonts'
 
@@ -92,6 +88,7 @@ export function JournalEditor({
   previousEntry,
   now = () => new Date(),
   header,
+  placeholder = 'Một điều đã xảy ra, một cảm xúc hoặc điều bạn muốn giữ lại…',
   staleEntry = false,
   onClose,
   onDirtyChange,
@@ -105,6 +102,8 @@ export function JournalEditor({
   previousEntry?: JournalSummary
   now?: () => Date
   header?: ReactNode
+  /** The line shown in an empty entry (the Mầm guide asks for three things). */
+  placeholder?: string
   staleEntry?: boolean
   onClose: () => void
   onDirtyChange: (dirty: boolean) => void
@@ -184,6 +183,14 @@ export function JournalEditor({
       setUncertain(false)
       setConflict(false)
       setNotice('Đã lưu nhật ký.')
+      // The backend confirmed it: Mầm answers the mood; only the mood and the id go (the id lets journal-ai read it).
+      dispatchMamEvent({
+        type: 'journal-saved',
+        ...(saved.mood ? { mood: saved.mood } : {}),
+        journalId: saved.id,
+      })
+      // A first entry is the guide's journal step.
+      if (created) dispatchMamGuide({ type: 'journal-created' })
       if (created) onCreated?.(saved.id)
       client.setQueryData(['journal', subject, 'detail', saved.id], saved)
       await refresh()
@@ -504,7 +511,7 @@ export function JournalEditor({
             maxLength={12000}
             onChangeText={setText}
             style={[e.writing, sans]}
-            placeholder="Một điều đã xảy ra, một cảm xúc hoặc điều bạn muốn giữ lại…"
+            placeholder={placeholder}
             placeholderTextColor={colors.inkFaint}
           />
           <Text style={[e.meta, sans]}>

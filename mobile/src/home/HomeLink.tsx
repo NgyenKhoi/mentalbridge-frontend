@@ -1,4 +1,5 @@
-import { ActivityIndicator, Pressable, StyleSheet } from 'react-native'
+import { ActivityIndicator, StyleSheet } from 'react-native'
+import { Pressable } from '@/mam/Pressable'
 
 import { dashboardColors as colors, Txt } from '@/theme/dashboard'
 import { spacing } from '@/theme/tokens'

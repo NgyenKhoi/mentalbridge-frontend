@@ -2,6 +2,11 @@ import type { AxiosInstance } from 'axios'
 import { z } from 'zod'
 
 import { ApiError } from '@/api/api-error'
+import {
+  awardsFromAchievements,
+  awardsFromBingo,
+  dispatchMamAwardRead,
+} from '@/mam/core/mam-celebrations'
 
 import {
   achievementCollectionSchema,
@@ -36,6 +41,19 @@ function etag(headers: unknown) {
       : (candidate.etag ?? candidate.ETag)
   const parsed = etagSchema.safeParse(value)
   return parsed.success ? parsed.data : malformedEtag()
+}
+
+// MB-774: a successful owner read is a read for the Mầm celebration director (the web API client does the same).
+function reportAchievementRead(collection: AchievementCollection) {
+  for (const read of awardsFromAchievements(
+    collection,
+    Date.now(),
+    collection.visibilityState === 'VISIBLE',
+  ))
+    dispatchMamAwardRead(read)
+}
+function reportBingoRead(board: ResourceBingoBoard) {
+  dispatchMamAwardRead(awardsFromBingo(board, Date.now(), true))
 }
 
 function malformedEtag(): never {
@@ -83,10 +101,10 @@ export function createRewardApi(client: AxiosInstance): RewardApi {
       const response = await client.get(contentOwnerRoutes.achievements.path, {
         params: { timezone: timezoneSchema.parse(timezone) },
       })
-      return {
-        collection: achievementCollectionSchema.parse(response.data),
-        etag: etag(response.headers),
-      }
+      const collection = achievementCollectionSchema.parse(response.data)
+      const version = etag(response.headers)
+      reportAchievementRead(collection)
+      return { collection, etag: version }
     },
     async setAchievementVisibility(timezone, visibilityState, currentEtag) {
       const response = await client.put(
@@ -148,10 +166,10 @@ export function createRewardApi(client: AxiosInstance): RewardApi {
           weekStart: dateSchema.parse(weekStart),
         }),
       )
-      return {
-        board: resourceBingoBoardSchema.parse(response.data),
-        etag: etag(response.headers),
-      }
+      const board = resourceBingoBoardSchema.parse(response.data)
+      const version = etag(response.headers)
+      reportBingoRead(board)
+      return { board, etag: version }
     },
     async syncBingo(weekStart, timezone) {
       const response = await client.put(
@@ -160,10 +178,10 @@ export function createRewardApi(client: AxiosInstance): RewardApi {
         }),
         { timeZone: timezoneSchema.parse(timezone) },
       )
-      return {
-        board: resourceBingoPlanSyncSchema.parse(response.data),
-        etag: etag(response.headers),
-      }
+      const board = resourceBingoPlanSyncSchema.parse(response.data)
+      const version = etag(response.headers)
+      reportBingoRead(board)
+      return { board, etag: version }
     },
     async setBingoSelfConfirmation(
       weekStart,
@@ -182,10 +200,10 @@ export function createRewardApi(client: AxiosInstance): RewardApi {
         { selfConfirmed },
         { headers: { 'If-Match': etagSchema.parse(currentEtag) } },
       )
-      return {
-        board: resourceBingoBoardSchema.parse(response.data),
-        etag: etag(response.headers),
-      }
+      const board = resourceBingoBoardSchema.parse(response.data)
+      const version = etag(response.headers)
+      reportBingoRead(board)
+      return { board, etag: version }
     },
   }
 }

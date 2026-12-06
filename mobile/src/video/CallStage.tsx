@@ -1,6 +1,7 @@
 import { VideoTrack } from '@livekit/react-native'
 import { useEffect, useRef, useState, type ComponentProps } from 'react'
-import { Modal, Pressable, Text, View, useWindowDimensions } from 'react-native'
+import { Modal, Text, View, useWindowDimensions } from 'react-native'
+import { Pressable } from '@/mam/Pressable'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { callStyles as s } from './call-styles'
 

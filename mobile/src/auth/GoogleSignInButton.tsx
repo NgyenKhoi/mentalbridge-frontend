@@ -1,11 +1,6 @@
 import { useRef, useState } from 'react'
-import {
-  ActivityIndicator,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native'
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native'
+import { Pressable } from '@/mam/Pressable'
 import Svg, { Path } from 'react-native-svg'
 
 import { ApiError } from '@/api/api-error'

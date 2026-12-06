@@ -6,20 +6,20 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import { router, useFocusEffect } from 'expo-router'
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   Alert,
   Image,
   ImageBackground,
   Linking,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native'
+import { Pressable } from '@/mam/Pressable'
 
 import { ApiError } from '@/api/api-error'
 import { useSession } from '@/auth/session-context'
@@ -31,6 +31,10 @@ import type { EmotionApi } from '@/emotion/emotion-api'
 import type { Emotion } from '@/emotion/emotion-contract'
 import type { HomeApi } from '@/home/home-api'
 import { homePresentation } from '@/home/home-model'
+import { useResourceAssist } from '@/mam/assist/use-resource-assist'
+import { publishMamResources } from '@/mam/core/mam-resources'
+import { MamCard } from '@/mam/MamCard'
+import { useMamPageTarget } from '@/mam/use-mam-target'
 import type { RewardApi } from '@/rewards/reward-api'
 import type { SupportPlanActionApi } from '@/support-plan/support-plan-action-api'
 import { colors, radii, spacing } from '@/theme/tokens'
@@ -145,6 +149,8 @@ export function ResourcesScreen({
   const subject = session?.subject
   const isUser = session?.role === 'USER'
   const client = useQueryClient()
+  useResourceAssist()
+  useMamPageTarget({ kind: 'resources.page' })
   const fontsLoaded = useResourceFonts()
   const styles = useMemo(() => {
     const sans = fontsLoaded ? { fontFamily: 'ResourceSans' } : {}
@@ -256,6 +262,17 @@ export function ResourcesScreen({
         queryKey: ['resources-bingo-plan', subject],
       })
     }, [client, enabled, subject, timezone]),
+  )
+
+  // Mầm answers a held card from the published catalogue item only (title, kind, minutes, source).
+  const cataloguePages = catalogueQuery.data?.pages
+  useEffect(
+    () =>
+      publishMamResources(
+        (cataloguePages ?? []).flatMap((page) => page.data),
+        (resource) => `/resources/${resource.id}`,
+      ),
+    [cataloguePages],
   )
 
   if (!enabled)
@@ -735,7 +752,14 @@ export function ResourcesScreen({
                         : 'Chưa bắt đầu'
                 const saved = savedIds.has(resource.id)
                 return (
-                  <View key={resource.id} style={styles.resourceCard}>
+                  <MamCard
+                    key={resource.id}
+                    target={{
+                      kind: 'resources.card',
+                      context: { resourceId: resource.id },
+                    }}
+                    style={styles.resourceCard}
+                  >
                     <View>
                       <Pressable
                         accessibilityRole="button"
@@ -827,7 +851,7 @@ export function ResourcesScreen({
                         </Text>
                       </View>
                     </Pressable>
-                  </View>
+                  </MamCard>
                 )
               })}
             </ScrollView>

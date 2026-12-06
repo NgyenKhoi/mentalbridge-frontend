@@ -6,11 +6,11 @@ import {
   ActivityIndicator,
   AppState,
   ImageBackground,
-  Pressable,
   StyleSheet,
   Text,
   View,
 } from 'react-native'
+import { Pressable } from '@/mam/Pressable'
 
 import { colors, radii, spacing } from '@/theme/tokens'
 
