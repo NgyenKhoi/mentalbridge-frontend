@@ -43,6 +43,7 @@ import {
   type MamLineAction,
 } from './mam-lines'
 import { readAiConsent, type AiConsent } from './MamGuideConsent'
+import { mamDaypart, mamDaypartLine } from './mam-daypart'
 import type { MamGrade, MamIntent } from './mam-orchestrator'
 import type { MamRouteMode } from './mam-routes'
 import {
@@ -109,12 +110,32 @@ const loadView = (signal?: AbortSignal) =>
     )
     .catch(() => null)
 
-/** What a state answers with; a celebration holds back unless the look-back allows cheering. */
+/**
+ * What a state answers with; a celebration holds back unless the look-back allows cheering. When safety is known to
+ * be clear, the state's line for this time of day (mam-daypart.ts) speaks first, once per day and line.
+ */
 function stateReaction(
   state: MamTrajectoryState,
   view: MamTrajectoryView,
   accountId: string,
+  today: string,
+  safety: boolean,
 ): Omit<MamReaction, 'key'> | null {
+  const timed = safety
+    ? null
+    : mamDaypartLine(state, mamDaypart(), mamCheerable(view))
+  if (timed) {
+    const key = mamDailyKey('daypart', accountId, today)
+    const used = (readMamDaily(key) ?? '').split(',').filter(Boolean)
+    if (!used.includes(timed.key)) {
+      writeMamDaily(key, [...used, timed.key].join(','))
+      return {
+        ...MAM_STATE_REACTION[timed.voice]!,
+        text: timed.line.text,
+        ...(timed.line.action ? { actions: [timed.line.action] } : {}),
+      }
+    }
+  }
   const reaction = MAM_STATE_REACTION[state]
   const line = lineKeyOfState(state)
   if (!reaction || !line) return null
@@ -322,7 +343,10 @@ export function useMamTrajectory({
           text: pickMamLine(own.line, accountId),
         })
         // The series is read after Care confirmed the save; today's level is also set from the event.
-        const view = await loadView(controller.signal)
+        const [view, home] = await Promise.all([
+          loadView(controller.signal),
+          getHomeNextStep(controller.signal).catch(() => null),
+        ])
         if (controller.signal.aborted) return
         if (!view) return offer({ ...fallback(), direct: true })
         const level = MAM_EMOTION_LEVEL[event.emotion]
@@ -335,7 +359,16 @@ export function useMamTrajectory({
         cheering.current = mamCheerable(view)
         const state = mamTrajectory(days, event.localDate)
         steady.current = state === 'STEADY_GOOD'
-        const reaction = stateReaction(state, view, accountId)
+        // D1's dip question keeps its own line; every other state may speak its time-of-day line.
+        const reaction = stateReaction(
+          state,
+          view,
+          accountId,
+          event.localDate,
+          state === 'DIP_AFTER_GOOD' ||
+            !home ||
+            home.journey.nextAction === 'REVIEW_SAFETY_SUPPORT',
+        )
         offer({
           direct: true,
           ...(reaction
@@ -515,20 +548,27 @@ export function useMamTrajectory({
       const state = mamTrajectory(days, view.asOfLocalDate)
       steady.current = state === 'STEADY_GOOD'
       const askKey = mamDailyKey('focus-ask', accountId)
+      // No Home read means the safety state is unknown: stay on the quiet side.
+      const safety =
+        !home || home.journey.nextAction === 'REVIEW_SAFETY_SUPPORT'
       const decision = decideMamDaily({
         state,
         cheerable: cheering.current,
         companion,
-        // No Home read means the safety state is unknown: stay on the quiet side.
-        safety: !home || home.journey.nextAction === 'REVIEW_SAFETY_SUPPORT',
+        safety,
         reviewDue: home?.plan?.focus === 'REVIEW_DUE',
         hasScreening: !!home && home.journey.stage !== 'ASSESSMENT_REQUIRED',
         focusAskedOn: readMamDaily(askKey),
         today,
       })
-      if (!decision) return
+      // Silence on the table may still be a time-of-day line: a greeting without data, an invite on a look-back
+      // that does not cheer (stateReaction returns null when there is none).
+      if (!decision)
+        return safety
+          ? undefined
+          : offer(stateReaction(state, view, accountId, today, false), true)
       if (decision.kind === 'state') {
-        const reaction = stateReaction(state, view, accountId)
+        const reaction = stateReaction(state, view, accountId, today, safety)
         // Coming back after days away is answered like a save: the greeting stays its few seconds beside a page
         // action instead of stepping aside (owner 2026-12-02); every other daily line still steps aside.
         return offer(

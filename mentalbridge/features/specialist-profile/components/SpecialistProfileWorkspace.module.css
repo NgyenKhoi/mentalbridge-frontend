@@ -734,6 +734,8 @@
 .actionBar button { min-height: 44px; border: 1px solid var(--color-border) !important; border-radius: var(--radius-control); background: var(--color-surface) !important; color: var(--color-primary) !important; font-family: var(--font-be-vietnam), sans-serif; font-size: 12px; }
 .actionBar button.primary { border-color: var(--color-primary) !important; background: var(--color-primary) !important; color: #fff !important; }
 .actionBar button:disabled { border-color: var(--color-border) !important; background: var(--color-app-bg) !important; color: var(--color-text-muted) !important; }
+/* The primary rule sets white text; on the pale disabled ground it must read in ink. */
+.actionBar button.primary:disabled { color: var(--color-text) !important; opacity: 1; }
 .previewColumn { top: 88px; gap: 16px; }
 .preview, .completion { padding: 22px; }
 .previewTop { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 20px; text-align: left; }
