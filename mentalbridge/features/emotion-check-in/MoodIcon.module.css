@@ -1,0 +1,115 @@
+.icon {
+  display: block;
+  flex-shrink: 0;
+}
+.rays,
+.core,
+.drift,
+.drop {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.sky {
+  fill: var(--mood-sky);
+}
+.GREAT {
+  --mood-sky: var(--mood-great-sky);
+}
+.GOOD {
+  --mood-sky: var(--mood-good-sky);
+}
+.OKAY {
+  --mood-sky: var(--mood-okay-sky);
+}
+.LOW {
+  --mood-sky: var(--mood-low-sky);
+}
+.VERY_LOW {
+  --mood-sky: var(--mood-very-low-sky);
+}
+.halo {
+  fill: var(--amber);
+  opacity: 0.26;
+}
+.core {
+  fill: var(--amber);
+}
+.rays line {
+  stroke: var(--amber);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+.cloud {
+  fill: var(--surface);
+}
+.cloudBack {
+  fill: color-mix(in srgb, var(--surface) 70%, var(--mood-sky));
+}
+.shade {
+  fill: rgba(27, 42, 34, 0.09);
+}
+.LOW .cloud {
+  fill: #c8bfd9;
+}
+.VERY_LOW .cloud {
+  fill: #ab9fc0;
+}
+.VERY_LOW .cloudBack {
+  fill: #c3b9d3;
+}
+.drop {
+  fill: var(--lavender);
+}
+.VERY_LOW .drop {
+  fill: #75688b;
+}
+
+/* One reveal when the mood is chosen; never a loop. */
+.active .rays {
+  animation: mood-rays var(--motion-slow) var(--ease-standard) both;
+}
+.active .core {
+  animation: mood-glow var(--motion-slow) var(--ease-standard);
+}
+.active .drift {
+  animation: mood-drift var(--motion-slow) var(--ease-standard) both;
+}
+.active .drop {
+  animation: mood-fall var(--motion-slow) var(--ease-standard) both;
+}
+.active g:nth-child(2) > .drop {
+  animation-delay: 60ms;
+}
+.active g:nth-child(3) > .drop {
+  animation-delay: 120ms;
+}
+.active g:nth-child(4) > .drop {
+  animation-delay: 180ms;
+}
+@keyframes mood-rays {
+  from {
+    opacity: 0.3;
+    transform: rotate(-30deg) scale(0.82);
+  }
+}
+@keyframes mood-glow {
+  45% {
+    transform: scale(1.12);
+  }
+}
+@keyframes mood-drift {
+  from {
+    transform: translateX(-3px);
+  }
+}
+@keyframes mood-fall {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .active * {
+    animation: none !important;
+  }
+}

@@ -44,6 +44,28 @@ describe('RegistrationForm', () => {
     expect(screen.queryByLabelText(/họ.*tên/i)).not.toBeInTheDocument()
   })
 
+  it('carries the same selected registration role into Google sign-in without submitting the password form', async () => {
+    const user = userEvent.setup()
+    render(<RegistrationForm />)
+    const google = screen.getByRole('link', { name: 'Tiếp tục với Google' })
+
+    expect(google).toHaveAttribute(
+      'href',
+      '/api/identity/google/start?actorType=USER',
+    )
+    await user.click(screen.getByRole('radio', { name: /chuyên gia/i }))
+    expect(google).toHaveAttribute(
+      'href',
+      '/api/identity/google/start?actorType=SPECIALIST',
+    )
+    await user.click(screen.getByRole('radio', { name: /người dùng/i }))
+    expect(google).toHaveAttribute(
+      'href',
+      '/api/identity/google/start?actorType=USER',
+    )
+    expect(mocks.register).not.toHaveBeenCalled()
+  })
+
   it('enforces the password character and UTF-8 byte limits before submission', async () => {
     const user = userEvent.setup()
     render(<RegistrationForm />)
