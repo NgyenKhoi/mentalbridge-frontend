@@ -46,7 +46,12 @@ import {
   type MamPerch,
   type MamTravelMode,
 } from './mam-travel'
-import { MAM_INPUT_EVENTS, useMamIdle } from './use-mam-idle'
+import {
+  MAM_INPUT_EVENTS,
+  MAM_NIGHT_IDLE_MS,
+  useMamIdle,
+  useMamLateNight,
+} from './use-mam-idle'
 import { useMamIdleActions } from './use-mam-idle-actions'
 import { MAM_PRIORITY, type MamPlayContext } from './mam-orchestrator'
 import { useMamDevIntent, useMamStage } from './use-mam-stage'
@@ -1029,8 +1034,10 @@ export function MamDockHost({ pathname }: Readonly<{ pathname: string }>) {
   const gaze = useMamGaze(lively && !above, dockRef)
   // The pointer near her (same gates as the gaze) makes her curious; any other look wins over it.
   const gazing = useMamGazeNear(gaze)
+  // Late at night Mầm keeps still and dozes off soon; a touch still wakes her and every feature stays open.
+  const lateNight = useMamLateNight()
   useMamIdleActions(
-    lively,
+    lively && !lateNight,
     () => orchestrator.play('IDLE', { source: 'idle' }),
     undefined,
     quiet,
@@ -1070,6 +1077,7 @@ export function MamDockHost({ pathname }: Readonly<{ pathname: string }>) {
         source: 'idle',
         variation: 'drowsy_sleep',
       }),
+    lateNight ? MAM_NIGHT_IDLE_MS : undefined,
   )
   // The one-time tip: a card to ask about, "tự lên tiếng" on, not seen before.
   const hasCards = useHasMamElementTarget()
