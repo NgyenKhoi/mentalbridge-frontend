@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 import { ApiError } from '@/api/api-error'
 import { useSession } from '@/auth/session-context'
+import { dispatchMamEvent } from '@/mam/core/mam-events'
 
 import type { EmotionApi } from './emotion-api'
 import type { EmotionCheckIn } from './emotion-contract'
@@ -192,6 +193,13 @@ export function useEmotionCheckIn({
             ? 'Đã cập nhật ghi nhận hôm nay.'
             : 'Đã lưu ghi nhận hôm nay.',
           tone: 'success',
+        })
+        // The backend confirmed it: Mầm answers the picked feeling (levels and a date, never the note).
+        dispatchMamEvent({
+          type: 'checkin-saved',
+          emotion: saved.emotion,
+          intensity: saved.intensity,
+          localDate: saved.localDate,
         })
       }
       await refreshHistoryAndProgress(command)

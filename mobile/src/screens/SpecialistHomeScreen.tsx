@@ -2,12 +2,12 @@ import { NotificationBell } from '@/notifications/NotificationBell'
 import { router, type Href } from 'expo-router'
 import {
   ActivityIndicator,
-  Pressable,
   StyleSheet,
   Text,
   View,
   useWindowDimensions,
 } from 'react-native'
+import { Pressable } from '@/mam/Pressable'
 
 import { Screen } from '@/components/Screen'
 import { SpecialistOverviewTabBar } from '@/navigation/SpecialistOverviewTabBar'

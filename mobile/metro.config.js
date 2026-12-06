@@ -2,6 +2,8 @@ const { getDefaultConfig } = require('expo/metro-config')
 const { request } = require('node:http')
 
 const config = getDefaultConfig(__dirname)
+// Rive animation files (assets/mam/mam-v11.riv) are bundled as assets.
+config.resolver.assetExts.push('riv')
 const originalMiddleware = config.server.enhanceMiddleware
 const web = 'http://127.0.0.1:3000'
 const publicPages = new Set(['/privacy', '/terms', '/safety-directory'])

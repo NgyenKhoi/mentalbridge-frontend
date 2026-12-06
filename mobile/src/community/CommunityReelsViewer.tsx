@@ -8,12 +8,12 @@ import {
   FlatList,
   Image,
   Modal,
-  Pressable,
   StyleSheet,
   Text,
   View,
   type ViewToken,
 } from 'react-native'
+import { Pressable } from '@/mam/Pressable'
 import { SafeAreaView } from 'react-native-safe-area-context'
 
 import type { CommunityApi } from './community-api'

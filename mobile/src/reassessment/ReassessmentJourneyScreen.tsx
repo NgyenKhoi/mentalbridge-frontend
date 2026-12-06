@@ -2,18 +2,23 @@ import { randomUUID } from 'expo-crypto'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   ActivityIndicator,
-  Pressable,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native'
+import { Pressable } from '@/mam/Pressable'
 
 import { ApiError } from '@/api/api-error'
 import { PrimaryButton } from '@/components/PrimaryButton'
 import { AppIcon } from '@/components/AppIcon'
 import { useDashboardFonts } from '@/theme/useDashboardFonts'
 import { Screen } from '@/components/Screen'
+import {
+  dispatchMamEvent,
+  mamBandChange,
+  mamReassessmentId,
+} from '@/mam/core/mam-events'
 import type { JournalApi } from '@/journal/journal-api'
 import type { TrendJob } from '@/journal/journal-contract'
 import { colors, radii, spacing, typography } from '@/theme/tokens'
@@ -354,6 +359,15 @@ export function ReassessmentJourneyScreen({
       )
       setSummary(composed)
       setEditingReport(false)
+      // Care's comparison is in hand: Mầm answers its band change (a level she cannot read stays silent). The id is the
+      // reassessment, not this snapshot, so a recompose is the same answer, which she gives once.
+      const change = mamBandChange(composed)
+      if (change)
+        dispatchMamEvent({
+          type: 'reassessment-done',
+          ...change,
+          id: mamReassessmentId(composed),
+        })
       setNotice('Bản tổng hợp bốn góc nhìn đã sẵn sàng để bạn xem lại.')
     } catch (error) {
       setNotice(errorMessage(error))

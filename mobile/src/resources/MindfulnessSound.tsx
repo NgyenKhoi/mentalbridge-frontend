@@ -3,7 +3,8 @@ import { useEvent } from 'expo'
 import { useFocusEffect } from 'expo-router'
 import { useVideoPlayer } from 'expo-video'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { AppState, Pressable, StyleSheet, Text, View } from 'react-native'
+import { AppState, StyleSheet, Text, View } from 'react-native'
+import { Pressable } from '@/mam/Pressable'
 
 import { colors, radii, spacing } from '@/theme/tokens'
 

@@ -2,13 +2,8 @@ import { useQuery } from '@tanstack/react-query'
 import type { AxiosInstance } from 'axios'
 import { router, useFocusEffect } from 'expo-router'
 import { useCallback, useState } from 'react'
-import {
-  ActivityIndicator,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native'
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native'
+import { Pressable } from '@/mam/Pressable'
 
 import { useDashboardFonts } from '@/theme/useDashboardFonts'
 

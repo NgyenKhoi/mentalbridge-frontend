@@ -1,5 +1,8 @@
 import { useDashboardFonts } from '@/theme/dashboard-fonts'
 import { EmotionCheckInScreen } from '@/emotion/EmotionCheckInScreen'
+import { MamCard } from '@/mam/MamCard'
+import { useMamPageTarget } from '@/mam/use-mam-target'
+import { publishMamResources } from '@/mam/core/mam-resources'
 import type { Emotion } from '@/emotion/emotion-contract'
 import type { EmotionApi } from '@/emotion/emotion-api'
 import type { NotificationApi } from '@/notifications/notification-api'
@@ -29,7 +32,6 @@ import {
   ActivityIndicator,
   FlatList,
   Image,
-  Pressable,
   StyleSheet,
   Text,
   TextInput,
@@ -38,9 +40,11 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native'
+import { Pressable } from '@/mam/Pressable'
 
 import type { AppointmentApi } from '@/appointments/appointment-api'
 import { matchesFilter } from '@/appointments/appointment-model'
+import { appointmentMoments, dispatchMamMoment } from '@/mam/core/mam-moments'
 import type { DiscoveryApi } from '@/discovery/discovery-api'
 import { supportAreaLabels } from '@/discovery/discovery-model'
 import { loadCareProfile, type CareProfileApi } from '@/profile/profile-api'
@@ -53,7 +57,9 @@ import { Screen } from '@/components/Screen'
 import { useReducedMotion } from 'react-native-reanimated'
 import { NotificationBell } from '@/notifications/NotificationBell'
 import { HomeShortcuts } from '@/home/HomeShortcuts'
-import { MamHomePet } from '@/mam/MamHomePet'
+import { useMamSuppress } from '@/mam/core/mam-suppression'
+import { HomeCommitment } from '@/home/HomeCommitment'
+import { HomeFocus } from '@/home/HomeFocus'
 import type { HomeApi } from '@/home/home-api'
 import { homePresentation } from '@/home/home-model'
 import type { SupportPlanActionApi } from '@/support-plan/support-plan-action-api'
@@ -297,6 +303,14 @@ export function UserHomeScreen({
           : 'Chào buổi tối'
   const plan = query.data?.plan
   const safety = query.data?.journey.nextAction === 'REVIEW_SAFETY_SUPPORT'
+  // Mầm is not shown on a safety-positive state (MB-895); the layout's dock host reads this.
+  useMamSuppress(safety, 'hide')
+  // Safety support and the plan's emotion check-in are no-interrupt zones (ADR): no page answer there.
+  useMamPageTarget(
+    safety || emotionOrigin.state !== 'none'
+      ? null
+      : { kind: 'dashboard.page' },
+  )
 
   const profile = useQuery({
     queryKey: ['care-profile', session?.subject],
@@ -309,6 +323,13 @@ export function UserHomeScreen({
     enabled: Boolean(session?.subject) && !safety,
   })
   const appointmentList = appointments.data
+  // Mầm stays with the user around a booking: Home's read of the list is also her cue (declined, soon, confirmed, done).
+  useEffect(() => {
+    if (appointmentList)
+      appointmentMoments(appointmentList.items, Date.now()).forEach(
+        dispatchMamMoment,
+      )
+  }, [appointmentList])
   const appointment = appointmentList?.items
     .filter(
       (item) =>
@@ -374,6 +395,16 @@ export function UserHomeScreen({
       : skipToken,
     enabled: Boolean(subject) && !safety,
   })
+  // Mầm answers a held resource card from the published item only (title, kind, minutes, source).
+  const homeResources = resources.data?.data
+  useEffect(
+    () =>
+      publishMamResources(
+        homeResources ?? [],
+        (resource) => `/resources/${resource.id}`,
+      ),
+    [homeResources],
+  )
   const bookmarkKey = ['resource-bookmarks', subject] as const
   const bookmarks = useQuery({
     queryKey: bookmarkKey,
@@ -547,7 +578,8 @@ export function UserHomeScreen({
   )
 
   const nextStepCard = (
-    <View
+    <MamCard
+      target={safety ? null : { kind: 'home.next-step' }}
       style={[styles.nextStep, featured && styles.featured]}
       testID="home-next-step"
     >
@@ -708,6 +740,18 @@ export function UserHomeScreen({
               } else router.push(presentation.primaryHref)
             }}
           />
+          {/* Mầm's two small questions: the lời hẹn of yesterday, and the 14-day focus (never beside a safety state). */}
+          {!safety && subject ? (
+            <>
+              <HomeCommitment accountId={subject} />
+              <HomeFocus
+                accountId={subject}
+                hasScreening={
+                  query.data?.journey.stage !== 'ASSESSMENT_REQUIRED'
+                }
+              />
+            </>
+          ) : null}
           {query.data?.journey.supportGuideId &&
           presentation.primaryHref !== '/(user)/assessment' ? (
             <SecondaryAction
@@ -718,7 +762,7 @@ export function UserHomeScreen({
           ) : null}
         </>
       ) : null}
-    </View>
+    </MamCard>
   )
 
   const dashboard = (
@@ -971,109 +1015,123 @@ export function UserHomeScreen({
             subject={subject}
             searchTerm={searchTerm}
           />
-          <View style={styles.sectionHeader}>
-            <Text accessibilityRole="header" style={styles.sectionTitle}>
-              ▤ Thực hành &amp; Bài đọc chọn lọc
-            </Text>
-            <Pressable
-              accessibilityRole="link"
-              onPress={() => router.push('/(user)/resources')}
-            >
-              <Text style={styles.appointmentLinkLabel}>Xem tất cả</Text>
-            </Pressable>
-          </View>
-          {resources.data?.data.length ? (
-            <FlatList
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              data={resources.data.data}
-              keyExtractor={(item) => item.id}
-              contentContainerStyle={styles.carousel}
-              extraData={bookmarks.data}
-              renderItem={({ item }) => {
-                const artwork = resourceArtwork(item)
-                const saved =
-                  bookmarks.data?.some(
-                    (bookmark) => bookmark.resourceId === item.id,
-                  ) ?? false
-                return (
-                  <View style={[styles.resourceTile, { width: resourceWidth }]}>
-                    <Pressable
-                      accessibilityRole="link"
-                      accessibilityLabel={item.title}
-                      onPress={() =>
-                        router.push({
-                          pathname: '/(user)/resources/[resourceId]',
-                          params: { resourceId: item.id },
-                        })
-                      }
+          <MamCard
+            target={
+              emotionOrigin.state === 'none' ? { kind: 'home.resources' } : null
+            }
+          >
+            <View style={styles.sectionHeader}>
+              <Text accessibilityRole="header" style={styles.sectionTitle}>
+                ▤ Thực hành &amp; Bài đọc chọn lọc
+              </Text>
+              <Pressable
+                accessibilityRole="link"
+                onPress={() => router.push('/(user)/resources')}
+              >
+                <Text style={styles.appointmentLinkLabel}>Xem tất cả</Text>
+              </Pressable>
+            </View>
+            {resources.data?.data.length ? (
+              <FlatList
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                data={resources.data.data}
+                keyExtractor={(item) => item.id}
+                contentContainerStyle={styles.carousel}
+                extraData={bookmarks.data}
+                renderItem={({ item }) => {
+                  const artwork = resourceArtwork(item)
+                  const saved =
+                    bookmarks.data?.some(
+                      (bookmark) => bookmark.resourceId === item.id,
+                    ) ?? false
+                  return (
+                    <MamCard
+                      target={{
+                        kind: 'resources.card',
+                        context: { resourceId: item.id },
+                      }}
+                      style={[styles.resourceTile, { width: resourceWidth }]}
                     >
-                      <Image
-                        source={artwork.src}
-                        style={[
-                          styles.resourceCover,
-                          { height: Math.round(resourceWidth * 0.48) },
-                        ]}
-                        resizeMode="cover"
-                        accessibilityLabel={artwork.alt}
-                      />
-                      <Text style={[styles.cycle, styles.resourceSource]}>
-                        Từ thư viện
-                      </Text>
-                      <View style={styles.resourceCopy}>
-                        <Text style={styles.appointmentMeta}>
-                          {resourceFormat(item)} ·{' '}
-                          {item.expectedDurationMinutes} phút
-                        </Text>
-                        <Text numberOfLines={2} style={styles.moreTitle}>
-                          {item.title}
-                        </Text>
-                        <Text style={styles.appointmentLinkLabel}>
-                          Làm ngay →
-                        </Text>
-                      </View>
-                    </Pressable>
-                    {bookmarks.isSuccess && (
                       <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel={
-                          saved ? 'Bỏ lưu ' + item.title : 'Lưu ' + item.title
-                        }
-                        accessibilityState={{
-                          selected: saved,
-                          disabled: bookmarkMutation.isPending,
-                        }}
-                        disabled={bookmarkMutation.isPending}
-                        style={styles.resourceBookmark}
+                        accessibilityRole="link"
+                        accessibilityLabel={item.title}
                         onPress={() =>
-                          bookmarkMutation.mutate({ id: item.id, saved })
+                          router.push({
+                            pathname: '/(user)/resources/[resourceId]',
+                            params: { resourceId: item.id },
+                          })
                         }
                       >
-                        <Text style={styles.appointmentLinkLabel}>
-                          {saved ? '★' : '☆'}
+                        <Image
+                          source={artwork.src}
+                          style={[
+                            styles.resourceCover,
+                            { height: Math.round(resourceWidth * 0.48) },
+                          ]}
+                          resizeMode="cover"
+                          accessibilityLabel={artwork.alt}
+                        />
+                        <Text style={[styles.cycle, styles.resourceSource]}>
+                          Từ thư viện
                         </Text>
+                        <View style={styles.resourceCopy}>
+                          <Text style={styles.appointmentMeta}>
+                            {resourceFormat(item)} ·{' '}
+                            {item.expectedDurationMinutes} phút
+                          </Text>
+                          <Text numberOfLines={2} style={styles.moreTitle}>
+                            {item.title}
+                          </Text>
+                          <Text style={styles.appointmentLinkLabel}>
+                            Làm ngay →
+                          </Text>
+                        </View>
                       </Pressable>
-                    )}
-                  </View>
-                )
-              }}
-            />
-          ) : resources.isError || resources.data?.fallback ? (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => void resources.refetch()}
-            >
-              <Text style={styles.appointmentLinkLabel}>Tải lại thư viện</Text>
-            </Pressable>
-          ) : resources.isFetching ? (
-            <View
-              accessible
-              accessibilityLabel="Đang tải tài nguyên"
-              style={styles.resourceSkeleton}
-            />
-          ) : (
-            <Text style={styles.appointmentMeta}>Chưa có tài nguyên.</Text>
-          )}
+                      {bookmarks.isSuccess && (
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel={
+                            saved ? 'Bỏ lưu ' + item.title : 'Lưu ' + item.title
+                          }
+                          accessibilityState={{
+                            selected: saved,
+                            disabled: bookmarkMutation.isPending,
+                          }}
+                          disabled={bookmarkMutation.isPending}
+                          style={styles.resourceBookmark}
+                          onPress={() =>
+                            bookmarkMutation.mutate({ id: item.id, saved })
+                          }
+                        >
+                          <Text style={styles.appointmentLinkLabel}>
+                            {saved ? '★' : '☆'}
+                          </Text>
+                        </Pressable>
+                      )}
+                    </MamCard>
+                  )
+                }}
+              />
+            ) : resources.isError || resources.data?.fallback ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => void resources.refetch()}
+              >
+                <Text style={styles.appointmentLinkLabel}>
+                  Tải lại thư viện
+                </Text>
+              </Pressable>
+            ) : resources.isFetching ? (
+              <View
+                accessible
+                accessibilityLabel="Đang tải tài nguyên"
+                style={styles.resourceSkeleton}
+              />
+            ) : (
+              <Text style={styles.appointmentMeta}>Chưa có tài nguyên.</Text>
+            )}
+          </MamCard>
           {bookmarkMutation.isError && (
             <Text
               accessibilityLiveRegion="polite"
@@ -1090,7 +1148,10 @@ export function UserHomeScreen({
           <Text accessibilityRole="header" style={styles.sectionTitle}>
             Dịch vụ chăm sóc
           </Text>
-          <View style={styles.serviceCard}>
+          <MamCard
+            target={appointment ? { kind: 'home.appointment' } : null}
+            style={styles.serviceCard}
+          >
             {appointment ? (
               <>
                 <View style={styles.appointmentHeader}>
@@ -1215,7 +1276,7 @@ export function UserHomeScreen({
                 />
               </>
             )}
-          </View>
+          </MamCard>
         </View>
       )}
       <View style={styles.moreSection}>
@@ -1299,12 +1360,7 @@ export function UserHomeScreen({
     </Screen>
   )
 
-  return (
-    <View style={dashboardStyles.homeContainer}>
-      {dashboard}
-      {!safety && <MamHomePet key={`mam-pet-${subject}`} />}
-    </View>
-  )
+  return <View style={dashboardStyles.homeContainer}>{dashboard}</View>
 }
 
 const dashboardStyles = {

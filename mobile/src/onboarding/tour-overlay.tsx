@@ -3,12 +3,12 @@ import {
   AccessibilityInfo,
   Animated,
   Easing,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native'
+import { Pressable } from '@/mam/Pressable'
 import type { GuideStep } from './guide-steps'
 import { spotlightRect, tooltipLayout, type TourRect } from './tour-layout'
 

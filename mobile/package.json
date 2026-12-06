@@ -11,11 +11,14 @@
     "@livekit/react-native-expo-plugin": "1.0.3",
     "@livekit/react-native-webrtc": "144.2.0",
     "@react-native-community/netinfo": "12.0.1",
+    "@rive-app/react-native": "^0.5.20",
     "@tanstack/react-query": "5.104.1",
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1",
     "axios": "1.20.0",
     "expo": "~57.0.26",
+    "expo-asset": "~57.0.22",
+    "expo-audio": "~57.0.5",
     "expo-constants": "~57.0.20",
     "expo-crypto": "~57.0.3",
     "expo-dev-client": "~57.0.19",
@@ -31,9 +34,11 @@
     "expo-web-browser": "~57.0.3",
     "fast-text-encoding": "1.0.6",
     "livekit-client": "2.20.1",
+    "lottie-react-native": "~7.3.8",
     "react": "19.2.3",
     "react-dom": "19.2.3",
     "react-native": "0.86.3",
+    "react-native-nitro-modules": "^0.37.2",
     "react-native-qrcode-svg": "^6.3.56",
     "react-native-reanimated": "4.5.1",
     "react-native-safe-area-context": "~5.7.0",
@@ -101,6 +106,9 @@
   },
   "jest": {
     "preset": "jest-expo",
+    "moduleNameMapper": {
+      "\\.riv$": "<rootDir>/__mocks__/riv-asset.js"
+    },
     "setupFilesAfterEnv": [
       "<rootDir>/tests/setup.ts"
     ],

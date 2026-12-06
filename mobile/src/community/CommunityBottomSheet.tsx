@@ -3,12 +3,12 @@ import {
   KeyboardAvoidingView,
   Modal,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   useWindowDimensions,
   View,
 } from 'react-native'
+import { Pressable } from '@/mam/Pressable'
 import Animated, {
   useAnimatedStyle,
   useReducedMotion,

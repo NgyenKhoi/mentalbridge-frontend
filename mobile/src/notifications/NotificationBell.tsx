@@ -1,11 +1,6 @@
 import { useRef, useState } from 'react'
-import {
-  Modal,
-  Pressable,
-  StyleSheet,
-  useWindowDimensions,
-  View,
-} from 'react-native'
+import { Modal, StyleSheet, useWindowDimensions, View } from 'react-native'
+import { Pressable } from '@/mam/Pressable'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useSession } from '@/auth/session-context'
 import { AppIcon } from '@/components/AppIcon'
