@@ -8,6 +8,7 @@ import {
 } from '@testing-library/react-native'
 import { AppState, type AppStateStatus } from 'react-native'
 import { ApiError } from '@/api/api-error'
+import { mamMomentBus } from '@/mam/core/mam-moments'
 import type { AppointmentDisputeApi } from '@/appointment-dispute/appointment-dispute-api'
 import type { AppSession } from '@/auth/session'
 import type { ConsultationBriefApi } from '@/consultation-brief/consultation-brief-api'
@@ -378,6 +379,10 @@ describe('MB-630 authoritative USER appointments', () => {
 
   it('freshly reviews exact handoff and server balance/cap, then opens persisted owner detail', async () => {
     const { api, discovery } = await mount()
+    const moments: { kind: string }[] = []
+    const stopListening = mamMomentBus.subscribe((moment) =>
+      moments.push(moment),
+    )
     await reviewRequest()
     await fireEvent.press(screen.getByRole('button', { name: 'Chi tiết gói' }))
     expect(screen.getByText('Còn 4 lượt · đang giữ 0 lượt')).toBeTruthy()
@@ -397,6 +402,11 @@ describe('MB-630 authoritative USER appointments', () => {
       screen.getAllByText('Lượt tư vấn đang được giữ cho lịch hẹn').length,
     ).toBeGreaterThan(0)
     expect(appointmentCommands.read(subject)).toBeNull()
+    // A confirmed request is a moment for Mầm; the one the list read raises is another kind.
+    expect(moments.filter((m) => m.kind === 'booking-requested')).toHaveLength(
+      1,
+    )
+    stopListening()
   })
   it('carries the plan action only after explicit booking confirmation', async () => {
     const originatingPlanActionId = '11111111-1111-4111-8111-111111111111'

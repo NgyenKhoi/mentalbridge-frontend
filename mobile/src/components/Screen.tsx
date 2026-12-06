@@ -10,8 +10,12 @@ import {
   type Ref,
 } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
+
+import { emitMamScroll } from '@/mam/mam-scroll'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { setSafetyButtonLift } from '@/crisis-support/safety-button-lift'
+import { MAM_DOCK_SPACE, MamDockSpace } from '@/mam/mam-dock-space'
+import { useMamPageAction } from '@/mam/mam-yield'
 import { TourScrollContext } from '@/onboarding/tour-target'
 import { colors, spacing } from '@/theme/tokens'
 
@@ -41,6 +45,7 @@ export function Screen({
 }>) {
   const insets = useSafeAreaInsets()
   const includeBottomInset = useContext(ScreenBottomInsetContext)
+  const dockSpace = useContext(MamDockSpace)
   const localScroll = useRef<ScrollView>(null)
   useImperativeHandle(scrollRef, () => localScroll.current!, [])
   const scrollOffset = useRef(0)
@@ -68,6 +73,9 @@ export function Screen({
     })
   }, [])
   const hasFooter = Boolean(footer)
+  // A sticky footer is page action space: Mầm yields to it.
+  const footerRef = useRef<View>(null)
+  useMamPageAction(footerRef)
   const [liftOwner] = useState(() => ({}))
   useEffect(() => {
     if (hasFooter) return () => setSafetyButtonLift(liftOwner, null)
@@ -91,6 +99,7 @@ export function Screen({
           ref={localScroll}
           onScroll={(event) => {
             scrollOffset.current = event.nativeEvent.contentOffset.y
+            emitMamScroll()
           }}
           scrollEventThrottle={16}
           style={styles.scroll}
@@ -99,6 +108,7 @@ export function Screen({
             layout === 'dashboard' && styles.dashboardContent,
             layout === 'bleed' && styles.bleedContent,
             clearSafetyButton && styles.clearSafetyButton,
+            dockSpace && styles.dockSpace,
           ]}
           keyboardShouldPersistTaps="handled"
         >
@@ -116,6 +126,7 @@ export function Screen({
       </TourScrollContext.Provider>
       {footer ? (
         <View
+          ref={footerRef}
           onLayout={(event) =>
             setSafetyButtonLift(liftOwner, event.nativeEvent.layout.height)
           }
@@ -152,5 +163,9 @@ const styles = StyleSheet.create({
   },
   bleedColumn: { maxWidth: 760 },
   clearSafetyButton: { paddingBottom: SAFETY_BUTTON_CLEARANCE },
+  // The dock's room under the last row (web MamDockSpace); never less than the safety button's.
+  dockSpace: {
+    paddingBottom: Math.max(MAM_DOCK_SPACE, SAFETY_BUTTON_CLEARANCE),
+  },
   dashboardColumn: { maxWidth: 560 },
 })

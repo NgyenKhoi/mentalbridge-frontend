@@ -1,14 +1,8 @@
 import { NotificationBell } from '@/notifications/NotificationBell'
 import { useState } from 'react'
 import { router } from 'expo-router'
-import {
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native'
+import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+import { Pressable } from '@/mam/Pressable'
 
 import { PrimaryButton } from '@/components/PrimaryButton'
 import { localDateInTimeZone, shiftLocalDate } from '@/resources/resource-model'

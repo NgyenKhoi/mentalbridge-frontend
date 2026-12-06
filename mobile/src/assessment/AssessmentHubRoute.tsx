@@ -2,14 +2,8 @@ import { NotificationBell } from '@/notifications/NotificationBell'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router'
 import { useCallback, useMemo, useState } from 'react'
-import {
-  ActivityIndicator,
-  Modal,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native'
+import { ActivityIndicator, Modal, StyleSheet, Text, View } from 'react-native'
+import { Pressable } from '@/mam/Pressable'
 
 import { createApiClient } from '@/api/api-client'
 import { useSession } from '@/auth/session-context'

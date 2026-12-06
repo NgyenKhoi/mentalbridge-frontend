@@ -15,11 +15,11 @@ import {
 import {
   ActivityIndicator,
   AccessibilityInfo,
-  Pressable,
   StyleSheet,
   Text,
   View,
 } from 'react-native'
+import { Pressable } from '@/mam/Pressable'
 import type { ScrollView } from 'react-native'
 
 import { ApiError } from '@/api/api-error'
@@ -28,6 +28,13 @@ import { PrimaryButton } from '@/components/PrimaryButton'
 import { AppIcon } from '@/components/AppIcon'
 import { Screen } from '@/components/Screen'
 import type { EmotionApi } from '@/emotion/emotion-api'
+import { dispatchMamEvent } from '@/mam/core/mam-events'
+import { dispatchMamGuide } from '@/mam/core/mam-guide'
+import { dispatchMamMoment } from '@/mam/core/mam-moments'
+import { useSupportPlanAssist } from '@/mam/assist/use-plan-assist'
+import { MamCard } from '@/mam/MamCard'
+import { useMamPageTarget } from '@/mam/use-mam-target'
+import { dispatchMamSaved } from '@/mam/mam-saved'
 import { colors, radii, spacing, typography } from '@/theme/tokens'
 import { useDashboardFonts } from '@/theme/useDashboardFonts'
 import { SupportPlanCompanion } from '@/support-plan-companion/SupportPlanCompanion'
@@ -57,6 +64,12 @@ import type {
 import { SupportPlanPersonalizationCard } from './SupportPlanPersonalizationCard'
 import { SupportPlanScheduleEditor } from './SupportPlanScheduleEditor'
 import { SupportPlanScreen } from './SupportPlanScreen'
+import {
+  selectTodayFocus,
+  supportPlanStartAnswer,
+  supportPlanTabAnswer,
+  useMamActionExplain,
+} from './mam-support-plan'
 import { AdaptiveReviewPanel } from './AdaptiveReviewPanel'
 import { ActivityFeedback } from './ActivityFeedback'
 import { PlanActivityHistory } from './PlanActivityHistory'
@@ -795,86 +808,210 @@ export function NativeSupportPlanScreen({
     review.proposedPlan.supportPlanId === draft.supportPlanId &&
     review.proposedPlan.version === draft.version,
   )
-  const renderActivity = (item: ActionOccurrence, historyOnly = false) => {
+  // Completing `id` leaves nothing open today, and something was done (web dayDoneWith).
+  const dayDoneAfter = (id: string) => {
+    const rows = todayItems
+      .filter((row) => row.state !== 'CANCELLED')
+      .map((row) =>
+        row.occurrenceId === id ? { ...row, state: 'COMPLETED' } : row,
+      )
+    return (
+      rows.some((row) => row.state === 'COMPLETED') &&
+      rows.every((row) => row.state !== 'SCHEDULED')
+    )
+  }
+  // Mầm assist (Plus+): the shortest open activity of today; "đã xong" is written only after the user confirms in her
+  // bubble (the same call as "Đã làm xong"; a stale version reaches Mầm, which reloads the day).
+  useSupportPlanAssist({
+    plan: current ?? undefined,
+    occurrences: items,
+    ready: matching && occurrences.isSuccess,
+    today: localToday,
+    complete: async ({ occurrence }) => {
+      const result = await api.changeOccurrenceState(
+        occurrence.occurrenceId,
+        occurrence.version,
+        'COMPLETED',
+      )
+      if (result.occurrenceId !== occurrence.occurrenceId)
+        throw new Error('Wrong activity')
+      await Promise.all([
+        queryClient.invalidateQueries(
+          {
+            queryKey: [
+              'support-plan-v3',
+              subject,
+              'occurrences',
+              current?.supportPlanId,
+            ],
+          },
+          { throwOnError: true },
+        ),
+        queryClient.invalidateQueries({
+          queryKey: ['home-next-step', subject],
+        }),
+      ])
+      dispatchMamSaved()
+      dispatchMamEvent({
+        type: 'support-done',
+        ...(dayDoneAfter(occurrence.occurrenceId) ? { dayDone: true } : {}),
+      })
+    },
+    reload: () => occurrences.refetch(),
+  })
+  // Mầm (MB-772): "Mầm giải thích" on the page is reviewed copy about the tab; "Nên bắt đầu từ đâu?" names the focus
+  // of today. Only a held activity card's Care explanation reaches a model.
+  const mamExplain = useMamActionExplain(api)
+  const todayFocus = current
+    ? selectTodayFocus(current, items, localToday, reviewDue)
+    : null
+  const focusOccurrenceId =
+    todayFocus?.kind === 'OCCURRENCE'
+      ? todayFocus.occurrence.occurrenceId
+      : null
+  const occurrencesState = occurrences.isError
+    ? 'failed'
+    : matching && occurrences.isSuccess
+      ? 'ready'
+      : 'loading'
+  useMamPageTarget(
+    current ? { kind: 'support-plan.page' } : null,
+    async (intent, { isRegistered }) =>
+      intent === 'EXPLAIN'
+        ? supportPlanTabAnswer(tab)
+        : todayFocus
+          ? supportPlanStartAnswer(
+              todayFocus,
+              tab,
+              isRegistered,
+              occurrencesState,
+            )
+          : null,
+    // The page answer is about this tab and this focus; either change retires it.
+    `${tab}:${focusOccurrenceId ?? todayFocus?.kind ?? ''}`,
+  )
+  const renderActivity = (
+    item: ActionOccurrence,
+    historyOnly = false,
+    mam: 'focus' | 'action' | null = null,
+  ) => {
     const action = actions.find((entry) => entry.actionId === item.actionId)
     if (!current || !action) return null
     const isReturned = returned?.occurrenceId === item.occurrenceId
+    // The focus of today (Today tab) and the plan's activities (Plan tab) explain themselves through Care.
+    const mamKind = !['RESOURCE', 'JOURNAL', 'EMOTION_CHECK_IN'].includes(
+      action.actionType,
+    )
+      ? null
+      : mam === 'focus' &&
+          tab === 'today' &&
+          item.occurrenceId === focusOccurrenceId
+        ? ('support-plan.focus' as const)
+        : mam === 'action' && tab === 'plan'
+          ? ('support-plan.action' as const)
+          : null
+    const surface = mamKind === 'support-plan.focus' ? 'TODAY' : 'PLAN'
     return (
-      <NativeActivity
+      <MamCard
         key={`${item.occurrenceId}:${item.version}`}
-        api={api}
-        occurrence={item}
-        plan={current}
-        title={action.presentation.title}
-        summary={action.presentation.summary ?? action.rationale}
-        purposeCode={action.purposeCode}
-        actionActive={action.status === 'ACTIVE'}
-        source={action.source}
-        compact={tab === 'today' && item.localDate === localToday}
-        pastEmotion={historyOnly}
-        emotionRecordedDate={
-          progress.data?.currentEmotion
-            ? progress.data.asOfLocalDate
-            : undefined
+        target={
+          mamKind
+            ? {
+                kind: mamKind,
+                context: {
+                  supportPlanId: current.supportPlanId,
+                  actionId: action.actionId,
+                },
+              }
+            : null
         }
-        emotionSnapshotAt={progress.dataUpdatedAt}
-        autoCheckEmotion={
-          (tab === 'today' || (historyOnly && tab === 'plan')) &&
-          !occurrences.isFetching &&
-          !occurrences.isError &&
-          !progress.isFetching &&
-          !progress.isError
+        resolver={async (intent, { signal }) =>
+          intent === 'EXPLAIN'
+            ? mamExplain(
+                current.supportPlanId,
+                action.actionId,
+                surface,
+                signal,
+              )
+            : null
         }
-        fontsLoaded={fontsLoaded}
-        journalEligible={
-          isSupportedJournalAction(action) &&
-          action.schedules.some(
-            (schedule) =>
-              schedule.scheduleId === item.scheduleId &&
-              schedule.version === item.scheduleVersion,
-          ) &&
-          (item.state === 'COMPLETED' ||
-            (action.status === 'ACTIVE' &&
-              Boolean(action.activatedAt) &&
-              Boolean(current.activatedAt) &&
-              action.actionVersion === item.actionVersion))
-        }
-        returnSource={
-          !isReturned
-            ? null
-            : homeReturned?.occurrenceId === item.occurrenceId
-              ? 'home'
-              : journalOrigin.state === 'valid'
-                ? 'journal'
-                : 'emotion'
-        }
-        journalOrigin={
-          journalOrigin.state === 'valid' && isReturned
-            ? journalOrigin.value
-            : undefined
-        }
-        navigationBlocked={dirty || busy}
-        onReturnLayout={focusReturnedActivity}
-        onRefresh={async () => {
-          await Promise.all([
-            queryClient.invalidateQueries(
-              {
-                queryKey: [
-                  'support-plan-v3',
-                  subject,
-                  'occurrences',
-                  current.supportPlanId,
-                ],
-              },
-              { throwOnError: true },
-            ),
-            queryClient.invalidateQueries({
-              queryKey: ['home-next-step', subject],
-            }),
-          ])
-        }}
-        now={now}
-      />
+      >
+        <NativeActivity
+          api={api}
+          occurrence={item}
+          plan={current}
+          title={action.presentation.title}
+          summary={action.presentation.summary ?? action.rationale}
+          purposeCode={action.purposeCode}
+          actionActive={action.status === 'ACTIVE'}
+          source={action.source}
+          compact={tab === 'today' && item.localDate === localToday}
+          dayDoneAfter={dayDoneAfter}
+          pastEmotion={historyOnly}
+          emotionRecordedDate={
+            progress.data?.currentEmotion
+              ? progress.data.asOfLocalDate
+              : undefined
+          }
+          emotionSnapshotAt={progress.dataUpdatedAt}
+          autoCheckEmotion={
+            (tab === 'today' || (historyOnly && tab === 'plan')) &&
+            !occurrences.isFetching &&
+            !occurrences.isError &&
+            !progress.isFetching &&
+            !progress.isError
+          }
+          fontsLoaded={fontsLoaded}
+          journalEligible={
+            isSupportedJournalAction(action) &&
+            action.schedules.some(
+              (schedule) =>
+                schedule.scheduleId === item.scheduleId &&
+                schedule.version === item.scheduleVersion,
+            ) &&
+            (item.state === 'COMPLETED' ||
+              (action.status === 'ACTIVE' &&
+                Boolean(action.activatedAt) &&
+                Boolean(current.activatedAt) &&
+                action.actionVersion === item.actionVersion))
+          }
+          returnSource={
+            !isReturned
+              ? null
+              : homeReturned?.occurrenceId === item.occurrenceId
+                ? 'home'
+                : journalOrigin.state === 'valid'
+                  ? 'journal'
+                  : 'emotion'
+          }
+          journalOrigin={
+            journalOrigin.state === 'valid' && isReturned
+              ? journalOrigin.value
+              : undefined
+          }
+          navigationBlocked={dirty || busy}
+          onReturnLayout={focusReturnedActivity}
+          onRefresh={async () => {
+            await Promise.all([
+              queryClient.invalidateQueries(
+                {
+                  queryKey: [
+                    'support-plan-v3',
+                    subject,
+                    'occurrences',
+                    current.supportPlanId,
+                  ],
+                },
+                { throwOnError: true },
+              ),
+              queryClient.invalidateQueries({
+                queryKey: ['home-next-step', subject],
+              }),
+            ])
+          }}
+          now={now}
+        />
+      </MamCard>
     )
   }
   return (
@@ -1025,7 +1162,7 @@ export function NativeSupportPlanScreen({
             <Text accessibilityRole="header" style={styles.sectionTitle}>
               Lịch hoạt động
             </Text>
-            {otherItems.map((item) => renderActivity(item))}
+            {otherItems.map((item) => renderActivity(item, false, 'action'))}
           </View>
         ) : null}
         {!current && historyReady ? (
@@ -1157,7 +1294,7 @@ export function NativeSupportPlanScreen({
                       item.state === 'COMPLETED' && styles.todayDotDone,
                     ]}
                   />
-                  {renderActivity(item)}
+                  {renderActivity(item, false, 'focus')}
                 </View>
               ))}
             </View>
@@ -1456,17 +1593,18 @@ export function NativeSupportPlanScreen({
                 testID="native-plan-activate"
                 disabled={busy || dirty}
                 onPress={() =>
-                  void run(
-                    () =>
-                      api.activate(
-                        draft.supportPlanId,
-                        draft.version,
-                        getKey(
-                          `activate:${draft.supportPlanId}:${draft.version}`,
-                        ),
+                  void run(async () => {
+                    const started = await api.activate(
+                      draft.supportPlanId,
+                      draft.version,
+                      getKey(
+                        `activate:${draft.supportPlanId}:${draft.version}`,
                       ),
-                    'Kế hoạch hỗ trợ đã bắt đầu.',
-                  )
+                    )
+                    // The first-run walk goes on from here (the guide's plan step).
+                    dispatchMamGuide({ type: 'plan-created' })
+                    return started
+                  }, 'Kế hoạch hỗ trợ đã bắt đầu.')
                 }
               />
             ) : (
@@ -1655,6 +1793,7 @@ function NativeActivity({
   navigationBlocked,
   onReturnLayout,
   onRefresh,
+  dayDoneAfter,
   now,
 }: Readonly<{
   api: SupportPlanActionApi
@@ -1677,6 +1816,8 @@ function NativeActivity({
   navigationBlocked: boolean
   onReturnLayout: (target: View, heading: Text) => void
   onRefresh: () => Promise<void>
+  /** True when completing this activity leaves nothing open in today's plan (Mầm then praises the day). */
+  dayDoneAfter?: (occurrenceId: string) => boolean
   now: () => Date
 }>) {
   const [result, setResult] = useState<
@@ -1685,6 +1826,11 @@ function NativeActivity({
     [notice, setNotice] = useState(''),
     [busy, setBusy] = useState(false)
   const running = useRef(false)
+  // The latest day check, read when a result arrives (it changes with every refresh).
+  const dayDone = useRef(dayDoneAfter)
+  useEffect(() => {
+    dayDone.current = dayDoneAfter
+  })
   const activityRef = useRef<View>(null)
   const headingRef = useRef<Text>(null)
   const returnFocused = useRef(false)
@@ -1741,6 +1887,16 @@ function NativeActivity({
       )
         throw new Error('Origin mismatch')
       setResult(updated)
+      // An activity its own feature confirmed (check-in, journal) is the guide's plan practice; the feature already
+      // answered the save itself, so only a finished day gets Mầm's praise.
+      if (
+        updated.occurrenceState === 'COMPLETED' &&
+        occurrence.state !== 'COMPLETED'
+      ) {
+        dispatchMamGuide({ type: 'plan-activity-done' })
+        if (dayDone.current?.(occurrence.occurrenceId))
+          dispatchMamEvent({ type: 'support-done', dayDone: true })
+      }
       setNotice(
         (journal ? journalReconciliationMessage : emotionReconciliationMessage)(
           updated.sourceState,
@@ -1770,6 +1926,7 @@ function NativeActivity({
     occurrence.occurrenceId,
     occurrence.actionId,
     occurrence.localDate,
+    occurrence.state,
     onRefresh,
   ])
   const change = async (state: 'SCHEDULED' | 'COMPLETED' | 'SKIPPED') => {
@@ -1789,6 +1946,21 @@ function NativeActivity({
         state,
       )
       await onRefresh()
+      // The backend confirmed the change; a failed or pending save never gets here.
+      if (state === 'COMPLETED') {
+        dispatchMamSaved()
+        dispatchMamEvent({
+          type: 'support-done',
+          ...(dayDoneAfter?.(occurrence.occurrenceId) ? { dayDone: true } : {}),
+        })
+      }
+      // A skip gets comfort, never "bạn đã bỏ lỡ": tomorrow 5 minutes is enough.
+      if (state === 'SKIPPED')
+        dispatchMamMoment({
+          kind: 'plan-skipped',
+          key: `skipped:${occurrence.occurrenceId}`,
+          href: '/support-plan',
+        })
       setNotice(
         state === 'COMPLETED'
           ? 'Đã ghi nhận hoạt động.'

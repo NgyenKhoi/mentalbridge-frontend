@@ -3,7 +3,6 @@ import { router } from 'expo-router'
 import { useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   ActivityIndicator,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -11,6 +10,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native'
+import { Pressable } from '@/mam/Pressable'
 
 import { Screen } from '@/components/Screen'
 import { SpecialistOverviewTabBar } from '@/navigation/SpecialistOverviewTabBar'

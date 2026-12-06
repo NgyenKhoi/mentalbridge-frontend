@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { StyleSheet, Text, View } from 'react-native'
+import { Pressable } from '@/mam/Pressable'
 
 import type { AppointmentDisputeApi } from '@/appointment-dispute/appointment-dispute-api'
 import { AppointmentDisputePanel } from '@/appointment-dispute/AppointmentDisputePanel'

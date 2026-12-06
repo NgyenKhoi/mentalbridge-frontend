@@ -6,12 +6,12 @@ import {
   AppState,
   Linking,
   Modal,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native'
+import { Pressable } from '@/mam/Pressable'
 import Svg, { Circle } from 'react-native-svg'
 
 import { Screen } from '@/components/Screen'

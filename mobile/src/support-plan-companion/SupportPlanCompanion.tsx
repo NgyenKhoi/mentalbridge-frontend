@@ -4,12 +4,12 @@ import {
   AccessibilityInfo,
   Animated,
   Modal,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native'
+import { Pressable } from '@/mam/Pressable'
 
 import type { SupportPlanActionApi } from '@/support-plan/support-plan-action-api'
 import type {

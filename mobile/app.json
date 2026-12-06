@@ -33,6 +33,7 @@
         }
       ],
       "expo-router",
+      ["expo-audio", { "microphonePermission": false }],
       [
         "expo-image-picker",
         {

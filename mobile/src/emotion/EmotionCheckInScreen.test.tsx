@@ -8,6 +8,8 @@ import {
 } from '@testing-library/react-native'
 import type { ReactElement } from 'react'
 
+import { mamEventBus } from '@/mam/core/mam-events'
+import { setMamAccountId } from '@/mam/mam-account'
 import { ApiError } from '@/api/api-error'
 
 import type { EmotionApi } from './emotion-api'
@@ -251,11 +253,16 @@ describe('mobile daily emotion check-in journey', () => {
         .mockResolvedValueOnce(progress())
         .mockResolvedValue(progress([1, 1, 1])),
     })
+    // Mầm hears the confirmed save: the feeling and the date, never the note.
+    setMamAccountId('acct-mam')
+    const heard: unknown[] = []
+    const stopListening = mamEventBus.subscribe((event) => heard.push(event))
     await renderEmotion(screenFor(api))
 
     expect(
       await screen.findByText('Hôm nay bạn chưa ghi nhận cảm xúc.'),
     ).toBeOnTheScreen()
+    expect(heard).toEqual([])
     await fireEvent.press(screen.getByRole('radio', { name: 'Tốt' }))
     await fireEvent.press(screen.getByRole('radio', { name: 'Mức cảm nhận 4' }))
     await fireEvent.press(screen.getByRole('button', { name: 'Lưu ghi nhận' }))
@@ -276,6 +283,18 @@ describe('mobile daily emotion check-in journey', () => {
     expect(
       await screen.findByText('Đã lưu ghi nhận hôm nay.'),
     ).toBeOnTheScreen()
+    await waitFor(() => expect(heard).toHaveLength(1))
+    expect(heard).toEqual([
+      {
+        type: 'checkin-saved',
+        emotion: 'GOOD',
+        intensity: 4,
+        localDate: '2026-10-07',
+        accountId: 'acct-mam',
+      },
+    ])
+    stopListening()
+    setMamAccountId(null)
     await waitFor(() => expect(api.listCheckIns).toHaveBeenCalledTimes(2))
     expect(api.getProgress).toHaveBeenCalledTimes(2)
   })
