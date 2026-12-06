@@ -3,7 +3,6 @@ import { useRef, useState } from 'react'
 import {
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -11,6 +10,7 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native'
+import { Pressable } from '@/mam/Pressable'
 import { SafeAreaView } from 'react-native-safe-area-context'
 
 import { ApiError } from '@/api/api-error'

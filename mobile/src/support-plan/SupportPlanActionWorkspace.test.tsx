@@ -10,6 +10,7 @@ import {
 import type { ReactElement } from 'react'
 
 import { ApiError } from '@/api/api-error'
+import { mamMomentBus } from '@/mam/core/mam-moments'
 import type { EmotionApi } from '@/emotion/emotion-api'
 import type { SupportPlanApi } from './support-plan-api'
 import type { SupportPlanActionApi } from './support-plan-action-api'
@@ -877,12 +878,25 @@ it('keeps missed check-ins in neutral history and only carries forward activitie
   )
   expect(within(past).queryByRole('button')).toBeNull()
   expect(f.owner.changeOccurrenceState).not.toHaveBeenCalled()
+  const moments: unknown[] = []
+  const stopListening = mamMomentBus.subscribe((moment) => moments.push(moment))
   await fireEvent.press(within(backlog).getByRole('button', { name: 'Bỏ qua' }))
   expect(f.owner.changeOccurrenceState).toHaveBeenCalledWith(
     reading.occurrenceId,
     reading.version,
     'SKIPPED',
   )
+  // A confirmed skip raises the comfort moment for Mầm (never a missed-day scold).
+  await waitFor(() =>
+    expect(moments).toEqual([
+      {
+        kind: 'plan-skipped',
+        key: `skipped:${reading.occurrenceId}`,
+        href: '/support-plan',
+      },
+    ]),
+  )
+  stopListening()
   expect(f.owner.reconcileEmotion).toHaveBeenCalledTimes(1)
 })
 it('reconciles an existing past-day fact without using today’s saved emotion or creating a backdated record', async () => {

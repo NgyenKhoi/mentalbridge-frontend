@@ -1,0 +1,536 @@
+// Ported from mentalbridge/features/mam/mam-variations.ts; keep in sync.
+// The variation catalogue of the Mầm orchestrator (MB-896, docs/ADR_MAM_RIVE_V2_CONTRACT.md "Orchestrator"): which
+// looks an intent can take, where they may play, and what each one does, step by step. Existing behaviours keep their
+// timing (`celebrate_soft`, `nod`, the idle actions, the welcome airplane); the new ones need the v0.8 asset
+// (`minAsset: 'v08'`, and `'v09'` for `moonwalk` and `kpop_cheer`) or draw a host prop. Tiers bound length: micro up to 2 s, expressive up to 5 s, cinematic 5 to 14 s (only the party is over 9 s).
+import { MAM_ONE_SHOT_MS, type MamLoopingBehavior } from './mam-contract'
+import type { MamStep, MamVariation } from './mam-orchestrator'
+import { MAM_PARTY, PARTY_MS, PARTY_STOPS } from './mam-party'
+import { BUTTERFLY_MS, butterflyAt, gazeToward } from './mam-scenes'
+
+export const TIER_MAX_MS = {
+  micro: 2000,
+  expressive: 5000,
+  cinematic: 14000,
+} as const
+export const CINEMATIC_MIN_MS = 5000
+
+const BOTH = ['full', 'quiet'] as const
+const FULL = ['full'] as const
+
+/** One one-shot, as long as the asset plays it. */
+const shot = (kind: keyof typeof MAM_ONE_SHOT_MS): readonly MamStep[] => [
+  { at: 0, oneShot: kind },
+]
+const loop = (behavior: MamLoopingBehavior): readonly MamStep[] => [
+  { at: 0, loop: behavior },
+]
+
+/** The butterfly's wander as gaze steps every 300 ms, so Mầm's eyes follow what is drawn. */
+const butterflyGaze: readonly MamStep[] = Array.from(
+  { length: Math.ceil(BUTTERFLY_MS / 300) },
+  (_, i) => ({
+    at: i * 300,
+    gaze: gazeToward(butterflyAt((i * 300) / BUTTERFLY_MS).x),
+  }),
+)
+
+export const MAM_VARIATIONS: readonly MamVariation[] = [
+  // ---- WELCOME: cinematic, FULL only, and only where the page can take a scene ----
+  {
+    id: 'airplane',
+    intent: 'WELCOME',
+    tier: 'cinematic',
+    modes: FULL,
+    minViewport: 320,
+    minAsset: 'v07',
+    gate: 'calm',
+    weight: 3,
+    // The flight is about 7.1 s and the wave 1.4 s; the scene decides the real length.
+    durationMs: 8700,
+    steps: [{ at: 0, scene: 'airplane' }],
+  },
+  {
+    id: 'parachute',
+    intent: 'WELCOME',
+    tier: 'cinematic',
+    modes: FULL,
+    minViewport: 360,
+    minAsset: 'v08',
+    gate: 'calm',
+    weight: 2,
+    durationMs: 6000,
+    steps: [
+      { at: 0, loop: 'hang' },
+      { at: 0, prop: 'parachute', show: true },
+      { at: 0, scene: 'parachute' },
+      { at: 4200, loop: null },
+      { at: 4200, prop: 'parachute', show: false },
+      { at: 4350, oneShot: 'wave' },
+    ],
+  },
+  {
+    id: 'plant_pot',
+    intent: 'WELCOME',
+    tier: 'cinematic',
+    modes: FULL,
+    minViewport: 320,
+    minAsset: 'v08',
+    gate: 'calm',
+    weight: 2,
+    durationMs: 5400,
+    steps: [
+      { at: 0, conceal: true },
+      { at: 0, prop: 'plantPot', show: true },
+      { at: 800, conceal: false },
+      { at: 900, oneShot: 'pop_up' },
+      { at: 2300, oneShot: 'wave' },
+      { at: 4000, prop: 'plantPot', show: false },
+    ],
+  },
+
+  // ---- HAPPY ----
+  {
+    id: 'happy',
+    intent: 'HAPPY',
+    tier: 'expressive',
+    modes: BOTH,
+    minViewport: 0,
+    minAsset: 'v07',
+    gate: 'touch',
+    weight: 3,
+    durationMs: 3200,
+    steps: loop('happy'),
+  },
+  {
+    id: 'spin',
+    intent: 'HAPPY',
+    tier: 'expressive',
+    modes: FULL,
+    minViewport: 0,
+    minAsset: 'v08',
+    gate: 'touch',
+    weight: 2,
+    durationMs: 2300,
+    steps: [
+      { at: 0, oneShot: 'spin' },
+      { at: 0, scene: 'spin' },
+      { at: 1250, loop: 'happy' },
+    ],
+  },
+  {
+    id: 'tiny_dance',
+    intent: 'HAPPY',
+    tier: 'expressive',
+    modes: FULL,
+    minViewport: 0,
+    minAsset: 'v08',
+    gate: 'touch',
+    weight: 2,
+    durationMs: MAM_ONE_SHOT_MS.dance + 100,
+    steps: [
+      { at: 0, oneShot: 'dance' },
+      { at: 0, scene: 'dance' },
+    ],
+  },
+  {
+    // The 4-count cheer (v0.9): point right, point left, wave overhead, arms over the head in a heart.
+    id: 'kpop_cheer_happy',
+    intent: 'HAPPY',
+    tier: 'expressive',
+    modes: BOTH,
+    minViewport: 0,
+    minAsset: 'v09',
+    gate: 'touch',
+    weight: 3,
+    durationMs: MAM_ONE_SHOT_MS.kpop_cheer,
+    steps: shot('kpop_cheer'),
+  },
+
+  {
+    // Welcome back after a few days away: happy, a wave, then a pop up. Only that trigger asks for it.
+    id: 'welcome_back',
+    intent: 'HAPPY',
+    tier: 'expressive',
+    modes: FULL,
+    minViewport: 0,
+    minAsset: 'v08',
+    gate: 'touch',
+    exclusive: true,
+    weight: 1,
+    durationMs: MAM_ONE_SHOT_MS.wave + 100 + MAM_ONE_SHOT_MS.pop_up,
+    steps: [
+      { at: 0, loop: 'happy' },
+      { at: 0, oneShot: 'wave' },
+      { at: MAM_ONE_SHOT_MS.wave + 100, oneShot: 'pop_up' },
+    ],
+  },
+
+  // ---- CELEBRATE: FULL routes, by the celebration's tier ----
+  {
+    id: 'light_success',
+    intent: 'CELEBRATE',
+    tier: 'micro',
+    modes: FULL,
+    minViewport: 0,
+    minAsset: 'v07',
+    gate: 'festive',
+    grade: 'light',
+    weight: 1,
+    durationMs: MAM_ONE_SHOT_MS.light_success,
+    steps: shot('light_success'),
+  },
+  {
+    id: 'celebrate_soft',
+    intent: 'CELEBRATE',
+    tier: 'expressive',
+    modes: BOTH,
+    minViewport: 0,
+    minAsset: 'v07',
+    gate: 'festive',
+    grade: 'soft',
+    weight: 3,
+    durationMs: MAM_ONE_SHOT_MS.celebrate_soft,
+    steps: shot('celebrate_soft'),
+  },
+  {
+    id: 'clap',
+    intent: 'CELEBRATE',
+    tier: 'expressive',
+    modes: BOTH,
+    minViewport: 0,
+    minAsset: 'v08',
+    gate: 'festive',
+    grade: 'soft',
+    weight: 2,
+    durationMs: MAM_ONE_SHOT_MS.clap,
+    steps: shot('clap'),
+  },
+  {
+    id: 'celebrate_hero',
+    intent: 'CELEBRATE',
+    tier: 'micro',
+    modes: FULL,
+    minViewport: 0,
+    minAsset: 'v07',
+    gate: 'festive',
+    grade: 'hero',
+    weight: 3,
+    durationMs: MAM_ONE_SHOT_MS.celebrate_hero,
+    steps: shot('celebrate_hero'),
+  },
+  {
+    // A moonwalk glide across the artboard, a spin back to the centre and a wink (v0.9). Cinematic: the one CELEBRATE look over 5 s.
+    // Owner, 2026-11-30: out of the hero pool until the art is redone (weight 0 switches a look off; the asset and this entry stay).
+    id: 'moonwalk',
+    intent: 'CELEBRATE',
+    tier: 'cinematic',
+    modes: FULL,
+    minViewport: 0,
+    minAsset: 'v09',
+    gate: 'festive',
+    grade: 'hero',
+    weight: 2,
+    durationMs: MAM_ONE_SHOT_MS.moonwalk,
+    steps: shot('moonwalk'),
+  },
+  {
+    // Persona day 14 (owner 2026-12-02): the chặng felt lighter. Five leaps across the screen under fireworks (the
+    // `party` scene and the host's fireworks sky), a different pose at each landing, home for the finale. Exclusive:
+    // only that answer names it; cinematic, so any input ends it at once.
+    id: MAM_PARTY,
+    intent: 'CELEBRATE',
+    tier: 'cinematic',
+    modes: FULL,
+    minViewport: 360,
+    minAsset: 'v09',
+    gate: 'festive',
+    grade: 'hero',
+    exclusive: true,
+    weight: 1,
+    durationMs: PARTY_MS,
+    steps: [
+      { at: 0, loop: 'happy' },
+      { at: 0, scene: 'party' },
+      { at: PARTY_STOPS[0]!, oneShot: 'celebrate_hero' },
+      { at: PARTY_STOPS[1]!, oneShot: 'fist_pump' },
+      { at: PARTY_STOPS[2]!, oneShot: 'moonwalk' },
+    ],
+  },
+  {
+    id: 'kpop_cheer',
+    intent: 'CELEBRATE',
+    tier: 'expressive',
+    modes: BOTH,
+    minViewport: 0,
+    minAsset: 'v09',
+    gate: 'festive',
+    grade: 'soft',
+    weight: 3,
+    durationMs: MAM_ONE_SHOT_MS.kpop_cheer,
+    steps: shot('kpop_cheer'),
+  },
+  {
+    // On a narrow screen the sign is bigger so its text stays at 12 px or more.
+    id: 'cheer_sign',
+    intent: 'CELEBRATE',
+    tier: 'micro',
+    modes: BOTH,
+    minViewport: 0,
+    minAsset: 'v08',
+    gate: 'festive',
+    grade: 'hero',
+    weight: 2,
+    durationMs: 1700,
+    steps: [
+      { at: 0, oneShot: 'fist_pump' },
+      { at: 100, prop: 'cheerSign', show: true },
+      { at: 1400, prop: 'cheerSign', show: false },
+    ],
+  },
+
+  // ---- ENCOURAGE ----
+  {
+    id: 'nod',
+    intent: 'ENCOURAGE',
+    tier: 'micro',
+    modes: BOTH,
+    minViewport: 0,
+    minAsset: 'v07',
+    gate: 'present',
+    weight: 3,
+    durationMs: MAM_ONE_SHOT_MS.nod,
+    steps: shot('nod'),
+  },
+  {
+    id: 'thumbs_up',
+    intent: 'ENCOURAGE',
+    tier: 'expressive',
+    modes: FULL,
+    minViewport: 0,
+    minAsset: 'v08',
+    gate: 'present',
+    weight: 2,
+    durationMs: MAM_ONE_SHOT_MS.thumbs_up,
+    steps: shot('thumbs_up'),
+  },
+  {
+    id: 'fist_pump',
+    intent: 'ENCOURAGE',
+    tier: 'expressive',
+    modes: FULL,
+    minViewport: 0,
+    minAsset: 'v08',
+    gate: 'present',
+    weight: 1,
+    durationMs: MAM_ONE_SHOT_MS.fist_pump,
+    steps: shot('fist_pump'),
+  },
+
+  // ---- COMFORT ----
+  {
+    id: 'gentle',
+    intent: 'COMFORT',
+    tier: 'expressive',
+    modes: BOTH,
+    minViewport: 0,
+    minAsset: 'v07',
+    gate: 'touch',
+    weight: 3,
+    durationMs: 2400,
+    steps: loop('gentle'),
+  },
+  {
+    id: 'sit_hug',
+    intent: 'COMFORT',
+    tier: 'expressive',
+    modes: BOTH,
+    minViewport: 0,
+    minAsset: 'v08',
+    gate: 'touch',
+    weight: 2,
+    durationMs: 3600,
+    steps: loop('sit_hug'),
+  },
+  {
+    // The very low check-in: she sits and hugs her belly, then softens into the gentle look. Only that trigger asks for it.
+    id: 'sit_hug_gentle',
+    intent: 'COMFORT',
+    tier: 'expressive',
+    modes: BOTH,
+    minViewport: 0,
+    minAsset: 'v08',
+    gate: 'touch',
+    exclusive: true,
+    weight: 1,
+    durationMs: 3600,
+    steps: [
+      { at: 0, loop: 'sit_hug' },
+      { at: 2000, loop: 'gentle' },
+    ],
+  },
+  {
+    id: 'umbrella',
+    intent: 'COMFORT',
+    tier: 'expressive',
+    modes: BOTH,
+    minViewport: 0,
+    minAsset: 'v07',
+    gate: 'touch',
+    weight: 2,
+    durationMs: 3800,
+    steps: [
+      { at: 0, loop: 'gentle' },
+      { at: 0, prop: 'umbrella', show: true },
+      { at: 3500, prop: 'umbrella', show: false },
+    ],
+  },
+
+  // ---- LISTEN, THINK, GUIDE (the summon's looks; S4 wires the triggers) ----
+  {
+    id: 'listening',
+    intent: 'LISTEN',
+    tier: 'micro',
+    modes: BOTH,
+    minViewport: 0,
+    minAsset: 'v07',
+    gate: 'touch',
+    weight: 3,
+    durationMs: 1800,
+    steps: loop('listening'),
+  },
+  {
+    // The listening loop with a nod on top of it.
+    id: 'listen_nod',
+    intent: 'LISTEN',
+    tier: 'micro',
+    modes: BOTH,
+    minViewport: 0,
+    minAsset: 'v07',
+    gate: 'touch',
+    weight: 2,
+    durationMs: 1800,
+    steps: [
+      { at: 0, loop: 'listening' },
+      { at: 0, oneShot: 'nod' },
+    ],
+  },
+  {
+    id: 'thinking',
+    intent: 'THINK',
+    tier: 'micro',
+    modes: BOTH,
+    minViewport: 0,
+    minAsset: 'v07',
+    gate: 'touch',
+    weight: 1,
+    durationMs: 1800,
+    steps: loop('thinking'),
+  },
+  {
+    id: 'point',
+    intent: 'GUIDE',
+    tier: 'micro',
+    modes: FULL,
+    minViewport: 0,
+    minAsset: 'v07',
+    gate: 'touch',
+    weight: 1,
+    durationMs: MAM_ONE_SHOT_MS.point,
+    steps: shot('point'),
+  },
+
+  // ---- IDLE: the three MB-818 actions keep their cadence; the butterfly is a little rarer (2 against 3). Catalogue order only fixes how a roll
+  // maps to a look in tests (a roll of 0.5 gives look_around, the longest of the three). ----
+  {
+    id: 'stretch',
+    intent: 'IDLE',
+    tier: 'micro',
+    modes: BOTH,
+    minViewport: 0,
+    minAsset: 'v07',
+    gate: 'autonomous',
+    weight: 3,
+    durationMs: MAM_ONE_SHOT_MS.stretch,
+    steps: shot('stretch'),
+  },
+  {
+    id: 'look_around',
+    intent: 'IDLE',
+    tier: 'expressive',
+    modes: BOTH,
+    minViewport: 0,
+    minAsset: 'v07',
+    gate: 'autonomous',
+    weight: 3,
+    grow: false,
+    durationMs: MAM_ONE_SHOT_MS.look_around,
+    steps: shot('look_around'),
+  },
+  {
+    id: 'scratch',
+    intent: 'IDLE',
+    tier: 'micro',
+    modes: BOTH,
+    minViewport: 0,
+    minAsset: 'v07',
+    gate: 'autonomous',
+    weight: 3,
+    durationMs: MAM_ONE_SHOT_MS.scratch,
+    steps: shot('scratch'),
+  },
+  {
+    // `curious` with a butterfly wandering round her; her gaze follows it (the path is shared with the prop).
+    id: 'butterfly',
+    intent: 'IDLE',
+    tier: 'expressive',
+    modes: FULL,
+    minViewport: 0,
+    minAsset: 'v07',
+    gate: 'autonomous',
+    weight: 2,
+    durationMs: BUTTERFLY_MS + 100,
+    steps: [
+      { at: 0, loop: 'curious' },
+      { at: 0, prop: 'butterfly', show: true },
+      ...butterflyGaze,
+      { at: BUTTERFLY_MS, gaze: 0 },
+      { at: BUTTERFLY_MS, prop: 'butterfly', show: false },
+    ],
+  },
+
+  // ---- REST ----
+  {
+    // The existing yawn and lie-down; the travel controller owns it (it stays asleep until she is woken).
+    id: 'drowsy_sleep',
+    intent: 'REST',
+    tier: 'expressive',
+    modes: BOTH,
+    minViewport: 0,
+    minAsset: 'v07',
+    gate: 'calm',
+    weight: 2,
+    grow: false,
+    durationMs: 3600,
+    steps: [{ at: 0, scene: 'sleep' }],
+  },
+  {
+    // A nap in place: yawn, a short sleep under the rig's own blanket, then she wakes.
+    id: 'blanket_tuck',
+    intent: 'REST',
+    tier: 'expressive',
+    modes: BOTH,
+    minViewport: 0,
+    minAsset: 'v07',
+    gate: 'calm',
+    weight: 2,
+    grow: false,
+    durationMs: 4900,
+    steps: [
+      { at: 0, oneShot: 'drowsy' },
+      { at: 2900, loop: 'sleep' },
+      { at: 3300, loop: null },
+      { at: 3300, oneShot: 'wake' },
+    ],
+  },
+]

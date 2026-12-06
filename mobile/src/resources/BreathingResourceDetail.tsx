@@ -8,11 +8,11 @@ import {
   Easing,
   Linking,
   Modal,
-  Pressable,
   StyleSheet,
   Text,
   View,
 } from 'react-native'
+import { Pressable } from '@/mam/Pressable'
 
 import { Screen } from '@/components/Screen'
 import { colors, radii, spacing } from '@/theme/tokens'

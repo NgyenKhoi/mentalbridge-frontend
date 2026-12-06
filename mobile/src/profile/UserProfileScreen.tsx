@@ -5,12 +5,12 @@ import { AccountFeatures } from '@/parity/AccountFeatures'
 import { GuideReplayButton } from '@/onboarding/OnboardingGuide'
 import {
   ActivityIndicator,
-  Pressable,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native'
+import { Pressable } from '@/mam/Pressable'
 
 import { ApiError } from '@/api/api-error'
 import { useSession } from '@/auth/session-context'

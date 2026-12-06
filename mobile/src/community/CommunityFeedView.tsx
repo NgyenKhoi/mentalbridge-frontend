@@ -2,13 +2,13 @@ import { useQuery } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
 import {
   Image,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native'
+import { Pressable } from '@/mam/Pressable'
 
 import type { ResourceApi } from '@/resources/resource-api'
 import { colors, radii, spacing } from '@/theme/tokens'

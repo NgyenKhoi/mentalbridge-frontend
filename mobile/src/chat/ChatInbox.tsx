@@ -1,13 +1,13 @@
 import { useMemo, useState } from 'react'
 import {
   ActivityIndicator,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native'
+import { Pressable } from '@/mam/Pressable'
 import type { Appointment } from '@/appointments/appointment-contract'
 import { Screen } from '@/components/Screen'
 import { useResourceFonts } from '@/resources/useResourceFonts'

@@ -1,5 +1,6 @@
 import { router } from 'expo-router'
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Pressable } from '@/mam/Pressable'
 import { z } from 'zod'
 
 import { colors, radii, spacing } from '@/theme/tokens'

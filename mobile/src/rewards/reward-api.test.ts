@@ -4,6 +4,8 @@ import {
   type InternalAxiosRequestConfig,
 } from 'axios'
 
+import { mamAwardReadBus } from '@/mam/core/mam-celebrations'
+
 import { createRewardApi } from './reward-api'
 import { resourceBookmarkListSchema } from './reward-contract'
 import { contentOwnerRoutes } from './reward-routes'
@@ -16,6 +18,30 @@ import {
 } from './reward-test-fixtures'
 
 describe('mobile owner reward transport', () => {
+  it('reports a successful achievements read to Mầm and nothing on a failed one', async () => {
+    const reads: unknown[] = []
+    const stop = mamAwardReadBus.subscribe((read) => reads.push(read))
+    const ok: AxiosAdapter = async (request) => ({
+      config: request,
+      data: achievements,
+      headers: { etag: '"5"' },
+      status: 200,
+      statusText: 'OK',
+    })
+    await createRewardApi(create({ adapter: ok })).getAchievements('UTC')
+    expect(reads).toHaveLength(2)
+    expect(reads[0]).toMatchObject({
+      scope: 'achievements:RESOURCE',
+      available: true,
+    })
+    const bad: AxiosAdapter = async (request) =>
+      Promise.reject(new Error('offline: ' + request.url))
+    await expect(
+      createRewardApi(create({ adapter: bad })).getAchievements('UTC'),
+    ).rejects.toBeDefined()
+    expect(reads).toHaveLength(2)
+    stop()
+  })
   it('uses approved owner endpoints, ETags and no local reward inputs', async () => {
     const requests: InternalAxiosRequestConfig[] = []
     const adapter: AxiosAdapter = async (request) => {

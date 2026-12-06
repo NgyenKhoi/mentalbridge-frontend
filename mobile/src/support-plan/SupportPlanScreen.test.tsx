@@ -10,6 +10,8 @@ import type { ReactElement } from 'react'
 import { Linking } from 'react-native'
 
 import { ApiError } from '@/api/api-error'
+import { mamGuideBus } from '@/mam/core/mam-guide'
+import { setMamAccountId } from '@/mam/mam-account'
 import { appointment } from '@/appointments/appointment-fixtures'
 
 import type { SupportPlanApi } from './support-plan-api'
@@ -505,6 +507,23 @@ describe('mobile SupportPlan journey', () => {
       await screen.findByText(/MentalBridge không tự suy đoán trạng thái/),
     ).toBeTruthy()
     expect(screen.queryByText(/Trạng thái lịch hẹn:/)).toBeNull()
+  })
+
+  it('tells the Mầm guide when the plan starts', async () => {
+    const api = makeApi({
+      getCurrentDraft: jest.fn().mockResolvedValue(makePlan('DRAFT')),
+      activate: jest.fn().mockResolvedValue(makePlan('ACTIVE')),
+    })
+    setMamAccountId('acc-plan')
+    const heard: unknown[] = []
+    const stop = mamGuideBus.subscribe((event) => heard.push(event))
+    await renderScreen(<SupportPlanScreen api={api} />)
+    await fireEvent.press(
+      await screen.findByRole('button', { name: 'Bắt đầu kế hoạch' }),
+    )
+    await waitFor(() => expect(heard).toMatchObject([{ type: 'plan-created' }]))
+    stop()
+    setMamAccountId(null)
   })
 
   it('keeps one activation command across an ambiguous retry', async () => {

@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import {
   ActivityIndicator,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native'
+import { Pressable } from '@/mam/Pressable'
 import { AppIcon, type AppIconName } from '@/components/AppIcon'
 import { PushInviteCard } from '@/home/PushInviteCard'
 import { colors } from '@/theme/tokens'
