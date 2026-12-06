@@ -1,13 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { randomUUID } from 'expo-crypto'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import {
-  ActivityIndicator,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native'
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native'
+import { Pressable } from '@/mam/Pressable'
 
 import { ApiError } from '@/api/api-error'
 import type { VersionedProfile } from '@/community/community-contract'

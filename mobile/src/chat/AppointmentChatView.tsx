@@ -11,13 +11,13 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native'
+import { Pressable } from '@/mam/Pressable'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import type { Appointment } from '@/appointments/appointment-contract'
 import { CrisisSupportOffsetContext } from '@/crisis-support/crisis-support-offset'

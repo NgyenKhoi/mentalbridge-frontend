@@ -33,6 +33,8 @@ module.exports = {
   withSequence: jest.fn((...values) => values[values.length - 1]),
   runOnJS: (fn) => fn,
   withDelay: (_delay, value) => value,
+  withRepeat: (value) => value,
+  cancelAnimation: jest.fn(),
   Easing: builder,
   FadeIn: builder,
   FadeOut: builder,

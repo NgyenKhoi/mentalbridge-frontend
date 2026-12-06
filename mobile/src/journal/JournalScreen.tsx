@@ -1,14 +1,8 @@
 import { useDashboardFonts } from '@/theme/useDashboardFonts'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import {
-  ActivityIndicator,
-  Alert,
-  BackHandler,
-  Pressable,
-  Text,
-  View,
-} from 'react-native'
+import { ActivityIndicator, Alert, BackHandler, Text, View } from 'react-native'
+import { Pressable } from '@/mam/Pressable'
 
 import { useSession } from '@/auth/session-context'
 import { Screen } from '@/components/Screen'
@@ -31,6 +25,10 @@ import {
   Notice,
   TextAction,
 } from './journal-ui'
+
+// What the Mầm guide asks for in a new entry (web GUIDE_PLACEHOLDER).
+const GUIDE_PLACEHOLDER =
+  'Viết ra 3 thứ đang làm bạn khó chịu nhất hôm nay. Không cần viết hay, chỉ cần viết thật.\n1.\n2.\n3.'
 
 export function comparisonPeriods(days: 7 | 14 | 30, now: Date): TrendRequest {
   const end = Date.UTC(
@@ -60,6 +58,7 @@ function JournalContent({
   planApi,
   onReturnToPlan,
   onNavigationStateChange,
+  guide = false,
 }: Readonly<{
   api: JournalApi
   subject: string
@@ -69,8 +68,10 @@ function JournalContent({
   planApi?: Pick<SupportPlanActionApi, 'getCurrent' | 'getOccurrences'>
   onReturnToPlan?: (origin: JournalPlanOrigin) => void
   onNavigationStateChange?: (state: JournalNavigationState) => void
+  /** The Mầm guide sent the user here: open a new entry with her nudge. */
+  guide?: boolean
 }>) {
-  const [selected, setSelected] = useState<string | null>(null)
+  const [selected, setSelected] = useState<string | null>(guide ? 'new' : null)
   const [dirty, setDirty] = useState(false)
   const [saveNotice, setSaveNotice] = useState('')
   const [navigationState, setNavigationState] =
@@ -340,6 +341,9 @@ function JournalContent({
         onNavigationStateChange={editorNavigation}
         now={now}
         header={planContext}
+        {...(guide && selected === 'new'
+          ? { placeholder: GUIDE_PLACEHOLDER }
+          : {})}
         staleEntry={detail.isError}
       />
     )
@@ -458,9 +462,12 @@ export function JournalScreen({
   planApi,
   onReturnToPlan,
   onNavigationStateChange,
+  guide = false,
 }: Readonly<{
   api: JournalApi
   onBack: () => void
+  /** `?compose=guide` from Mầm: a new entry with her nudge. */
+  guide?: boolean
   now?: () => Date
   planOrigin?: JournalOriginInput
   planApi?: Pick<SupportPlanActionApi, 'getCurrent' | 'getOccurrences'>
@@ -486,6 +493,7 @@ export function JournalScreen({
       onBack={onBack}
       now={now}
       planOrigin={planOrigin}
+      guide={guide}
       {...(planApi ? { planApi } : {})}
       {...(onReturnToPlan ? { onReturnToPlan } : {})}
       {...(onNavigationStateChange ? { onNavigationStateChange } : {})}

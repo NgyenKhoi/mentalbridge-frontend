@@ -26,6 +26,10 @@ export const discoveryCriteriaSchema = z.strictObject({
   language: discoveryLanguageSchema.optional(),
   modality: availabilityModalitySchema.optional(),
   timezone: timezone.optional(),
+  // Mầm assist: the slot window to read, and how many specialists.
+  from: instant.optional(),
+  to: instant.optional(),
+  limit: z.number().int().min(1).max(50).optional(),
 })
 export const discoverySlotSchema = z
   .strictObject({

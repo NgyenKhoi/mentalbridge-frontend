@@ -78,8 +78,11 @@ export function createCompanionApi(client: AxiosInstance) {
         .object({ items: z.array(summary).max(50) })
         .parse((await client.get(collection)).data).items
     },
-    async create() {
-      return conversation.parse((await client.post(collection, {})).data)
+    // An opening has Mầm write the first message from the user's own journal or result (backend CreateAiConversationRequest).
+    async create(opening?: 'FROM_JOURNAL' | 'FROM_RESULT') {
+      return conversation.parse(
+        (await client.post(collection, opening ? { opening } : {})).data,
+      )
     },
     async detail(id: string) {
       const item = conversation.parse(

@@ -4,18 +4,22 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   ActivityIndicator,
   Image,
-  Pressable,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native'
+import { Pressable } from '@/mam/Pressable'
 
 import { ScreeningQuestion } from './ScreeningQuestion'
 
 import { ApiError } from '@/api/api-error'
 import { useSession } from '@/auth/session-context'
 import { PrimaryButton } from '@/components/PrimaryButton'
+import { dispatchMamGuide } from '@/mam/core/mam-guide'
+import { dispatchMamMoment } from '@/mam/core/mam-moments'
+import { useMamSuppress } from '@/mam/core/mam-suppression'
+import { mamToday } from '@/mam/core/mam-time'
 import { AppIcon } from '@/components/AppIcon'
 import { Screen } from '@/components/Screen'
 import { colors, radii, spacing, typography } from '@/theme/tokens'
@@ -592,6 +596,23 @@ export function AssessmentJourneyScreen({
   const assessmentKey = useRef(randomUUID())
 
   const subject = session?.subject
+  // Safety never shares the screen with Mầm: a nonzero answer to PHQ-9 item 9, or a SAFETY result, hides her.
+  const item9 =
+    view.name === 'questionnaire'
+      ? view.data.questionnaire.questions.find((q) => q.itemNumber === 9)
+      : undefined
+  useMamSuppress(
+    !reassessment &&
+      ((view.name === 'questionnaire' &&
+        view.data.questionnaire.instrument === 'PHQ9' &&
+        item9 !== undefined &&
+        (answers[item9.questionId] ?? 0) > 0) ||
+        (view.name === 'completed' &&
+          (view.data.evaluation.supportTier ===
+            'SAFETY_FOLLOW_UP_RECOMMENDED' ||
+            view.data.guide?.safety.status === 'POSITIVE_SAFETY_SCREEN'))),
+    'hide',
+  )
 
   const loadOverview = useCallback(async () => {
     setLoading(true)
@@ -695,6 +716,16 @@ export function AssessmentJourneyScreen({
       onReassessmentComplete()
       return
     }
+
+    // A first screening starts the Mầm guide (the self-guided tier only); the professional tier gets one line that
+    // points to the specialist. Nothing here celebrates: a clinical result is never a party.
+    const tier = outcome.presentationEvaluation.supportTier
+    dispatchMamGuide({ type: 'result', tier }, subject)
+    if (tier === 'PROFESSIONAL_SUPPORT_RECOMMENDED')
+      dispatchMamMoment({
+        kind: 'result-professional',
+        key: `result-professional:${mamToday()}`,
+      })
 
     const { guide, journey } = await prepareGuide(outcome.episode.episodeId)
     const latestGuides = await api.listSupportGuides().catch(() => null)
@@ -816,6 +847,15 @@ export function AssessmentJourneyScreen({
         assessmentKey.current,
       )
       submissionConfirmed = true
+      // Halfway through: Mầm says so once a day, but never after an answer to item 9 (thoughts of self-harm).
+      if (!reassessment && questionnaire.instrument === 'PHQ9') {
+        const nine = questionnaire.questions.find((q) => q.itemNumber === 9)
+        if (!nine || (answers[nine.questionId] ?? 0) === 0)
+          dispatchMamMoment({
+            kind: 'screening-half',
+            key: `screening-half:${mamToday()}`,
+          })
+      }
       setAnswers({})
       setAcknowledged(false)
 

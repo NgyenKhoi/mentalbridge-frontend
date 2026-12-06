@@ -37,9 +37,6 @@ let focusEffect: (() => void) | undefined
 let mockParams: { focus?: string; occurrenceId?: string; actionId?: string } =
   {}
 
-// Keep the pet's independent focus effects from replacing Home's captured
-// callback when exercising return-to-Home refresh behavior.
-jest.mock('@/mam/MamHomePet', () => ({ MamHomePet: () => null }))
 jest.mock('@/notifications/NotificationRoute', () => ({
   NotificationRoute: () => null,
 }))
@@ -60,10 +57,6 @@ jest.mock('@/auth/session-context', () => ({
     session: { subject: 'user-1', role: 'USER' },
     signOut: mockSignOut,
   }),
-}))
-
-jest.mock('@/mam/MamHomePet', () => ({
-  MamHomePet: () => null,
 }))
 
 function view(api: HomeApi, ui: ReactElement = <UserHomeScreen api={api} />) {
