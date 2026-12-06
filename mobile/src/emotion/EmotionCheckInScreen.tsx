@@ -5,7 +5,6 @@ import type { ReactNode } from 'react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator,
-  Pressable,
   StyleSheet,
   Text,
   TextInput,
@@ -13,12 +12,15 @@ import {
   type TextStyle,
   View,
 } from 'react-native'
+import { MamCard } from '@/mam/MamCard'
+import { Pressable } from '@/mam/Pressable'
 
 import { ApiError } from '@/api/api-error'
 import { useSession } from '@/auth/session-context'
 import { PrimaryButton } from '@/components/PrimaryButton'
 import { AppIcon, type AppIconName } from '@/components/AppIcon'
 import { Screen } from '@/components/Screen'
+import { dispatchMamEvent } from '@/mam/core/mam-events'
 import { dashboardColors as dc } from '@/theme/dashboard'
 import { colors, radii, spacing, typography } from '@/theme/tokens'
 import type { ResolvedEmotionPlanOrigin } from '@/support-plan/emotion-plan-context'
@@ -413,6 +415,13 @@ export function EmotionCheckInScreen({
             ? 'Đã cập nhật ghi nhận hôm nay.'
             : 'Đã lưu ghi nhận hôm nay.',
           tone: 'success',
+        })
+        // The backend confirmed it: Mầm answers the picked feeling (levels and a date, never the note).
+        dispatchMamEvent({
+          type: 'checkin-saved',
+          emotion: saved.emotion,
+          intensity: saved.intensity,
+          localDate: saved.localDate,
         })
       }
       await refreshHistoryAndProgress(command)
@@ -1302,7 +1311,17 @@ export function EmotionCheckInScreen({
     </>
   )
   return inline ? (
-    <View style={styles.inlineLayout}>{content}</View>
+    // Mầm explains the saved check-in on Home (reviewed copy, the same for every emotion); never mid-edit or from a plan.
+    <MamCard
+      target={
+        showingConfirmation && !planOrigin && !saveMutation.isPending
+          ? { kind: 'home.emotion' }
+          : null
+      }
+      style={styles.inlineLayout}
+    >
+      {content}
+    </MamCard>
   ) : (
     <Screen>{content}</Screen>
   )

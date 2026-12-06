@@ -4,6 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AppState, View } from 'react-native'
 import { z } from 'zod'
+import { dispatchMamGuide } from '@/mam/core/mam-guide'
 import { useSession } from '@/auth/session-context'
 import {
   Action,
@@ -91,6 +92,17 @@ export default function VoiceCallScreen() {
   const [uncertain, setUncertain] = useState(false)
   const connected = Boolean(connection),
     terminal = current ? voiceTerminal(current.state) : false
+  // A call that really connected and then ended counts for the Mầm guide (the unwind step).
+  const wasConnected = useRef(false)
+  useEffect(() => {
+    if (connection) wasConnected.current = true
+  }, [connection])
+  useEffect(() => {
+    if (terminal && wasConnected.current) {
+      wasConnected.current = false
+      dispatchMamGuide({ type: 'call-ended' })
+    }
+  }, [terminal])
   const end = useCallback(async () => {
     setConnection(null)
     setMuted(true)

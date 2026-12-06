@@ -1,5 +1,6 @@
 import { useRef, type ReactNode } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
+import { Pressable } from '@/mam/Pressable'
 import Animated, {
   Easing,
   useAnimatedStyle,

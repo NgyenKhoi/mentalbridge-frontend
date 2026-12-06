@@ -15,6 +15,8 @@ import {
 } from '@/support-plan/native-plan-test-fixtures'
 import type { JournalOriginInput } from '@/support-plan/journal-plan-context'
 import { ApiError } from '@/api/api-error'
+import { mamEventBus } from '@/mam/core/mam-events'
+import { setMamAccountId } from '@/mam/mam-account'
 import { JournalScreen } from './JournalScreen'
 import { entry, journalApi, page, subject } from './journal-test-fixtures'
 
@@ -98,10 +100,19 @@ beforeEach(() => {
 afterEach(() => jest.restoreAllMocks())
 
 it('uses existing editor, sends only confirmed creation ID on explicit return and never auto-analyzes/checks', async () => {
+  setMamAccountId('acct-mam')
+  const heard: unknown[] = []
+  const stopListening = mamEventBus.subscribe((event) => heard.push(event))
   const { props } = await mount()
   await fill()
   await fireEvent.press(screen.getByTestId('journal-save'))
   await screen.findByText(/Đã lưu bài nhật ký. Quay lại hoạt động/)
+  // Mầm hears the mood and the id, never the text.
+  await waitFor(() => expect(heard).toHaveLength(1))
+  expect(heard[0]).toMatchObject({ type: 'journal-saved', journalId: entry.id })
+  expect(JSON.stringify(heard)).not.toContain('Nội dung riêng')
+  stopListening()
+  setMamAccountId(null)
   expect(props.onReturnToPlan).not.toHaveBeenCalled()
   await fireEvent.press(screen.getByTestId('journal-return-to-plan'))
   await waitFor(() =>

@@ -8,12 +8,12 @@ import {
   AppState,
   Dimensions,
   Image,
-  Pressable,
   StyleSheet,
   View,
   type StyleProp,
   type ViewStyle,
 } from 'react-native'
+import { Pressable } from '@/mam/Pressable'
 import Animated, {
   useAnimatedStyle,
   useReducedMotion,

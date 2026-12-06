@@ -3,16 +3,17 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   Linking,
-  Pressable,
   StyleSheet,
   Text,
   View,
 } from 'react-native'
+import { Pressable } from '@/mam/Pressable'
 
 import { ApiError } from '@/api/api-error'
 import { useSession } from '@/auth/session-context'
 import { PrimaryButton } from '@/components/PrimaryButton'
 import { Screen } from '@/components/Screen'
+import { dispatchMamEvent } from '@/mam/core/mam-events'
 import type { RewardApi } from '@/rewards/reward-api'
 import type { ResourceBookmark } from '@/rewards/reward-contract'
 import { colors, radii, spacing, typography } from '@/theme/tokens'
@@ -185,7 +186,7 @@ export function ResourceDetailScreen({
   const saveMutation = useMutation({
     mutationFn: (update: ResourceProgressUpdate) =>
       api.saveProgress(resourceId, localDate, update),
-    onSuccess: async (saved) => {
+    onSuccess: async (saved, update) => {
       queryClient.setQueryData<ResourceProgressItem[]>(
         progressKey,
         (current = []) => [
@@ -196,6 +197,9 @@ export function ResourceDetailScreen({
       syncedProgressKey.current = `${subject ?? 'no-subject'}:${localDate}:${resourceId}:${saved.version}:${saved.updatedAt}`
       setCompletedActionIds(saved.completedActionIds)
       setNotice({ message: 'Đã lưu tiến độ.', tone: 'success' })
+      // The backend's answer, not the tap, says it is done: Mầm cheers a completion the user just made.
+      if (update.status === 'COMPLETED' && saved.status === 'COMPLETED')
+        dispatchMamEvent({ type: 'resource-done' })
       await queryClient.invalidateQueries({
         queryKey: ['resource-progress', subject],
       })

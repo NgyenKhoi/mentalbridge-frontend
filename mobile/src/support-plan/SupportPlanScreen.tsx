@@ -6,12 +6,12 @@ import {
   AccessibilityInfo,
   ActivityIndicator,
   Linking,
-  Pressable,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native'
+import { Pressable } from '@/mam/Pressable'
 import type { ScrollView } from 'react-native'
 import { z } from 'zod'
 
@@ -30,6 +30,7 @@ import {
   type HomePlanOriginInput,
 } from './home-plan-context'
 import { SupportPlanPersonalizationCard } from './SupportPlanPersonalizationCard'
+import { dispatchMamGuide } from '@/mam/core/mam-guide'
 import { planDayLabel, SupportPlanHeader } from './SupportPlanHeader'
 import { SupportPlanScheduleEditor } from './SupportPlanScheduleEditor'
 import type {
@@ -1181,6 +1182,7 @@ export function SupportPlanScreen({
         ),
       ),
     onSuccess: () => {
+      dispatchMamGuide({ type: 'plan-created' })
       void recoverAuthority({
         successMessage: 'Kế hoạch hỗ trợ đã bắt đầu.',
         onRecovered: () => {
