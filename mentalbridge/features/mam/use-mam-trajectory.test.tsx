@@ -19,6 +19,7 @@ import {
   MAM_LINES,
   resetMamLines,
 } from './mam-lines'
+import { MAM_DAYPART_LINES } from './mam-daypart'
 import { mamEventName, type MamEvent } from './mam-events'
 import { useMamTrajectory } from './use-mam-trajectory'
 
@@ -219,23 +220,28 @@ describe('useMamTrajectory', () => {
       )
       first.unmount()
 
-      // The next day it is 1 day since the invite: Mầm keeps quiet instead of nagging.
+      // The next day it is 1 day since the invite: no invite again, only the morning greeting (no pattern yet).
       vi.setSystemTime(new Date('2026-11-21T09:00:00'))
       lookBack.mockResolvedValue(
         view([4, null, null, null, null], { asOfLocalDate: '2026-11-21' }),
       )
       const second = mount()
       await flush()
-      expect(second.result.current.reaction).toBeNull()
+      expect(second.result.current.reaction?.text).toBe(
+        MAM_DAYPART_LINES.NO_DATA.MORNING?.text,
+      )
     })
 
-    it('stays silent with the focus chosen, no screening, or a safety Home', async () => {
+    it('only greets with the focus chosen, and stays silent on a safety Home', async () => {
       lookBack.mockResolvedValue(view([4, null, null]))
       serveState({ focus: { goal: 'SLEEP', chosenOn: shift(-2) } })
       vi.mocked(getHomeNextStep).mockResolvedValue(home())
       const chosen = mount()
       await flush()
-      expect(chosen.result.current.reaction).toBeNull()
+      expect(chosen.result.current.reaction).toMatchObject({
+        intent: 'LISTEN',
+        text: MAM_DAYPART_LINES.NO_DATA.MORNING?.text,
+      })
       chosen.unmount()
 
       window.localStorage.clear()
@@ -490,6 +496,34 @@ describe('useMamTrajectory', () => {
       fire({ type: 'checkin-saved', emotion: 'LOW', intensity: 2 })
       await flush()
       expect(result.current.reaction).toMatchObject({ intent: 'COMFORT' })
+    })
+
+    it('a low check-in in the afternoon, with a clear Home, answers with the afternoon line once', async () => {
+      vi.setSystemTime(new Date(`${TODAY}T16:00:00`))
+      window.localStorage.setItem(
+        `mentalbridge_mam_daily:${ACCOUNT}:${TODAY}`,
+        '1',
+      )
+      vi.mocked(getHomeNextStep).mockResolvedValueOnce({
+        journey: { stage: 'GUIDE_READY', nextAction: 'OPEN_GUIDE' },
+        plan: null,
+      } as never)
+      lookBack.mockResolvedValue(view([3, 4, null]))
+      const { result } = mount()
+      fire({ type: 'checkin-saved', emotion: 'LOW', intensity: 2 })
+      await flush()
+      expect(result.current.reaction).toMatchObject({
+        intent: 'COMFORT',
+        text: MAM_DAYPART_LINES.LOW_SUDDEN.AFTERNOON?.text,
+      })
+      act(() => result.current.dismiss())
+      // The same line is not said twice in a day: the next save gets the usual line.
+      vi.setSystemTime(new Date(`${TODAY}T16:05:00`))
+      fire({ type: 'checkin-saved', emotion: 'LOW', intensity: 2 })
+      await flush()
+      expect(result.current.reaction?.text).not.toBe(
+        MAM_DAYPART_LINES.LOW_SUDDEN.AFTERNOON?.text,
+      )
     })
 
     it.each([
