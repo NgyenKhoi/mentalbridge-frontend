@@ -3,18 +3,21 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   AccessibilityInfo,
   Modal,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
   useWindowDimensions,
 } from 'react-native'
+import { Pressable } from '@/mam/Pressable'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { colors, radii, spacing, typography } from '@/theme/tokens'
 
 import { CRISIS_SUPPORT_CONTENT } from './crisis-support-content'
+import { useMamPageAction } from '@/mam/mam-yield'
+
+import { onCrisisSupportOpen } from './crisis-support-open'
 
 function useReducedMotion() {
   const [reduced, setReduced] = useState(false)
@@ -52,6 +55,7 @@ export function CrisisSupportWidget({
   const [dialError, setDialError] = useState<string | null>(null)
   const callSequence = useRef(0)
   const triggerRef = useRef<View>(null)
+  useMamPageAction(triggerRef)
   const headingRef = useRef<Text>(null)
 
   const close = useCallback(() => {
@@ -66,10 +70,12 @@ export function CrisisSupportWidget({
     })
   }, [])
 
-  const show = () => {
+  const show = useCallback(() => {
     setDialError(null)
     setOpen(true)
-  }
+  }, [])
+
+  useEffect(() => onCrisisSupportOpen(show), [show])
 
   useEffect(() => {
     if (!open) return

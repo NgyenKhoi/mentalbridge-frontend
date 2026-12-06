@@ -23,10 +23,13 @@ function AccountJournalRoute({
   config,
   subject,
   origin,
+  guide,
 }: Readonly<{
   config: RuntimeConfig
   subject: string
   origin: JournalOriginInput
+  /** `?compose=guide` from Mầm: a new entry with her nudge. */
+  guide: boolean
 }>) {
   const navigation = useNavigation()
   const [guard, setGuard] = useState<JournalNavigationState>({
@@ -99,6 +102,7 @@ function AccountJournalRoute({
         api={binding.api}
         planApi={binding.planApi}
         planOrigin={origin}
+        guide={guide}
         onNavigationStateChange={setGuard}
         onReturnToPlan={setReturnOrigin}
         onBack={() => router.back()}
@@ -118,6 +122,7 @@ export function JournalRoute() {
       config={config}
       subject={subject}
       origin={parseJournalPlanOrigin(params)}
+      guide={params.compose === 'guide'}
     />
   )
 }

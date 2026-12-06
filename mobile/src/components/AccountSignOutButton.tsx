@@ -1,11 +1,6 @@
 import { useState } from 'react'
-import {
-  ActivityIndicator,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native'
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native'
+import { Pressable } from '@/mam/Pressable'
 
 import { useSession } from '@/auth/session-context'
 import { colors, radii, spacing } from '@/theme/tokens'

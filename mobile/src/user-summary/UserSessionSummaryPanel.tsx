@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { StyleSheet, Text, View } from 'react-native'
+import { Pressable } from '@/mam/Pressable'
 
 import { ApiError } from '@/api/api-error'
 import type {
@@ -10,6 +11,7 @@ import type {
 } from '@/specialist-summary/specialist-summary-contract'
 import { colors, radii, spacing, typography } from '@/theme/tokens'
 
+import { SessionStepReminder } from './SessionStepReminder'
 import type { UserSummaryApi } from './user-summary-api'
 
 type StepState = UpdateAgreedNextStepRequest['state']
@@ -293,6 +295,7 @@ function SummaryCard({
               </View>
             )
           })}
+          <SessionStepReminder />
         </View>
       ) : (
         <Text style={styles.hint}>

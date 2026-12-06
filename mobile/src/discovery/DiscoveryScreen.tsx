@@ -5,13 +5,13 @@ import {
   Alert,
   AppState,
   Linking,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native'
+import { Pressable } from '@/mam/Pressable'
 
 import type { AppointmentApi } from '@/appointments/appointment-api'
 import { useSession } from '@/auth/session-context'
@@ -35,6 +35,7 @@ import {
   supportAreaLabels,
   type SlotSelection,
 } from './discovery-model'
+import { useSpecialistAssist } from '@/mam/assist/use-specialist-assist'
 import { SpecialistProfileView, type ProfileTab } from './SpecialistProfileView'
 
 type Props = Readonly<{
@@ -45,6 +46,9 @@ type Props = Readonly<{
   supportEvaluationId?: string
   returnProfileId?: string
   isRescheduling?: boolean
+  /** The standalone specialist list (not the picker inside a booking): Mầm may offer to find free slots. */
+  mamAssist?: boolean
+  originatingPlanActionId?: string | undefined
 }>
 
 function Choice({
@@ -127,6 +131,8 @@ function AccountDiscoveryScreen({
   supportEvaluationId,
   returnProfileId,
   isRescheduling = false,
+  mamAssist = false,
+  originatingPlanActionId,
 }: Props & { subject: string }) {
   const client = useQueryClient()
   const [draft, setDraft] = useState<DiscoveryCriteria>({})
@@ -146,6 +152,18 @@ function AccountDiscoveryScreen({
   const fontsLoaded = useDashboardFonts()
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(false)
   const sequence = useRef(0)
+  // Mầm assist (Plus+): free slots, one booking, only after her confirm button.
+  useSpecialistAssist({
+    enabled: mamAssist && profileId === null && selection === null,
+    originatingPlanActionId: originatingPlanActionId ?? null,
+    onBooked: () => {
+      void client.invalidateQueries({ queryKey: ['specialist-discovery'] })
+      void client.invalidateQueries({
+        queryKey: ['appointment-credits', subject],
+      })
+      void client.invalidateQueries({ queryKey: ['appointments', subject] })
+    },
+  })
 
   const requestCriteria: DiscoveryCriteria = {
     ...criteria,

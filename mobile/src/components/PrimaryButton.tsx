@@ -1,11 +1,15 @@
+import { useContext, useRef } from 'react'
 import {
   Pressable,
   StyleSheet,
   Text,
   type StyleProp,
   type TextStyle,
+  type View,
 } from 'react-native'
 
+import { MAM_LONG_PRESS_MS, MamCardSummon } from '@/mam/mam-card-summon'
+import { useMamPageAction } from '@/mam/mam-yield'
 import { colors, radii, spacing, typography } from '@/theme/tokens'
 
 export function PrimaryButton({
@@ -27,13 +31,21 @@ export function PrimaryButton({
   accessibilityLabel?: string
   labelStyle?: StyleProp<TextStyle>
 }>) {
+  const ref = useRef<View>(null)
+  useMamPageAction(ref)
+  // Inside a Mầm card a long-press on the button summons her instead of pressing it.
+  const cardSummon = useContext(MamCardSummon)
   return (
     <Pressable
+      ref={ref}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
+      {...(cardSummon
+        ? { onLongPress: cardSummon, delayLongPress: MAM_LONG_PRESS_MS }
+        : {})}
       testID={testID}
       style={({ pressed }) => [
         styles.button,

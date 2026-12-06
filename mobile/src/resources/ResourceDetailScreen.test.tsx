@@ -17,6 +17,8 @@ import { randomUUID } from 'expo-crypto'
 
 import { ApiError } from '@/api/api-error'
 import type { AppSession } from '@/auth/session'
+import { mamEventBus } from '@/mam/core/mam-events'
+import { setMamAccountId } from '@/mam/mam-account'
 import type { RewardApi } from '@/rewards/reward-api'
 import type { ResourceBookmark } from '@/rewards/reward-contract'
 
@@ -390,6 +392,9 @@ describe('mobile reviewed resource detail and progress', () => {
         .mockResolvedValue([progress(resource)]),
     })
     const client = queryClient()
+    setMamAccountId('acct-mam')
+    const heard: unknown[] = []
+    const stopListening = mamEventBus.subscribe((event) => heard.push(event))
     const view = await renderDetail(screenFor(resourceApi, resource.id), client)
 
     expect(
@@ -408,6 +413,13 @@ describe('mobile reviewed resource detail and progress', () => {
       ),
     )
     expect(await screen.findByText('Đã lưu tiến độ.')).toBeOnTheScreen()
+    await waitFor(() => expect(heard).toHaveLength(1))
+    expect(heard[0]).toMatchObject({
+      type: 'resource-done',
+      accountId: 'acct-mam',
+    })
+    stopListening()
+    setMamAccountId(null)
 
     await view.unmount()
     await renderDetail(screenFor(resourceApi, resource.id), client)

@@ -1,11 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import {
-  ActivityIndicator,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native'
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native'
+import { Pressable } from '@/mam/Pressable'
 
 import { ApiError } from '@/api/api-error'
 import { useSession } from '@/auth/session-context'
@@ -14,6 +9,7 @@ import { Screen } from '@/components/Screen'
 import type { ResourceApi } from '@/resources/resource-api'
 import type { SupportPlanActionApi } from '@/support-plan/support-plan-action-api'
 import type { CanonicalSupportPlan } from '@/support-plan/support-plan-action-contract'
+import { useMamPageTarget } from '@/mam/use-mam-target'
 import { colors, radii, spacing, typography } from '@/theme/tokens'
 
 import type { RewardApi } from './reward-api'
@@ -116,6 +112,7 @@ export function RewardCollectionScreen({
   refreshToken?: number
 }>) {
   const { session, signOut } = useSession()
+  useMamPageTarget({ kind: 'achievements.page' })
   const timezone = useMemo(
     () => timezoneOverride ?? 'Asia/Ho_Chi_Minh',
     [timezoneOverride],

@@ -1,12 +1,7 @@
 import { router } from 'expo-router'
 import { useState, type ReactNode } from 'react'
-import {
-  ImageBackground,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native'
+import { ImageBackground, StyleSheet, Text, View } from 'react-native'
+import { Pressable } from '@/mam/Pressable'
 
 import { PrimaryButton } from '@/components/PrimaryButton'
 import { colors } from '@/theme/tokens'

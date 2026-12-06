@@ -1,6 +1,7 @@
 import { router } from 'expo-router'
 import { useQuery } from '@tanstack/react-query'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { StyleSheet, Text, View } from 'react-native'
+import { Pressable } from '@/mam/Pressable'
 
 import { useSession } from '@/auth/session-context'
 import type { AppointmentDisputeApi } from '@/appointment-dispute/appointment-dispute-api'

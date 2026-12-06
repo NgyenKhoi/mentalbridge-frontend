@@ -1,7 +1,8 @@
 import { randomUUID } from 'expo-crypto'
 import { router } from 'expo-router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { StyleSheet, Text, View } from 'react-native'
+import { Pressable } from '@/mam/Pressable'
 
 import { ScreeningQuestion } from './ScreeningQuestion'
 
