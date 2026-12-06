@@ -33,6 +33,11 @@ const realTimeout = globalThis.setTimeout
 
 const navigation = vi.hoisted(() => ({ pathname: '/dashboard' }))
 
+// Daytime: the late-night stillness (22:00-05:00) would follow the CI clock (UTC).
+vi.mock('./use-mam-idle', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./use-mam-idle')>()),
+  useMamLateNight: () => false,
+}))
 vi.mock('next/navigation', () => ({
   usePathname: () => navigation.pathname,
 }))
