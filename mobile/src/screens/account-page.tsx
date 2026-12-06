@@ -3,12 +3,12 @@ import { type ReactNode } from 'react'
 import {
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native'
+import { Pressable } from '@/mam/Pressable'
 import { SafeAreaView } from 'react-native-safe-area-context'
 
 import { useResourceFonts } from '@/resources/useResourceFonts'

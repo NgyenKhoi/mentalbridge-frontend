@@ -7,17 +7,13 @@ import {
   type ReactNode,
 } from 'react'
 import { router, usePathname } from 'expo-router'
-import {
-  BackHandler,
-  Pressable,
-  Text,
-  View,
-  useWindowDimensions,
-} from 'react-native'
+import { BackHandler, Text, View, useWindowDimensions } from 'react-native'
+import { Pressable } from '@/mam/Pressable'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useSession } from '@/auth/session-context'
 import { GUIDE_STEPS, type GuideRole } from './guide-steps'
 import { hasSeenGuide, rememberGuide } from './guide-storage'
+import { TourActiveContext } from './tour-active'
 import { TourOverlay } from './tour-overlay'
 import {
   TourTargetsProvider,
@@ -249,43 +245,45 @@ function AccountGuide({
   ])
   return (
     <ReplayContext.Provider value={() => go(0)}>
-      <View
-        ref={root}
-        collapsable={false}
-        style={{ flex: 1 }}
-        onLayout={(event) => setSize(event.nativeEvent.layout)}
-      >
+      <TourActiveContext.Provider value={visible}>
         <View
+          ref={root}
+          collapsable={false}
           style={{ flex: 1 }}
-          pointerEvents={visible ? 'none' : 'auto'}
-          accessibilityElementsHidden={visible}
-          importantForAccessibility={visible ? 'no-hide-descendants' : 'auto'}
+          onLayout={(event) => setSize(event.nativeEvent.layout)}
         >
-          {children}
+          <View
+            style={{ flex: 1 }}
+            pointerEvents={visible ? 'none' : 'auto'}
+            accessibilityElementsHidden={visible}
+            importantForAccessibility={visible ? 'no-hide-descendants' : 'auto'}
+          >
+            {children}
+          </View>
+          {visible && (
+            <TourOverlay
+              step={{
+                ...step,
+                ...(override.title ? { title: override.title } : {}),
+                ...(override.description
+                  ? { description: override.description }
+                  : {}),
+              }}
+              index={index}
+              count={steps.length}
+              rect={measuredFor === measurementKey ? rect : null}
+              viewport={{ ...size, top: insets.top, bottom: insets.bottom }}
+              unavailable={measuredFor === measurementKey && unavailable}
+              onBack={() => go(index - 1)}
+              onNext={() =>
+                index === steps.length - 1 ? finish('completed') : go(index + 1)
+              }
+              onSkip={() => finish('skipped')}
+              onRetry={() => setRetry((value) => value + 1)}
+            />
+          )}
         </View>
-        {visible && (
-          <TourOverlay
-            step={{
-              ...step,
-              ...(override.title ? { title: override.title } : {}),
-              ...(override.description
-                ? { description: override.description }
-                : {}),
-            }}
-            index={index}
-            count={steps.length}
-            rect={measuredFor === measurementKey ? rect : null}
-            viewport={{ ...size, top: insets.top, bottom: insets.bottom }}
-            unavailable={measuredFor === measurementKey && unavailable}
-            onBack={() => go(index - 1)}
-            onNext={() =>
-              index === steps.length - 1 ? finish('completed') : go(index + 1)
-            }
-            onSkip={() => finish('skipped')}
-            onRetry={() => setRetry((value) => value + 1)}
-          />
-        )}
-      </View>
+      </TourActiveContext.Provider>
     </ReplayContext.Provider>
   )
 }

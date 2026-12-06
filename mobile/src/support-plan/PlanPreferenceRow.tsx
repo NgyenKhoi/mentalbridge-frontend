@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { StyleSheet, Text, View } from 'react-native'
+import { Pressable } from '@/mam/Pressable'
 
 import { AppIcon, type AppIconName } from '@/components/AppIcon'
 import { colors, spacing } from '@/theme/tokens'

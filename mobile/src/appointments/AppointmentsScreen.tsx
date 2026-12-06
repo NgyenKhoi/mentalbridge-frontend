@@ -2,7 +2,8 @@ import { useQuery } from '@tanstack/react-query'
 import { randomUUID } from 'expo-crypto'
 import { router } from 'expo-router'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import { AppState, Pressable, StyleSheet, Text, View } from 'react-native'
+import { AppState, StyleSheet, Text, View } from 'react-native'
+import { Pressable } from '@/mam/Pressable'
 
 import { ApiError } from '@/api/api-error'
 import { useForegroundRefresh } from '@/api/use-foreground-refresh'
@@ -11,6 +12,8 @@ import { AppointmentDisputePanel } from '@/appointment-dispute/AppointmentDisput
 import { useSession } from '@/auth/session-context'
 import { PrimaryButton } from '@/components/PrimaryButton'
 import { Screen } from '@/components/Screen'
+import { appointmentMoments, dispatchMamMoment } from '@/mam/core/mam-moments'
+import { useAppointmentAssist } from '@/mam/assist/use-appointment-assist'
 import { AppIcon } from '@/components/AppIcon'
 import { useDashboardFonts } from '@/theme/useDashboardFonts'
 import type { ConsultationBriefApi } from '@/consultation-brief/consultation-brief-api'
@@ -168,6 +171,13 @@ function AccountAppointmentsScreen({
     retry: false,
     staleTime: 0,
   })
+  // Mầm stays with the user around a booking: she hears what the list now says (declined, soon, confirmed, done).
+  useEffect(() => {
+    if (list.data)
+      appointmentMoments(list.data.items, Date.now(), {
+        withRating: true,
+      }).forEach(dispatchMamMoment)
+  }, [list.data])
   const [filter, setFilter] = useState<AppointmentFilter>('all')
   const [detailId, setDetailId] = useState<string | null>(initialAppointmentId)
   const [choosing, setChoosing] = useState(false)
@@ -374,6 +384,11 @@ function AccountAppointmentsScreen({
       setReview(null)
       setReplacement(null)
       setDetailId(result.id)
+      if (command.kind === 'request' && !command.body.replacesAppointmentId)
+        dispatchMamMoment({
+          kind: 'booking-requested',
+          key: `requested:${result.id}`,
+        })
       setNotice(
         command.kind === 'cancel'
           ? 'Đã hủy lịch hẹn.'
@@ -407,6 +422,14 @@ function AccountAppointmentsScreen({
   }
   const data = !list.isError ? list.data : undefined
   const item = data?.items.find((item) => item.id === detailId)
+  // Mầm assist (Plus+): the brief before a near session, a different time, a quick rating. Writes only on her buttons.
+  useAppointmentAssist({
+    appointments: data?.items ?? [],
+    focused: item,
+    loaded: list.isSuccess && !initialSelection && !choosing && review === null,
+    onOpen: setDetailId,
+    onChanged: () => void refresh(),
+  })
   const changeAllowed =
     item &&
     data &&

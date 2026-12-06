@@ -1,3 +1,4 @@
+import { ChatCommitmentOffer } from './ChatCommitmentOffer'
 import { ConversationSettings } from './ConversationSettings'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { randomUUID } from 'expo-crypto'
@@ -8,18 +9,20 @@ import { useContext, useEffect, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   FlatList,
-  Pressable,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native'
+import { Pressable } from '@/mam/Pressable'
 import { SafeAreaView } from 'react-native-safe-area-context'
 
 import { ApiError } from '@/api/api-error'
 import { PrimaryButton } from '@/components/PrimaryButton'
 import { CrisisSupportOffsetContext } from '@/crisis-support/crisis-support-offset'
 import type { JournalApi } from '@/journal/journal-api'
+import { CONNECT_DRAFT } from '@/mam/core/companion-copy'
+import { dispatchMamGuide } from '@/mam/core/mam-guide'
 import { colors, radii, spacing } from '@/theme/tokens'
 import { useDashboardFonts } from '@/theme/useDashboardFonts'
 
@@ -76,6 +79,12 @@ const destinationLabels: Record<CompanionSuggestion['destination'], string> = {
   SPECIALIST_DISCOVERY: 'Tìm chuyên gia',
 }
 
+// What Mầm is doing while she writes an opening from the user's own source.
+const OPENING_COPY = {
+  FROM_JOURNAL: 'Mầm đang đọc nhật ký của bạn...',
+  FROM_RESULT: 'Mầm đang xem lại kết quả của bạn...',
+} as const
+
 function sendError(error: unknown) {
   if (error instanceof ApiError) {
     if (error.code === 'AI_CONSENT_REQUIRED')
@@ -103,7 +112,19 @@ export function AiCompanionScreen({
   const serif = fonts ? s.serif : s.serifFallback
   const setCrisisOffset = useContext(CrisisSupportOffsetContext)
   useEffect(() => () => setCrisisOffset(0), [setCrisisOffset])
-  const params = useLocalSearchParams<{ conversationId?: string }>()
+  const params = useLocalSearchParams<{
+    conversationId?: string
+    opening?: string
+  }>()
+  // `?opening=` comes from the Mầm guide: read once, applied once the history and consent have loaded.
+  const openingRequest = useRef<'FROM_JOURNAL' | 'FROM_RESULT' | null>(
+    params.opening === 'FROM_JOURNAL' || params.opening === 'FROM_RESULT'
+      ? params.opening
+      : null,
+  )
+  const [opening, setOpening] = useState<'FROM_JOURNAL' | 'FROM_RESULT' | null>(
+    null,
+  )
   const requestedConversation = z.uuid().safeParse(params.conversationId)
   const [selected, setSelected] = useState<string | null>(
     requestedConversation.success ? requestedConversation.data : null,
@@ -173,6 +194,16 @@ export function AiCompanionScreen({
     onSuccess: (reply, turn) => {
       setQuota(reply.quota)
       const key = ['ai-companion', subject, 'conversation', turn.id]
+      // The third user turn is the guide's chat step; the plan decides what comes after it.
+      const seen = client
+        .getQueryData<CompanionConversation>(key)
+        ?.messages.filter((item) => item.role === 'USER').length
+      if (reply.quota)
+        dispatchMamGuide({
+          type: 'chat-replied',
+          userTurns: (seen ?? 0) + 1,
+          plan: reply.quota.plan,
+        })
       client.setQueryData<CompanionConversation>(key, (current) => {
         if (
           !current ||
@@ -231,6 +262,47 @@ export function AiCompanionScreen({
     history.isPending ||
     history.isError ||
     Boolean(id && (!detail.data || detail.isError))
+  useEffect(() => {
+    const request = openingRequest.current
+    if (
+      !request ||
+      !history.isSuccess ||
+      authorization.data?.authorized !== true ||
+      creating
+    )
+      return
+    openingRequest.current = null
+    setOpening(request)
+    setCreating(true)
+    api
+      .create(request)
+      .then((created) => {
+        client.setQueryData(
+          ['ai-companion', subject, 'conversation', created.conversationId],
+          created,
+        )
+        setSelected(created.conversationId)
+        void client.invalidateQueries({ queryKey: listKey })
+      })
+      // A failed opener never stops the chat: the user gets the ordinary empty conversation.
+      .catch(() => setNotice('Chưa mở được cuộc trò chuyện. Vui lòng thử lại.'))
+      .finally(() => {
+        setOpening(null)
+        setCreating(false)
+      })
+    // listKey is rebuilt each render; the request is taken exactly once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [history.isSuccess, authorization.data?.authorized, creating])
+  // The reply the lời hẹn offer sits under: the latest message, from Mầm, finished, in a conversation of 3+ turns.
+  const lastMessage = detail.data?.messages.at(-1)
+  const offerAfter =
+    lastMessage?.role === 'ASSISTANT' &&
+    !locked &&
+    !pendingTurn &&
+    (detail.data?.messages.filter((item) => item.role === 'USER').length ??
+      0) >= 3
+      ? lastMessage.messageId
+      : null
   const sendDraft = async () => {
     const text = draft.trim()
     if (!text || blocked || sending.current) return
@@ -346,6 +418,7 @@ export function AiCompanionScreen({
           data={
             historyOpen || settingsOpen ? [] : (detail.data?.messages ?? [])
           }
+          extraData={offerAfter}
           keyExtractor={({ messageId }) => messageId}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={s.messages}
@@ -453,8 +526,9 @@ export function AiCompanionScreen({
                           <Text style={[s.meta, sans]}>An Yên</Text>
                           <View style={s.assistantBubble}>
                             <Text style={[s.body, sans]}>
-                              Chào bạn, mình ở đây để lắng nghe. Bạn muốn chia
-                              sẻ điều gì hôm nay?
+                              {opening
+                                ? OPENING_COPY[opening]
+                                : 'Chào bạn, mình ở đây để lắng nghe. Bạn muốn chia sẻ điều gì hôm nay?'}
                             </Text>
                           </View>
                         </View>
@@ -500,6 +574,18 @@ export function AiCompanionScreen({
                     {clock.format(new Date(item.createdAt))}
                     {item.channel === 'VOICE' ? ' · Cuộc gọi AI' : ''}
                   </Text>
+                  {/* A quiet lời hẹn offer under the latest reply, once the talk has some depth. */}
+                  {item.messageId === offerAfter && id ? (
+                    <ChatCommitmentOffer
+                      accountId={subject}
+                      conversationId={id}
+                      onCompose={() =>
+                        setDraft((current) =>
+                          current.trim() ? current : CONNECT_DRAFT,
+                        )
+                      }
+                    />
+                  ) : null}
                 </View>
               </View>
             )

@@ -2,13 +2,13 @@ import { router } from 'expo-router'
 import type { ReactNode } from 'react'
 import {
   ActivityIndicator,
-  Pressable,
   StyleSheet,
   Text,
   TextInput,
   View,
   type TextInputProps,
 } from 'react-native'
+import { Pressable } from '@/mam/Pressable'
 import { Screen } from '@/components/Screen'
 import { colors, radii, spacing } from '@/theme/tokens'
 import { ApiError } from '@/api/api-error'

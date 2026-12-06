@@ -5,12 +5,12 @@ import {
   AppState,
   BackHandler,
   FlatList,
-  Pressable,
   StyleSheet,
   useWindowDimensions,
   View,
   type ViewToken,
 } from 'react-native'
+import { Pressable } from '@/mam/Pressable'
 import Animated, {
   Easing,
   useAnimatedStyle,

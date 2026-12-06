@@ -1,6 +1,10 @@
 import { fireEvent, render, screen } from '@testing-library/react-native'
 
 import { ApiError } from '@/api/api-error'
+import { mamGuideBus } from '@/mam/core/mam-guide'
+import { mamMomentBus } from '@/mam/core/mam-moments'
+import { isMamFeatureHiding } from '@/mam/core/mam-suppression'
+import { setMamAccountId } from '@/mam/mam-account'
 
 import type { AssessmentApi } from './assessment-api'
 import type {
@@ -358,6 +362,12 @@ describe('mobile assessment and support-guide journey', () => {
         .mockResolvedValueOnce(phqEpisode)
         .mockResolvedValueOnce(readyEpisode),
     })
+    // Mầm: halfway line once PHQ-9 is in (no item 9 here), the guide hears the result, and a safety result hides her.
+    setMamAccountId('11111111-1111-4111-8111-111111111111')
+    const moments: unknown[] = []
+    const guide: unknown[] = []
+    const stopMoments = mamMomentBus.subscribe((moment) => moments.push(moment))
+    const stopGuide = mamGuideBus.subscribe((event) => guide.push(event))
     await render(<AssessmentJourneyScreen api={api} />)
 
     await fireEvent.press(
@@ -390,6 +400,12 @@ describe('mobile assessment and support-guide journey', () => {
     ).toBeOnTheScreen()
     expect(screen.getByText('6 điểm')).toBeOnTheScreen()
     expect(screen.getByText('2 điểm')).toBeOnTheScreen()
+    expect(moments).toMatchObject([{ kind: 'screening-half' }])
+    expect(guide).toMatchObject([{ type: 'result' }])
+    expect(isMamFeatureHiding()).toBe(true)
+    stopMoments()
+    stopGuide()
+    setMamAccountId(null)
     await fireEvent.press(
       screen.getByRole('button', { name: 'Gợi ý hỗ trợ sau sàng lọc' }),
     )

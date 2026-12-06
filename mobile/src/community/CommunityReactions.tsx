@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   Modal,
-  Pressable,
   StyleSheet,
   Text,
   useWindowDimensions,
   View,
   type GestureResponderEvent,
 } from 'react-native'
+import { Pressable } from '@/mam/Pressable'
 import Animated, {
   Easing,
   useAnimatedStyle,
