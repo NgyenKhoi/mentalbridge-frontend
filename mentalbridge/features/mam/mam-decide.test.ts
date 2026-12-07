@@ -1,12 +1,18 @@
 import { describe, expect, it } from 'vitest'
 
-import type { CompanionCommitment } from '@/lib/companion-state/contract'
+import type {
+  CompanionCommitment,
+  CompanionStressSession,
+} from '@/lib/companion-state/contract'
 import {
+  CHAPTER_DONE_LINE,
   FOCUS_INVITE_LINE,
   REVIEW_LINE,
   decideMamDaily,
+  stressRecallLine,
   type MamDecisionInput,
 } from './mam-decide'
+import { MAM_BANNED_WORDS, MAM_LINE_MAX } from './mam-lines'
 import {
   MAM_BUBBLE_CAP,
   MAM_BUBBLE_CAP_STEADY,
@@ -26,6 +32,20 @@ const commitment = (
   status: 'OPEN',
   createdAt: '2026-11-26T08:00:00.000Z',
   resolvedAt: null,
+  ...patch,
+})
+
+const stress = (
+  patch: Partial<CompanionStressSession> = {},
+): CompanionStressSession => ({
+  id: '40000000-0000-4000-8000-000000000001',
+  localDate: '2026-11-26',
+  before: 8,
+  after: 5,
+  factors: [],
+  tool: 'BREATHE',
+  createdAt: '2026-11-26T08:00:00.000Z',
+  updatedAt: '2026-11-26T08:05:00.000Z',
   ...patch,
 })
 
@@ -96,6 +116,180 @@ describe('decideMamDaily', () => {
           input({ companion: { focus: null, commitments: [item] } }),
         ),
       ).toBeNull()
+  })
+
+  it('row 2b: names the session of yesterday that helped and reruns it', () => {
+    expect(
+      decideMamDaily(
+        input({
+          companion: { focus: null, commitments: [], sessions: [stress()] },
+        }),
+      ),
+    ).toEqual({
+      kind: 'line',
+      row: '2b',
+      intent: 'LISTEN',
+      text: 'Hôm qua thở chậm xong bạn nhẹ đi ba bậc. Hôm nay thử lại không?',
+      action: {
+        href: '/go-stress?tool=BREATHE&quick=1',
+        label: 'Thử lại 2 phút',
+      },
+    })
+  })
+
+  it('row 2b: opens the plain session when the tool cannot run alone, and waits behind a lời hẹn', () => {
+    const sessions = [stress({ tool: 'WRITE_OFF' })]
+    expect(
+      decideMamDaily(
+        input({ companion: { focus: null, commitments: [], sessions } }),
+      ),
+    ).toMatchObject({
+      text: expect.stringContaining('viết rồi đốt'),
+      action: { href: '/go-stress' },
+    })
+    expect(
+      decideMamDaily(
+        input({
+          companion: {
+            focus: null,
+            commitments: [commitment()],
+            sessions,
+          },
+        }),
+      ),
+    ).toMatchObject({ row: 2 })
+  })
+
+  it('row 2b: stays silent with a safety state, or when yesterday did not help', () => {
+    const companion = { focus: null, commitments: [], sessions: [stress()] }
+    expect(decideMamDaily(input({ companion, safety: true }))).toBeNull()
+    expect(
+      decideMamDaily(
+        input({
+          companion: { ...companion, sessions: [stress({ after: 7 })] },
+        }),
+      ),
+    ).toBeNull()
+  })
+
+  it('row 2b: comes before the review line', () => {
+    expect(
+      decideMamDaily(
+        input({
+          reviewDue: true,
+          companion: { focus: null, commitments: [], sessions: [stress()] },
+        }),
+      ),
+    ).toMatchObject({ row: '2b' })
+  })
+
+  it('row 2b: every line keeps the Mầm copy rules', () => {
+    for (const tool of [
+      null,
+      'NONE',
+      'BREATHE',
+      'STRETCH',
+      'WRITE_OFF',
+    ] as const)
+      for (let drop = 2; drop <= 10; drop++) {
+        const { text } = stressRecallLine({
+          before: 10,
+          after: 10 - drop,
+          tool,
+        })
+        expect([...text].length).toBeLessThanOrEqual(MAM_LINE_MAX)
+        expect(text).not.toMatch(/[0-9]/)
+        for (const word of MAM_BANNED_WORDS)
+          expect(text.toLowerCase()).not.toContain(word)
+      }
+  })
+
+  describe('row 2c: day seven of a stress chặng', () => {
+    const chapter = (startedOn: string, extra: object = {}) => ({
+      startedOn,
+      kind: 'STRESS' as const,
+      who5Start: [3, 3, 3, 3, 3],
+      updatedAt: '2026-11-20T00:00:00.000Z',
+      ...extra,
+    })
+    const companion = (chapters: object[], sessions: unknown[] = []) =>
+      ({
+        focus: null,
+        commitments: [],
+        chapters,
+        sessions,
+      }) as unknown as NonNullable<MamDecisionInput['companion']>
+
+    it('invites to the report with the way there', () => {
+      expect(
+        decideMamDaily(
+          input({ companion: companion([chapter('2026-11-21')]) }),
+        ),
+      ).toEqual({
+        kind: 'line',
+        row: '2c',
+        intent: 'LISTEN',
+        text: CHAPTER_DONE_LINE,
+        action: { href: '/chang/2026-11-21', label: 'Xem phiếu' },
+      })
+    })
+
+    it('waits for day seven, and stops once the chặng is closed or long forgotten', () => {
+      for (const started of ['2026-11-22', '2026-11-27'])
+        expect(
+          decideMamDaily(input({ companion: companion([chapter(started)]) })),
+        ).toBeNull()
+      expect(
+        decideMamDaily(
+          input({
+            companion: companion([
+              chapter('2026-11-21', { who5End: [4, 4, 4, 4, 4] }),
+            ]),
+          }),
+        ),
+      ).toBeNull()
+      expect(
+        decideMamDaily(
+          input({ companion: companion([chapter('2026-11-10')]) }),
+        ),
+      ).toBeNull()
+    })
+
+    it('comes after the lời hẹn and the recall, before the review line, and is silent on a safety state', () => {
+      const open = [chapter('2026-11-21')]
+      expect(
+        decideMamDaily(
+          input({
+            companion: {
+              ...companion(open, [stress()]),
+            },
+          }),
+        ),
+      ).toMatchObject({ row: '2b' })
+      expect(
+        decideMamDaily(
+          input({
+            companion: {
+              ...companion(open),
+              commitments: [commitment()],
+            },
+          }),
+        ),
+      ).toMatchObject({ row: 2 })
+      expect(
+        decideMamDaily(input({ reviewDue: true, companion: companion(open) })),
+      ).toMatchObject({ row: '2c' })
+      expect(
+        decideMamDaily(input({ safety: true, companion: companion(open) })),
+      ).toBeNull()
+    })
+
+    it('keeps the Mầm copy rules', () => {
+      expect([...CHAPTER_DONE_LINE].length).toBeLessThanOrEqual(MAM_LINE_MAX)
+      expect(CHAPTER_DONE_LINE).not.toMatch(/[0-9]/)
+      for (const word of MAM_BANNED_WORDS)
+        expect(CHAPTER_DONE_LINE.toLowerCase()).not.toContain(word)
+    })
   })
 
   it('row 3: points to the look-back when the review is due and nothing is promised', () => {

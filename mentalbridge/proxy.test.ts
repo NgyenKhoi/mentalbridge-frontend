@@ -28,6 +28,30 @@ describe('proxy', () => {
     )
   })
 
+  it('protects the stress session before rendering it', () => {
+    const response = proxy(
+      new NextRequest(
+        'https://mentalbridge.test/go-stress?tool=BREATHE&quick=1',
+      ),
+    )
+
+    expect(response.status).toBe(307)
+    expect(response.headers.get('location')).toBe(
+      'https://mentalbridge.test/login?next=%2Fgo-stress%3Ftool%3DBREATHE%26quick%3D1',
+    )
+  })
+
+  it('protects the chặng report', () => {
+    const response = proxy(
+      new NextRequest('https://mentalbridge.test/chang/2026-12-04'),
+    )
+
+    expect(response.status).toBe(307)
+    expect(response.headers.get('location')).toBe(
+      'https://mentalbridge.test/login?next=%2Fchang%2F2026-12-04',
+    )
+  })
+
   it('protects the standalone user call window', () => {
     const response = proxy(
       new NextRequest('https://mentalbridge.test/call/appointment-1?join=1'),

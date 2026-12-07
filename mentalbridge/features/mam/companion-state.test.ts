@@ -7,6 +7,7 @@ import {
   COMPANION_WRITE_DEBOUNCE_MS,
   MAM_COMPANION_STATE_EVENT,
   createCompanionCommitment,
+  createCompanionStressSession,
   loadCompanionState,
   patchCompanionState,
   peekCompanionState,
@@ -15,6 +16,7 @@ import {
   resetCompanionStateForTests,
   resolveCompanionCommitment,
   subscribeCompanionState,
+  updateCompanionStressSession,
 } from './companion-state'
 
 const ACCOUNT = 'acc-1'
@@ -34,6 +36,7 @@ const state = (patch: Partial<CompanionState> = {}): CompanionState => ({
   focus: null,
   chapters: [],
   commitments: [],
+  sessions: [],
   ui: { guide: null, seen: [] },
   revision: 1,
   ...patch,
@@ -154,6 +157,145 @@ describe('companion state (browser)', () => {
       }),
     ).resolves.toBe('COMMITMENT_LIMIT')
     expect(peekCompanionState(ACCOUNT)?.commitments).toHaveLength(1)
+  })
+
+  describe('stress sessions', () => {
+    const session = {
+      id,
+      localDate: '2026-12-07',
+      before: 8,
+      after: null as number | null,
+      factors: ['work' as const],
+      tool: null,
+      createdAt: stamp,
+      updatedAt: stamp,
+    }
+
+    it('returns the session and shows it once the authoritative state is read; null on failure', async () => {
+      let held: (typeof session)[] = []
+      let revision = 1
+      mockServer.use(
+        http.get('/api/companion-state', () =>
+          HttpResponse.json(state({ sessions: held, revision })),
+        ),
+        http.post('/api/companion-state/sessions', () => {
+          held = [session]
+          revision += 1
+          return HttpResponse.json(session, { status: 201 })
+        }),
+        http.patch(`/api/companion-state/sessions/${id}`, () => {
+          held = [{ ...session, after: 5 }]
+          revision += 1
+          return HttpResponse.json({ ...session, after: 5, tool: 'BREATHE' })
+        }),
+      )
+      await refreshCompanionState(ACCOUNT)
+
+      await expect(
+        createCompanionStressSession(ACCOUNT, {
+          localDate: '2026-12-07',
+          before: 8,
+          factors: ['work', 'work'],
+        }),
+      ).resolves.toEqual(session)
+      await vi.waitFor(() =>
+        expect(peekCompanionState(ACCOUNT)?.sessions).toEqual([session]),
+      )
+      await updateCompanionStressSession(ACCOUNT, id, { after: 5 })
+      await vi.waitFor(() =>
+        expect(peekCompanionState(ACCOUNT)?.sessions[0]?.after).toBe(5),
+      )
+
+      mockServer.use(
+        http.patch(`/api/companion-state/sessions/${id}`, () =>
+          problem(404, 'RESOURCE_NOT_FOUND'),
+        ),
+      )
+      await expect(
+        updateCompanionStressSession(ACCOUNT, id, { after: 3 }),
+      ).resolves.toBeNull()
+      expect(peekCompanionState(ACCOUNT)?.sessions).toHaveLength(1)
+    })
+
+    it('sends each factor once', async () => {
+      let body: unknown
+      mockServer.use(
+        http.get('/api/companion-state', () => HttpResponse.json(state())),
+        http.post('/api/companion-state/sessions', async ({ request }) => {
+          body = await request.json()
+          return HttpResponse.json(session, { status: 201 })
+        }),
+      )
+      await createCompanionStressSession(ACCOUNT, {
+        localDate: '2026-12-07',
+        before: 8,
+        factors: ['work', 'sleep', 'work'],
+      })
+      expect(body).toMatchObject({ factors: ['work', 'sleep'] })
+    })
+
+    it('never lets a delayed session response replace a newer authoritative state or invent a revision', async () => {
+      // The server is at revision 12 with after 5; the update that answers late was committed at revision 11 with after 3.
+      mockServer.use(
+        http.get('/api/companion-state', () =>
+          HttpResponse.json(
+            state({ revision: 12, sessions: [{ ...session, after: 5 }] }),
+          ),
+        ),
+        http.patch(`/api/companion-state/sessions/${id}`, () =>
+          HttpResponse.json({ ...session, after: 3 }),
+        ),
+      )
+      await refreshCompanionState(ACCOUNT)
+
+      const late = await updateCompanionStressSession(ACCOUNT, id, {
+        after: 3,
+      })
+      expect(late?.after).toBe(3)
+      // Nothing was published from the partial answer.
+      expect(peekCompanionState(ACCOUNT)).toMatchObject({
+        revision: 12,
+        sessions: [{ after: 5 }],
+      })
+      await refreshCompanionState(ACCOUNT)
+      expect(peekCompanionState(ACCOUNT)).toMatchObject({
+        revision: 12,
+        sessions: [{ after: 5 }],
+      })
+    })
+
+    it('reads again after a read that was already in flight when the write was answered', async () => {
+      let reads = 0
+      let release = () => {}
+      const gate = new Promise<void>((resolve) => (release = resolve))
+      mockServer.use(
+        http.get('/api/companion-state', async () => {
+          reads += 1
+          if (reads === 1) await gate
+          return HttpResponse.json(
+            state({
+              revision: reads === 1 ? 1 : 2,
+              sessions: reads === 1 ? [] : [session],
+            }),
+          )
+        }),
+        http.post('/api/companion-state/sessions', () =>
+          HttpResponse.json(session, { status: 201 }),
+        ),
+      )
+      const first = refreshCompanionState(ACCOUNT)
+      await createCompanionStressSession(ACCOUNT, {
+        localDate: '2026-12-07',
+        before: 8,
+        factors: [],
+      })
+      release()
+      await first
+      await vi.waitFor(() =>
+        expect(peekCompanionState(ACCOUNT)?.sessions).toEqual([session]),
+      )
+      expect(reads).toBe(2)
+    })
   })
 
   it('ignores an answer older than the cached state (a slow GET, PATCHes finishing out of order)', async () => {

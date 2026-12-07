@@ -33,6 +33,8 @@ export const config = {
     '/ai-companion/:path*',
     '/analytics/:path*',
     '/nhin-lai/:path*',
+    '/go-stress/:path*',
+    '/chang/:path*',
     '/subscription/:path*',
     '/notifications/:path*',
     '/profile/:path*',

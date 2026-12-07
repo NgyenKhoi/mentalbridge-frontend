@@ -22,6 +22,7 @@ const state = {
   focus: { goal: 'SLEEP' as const, chosenOn: '2026-11-27' },
   chapters: [],
   commitments: [commitment],
+  sessions: [],
   ui: { guide: null, seen: ['declined:abc'] },
   revision: 3,
 }
@@ -75,6 +76,56 @@ describe('Companion state server-only client', () => {
         'c',
       ),
     ).resolves.toEqual(commitment)
+  })
+
+  it('creates a stress session and saves its after level', async () => {
+    configure()
+    const session = {
+      id,
+      localDate: '2026-12-07',
+      before: 8,
+      after: null,
+      factors: ['work' as const],
+      tool: null,
+      createdAt: stamp,
+      updatedAt: stamp,
+    }
+    mockServer.use(
+      http.post(
+        `${baseUrl}/api/v1/companion-state/sessions`,
+        async ({ request }) => {
+          expect(await request.json()).toEqual({
+            localDate: '2026-12-07',
+            before: 8,
+            factors: ['work'],
+          })
+          return HttpResponse.json(session, { status: 201 })
+        },
+      ),
+      http.patch(
+        `${baseUrl}/api/v1/companion-state/sessions/${id}`,
+        async ({ request }) => {
+          expect(await request.json()).toEqual({ after: 5, tool: 'BREATHE' })
+          return HttpResponse.json({ ...session, after: 5, tool: 'BREATHE' })
+        },
+      ),
+    )
+
+    await expect(
+      companionStateClient.createSession(
+        't',
+        { localDate: '2026-12-07', before: 8, factors: ['work'] },
+        'c',
+      ),
+    ).resolves.toEqual(session)
+    await expect(
+      companionStateClient.updateSession(
+        't',
+        id,
+        { after: 5, tool: 'BREATHE' },
+        'c',
+      ),
+    ).resolves.toMatchObject({ after: 5 })
   })
 
   it('keeps the upstream problem code on a 409', async () => {
