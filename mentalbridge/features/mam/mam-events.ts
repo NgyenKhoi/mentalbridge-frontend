@@ -26,6 +26,8 @@ export type MamEvent =
   | Readonly<{ type: 'resource-done' }>
   /** The user answered "Xong rồi" to a lời hẹn (Home card). */
   | Readonly<{ type: 'commitment-done' }>
+  /** A stress session ended lower by two or more (LOWER) or higher than it began (HIGHER); never the vented text, never a level. */
+  | Readonly<{ type: 'stress-done'; change: 'LOWER' | 'HIGHER' }>
   /** A saved look-back answer (enum value only); `moderatePlus` keeps it from ever cheering. */
   | Readonly<{
       type: 'lookback-answer'
@@ -48,6 +50,7 @@ export const MAM_EVENT_TYPES: readonly MamEventType[] = [
   'support-done',
   'resource-done',
   'commitment-done',
+  'stress-done',
   'lookback-answer',
   'reassessment-done',
 ]
@@ -110,6 +113,10 @@ export function parseMamEvent(
     case 'resource-done':
     case 'commitment-done':
       return { ...base, type }
+    case 'stress-done':
+      return value.change === 'LOWER' || value.change === 'HIGHER'
+        ? { ...base, type, change: value.change }
+        : null
     case 'lookback-answer':
       return (value.kind === 'rating' ||
         value.kind === 'obstacle' ||
@@ -340,6 +347,20 @@ export function mamEventReaction(
         line: 'COMMITMENT_DONE',
         prefer: NOD_OR_THUMB,
       }
+    case 'stress-done':
+      // The result screen is a QUIET route: a soft cheer is the owner's allowance there (a drop of two or more).
+      return event.change === 'LOWER'
+        ? {
+            intent: 'CELEBRATE',
+            line: 'STRESS_LOWER',
+            prefer: SOFT_CHEER,
+            quiet: true,
+          }
+        : {
+            intent: 'COMFORT',
+            line: 'STRESS_HIGHER',
+            prefer: GENTLE_OR_HUG,
+          }
     case 'reassessment-done':
       if (event.moderatePlus || event.band === 'HIGHER')
         return {

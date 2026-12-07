@@ -580,7 +580,11 @@ export function useMamTrajectory({
       }
       // The invite counts as asked only once the bubble is really shown.
       offer(
-        { intent: decision.intent, text: decision.text },
+        {
+          intent: decision.intent,
+          text: decision.text,
+          ...(decision.action ? { actions: [decision.action] } : {}),
+        },
         true,
         decision.row === 4 ? () => writeMamDaily(askKey, today) : undefined,
       )

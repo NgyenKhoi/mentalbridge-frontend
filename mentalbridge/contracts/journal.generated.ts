@@ -531,8 +531,10 @@ export interface paths {
         /**
          * Merge focus, one chapter, the guide state or seen keys into the owner's state.
          * @description Every section is optional but at least one is required. `focus` replaces
-         *     the focus (null clears it). `chapter` upserts by `startedOn` and merges
-         *     the supplied fields; only the 12 most recent chapters are kept.
+         *     the focus (null clears it). `chapter` upserts by `kind` plus
+         *     `startedOn` (an absent kind is PLAN, so a plan chặng and a stress
+         *     chặng may share a start date) and merges the supplied fields; only the
+         *     12 most recent chapters are kept.
          *     `guide` replaces the opaque client guide state. `seenAdd` adds keys with
          *     set semantics; only the 300 most recently added keys are kept. The
          *     server retries once on a concurrent write, then returns 409 CONFLICT.
@@ -581,6 +583,50 @@ export interface paths {
          * @description Allowed transitions are OPEN to DONE, NOT_YET or SWAPPED. A missing or foreign ID is 404.
          */
         patch: operations["resolveCompanionCommitment"];
+        trace?: never;
+    };
+    "/api/v1/companion-state/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start one stress-relief session with its before level.
+         * @description Records a self-reported stress level (0-10), up to three influence
+         *     factors and the optional calming tool. The vented text of the session
+         *     never leaves the client and has no field here. `localDate` must lie
+         *     within two days of the server's current UTC date. Only the 60 most
+         *     recent sessions are kept. Open to every plan.
+         */
+        post: operations["createCompanionStressSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/companion-state/sessions/{sessionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Record the after level or the calming tool of one session.
+         * @description A missing or foreign ID is 404.
+         */
+        patch: operations["updateCompanionStressSession"];
         trace?: never;
     };
     "/api/v1/notification-activity": {
@@ -1994,6 +2040,45 @@ export interface components {
             rating?: components["schemas"]["CompanionChapterRating"];
             obstacle?: components["schemas"]["CompanionChapterObstacle"];
             connected?: components["schemas"]["CompanionChapterConnected"];
+            kind?: components["schemas"]["CompanionChapterKind"];
+            who5Start?: components["schemas"]["CompanionWho5"];
+            who5End?: components["schemas"]["CompanionWho5"];
+        };
+        /**
+         * @description PLAN (absent means PLAN) is the 14-day SupportPlan chặng; STRESS is the 7-day stress-relief chặng anyone may start.
+         * @enum {string}
+         */
+        CompanionChapterKind: "PLAN" | "STRESS";
+        /** @description WHO-5 Well-Being Index item answers in item order, each 0 (at no time) to 5 (all of the time). */
+        CompanionWho5: number[];
+        CompanionStressLevel: number;
+        /** @enum {string|null} */
+        CompanionStressTool: "BREATHE" | "STRETCH" | "WRITE_OFF" | "NONE" | null;
+        CompanionStressFactors: ("sleep" | "work" | "study" | "family" | "friends" | "health" | "other")[];
+        CompanionStressSession: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date */
+            localDate: string;
+            before: components["schemas"]["CompanionStressLevel"];
+            after: components["schemas"]["CompanionStressLevel"] | null;
+            factors: components["schemas"]["CompanionStressFactors"];
+            tool: components["schemas"]["CompanionStressTool"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        CreateCompanionStressSessionRequest: {
+            /** Format: date */
+            localDate: string;
+            before: components["schemas"]["CompanionStressLevel"];
+            factors: components["schemas"]["CompanionStressFactors"];
+            tool?: components["schemas"]["CompanionStressTool"];
+        };
+        UpdateCompanionStressSessionRequest: {
+            after?: components["schemas"]["CompanionStressLevel"];
+            tool?: components["schemas"]["CompanionStressTool"];
         };
         CompanionChapter: {
             /** Format: date */
@@ -2002,6 +2087,9 @@ export interface components {
             rating?: components["schemas"]["CompanionChapterRating"];
             obstacle?: components["schemas"]["CompanionChapterObstacle"];
             connected?: components["schemas"]["CompanionChapterConnected"];
+            kind?: components["schemas"]["CompanionChapterKind"];
+            who5Start?: components["schemas"]["CompanionWho5"];
+            who5End?: components["schemas"]["CompanionWho5"];
             /** Format: date-time */
             updatedAt: string;
         };
@@ -2032,6 +2120,8 @@ export interface components {
             focus: components["schemas"]["CompanionFocus"] | null;
             chapters: components["schemas"]["CompanionChapter"][];
             commitments: components["schemas"]["CompanionCommitment"][];
+            /** @description Stress-relief sessions, oldest first; only the 60 most recent are kept. */
+            sessions: components["schemas"]["CompanionStressSession"][];
             ui: {
                 /** @description Client-serialized guide state; opaque to the server. */
                 guide: string | null;
@@ -3729,6 +3819,85 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
             /** @description COMMITMENT_RESOLVED: the commitment is no longer OPEN. CONFLICT: a concurrent write won twice. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["DependencyUnavailable"];
+        };
+    };
+    createCompanionStressSession: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-correlation-id"?: components["parameters"]["CorrelationId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCompanionStressSessionRequest"];
+            };
+        };
+        responses: {
+            /** @description The new session with after null. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanionStressSession"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            /** @description CONFLICT: a concurrent write won twice; reload and retry. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["DependencyUnavailable"];
+        };
+    };
+    updateCompanionStressSession: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-correlation-id"?: components["parameters"]["CorrelationId"];
+            };
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateCompanionStressSessionRequest"];
+            };
+        };
+        responses: {
+            /** @description The updated session. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanionStressSession"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            /** @description CONFLICT: a concurrent write won twice; reload and retry. */
             409: {
                 headers: {
                     [name: string]: unknown;
