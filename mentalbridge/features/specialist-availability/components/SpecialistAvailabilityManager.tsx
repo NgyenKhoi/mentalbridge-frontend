@@ -8,7 +8,9 @@ import {
   useState,
   type FormEvent,
 } from 'react'
+import Link from 'next/link'
 import {
+  CalendarCheck2,
   CalendarDays,
   CalendarPlus,
   CalendarX2,
@@ -79,6 +81,7 @@ const TIMES = [
   ['14:00', '15:00', '16:00', '19:00'],
 ]
 const withdrawReloadCodes = new Set([
+  'AVAILABILITY_SLOT_BOOKED',
   'AVAILABILITY_SLOT_NOT_FOUND',
   'AVAILABILITY_SLOT_STALE',
   'AVAILABILITY_SLOT_VERSION_MISMATCH',
@@ -101,6 +104,8 @@ function friendlyError(error: unknown, reloaded = false) {
         return `Khung giờ đã thay đổi.${suffix || ' Hãy tải lại danh sách rồi thử lại.'}`
       case 'AVAILABILITY_SLOT_WITHDRAWN':
         return `Khung giờ này đã được rút.${suffix}`
+      case 'AVAILABILITY_SLOT_BOOKED':
+        return `Khung giờ này đã có người đặt nên không thể rút. Nếu lịch hẹn còn chờ xác nhận, bạn có thể từ chối trong mục Lịch hẹn.${suffix}`
       case 'AVAILABILITY_SLOT_STALE':
         return `Khung giờ đã bắt đầu nên không thể rút.${suffix}`
       case 'AVAILABILITY_SLOT_NOT_FOUND':
@@ -246,7 +251,9 @@ export default function SpecialistAvailabilityManager() {
     : []
   const counts = useMemo(
     () => ({
-      available: slots.filter((slot) => slot.readiness === 'AVAILABLE').length,
+      available: slots.filter(
+        (slot) => slot.readiness === 'AVAILABLE' && !slot.booked,
+      ).length,
       withdrawn: slots.filter((slot) => slot.status === 'WITHDRAWN').length,
     }),
     [slots],
@@ -258,7 +265,7 @@ export default function SpecialistAvailabilityManager() {
           (slot) =>
             filter === 'ALL' ||
             (filter === 'AVAILABLE'
-              ? slot.readiness === 'AVAILABLE'
+              ? slot.readiness === 'AVAILABLE' && !slot.booked
               : slot.status === 'WITHDRAWN'),
         )
         .sort((a, b) => Date.parse(a.startAt) - Date.parse(b.startAt)),
@@ -482,76 +489,101 @@ export default function SpecialistAvailabilityManager() {
     }
   }
 
-  const renderSlot = (slot: AvailabilitySlot) => (
-    <li
-      key={slot.id}
-      id={`availability-slot-${slot.id}`}
-      tabIndex={-1}
-      className={styles.slot}
-      data-withdrawn={slot.status === 'WITHDRAWN'}
-      data-highlighted={slot.id === highlighted}
-    >
-      <div className={styles.dateTile}>
-        <small>THÁNG {slotDate(slot).slice(5, 7)}</small>
-        <strong>{slotDate(slot).slice(-2)}</strong>
-        <span>{formatDate(slotDate(slot), { weekday: 'short' })}</span>
-      </div>
-      <div className={styles.slotDetails}>
-        <div className={styles.slotTitle}>
-          <h3>{slotRange(slot)}</h3>
-          <span className={styles.readiness} data-readiness={slot.readiness}>
-            {slot.readiness === 'AVAILABLE' ? (
-              <span className={styles.statusDot} />
-            ) : slot.readiness === 'WITHDRAWN' ? (
-              <CalendarX2 size={12} />
-            ) : (
-              <Clock3 size={12} />
-            )}
-            {READINESS_LABELS[slot.readiness]}
-          </span>
+  const renderSlot = (slot: AvailabilitySlot) => {
+    const open = slot.status === 'ACTIVE' && slot.readiness !== 'STARTED'
+    // A held slot is not withdrawable (backend 409 AVAILABILITY_SLOT_BOOKED); its appointment is managed in Lịch hẹn.
+    const booked = open && slot.booked === true
+    return (
+      <li
+        key={slot.id}
+        id={`availability-slot-${slot.id}`}
+        tabIndex={-1}
+        className={styles.slot}
+        data-withdrawn={slot.status === 'WITHDRAWN'}
+        data-highlighted={slot.id === highlighted}
+      >
+        <div className={styles.dateTile}>
+          <small>THÁNG {slotDate(slot).slice(5, 7)}</small>
+          <strong>{slotDate(slot).slice(-2)}</strong>
+          <span>{formatDate(slotDate(slot), { weekday: 'short' })}</span>
         </div>
-        <p>
-          {formatDate(slotDate(slot), {
-            weekday: 'long',
-            day: '2-digit',
-            month: '2-digit',
-            year: 'numeric',
-          })}
-        </p>
-        <div className={styles.slotMeta}>
-          <span>
-            {slot.modality === 'IN_APP_CHAT' ? (
-              <MessageSquare size={13} />
+        <div className={styles.slotDetails}>
+          <div className={styles.slotTitle}>
+            <h3>{slotRange(slot)}</h3>
+            {booked ? (
+              <span className={styles.readiness} data-readiness="BOOKED">
+                <CalendarCheck2 size={12} aria-hidden="true" />
+                Đã có lịch hẹn
+              </span>
             ) : (
-              <Video size={13} />
+              <span
+                className={styles.readiness}
+                data-readiness={slot.readiness}
+              >
+                {slot.readiness === 'AVAILABLE' ? (
+                  <span className={styles.statusDot} />
+                ) : slot.readiness === 'WITHDRAWN' ? (
+                  <CalendarX2 size={12} />
+                ) : (
+                  <Clock3 size={12} />
+                )}
+                {READINESS_LABELS[slot.readiness]}
+              </span>
             )}
-            {slot.modality === 'IN_APP_CHAT'
-              ? 'Chat trong ứng dụng'
-              : 'Video trong ứng dụng'}
-          </span>
-          <span>
-            <Clock3 size={13} />
-            60 phút
-          </span>
+          </div>
+          <p>
+            {formatDate(slotDate(slot), {
+              weekday: 'long',
+              day: '2-digit',
+              month: '2-digit',
+              year: 'numeric',
+            })}
+          </p>
+          <div className={styles.slotMeta}>
+            <span>
+              {slot.modality === 'IN_APP_CHAT' ? (
+                <MessageSquare size={13} />
+              ) : (
+                <Video size={13} />
+              )}
+              {slot.modality === 'IN_APP_CHAT'
+                ? 'Chat trong ứng dụng'
+                : 'Video trong ứng dụng'}
+            </span>
+            <span>
+              <Clock3 size={13} />
+              60 phút
+            </span>
+          </div>
         </div>
-      </div>
-      {slot.status === 'ACTIVE' && slot.readiness !== 'STARTED' && (
-        <button
-          type="button"
-          className={styles.withdrawButton}
-          disabled={!!pending || !loaded}
-          onClick={() => {
-            setWithdrawTarget(slot)
-            setWithdrawOpen(true)
-            setWithdrawError('')
-          }}
-        >
-          <Trash2 size={15} />
-          Rút khung giờ
-        </button>
-      )}
-    </li>
-  )
+        {booked ? (
+          <Link
+            href="/specialist/appointments"
+            className={styles.withdrawButton}
+          >
+            <CalendarCheck2 size={15} aria-hidden="true" />
+            Xem lịch hẹn
+          </Link>
+        ) : (
+          open && (
+            <button
+              type="button"
+              className={styles.withdrawButton}
+              disabled={!!pending || !loaded}
+              onClick={() => {
+                setWithdrawTarget(slot)
+                setWithdrawOpen(true)
+                setWithdrawError('')
+              }}
+            >
+              <Trash2 size={15} />
+              Rút khung giờ
+            </button>
+          )
+        )}
+      </li>
+    )
+  }
 
   return (
     <section

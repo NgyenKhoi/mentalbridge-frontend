@@ -718,10 +718,34 @@
   .role-main {
     margin-left: 0;
   }
+  /* 44px tap target; the negative margin keeps the glyph on the page gutter. */
   .role-menu {
-    display: block;
-    margin-right: auto;
+    display: inline-grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin: 0 auto 0 -12px;
+    border-radius: 12px;
     font-size: 20px;
+    transition:
+      background-color 120ms var(--ease-standard, ease),
+      transform 120ms var(--ease-standard, ease);
+  }
+  .role-menu:active {
+    transform: scale(0.94);
+  }
+  @media (hover: hover) {
+    .role-menu:hover {
+      background-color: var(--surface-soft, rgba(0, 0, 0, 0.04));
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .role-menu {
+      transition: none;
+    }
+    .role-menu:active {
+      transform: none;
+    }
   }
   .role-overlay {
     z-index: 110;
@@ -2845,6 +2869,15 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+}
+
+/* Phones: the page name wraps beside the account chip instead of being cut mid-word. */
+@media (max-width: 640px) {
+  .role-topbar-admin .clinical-breadcrumb {
+    min-width: 0;
+    white-space: normal;
+    line-height: 1.25;
+  }
 }
 
 .role-topbar-admin .clinical-topbar-status-pill {

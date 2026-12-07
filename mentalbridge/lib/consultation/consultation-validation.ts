@@ -184,6 +184,8 @@ export type AvailabilitySlot = PublishAvailabilityInput &
     id: string
     status: AvailabilitySlotStatus
     readiness: AvailabilityReadiness
+    /** An appointment holds the slot; absent from older providers (treated as false). */
+    booked?: boolean
     withdrawnAt: string | null
     createdAt: string
     updatedAt: string
@@ -2000,6 +2002,7 @@ export function parseAvailabilitySlot(value: unknown): AvailabilitySlot | null {
     !AVAILABILITY_MODALITIES.includes(slot.modality as AvailabilityModality) ||
     !AVAILABILITY_STATUSES.includes(slot.status as AvailabilitySlotStatus) ||
     !AVAILABILITY_READINESS.includes(slot.readiness as AvailabilityReadiness) ||
+    !(slot.booked === undefined || typeof slot.booked === 'boolean') ||
     !(slot.withdrawnAt === null || utcInstant(slot.withdrawnAt)) ||
     !utcInstant(slot.createdAt) ||
     !utcInstant(slot.updatedAt) ||
