@@ -279,6 +279,32 @@ describe('CommunityComments', () => {
     expect(await screen.findByText('Mình vẫn ở đây.')).toBeVisible()
   })
 
+  it('marks the post author and lets the anonymous post author edit their alias comment', async () => {
+    const alias = {
+      ...root,
+      commentId: '40000000-0000-4000-8000-000000000007',
+      author: {
+        communityProfileId: null,
+        displayName: 'Mây Xanh 42',
+        state: 'ANONYMOUS' as const,
+      },
+      postAuthor: true,
+      viewerIsAuthor: true,
+    }
+    api.list.mockResolvedValue({
+      items: [{ ...root, viewerIsAuthor: false }, alias],
+      nextCursor: null,
+      hasMore: false,
+    })
+    render(<CommunityComments postId={postId} onCountChange={vi.fn()} />)
+
+    expect(await screen.findByText('Mây Xanh 42')).toBeVisible()
+    expect(screen.getAllByText('Tác giả')).toHaveLength(1)
+    // The profile match alone no longer grants edit: the server says the viewer did not write it.
+    expect(screen.getAllByRole('button', { name: 'Chỉnh sửa' })).toHaveLength(1)
+    expect(screen.getAllByRole('button', { name: 'Xóa' })).toHaveLength(1)
+  })
+
   it('tombstones deletion and decrements the visible count once', async () => {
     const user = userEvent.setup()
     const onCountChange = vi.fn()

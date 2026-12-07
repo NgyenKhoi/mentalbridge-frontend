@@ -12,83 +12,27 @@ import {
   type CommunityTopic,
   type CommunityTopicCode,
 } from '@/features/community/api/browser-community'
-import CommunityMedia from './CommunityMedia'
 import CommunitySavedPost from './CommunitySavedPost'
+import CommunityPostCard, {
+  FeedIcon,
+  type CommunityFeedPost,
+} from './CommunityPostCard'
 import CommunityPostComposer from './CommunityPostComposer'
-import CommunitySensitiveContent from './CommunitySensitiveContent'
-import CommunityAvatar from './CommunityAvatar'
-import CommunityAuthorLink from './CommunityAuthorLink'
-import CommunityInteractions from './CommunityInteractions'
-import CommunityInlineReply from './CommunityInlineReply'
 import { useOwnCommunityAvatar } from './useOwnCommunityAvatar'
-import CommunityResourceAttachment from './CommunityResourceAttachment'
 import {
   CommunityHelpCard,
   CommunityMembers,
   CommunityMoments,
   CommunityPrompt,
 } from './CommunityDiscovery'
-import CommunitySafetyActions from './CommunitySafetyActions'
 import CommunityCommentsDialog from './CommunityCommentsDialog'
 
-type FeedPost = Omit<CommunityPostDetail, 'content'> & {
-  contentPreview: string
-}
+type FeedPost = CommunityFeedPost
 
 type CommunityFeedProps = {
   view?: 'feed' | 'saved'
   search?: string
   openReels?: boolean
-}
-
-function communityTime(value: string) {
-  return new Intl.DateTimeFormat('vi-VN', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(new Date(value))
-}
-
-function MediaNotice({ availability }: { availability: string }) {
-  if (availability === 'PARTIAL') {
-    return (
-      <p className="community-media-note">
-        Một số nội dung đa phương tiện đang được xử lý.
-      </p>
-    )
-  }
-  if (availability === 'UNAVAILABLE') {
-    return (
-      <p className="community-media-note">
-        Nội dung đa phương tiện hiện chưa khả dụng.
-      </p>
-    )
-  }
-  return null
-}
-
-function FeedIcon({ name }: Readonly<{ name: 'comment' | 'heart' | 'lock' }>) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      {name === 'comment' && <path d="M5 5h14v10H9l-4 4V5Z" />}
-      {name === 'heart' && (
-        <path d="M20.5 9.4c0 4.4-5.2 8-8.5 10.1C8.7 17.4 3.5 13.8 3.5 9.4A4.4 4.4 0 0 1 12 7.8a4.4 4.4 0 0 1 8.5 1.6Z" />
-      )}
-      {name === 'lock' && (
-        <>
-          <rect x="5" y="10" width="14" height="10" rx="2.5" />
-          <path d="M8.5 10V7.5a3.5 3.5 0 0 1 7 0V10" />
-        </>
-      )}
-    </svg>
-  )
 }
 
 export default function CommunityFeed({
@@ -595,158 +539,36 @@ export default function CommunityFeed({
                     }
                   />
                 ) : (
-                  <article
-                    className="community-card community-post"
+                  <CommunityPostCard
                     key={post.postId}
-                  >
-                    <header>
-                      <CommunityAuthorLink author={post.author}>
-                        <CommunityAvatar
-                          displayName={post.author.displayName}
-                          avatarPreset={post.author.avatarPreset}
-                          avatarImage={post.author.avatarImage}
-                          deleted={post.author.state === 'DELETED'}
-                          anonymous={post.author.state === 'ANONYMOUS'}
-                        />
-                      </CommunityAuthorLink>
-                      <div className="community-post-meta">
-                        <div className="community-post-byline">
-                          <strong>
-                            <CommunityAuthorLink author={post.author} />
-                          </strong>
-                          {post.topics.map((topic) => (
-                            <span key={topic} className="community-post-topic">
-                              {topics.find((value) => value.code === topic)
-                                ?.label ?? topic}
-                            </span>
-                          ))}
-                        </div>
-                        {/* Like most feeds, the time opens the post. */}
-                        <Link
-                          className="community-post-time"
-                          href={`/community/${post.postId}`}
-                          aria-label={`Đọc bài viết, đăng lúc ${communityTime(post.publishedAt)}`}
-                        >
-                          <time dateTime={post.publishedAt}>
-                            {communityTime(post.publishedAt)}
-                          </time>
-                        </Link>
-                      </div>
-                      <CommunitySafetyActions
-                        targetType="POST"
-                        targetId={post.postId}
-                        communityProfileId={post.author.communityProfileId}
-                        onHidden={() =>
-                          setItems((current) =>
-                            current.filter(
-                              (item) => item.postId !== post.postId,
-                            ),
-                          )
-                        }
-                      />
-                    </header>
-                    <CommunitySensitiveContent
-                      warned={
-                        post.sensitiveContentWarning === 'SENSITIVE_CONTENT'
-                      }
-                    >
-                      <p className="community-card-copy">
-                        {post.contentPreview}
-                      </p>
-                      <CommunityMedia media={post.media} />
-                      <MediaNotice availability={post.mediaAvailability} />
-                      {post.resourceAttachment && (
-                        <CommunityResourceAttachment
-                          resourceId={post.resourceAttachment.resourceId}
-                        />
-                      )}
-                    </CommunitySensitiveContent>
-                    <footer className="community-post-footer">
-                      {post.viewerState ? (
-                        <CommunityInteractions
-                          postId={post.postId}
-                          viewerState={post.viewerState}
-                          reactionCount={post.counts.reactions}
-                          layout="bar"
-                          meta={
-                            <button
-                              type="button"
-                              className="community-post-comments"
-                              aria-label={`${post.counts.comments} bình luận, mở bình luận bài viết của ${post.author.displayName}`}
-                              aria-haspopup="dialog"
-                              onClick={(event) =>
-                                openDiscussion(post, event.currentTarget)
+                    post={post}
+                    topics={topics}
+                    ownAvatar={ownAvatar}
+                    onOpenComments={(trigger) => openDiscussion(post, trigger)}
+                    onInteractionsChange={(viewerState, reactions) =>
+                      updateInteractions(post.postId, viewerState, reactions)
+                    }
+                    onHidden={() =>
+                      setItems((current) =>
+                        current.filter((item) => item.postId !== post.postId),
+                      )
+                    }
+                    onCommentCreated={() =>
+                      setItems((current) =>
+                        current.map((item) =>
+                          item.postId === post.postId
+                            ? {
+                                ...item,
+                                counts: {
+                                  ...item.counts,
+                                  comments: item.counts.comments + 1,
+                                },
                               }
-                            >
-                              {post.counts.comments} bình luận
-                            </button>
-                          }
-                          onComment={(trigger) => {
-                            const input = document.getElementById(
-                              `reply-${post.postId}`,
-                            )
-                            if (input) input.focus()
-                            else openDiscussion(post, trigger)
-                          }}
-                          onChange={(viewerState, reactions) =>
-                            updateInteractions(
-                              post.postId,
-                              viewerState,
-                              reactions,
-                            )
-                          }
-                        />
-                      ) : (
-                        <div className="community-post-stats">
-                          <span className="community-card-stat">
-                            <FeedIcon name="heart" />
-                            {post.counts.reactions} lượt đồng hành
-                          </span>
-                          <button
-                            type="button"
-                            className="community-post-comments"
-                            aria-label={`${post.counts.comments} bình luận, mở bình luận bài viết của ${post.author.displayName}`}
-                            aria-haspopup="dialog"
-                            onClick={(event) =>
-                              openDiscussion(post, event.currentTarget)
-                            }
-                          >
-                            {post.counts.comments} bình luận
-                          </button>
-                        </div>
-                      )}
-                    </footer>
-                    {!post.sensitiveContentWarning && post.viewerState && (
-                      <CommunityInlineReply
-                        postId={post.postId}
-                        authorName={post.author.displayName}
-                        avatar={
-                          ownAvatar ? (
-                            <CommunityAvatar
-                              displayName={ownAvatar.displayName}
-                              avatarPreset={ownAvatar.avatarPreset}
-                              avatarImage={ownAvatar.avatarImage}
-                            />
-                          ) : undefined
-                        }
-                        onCreated={() =>
-                          setItems((current) =>
-                            current.map((item) =>
-                              item.postId === post.postId
-                                ? {
-                                    ...item,
-                                    counts: {
-                                      ...item.counts,
-                                      comments: item.counts.comments + 1,
-                                    },
-                                  }
-                                : item,
-                            ),
-                          )
-                        }
-                      />
-                    )}
-                  </article>
+                            : item,
+                        ),
+                      )
+                    }
+                  />
                 ),
               )}
             </section>
