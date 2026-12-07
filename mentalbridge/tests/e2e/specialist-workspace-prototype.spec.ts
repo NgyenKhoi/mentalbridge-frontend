@@ -454,11 +454,9 @@ test('earnings destination cancel, validation, busy locks, payout replay and res
     accountReference: '0912345678',
     accountHolderName: 'Nguyễn Thị An',
   })
-  await page
-    .getByRole('button', { name: 'Rút toàn bộ số dư', exact: true })
-    .click()
+  await page.getByRole('button', { name: 'Rút tiền', exact: true }).click()
   const withdraw = page.getByRole('dialog', {
-    name: 'Rút toàn bộ số dư khả dụng',
+    name: 'Rút tiền',
   })
   await expect(withdraw).toBeVisible()
   await expect(withdraw.getByRole('spinbutton')).toHaveCount(0)
@@ -492,10 +490,13 @@ test('earnings destination cancel, validation, busy locks, payout replay and res
   await expect(withdraw).not.toBeVisible()
   expect(commands).toHaveLength(2)
   expect(commands[1]).toEqual(commands[0])
-  expect(commands[1].body).toEqual({ destinationId: workspaceId(120) })
+  expect(commands[1].body).toEqual({
+    destinationId: workspaceId(120),
+    amountVnd: expect.any(Number),
+  })
   await expect(page.getByText('Chưa rõ kết quả', { exact: true })).toBeVisible()
   await expect(
-    page.getByRole('button', { name: 'Rút toàn bộ số dư', exact: true }),
+    page.getByRole('button', { name: 'Rút tiền', exact: true }),
   ).toBeDisabled()
   await capture(page, info, 'earnings-05-unknown-result', 'earnings')
   await page.setViewportSize({ width: 1440, height: 1000 })

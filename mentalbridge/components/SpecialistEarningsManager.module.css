@@ -614,20 +614,60 @@
   border-top: 1px solid var(--line);
   background: var(--surface-soft);
 }
-.confirmAmount {
-  display: grid;
-  gap: var(--space-2);
-  padding: var(--space-4);
-  background: var(--surface-soft);
-  border-radius: var(--radius-control);
+.amountMeta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
 }
-.confirmAmount strong {
-  font-size: 30px;
-  font-weight: 750;
+.linkButton {
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  border: 0;
+  background: none;
   color: var(--teal-deep);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  text-decoration: underline;
+  cursor: pointer;
+  transition:
+    color 150ms var(--ease-standard, ease),
+    transform 120ms var(--ease-standard, ease);
 }
-.confirmAmount p {
+.linkButton:not(:disabled):active {
+  transform: scale(0.97);
+}
+.linkButton:disabled {
+  color: var(--ink-soft);
+  cursor: default;
+}
+.fieldError {
+  min-height: 20px;
+  color: var(--ink);
   font-size: 13px;
+  font-weight: 650;
+}
+.fieldError > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  animation: earnings-field-error 160ms var(--ease-standard, ease) both;
+}
+.fieldError svg {
+  flex: none;
+  color: var(--terracotta);
+}
+@keyframes earnings-field-error {
+  from {
+    opacity: 0;
+    transform: translateY(-2px);
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .linkButton:not(:disabled):hover {
+    color: var(--ink);
+  }
 }
 .spinning {
   animation: earnings-spin 1s linear infinite;

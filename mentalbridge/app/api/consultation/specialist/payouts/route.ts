@@ -14,19 +14,28 @@ import {
 import { consultationClient } from '@/lib/consultation/consultation-client'
 import { validIdempotencyKey } from '@/lib/consultation/consultation-validation'
 
-function destinationId(value: unknown) {
+function payoutBody(value: unknown) {
   if (typeof value !== 'object' || value === null || Array.isArray(value))
-    return null
+    return 'body'
   const record = value as Record<string, unknown>
+  const amountVnd = record.amountVnd
+  if (Object.keys(record).length !== (amountVnd === undefined ? 1 : 2))
+    return 'body'
+  if (!(
+    amountVnd === undefined ||
+    (typeof amountVnd === 'number' &&
+      Number.isSafeInteger(amountVnd) &&
+      amountVnd >= 1)
+  ))
+    return 'amountVnd'
   if (
-    Object.keys(record).length !== 1 ||
     typeof record.destinationId !== 'string' ||
     !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
       record.destinationId,
     )
   )
-    return null
-  return record.destinationId
+    return 'destinationId'
+  return { destinationId: record.destinationId, amountVnd }
 }
 
 export async function POST(request: NextRequest) {
@@ -51,23 +60,24 @@ export async function POST(request: NextRequest) {
       actor,
     )
   try {
-    const id = destinationId(await readBoundedJson(request, 4 * 1024))
-    if (!id)
+    const body = payoutBody(await readBoundedJson(request, 4 * 1024))
+    if (typeof body === 'string')
       return carryConsultationSession(
         localProblem(
           422,
           'VALIDATION_FAILED',
-          'Nơi nhận tiền không hợp lệ.',
+          'Yêu cầu rút tiền không hợp lệ.',
           correlationId,
-          [{ field: 'destinationId', code: 'INVALID_VALUE' }],
+          [{ field: body, code: 'INVALID_VALUE' }],
         ),
         actor,
       )
     const result = await consultationClient.createSpecialistPayout(
       actor.accessToken,
       correlationId,
-      id,
+      body.destinationId,
       idempotencyKey,
+      body.amountVnd,
     )
     return carryConsultationSession(
       consultationSuccess(result.data, correlationId),

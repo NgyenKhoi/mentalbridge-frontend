@@ -1315,6 +1315,8 @@ export interface components {
                 status: "ACTIVE";
                 /** Format: date-time */
                 activatedAt: string;
+                /** @description Care-authoritative current cycle day from PlanResourceActionsV1. Used for the current journey, including paused-day adjustment and day-14 review. Omit for legacy plans to count from activatedAt. */
+                currentDay?: number;
                 domains: ("DEPRESSIVE_SYMPTOMS" | "ANXIETY_SYMPTOMS")[];
                 selectedResourceIds: string[];
             };
