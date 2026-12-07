@@ -156,6 +156,24 @@ describe('SpecialistAppointmentDecisionPanel', () => {
     expect(screen.getByRole('button', { name: 'Từ chối' })).toBeEnabled()
   })
 
+  it('shows the waiting badge in red only while requests wait', async () => {
+    const { unmount } = render(<SpecialistAppointmentDecisionPanel />)
+    expect(await screen.findByText('1 cần duyệt')).not.toHaveAttribute(
+      'data-clear',
+    )
+    unmount()
+
+    api.assigned.mockResolvedValueOnce({
+      items: [{ ...requested, status: 'CONFIRMED' }],
+      count: 1,
+      generatedAt: '2099-09-25T02:00:01Z',
+    })
+    render(<SpecialistAppointmentDecisionPanel />)
+    expect(await screen.findByText('Không có yêu cầu chờ')).toHaveAttribute(
+      'data-clear',
+    )
+  })
+
   it('accepts with the current version and updates the persisted outcome', async () => {
     api.decide.mockResolvedValue({
       ...requested,

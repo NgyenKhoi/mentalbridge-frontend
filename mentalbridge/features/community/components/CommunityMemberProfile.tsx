@@ -5,7 +5,6 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ArrowLeft,
   Check,
-  CheckCircle2,
   Clock,
   FileText,
   Heart,
@@ -18,7 +17,6 @@ import {
   RotateCw,
   Share2,
   ShieldCheck,
-  Sparkles,
   Sprout,
   UserCheck,
   UserPlus,
@@ -681,19 +679,15 @@ export default function CommunityMemberProfile({
 
               {/* User Bio and Badges */}
               <div className={styles.userMetaSection}>
-                <div className={styles.statusPillsRow}>
-                  <div className={styles.pillMint}>
-                    <Sparkles size={13} />
-                    <span>Thành viên tích cực chia sẻ</span>
+                {/* Only what the member chose: no badge or mood without data behind it. */}
+                {customProfile?.energyStatus && (
+                  <div className={styles.statusPillsRow}>
+                    <div className={styles.pillOnline}>
+                      <span className={styles.greenDot} aria-hidden="true" />
+                      <span>{customProfile.energyStatus}</span>
+                    </div>
                   </div>
-                  <div className={styles.pillOnline}>
-                    <span className={styles.greenDot} aria-hidden="true" />
-                    <span>
-                      {customProfile?.energyStatus ||
-                        'Đang tĩnh tâm • Thư thái'}
-                    </span>
-                  </div>
-                </div>
+                )}
 
                 <div className={styles.nameAndHandleRow}>
                   <h1 className={styles.profileName}>
@@ -704,14 +698,13 @@ export default function CommunityMemberProfile({
                   </span>
                 </div>
 
-                <p className={styles.profileBio}>
-                  {customProfile?.bio ||
-                    'Trang cá nhân cộng đồng • Những câu chuyện bạn chia sẻ bằng danh tính an toàn, không phán xét. Nơi lưu giữ hành trình tự chữa lành và nâng đỡ cảm xúc mỗi ngày.'}
-                </p>
+                {customProfile?.bio && (
+                  <p className={styles.profileBio}>{customProfile.bio}</p>
+                )}
               </div>
             </div>
 
-            {/* 4. 4-Column Stats Card */}
+            {/* 4. Stats card: real counts only. */}
             <div className={styles.statsContainer}>
               <div className={styles.statColumn}>
                 <div className={styles.statHeader}>
@@ -744,20 +737,6 @@ export default function CommunityMemberProfile({
                   <span>{totalFriendsCount}</span>
                   <span className={styles.statSubLabel}>tâm hồn kết nối</span>
                 </div>
-              </div>
-
-              <div className={styles.statColumn}>
-                <div className={styles.statHeader}>
-                  <CheckCircle2 size={14} />
-                  <span>CHỈ SỐ THẤU CẢM</span>
-                </div>
-                <div
-                  className={styles.statMainValue}
-                  style={{ fontSize: '1.05rem' }}
-                >
-                  <span>Ấm áp & Chân thành</span>
-                </div>
-                <div className={styles.statPillSafe}>(100% An toàn)</div>
               </div>
             </div>
           </section>

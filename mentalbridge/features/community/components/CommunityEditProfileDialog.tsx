@@ -108,13 +108,9 @@ function CommunityEditProfileForm({
     profile.member.displayName || '',
   )
   const [handle, setHandle] = useState(metadata.handle || defaultSlug)
-  const [bio, setBio] = useState(
-    metadata.bio ||
-      'Trang cá nhân cộng đồng • Những câu chuyện bạn chia sẻ bằng danh tính an toàn, không phán xét. Nơi lưu giữ hành trình tự chữa lành và nâng đỡ cảm xúc mỗi ngày.',
-  )
-  const [energyStatus, setEnergyStatus] = useState(
-    metadata.energyStatus || 'Đang tĩnh tâm • Thư thái',
-  )
+  // Start from what the member saved: an untouched dialog must not save words they never chose.
+  const [bio, setBio] = useState(metadata.bio ?? '')
+  const [energyStatus, setEnergyStatus] = useState(metadata.energyStatus ?? '')
   const [allowEncouragement, setAllowEncouragement] = useState(
     metadata.allowEncouragement ?? true,
   )
@@ -227,7 +223,7 @@ function CommunityEditProfileForm({
       const updatedMeta: CustomProfileMetadata = {
         bio: bio.trim(),
         handle: handle.trim(),
-        energyStatus,
+        energyStatus: energyStatus || undefined,
         allowEncouragement,
         hideFromSearch,
         coverTheme,
@@ -482,17 +478,22 @@ function CommunityEditProfileForm({
             Chọn trạng thái để bạn đồng hành hiểu bạn hơn
           </span>
         </div>
-        <div className={styles.energyGrid}>
+        <div
+          className={styles.energyGrid}
+          role="group"
+          aria-label="Trạng thái năng lượng hiện tại"
+        >
           {ENERGY_OPTIONS.map((status) => {
             const active = energyStatus === status
             return (
               <button
                 key={status}
                 type="button"
+                aria-pressed={active}
                 className={`${styles.energyPillBtn} ${
                   active ? styles.energyPillBtnActive : ''
                 }`}
-                onClick={() => setEnergyStatus(status)}
+                onClick={() => setEnergyStatus(active ? '' : status)}
               >
                 <span>{status}</span>
                 {active && <Check size={14} style={{ color: '#2a9d8f' }} />}

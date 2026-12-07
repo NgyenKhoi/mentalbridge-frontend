@@ -868,8 +868,15 @@ export default function SpecialistAppointmentDecisionPanel({
               <h2 id="appointment-list-title" tabIndex={-1}>
                 Yêu cầu giao cho bạn
               </h2>
-              <span className={styles.waitingCount}>
-                {counts.waiting} Cần duyệt
+              {/* Red only when something waits; zero reads as calm, not as an alarm. */}
+              <span
+                className={styles.waitingCount}
+                role="status"
+                data-clear={counts.waiting === 0 || undefined}
+              >
+                {counts.waiting > 0
+                  ? `${counts.waiting} cần duyệt`
+                  : 'Không có yêu cầu chờ'}
               </span>
             </div>
             <span className={styles.refreshNote}>
