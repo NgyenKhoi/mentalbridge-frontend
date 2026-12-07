@@ -180,6 +180,43 @@ describe('plan re-ask (Free, owner 2026-11-27)', () => {
     expect(later.result.current.bubble).toBeNull()
   })
 
+  it('does not re-ask the same local morning when "Để sau" fell between 00:00 and 07:00 in Vietnam', () => {
+    vi.useFakeTimers()
+    // Node re-reads the ICU default zone when TZ changes; a resolvedOptions spy is not seen by Intl.DateTimeFormat().
+    const previousZone = process.env.TZ
+    process.env.TZ = 'Asia/Ho_Chi_Minh'
+    // Declined 00:30 on 28 Nov (VN) = 27 Nov 17:30Z; Home opens 08:00 on 28 Nov (VN), a new UTC date.
+    vi.setSystemTime(new Date('2026-11-28T01:00:00Z'))
+    localStorage.setItem(
+      `mb:mam-guide:v1:${account}`,
+      JSON.stringify({
+        version: 1,
+        startedAt: '2026-11-27T17:00:00.000Z',
+        done: { journal: 'x', chat: 'x', unwind: 'x' },
+        declined: {
+          plan: { at: '2026-11-27T17:30:00.000Z', reoffered: false },
+        },
+        pending: null,
+        unwindKind: 'relax',
+        plan: 'FREE',
+        graduatedAt: '2026-11-27T17:31:00.000Z',
+      }),
+    )
+    nav.pathname = '/dashboard'
+    const sameDay = renderHook(() => useMamMoments(account, true))
+    act(() => vi.advanceTimersByTime(1))
+    expect(sameDay.result.current.bubble).toBeNull()
+    sameDay.unmount()
+    // Next local day: the one re-ask comes.
+    vi.setSystemTime(new Date('2026-11-29T01:00:00Z'))
+    const nextDay = renderHook(() => useMamMoments(account, true))
+    act(() => vi.advanceTimersByTime(1))
+    expect(nextDay.result.current.bubble?.kind).toBe('ask')
+    vi.restoreAllMocks()
+    if (previousZone === undefined) delete process.env.TZ
+    else process.env.TZ = previousZone
+  })
+
   it('drops a waiting moment the server says was already seen on another device', async () => {
     resetCompanionStateForTests()
     mockServer.use(

@@ -916,10 +916,16 @@
   .notifications-tabs button {
     padding-inline: 10px;
   }
-  .notification-item {
+  /* The item holds only the open button and "Xóa"; the icon/copy/dot columns belong to the open button. */
+  .notification-item-open {
     grid-template-columns: auto minmax(0, 1fr) auto;
-    padding: 16px 14px;
     gap: 11px;
+    padding: 16px 4px 16px 14px;
+  }
+  .notification-item-delete {
+    min-height: 44px;
+    margin-right: 8px;
+    font-size: 12px;
   }
   .notification-item-copy > p {
     display: -webkit-box;
