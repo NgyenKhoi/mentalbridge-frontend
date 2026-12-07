@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import Image from 'next/image'
+import { Music, Play } from 'lucide-react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { TodayEmotionSummary } from '@/features/emotion-check-in/TodayEmotionSummary'
 import { publishMamResources } from '@/features/mam/mam-resources'
@@ -412,7 +413,8 @@ export default function ResourcesShowcase() {
                   className={styles.mintButton}
                   href={resourceHref(feature, today)}
                 >
-                  ▶ Bắt đầu bài tập hôm nay ·{' '}
+                  <Play size={15} aria-hidden="true" />
+                  Bắt đầu bài tập hôm nay ·{' '}
                   {resourcePresentation(feature).minutes} phút
                 </Link>
               )}
@@ -421,7 +423,8 @@ export default function ResourcesShowcase() {
                   className={styles.glassButton}
                   href={resourceHref(mediaResource, today)}
                 >
-                  ♫ Xem nội dung nghe nhìn
+                  <Music size={15} aria-hidden="true" />
+                  Xem nội dung nghe nhìn
                 </Link>
               )}
             </div>
