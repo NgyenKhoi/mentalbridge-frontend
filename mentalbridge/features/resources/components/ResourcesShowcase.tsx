@@ -456,8 +456,9 @@ export default function ResourcesShowcase() {
               >
                 <small>Kế hoạch hôm nay</small>
                 <strong>
-                  {completedPlanActions}/{todayPlanActions.length} hoạt động hôm
-                  nay đã ghi nhận
+                  {todayPlanActions.length > 0
+                    ? `${completedPlanActions}/${todayPlanActions.length} hoạt động hôm nay đã ghi nhận`
+                    : 'Hôm nay không có hoạt động trong kế hoạch'}
                 </strong>
                 {todayPlanActions.length > 0 && (
                   <div className={styles.track}>
@@ -490,7 +491,9 @@ export default function ResourcesShowcase() {
           )}
           {planProjection && (
             <Link className={styles.planJump} href="#plan-resources">
-              Hoạt động trong kế hoạch hôm nay
+              {planActive && todayPlanActions.length === 0
+                ? 'Xem lịch hoạt động trong kế hoạch'
+                : 'Hoạt động trong kế hoạch hôm nay'}
             </Link>
           )}
         </aside>
