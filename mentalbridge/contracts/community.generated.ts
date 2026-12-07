@@ -1269,6 +1269,7 @@ export interface components {
              * @description Null for an anonymous post so public responses cannot link it to the author's Community profile.
              */
             communityProfileId: string | null;
+            /** @description For ANONYMOUS, a generated alias such as "Mây Xanh 27", derived from the post id only, so it is stable within that post and unrelated across posts. */
             displayName: string;
             avatarPreset: components["schemas"]["CommunityAvatarPreset"] | null;
             /** @enum {string} */
@@ -1405,6 +1406,10 @@ export interface components {
             /** Format: uuid */
             parentCommentId: string | null;
             author: components["schemas"]["CommunityAuthor"];
+            /** @description True when the commenter wrote the post. On an anonymous post that author is projected as the post alias (state ANONYMOUS, null communityProfileId). */
+            postAuthor?: boolean;
+            /** @description True when the requesting member wrote this comment, so clients can offer edit and delete without a public author id. */
+            viewerIsAuthor?: boolean;
             content: string;
             state: components["schemas"]["CommunityCommentState"];
             version: number;

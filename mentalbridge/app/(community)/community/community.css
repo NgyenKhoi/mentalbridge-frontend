@@ -2503,6 +2503,22 @@
   gap: var(--space-1) var(--space-2);
   font-size: 0.875rem;
 }
+.community-comment-author-line {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+}
+.community-comment-author-badge {
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--teal-pale);
+  color: var(--teal-deep);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
 .community-comment-bubble > p {
   margin: var(--space-1) 0 0;
   line-height: 1.65;
