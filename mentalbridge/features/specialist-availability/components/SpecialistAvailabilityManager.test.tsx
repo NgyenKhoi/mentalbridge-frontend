@@ -294,6 +294,63 @@ describe('SpecialistAvailabilityManager', () => {
     ).toBeInTheDocument()
   })
 
+  it('marks a booked slot, keeps it out of "Có thể đặt" and links to its appointment instead of withdrawing', async () => {
+    api.list.mockResolvedValue({
+      data: {
+        items: [{ ...activeSlot, booked: true }],
+        count: 1,
+        generatedAt: '2026-09-17T01:00:00Z',
+        videoPublishingEnabled: false,
+      },
+    })
+    render(<SpecialistAvailabilityManager />)
+
+    expect(await screen.findByText('Đã có lịch hẹn')).toBeInTheDocument()
+    expect(screen.queryByText('Có thể đặt')).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Rút khung giờ' }),
+    ).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Xem lịch hẹn' })).toHaveAttribute(
+      'href',
+      '/specialist/appointments',
+    )
+  })
+
+  it('reloads and explains when a withdrawal hits a booking made after the list was read', async () => {
+    api.withdraw.mockRejectedValueOnce(
+      new AvailabilityBrowserError(
+        409,
+        'AVAILABILITY_SLOT_BOOKED',
+        'Availability slot has an appointment',
+      ),
+    )
+    const user = userEvent.setup()
+    render(<SpecialistAvailabilityManager />)
+    await user.click(
+      await screen.findByRole('button', { name: 'Rút khung giờ' }),
+    )
+    api.list.mockResolvedValue({
+      data: {
+        items: [{ ...activeSlot, booked: true }],
+        count: 1,
+        generatedAt: '2026-09-17T01:00:00Z',
+        videoPublishingEnabled: false,
+      },
+    })
+    await user.click(
+      within(
+        screen.getByRole('dialog', { name: 'Rút khung giờ này?' }),
+      ).getByRole('button', { name: /^Rút khung giờ$/ }),
+    )
+
+    expect(
+      await screen.findByText(
+        /Khung giờ này đã có người đặt nên không thể rút\..*Danh sách mới nhất đã được tải lại\./,
+      ),
+    ).toBeInTheDocument()
+    expect(await screen.findByText('Đã có lịch hẹn')).toBeInTheDocument()
+  })
+
   it('keeps invalid daylight-saving local times fail-closed', () => {
     expect(() =>
       localSlotToUtc('2027-03-14', '02:30', 'America/New_York'),

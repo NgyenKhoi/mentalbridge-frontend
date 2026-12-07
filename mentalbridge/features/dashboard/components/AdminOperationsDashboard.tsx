@@ -248,7 +248,7 @@ export function AdminOperationsDashboard({
               size={14}
               className={loading ? styles.spinIcon : undefined}
             />
-            <span>{loading ? 'Đang làm mới...' : '↻ Làm mới dữ liệu'}</span>
+            <span>{loading ? 'Đang làm mới...' : 'Làm mới dữ liệu'}</span>
           </button>
         </div>
       </div>
