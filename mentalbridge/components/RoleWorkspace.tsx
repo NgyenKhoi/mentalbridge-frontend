@@ -5,7 +5,6 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import SessionActions from '@/features/auth/components/SessionActions'
 import AccountAvatar from '@/features/community/components/AccountAvatar'
-import { useOwnCommunityAvatar } from '@/features/community/components/useOwnCommunityAvatar'
 import WorkspaceSwitcher from '@/features/auth/components/WorkspaceSwitcher'
 import type { Workspace } from '@/features/auth/model/workspace'
 import { browserConsultation } from '@/features/specialist-profile/api/browser-client'
@@ -181,7 +180,6 @@ export default function RoleWorkspace({
     }
   }, [sectionKey])
 
-  const ownAvatar = useOwnCommunityAvatar()
   const accountAvatar = accountName
     ? accountName
         .split(/\s+/)
@@ -267,9 +265,8 @@ export default function RoleWorkspace({
           <SessionActions
             compact={sidebarCollapsed}
             displayName={accountName ?? 'Tài khoản của bạn'}
-            avatar={
-              <AccountAvatar avatar={ownAvatar} fallback={accountAvatar} />
-            }
+            // Community is USER-only: a specialist has no Community avatar to read.
+            avatar={<AccountAvatar avatar={null} fallback={accountAvatar} />}
             accountKind="specialist"
             description="Tài khoản chuyên gia"
             accountLabel={
