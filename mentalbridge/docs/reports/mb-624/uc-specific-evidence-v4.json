@@ -1873,9 +1873,9 @@
       "web": {
         "state": "CODE_READY",
         "source": "mentalbridge/components/SpecialistEarningsManager.test.tsx",
-        "scenario": "renders only API-backed amounts and does not offer an arbitrary payout amount",
+        "scenario": "prefills the withdraw amount with the full balance and drops the daily-limit copy",
         "assertions": [
-          "expect(await screen.findAllByText(/210\\.000/)).not.toHaveLength(0)"
+          "expect(field).toHaveValue('210.000')"
         ]
       },
       "mobile": {

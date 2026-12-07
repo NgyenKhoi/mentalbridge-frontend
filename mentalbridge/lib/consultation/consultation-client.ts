@@ -600,13 +600,17 @@ export const consultationClient = {
     correlationId: string,
     destinationId: string,
     idempotencyKey: string,
+    amountVnd?: number,
   ) {
     return request<SpecialistEarnings>({
       method: 'POST',
       path: '/api/v1/specialist/payouts',
       token,
       correlationId,
-      body: { destinationId },
+      body:
+        amountVnd === undefined
+          ? { destinationId }
+          : { destinationId, amountVnd },
       idempotencyKey,
       parse: parseSpecialistEarnings,
     })

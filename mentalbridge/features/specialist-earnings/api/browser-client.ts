@@ -26,11 +26,17 @@ export const specialistEarningsBrowserClient = {
       )
     ).data
   },
-  async createPayout(destinationId: string, idempotencyKey: string) {
+  async createPayout(
+    destinationId: string,
+    idempotencyKey: string,
+    amountVnd?: number,
+  ) {
     return (
       await browserApiClient.post<SpecialistEarnings>(
         '/consultation/specialist/payouts',
-        { destinationId },
+        amountVnd === undefined
+          ? { destinationId }
+          : { destinationId, amountVnd },
         { headers: { 'Idempotency-Key': idempotencyKey } },
       )
     ).data

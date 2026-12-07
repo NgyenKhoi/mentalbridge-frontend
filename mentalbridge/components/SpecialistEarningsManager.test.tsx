@@ -65,17 +65,191 @@ describe('SpecialistEarningsManager', () => {
     api.createPayout.mockResolvedValue(response)
   })
 
-  it('renders only API-backed amounts and does not offer an arbitrary payout amount', async () => {
+  async function openWithdraw(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(await screen.findByRole('button', { name: 'Rút tiền' }))
+    return screen.getByLabelText('Số tiền rút (VND)')
+  }
+  const submit = () => screen.getByRole('button', { name: 'Xác nhận rút tiền' })
+
+  it('prefills the withdraw amount with the full balance and drops the daily-limit copy', async () => {
+    const user = userEvent.setup()
     render(<SpecialistEarningsManager />)
-    expect(await screen.findAllByText(/210\.000/)).not.toHaveLength(0)
-    fireEvent.click(screen.getByRole('button', { name: 'Rút toàn bộ số dư' }))
+    const field = await openWithdraw(user)
     expect(
-      await screen.findByRole('heading', {
-        name: 'Rút toàn bộ số dư khả dụng',
-      }),
+      screen.getByRole('heading', { name: 'Rút tiền' }),
     ).toBeInTheDocument()
-    expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument()
-    expect(screen.getByText(/hệ thống tự tính số tiền/i)).toBeInTheDocument()
+    expect(
+      screen.getByText(/Nhập số tiền muốn rút, tối thiểu/),
+    ).toBeInTheDocument()
+    expect(field).toHaveValue('210.000')
+    expect(field).toHaveAttribute('inputmode', 'numeric')
+    expect(screen.getByText(/Khả dụng:/)).toHaveTextContent('210.000')
+    expect(screen.queryByText(/tối đa một yêu cầu trong ngày/)).toBeNull()
+    expect(submit()).toBeEnabled()
+    await user.click(submit())
+    await waitFor(() =>
+      expect(api.createPayout).toHaveBeenCalledWith(
+        response.destination.id,
+        expect.any(String),
+        210000,
+      ),
+    )
+  })
+
+  it('sends the typed amount grouped with dots, and "Rút hết" restores the balance', async () => {
+    const user = userEvent.setup()
+    render(<SpecialistEarningsManager />)
+    const field = await openWithdraw(user)
+    await user.clear(field)
+    await user.type(field, '150000')
+    expect(field).toHaveValue('150.000')
+    await user.click(screen.getByRole('button', { name: 'Rút hết' }))
+    expect(field).toHaveValue('210.000')
+    await user.clear(field)
+    await user.type(field, '120000')
+    await user.click(submit())
+    await waitFor(() =>
+      expect(api.createPayout).toHaveBeenCalledWith(
+        response.destination.id,
+        expect.any(String),
+        120000,
+      ),
+    )
+  })
+
+  it('blocks empty, below-minimum and above-available amounts inline', async () => {
+    const user = userEvent.setup()
+    render(<SpecialistEarningsManager />)
+    const field = await openWithdraw(user)
+    await user.clear(field)
+    expect(screen.getByText('Nhập số tiền muốn rút.')).toBeInTheDocument()
+    expect(field).toHaveAttribute('aria-invalid', 'true')
+    expect(submit()).toBeDisabled()
+    await user.type(field, '2000')
+    expect(field).toHaveValue('2.000')
+    expect(
+      within(screen.getByRole('dialog')).getByText(/^Tối thiểu 100\.000/),
+    ).toBeInTheDocument()
+    expect(field).toHaveAttribute(
+      'aria-describedby',
+      'withdraw-amount-hint withdraw-amount-error',
+    )
+    expect(submit()).toBeDisabled()
+    await user.clear(field)
+    await user.type(field, '999999')
+    expect(
+      screen.getByText(/^Vượt quá số dư khả dụng 210\.000/),
+    ).toBeInTheDocument()
+    expect(submit()).toBeDisabled()
+    expect(api.createPayout).not.toHaveBeenCalled()
+  })
+
+  it('uses a new idempotency key when the amount changes after a definite refusal', async () => {
+    const user = userEvent.setup()
+    api.createPayout
+      .mockRejectedValueOnce(
+        new ApiError({
+          status: 409,
+          code: 'PAYOUT_IN_PROGRESS',
+          message: 'x',
+        }),
+      )
+      .mockResolvedValueOnce(response)
+    render(<SpecialistEarningsManager />)
+    const field = await openWithdraw(user)
+    await user.click(submit())
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Bạn đang có một yêu cầu rút tiền chưa xong. Hãy chờ yêu cầu đó hoàn tất.',
+    )
+    await user.clear(field)
+    await user.type(field, '150000')
+    await user.click(submit())
+    await waitFor(() => expect(api.createPayout).toHaveBeenCalledTimes(2))
+    expect(api.createPayout.mock.calls[1][2]).toBe(150000)
+    expect(api.createPayout.mock.calls[1][1]).not.toBe(
+      api.createPayout.mock.calls[0][1],
+    )
+  })
+
+  it('locks the amount after an unconfirmed attempt and rechecks it with the same key and amount', async () => {
+    const user = userEvent.setup()
+    api.createPayout
+      .mockRejectedValueOnce(new Error('connection lost'))
+      .mockResolvedValueOnce(response)
+    render(<SpecialistEarningsManager />)
+    const field = await openWithdraw(user)
+    await user.click(submit())
+    await screen.findByRole('alert')
+    expect(field).toHaveAttribute('readonly')
+    expect(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Rút hết',
+      }),
+    ).toBeDisabled()
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Kiểm tra lại yêu cầu',
+      }),
+    )
+    await waitFor(() => expect(api.createPayout).toHaveBeenCalledTimes(2))
+    expect(api.createPayout.mock.calls[1]).toEqual(
+      api.createPayout.mock.calls[0],
+    )
+  })
+
+  it('replays the original amount after a refresh shows its funds reserved', async () => {
+    const user = userEvent.setup()
+    api.createPayout
+      .mockRejectedValueOnce(new Error('connection lost'))
+      .mockResolvedValueOnce(response)
+    render(<SpecialistEarningsManager />)
+    const field = await openWithdraw(user)
+    await user.clear(field)
+    await user.type(field, '150000')
+    await user.click(submit())
+    await screen.findByRole('alert')
+    api.get.mockResolvedValueOnce({
+      ...response,
+      balance: {
+        ...response.balance,
+        availableVnd: 60000,
+        processingVnd: 150000,
+      },
+    })
+    await user.click(screen.getByRole('button', { name: 'Đóng' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await user.click(screen.getByRole('button', { name: 'Làm mới' }))
+    await waitFor(() => expect(api.get).toHaveBeenCalledTimes(2))
+    await user.click(
+      screen.getByRole('button', { name: 'Kiểm tra lại yêu cầu' }),
+    )
+    expect(screen.getByLabelText('Số tiền rút (VND)')).toHaveValue('150.000')
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Kiểm tra lại yêu cầu',
+      }),
+    )
+    await waitFor(() => expect(api.createPayout).toHaveBeenCalledTimes(2))
+    expect(api.createPayout.mock.calls[1]).toEqual(
+      api.createPayout.mock.calls[0],
+    )
+  })
+
+  it('explains an amount the server refuses with the minimum from the loaded data', async () => {
+    const user = userEvent.setup()
+    api.createPayout.mockRejectedValueOnce(
+      new ApiError({
+        status: 409,
+        code: 'PAYOUT_AMOUNT_INVALID',
+        message: 'x',
+      }),
+    )
+    render(<SpecialistEarningsManager />)
+    await openWithdraw(user)
+    await user.click(submit())
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /Số tiền không hợp lệ: cần từ 100\.000.* đến số dư khả dụng\./,
+    )
   })
 
   it('renders pending settlement separately from the available payout balance', async () => {
@@ -104,9 +278,7 @@ describe('SpecialistEarningsManager', () => {
     ).toBeInTheDocument()
     expect(screen.getAllByText(/210\.000/).length).toBeGreaterThan(0)
     expect(screen.getByText('Cần kiểm tra lại')).toBeInTheDocument()
-    expect(
-      screen.getByRole('button', { name: 'Rút toàn bộ số dư' }),
-    ).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Rút tiền' })).toBeDisabled()
     expect(
       screen.getByRole('button', { name: 'Cập nhật nơi nhận tiền' }),
     ).toBeEnabled()
@@ -223,9 +395,7 @@ describe('SpecialistEarningsManager', () => {
       .mockRejectedValueOnce(new Error('connection lost'))
       .mockResolvedValueOnce(response)
     render(<SpecialistEarningsManager />)
-    await user.click(
-      await screen.findByRole('button', { name: 'Rút toàn bộ số dư' }),
-    )
+    await user.click(await screen.findByRole('button', { name: 'Rút tiền' }))
     await user.click(screen.getByRole('button', { name: 'Xác nhận rút tiền' }))
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Chưa nhận được kết quả',
@@ -239,6 +409,7 @@ describe('SpecialistEarningsManager', () => {
       api.createPayout.mock.calls[0],
     )
     expect(api.createPayout.mock.calls[0][0]).toBe(response.destination.id)
+    expect(api.createPayout.mock.calls[0][2]).toBe(210000)
   })
 
   it('renders an unknown payout in history without claiming success or failure', async () => {
@@ -259,9 +430,7 @@ describe('SpecialistEarningsManager', () => {
     })
     render(<SpecialistEarningsManager />)
     await screen.findByText('Chưa rõ kết quả')
-    expect(
-      screen.getByRole('button', { name: 'Rút toàn bộ số dư' }),
-    ).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Rút tiền' })).toBeDisabled()
     expect(
       screen.getByText(/Chưa thể xác nhận thanh toán thành công/),
     ).toBeInTheDocument()
@@ -274,7 +443,7 @@ describe('SpecialistEarningsManager', () => {
     })
     render(<SpecialistEarningsManager />)
     expect(
-      await screen.findByRole('button', { name: 'Rút toàn bộ số dư' }),
+      await screen.findByRole('button', { name: 'Rút tiền' }),
     ).toBeDisabled()
     expect(screen.getByText('Đã vô hiệu hóa')).toBeInTheDocument()
     expect(screen.queryByText('Đã xác minh')).not.toBeInTheDocument()
@@ -283,22 +452,20 @@ describe('SpecialistEarningsManager', () => {
   it('retains displayed balances on refresh failure and blocks stale mutations', async () => {
     const user = userEvent.setup()
     render(<SpecialistEarningsManager />)
-    await screen.findByRole('button', { name: 'Rút toàn bộ số dư' })
+    await screen.findByRole('button', { name: 'Rút tiền' })
     api.get.mockRejectedValueOnce(new Error('offline'))
     await user.click(screen.getByRole('button', { name: 'Làm mới' }))
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'lần tải thành công gần nhất',
     )
     expect(screen.getAllByText(/210\.000/).length).toBeGreaterThan(0)
-    expect(
-      screen.getByRole('button', { name: 'Rút toàn bộ số dư' }),
-    ).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Rút tiền' })).toBeDisabled()
   })
 
   it('clears protected earnings and destination after access revocation', async () => {
     const user = userEvent.setup()
     render(<SpecialistEarningsManager />)
-    await screen.findByRole('button', { name: 'Rút toàn bộ số dư' })
+    await screen.findByRole('button', { name: 'Rút tiền' })
     api.get.mockRejectedValueOnce(
       new ApiError({ status: 403, code: 'FORBIDDEN', message: 'denied' }),
     )
@@ -308,7 +475,7 @@ describe('SpecialistEarningsManager', () => {
     )
     expect(screen.queryByText('•••• 6789')).not.toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: 'Rút toàn bộ số dư' }),
+      screen.queryByRole('button', { name: 'Rút tiền' }),
     ).not.toBeInTheDocument()
   })
 })
