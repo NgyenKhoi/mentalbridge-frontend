@@ -124,6 +124,26 @@ describe('SpecialistAppointmentDecisionPanel', () => {
     },
   )
 
+  it('shows the amber alert dot only while requests are waiting', async () => {
+    const { unmount } = render(<SpecialistAppointmentDecisionPanel />)
+    const tab = await screen.findByRole('button', { name: /Cần phản hồi ngay/ })
+    expect(tab.querySelector('span[aria-hidden="true"]')).not.toBeNull()
+    unmount()
+
+    api.assigned.mockResolvedValueOnce({
+      items: [{ ...requested, status: 'CONFIRMED' }],
+      count: 1,
+      generatedAt: '2099-09-25T02:00:01Z',
+    })
+    render(<SpecialistAppointmentDecisionPanel />)
+    await screen.findByText('Đã xác nhận (1)')
+    expect(
+      screen
+        .getByRole('button', { name: /Cần phản hồi ngay/ })
+        .querySelector('span[aria-hidden="true"]'),
+    ).toBeNull()
+  })
+
   it('shows the real pending request and its decision deadline', async () => {
     render(<SpecialistAppointmentDecisionPanel />)
 
