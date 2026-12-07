@@ -10,6 +10,7 @@ import SpecialistAppointmentDecisionPanel from './SpecialistAppointmentDecisionP
 const api = vi.hoisted(() => ({
   assigned: vi.fn(),
   decide: vi.fn(),
+  dispute: vi.fn(),
 }))
 
 const continuity = vi.hoisted(() => ({ specialistContinuity: vi.fn() }))
@@ -513,5 +514,48 @@ describe('SpecialistAppointmentDecisionPanel', () => {
       'ĐÃ KẾT THÚC, CHỜ KẾT QUẢ',
       'LỊCH SỬ & ĐÃ HỦY',
     ])
+  })
+
+  it('files settled outcomes under history and reads a dispute only for the opened session', async () => {
+    const user = userEvent.setup()
+    const base = {
+      ...requested,
+      decidedAt: '2099-09-25T03:00:00Z',
+      status: 'SESSION_ENDED' as const,
+    }
+    api.dispute.mockRejectedValue(
+      new ApiError({ status: 404, code: 'NOT_FOUND', message: 'No dispute' }),
+    )
+    api.assigned.mockResolvedValue({
+      items: [
+        { ...base, id: 'pending', sessionOutcome: null },
+        { ...base, id: 'review', sessionOutcome: 'EVIDENCE_REVIEW' },
+        {
+          ...base,
+          id: 'settled',
+          sessionOutcome: 'INSUFFICIENT_EVIDENCE',
+          sessionSettledAt: '2099-09-25T02:00:00Z',
+          creditState: 'AVAILABLE',
+        },
+      ],
+      count: 3,
+      generatedAt: '2099-09-25T02:00:01Z',
+    })
+    render(<SpecialistAppointmentDecisionPanel />)
+    const ended = (
+      await screen.findByRole('heading', { name: 'ĐÃ KẾT THÚC, CHỜ KẾT QUẢ' })
+    ).closest('section')!
+    const history = screen
+      .getByRole('heading', { name: 'LỊCH SỬ & ĐÃ HỦY' })
+      .closest('section')!
+    expect(within(ended).getAllByRole('listitem')).toHaveLength(2)
+    expect(within(history).getByText('Chưa đủ dữ liệu xác nhận')).toBeVisible()
+    expect(api.dispute).not.toHaveBeenCalled()
+
+    await user.click(
+      within(history).getByRole('button', { name: /Xem chi tiết phiên/ }),
+    )
+    await waitFor(() => expect(api.dispute).toHaveBeenCalledTimes(1))
+    expect(api.dispute).toHaveBeenCalledWith('settled', 'SPECIALIST')
   })
 })

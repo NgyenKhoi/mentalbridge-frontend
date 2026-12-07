@@ -94,6 +94,15 @@ const SPECIALIST_RANK: Partial<Record<Appointment['status'], number>> = {
   SESSION_ENDED: 3,
 }
 
+/** An ended session still waiting for its outcome; a settled outcome keeps SESSION_ENDED for good. */
+export function awaitingSessionResult(appointment: Appointment) {
+  return (
+    appointment.status === 'SESSION_ENDED' &&
+    (!appointment.sessionOutcome ||
+      appointment.sessionOutcome === 'EVIDENCE_REVIEW')
+  )
+}
+
 /**
  * Specialist "Tất cả" order (owner, MB-891): in progress, upcoming confirmed
  * (nearest first), requests by decision deadline, ended sessions awaiting a
@@ -102,7 +111,10 @@ const SPECIALIST_RANK: Partial<Record<Appointment['status'], number>> = {
 export function orderSpecialistAppointments(
   appointments: readonly Appointment[],
 ) {
-  const rank = (item: Appointment) => SPECIALIST_RANK[item.status] ?? 4
+  const rank = (item: Appointment) =>
+    item.status === 'SESSION_ENDED' && !awaitingSessionResult(item)
+      ? 4
+      : (SPECIALIST_RANK[item.status] ?? 4)
   const time = (item: Appointment) =>
     Date.parse(
       item.status === 'REQUESTED'
