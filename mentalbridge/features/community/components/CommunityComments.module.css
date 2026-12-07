@@ -152,11 +152,35 @@
   border-radius: var(--radius-control);
   font-size: 12px;
   font-weight: 600;
+  touch-action: manipulation;
+  transition:
+    background-color 160ms ease-out,
+    color 160ms ease-out,
+    transform 120ms ease-out;
+}
+
+@media (pointer: coarse) {
+  .comments :global(.community-comment-actions) button {
+    min-height: 44px;
+  }
 }
 
 .comments :global(.community-comment-actions) button:hover {
   background: var(--surface-soft);
   color: var(--teal-deep);
+}
+
+.comments :global(.community-comment-actions) button:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .comments :global(.community-comment-actions) button {
+    transition: none;
+  }
+  .comments :global(.community-comment-actions) button:active:not(:disabled) {
+    transform: none;
+  }
 }
 
 .comments

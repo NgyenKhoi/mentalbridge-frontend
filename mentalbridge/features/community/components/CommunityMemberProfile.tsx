@@ -4,7 +4,6 @@ import Link from 'next/link'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ArrowLeft,
-  Bookmark,
   Check,
   CheckCircle2,
   Clock,
@@ -38,10 +37,8 @@ import {
 } from '../api/browser-community-social'
 import {
   COMMUNITY_PROFILE_CHANGED,
-  deleteCommunityBookmark,
-  deleteCommunityReaction,
-  putCommunityBookmark,
-  putCommunityReaction,
+  getCommunityTopics,
+  type CommunityTopic,
 } from '../api/browser-community'
 import type { MemberProfile } from '../api/community-social'
 import { useCommunityFriends } from './useCommunityFriends'
@@ -51,7 +48,8 @@ import {
 } from '@/features/resources/api/browser-resources'
 import CommunityAvatar from './CommunityAvatar'
 import CommunityCommentsDialog from './CommunityCommentsDialog'
-import CommunityMedia from './CommunityMedia'
+import CommunityPostCard, { type CommunityFeedPost } from './CommunityPostCard'
+import { useOwnCommunityAvatar } from './useOwnCommunityAvatar'
 import CommunityEditProfileDialog, {
   type CustomProfileMetadata,
 } from './CommunityEditProfileDialog'
@@ -160,14 +158,20 @@ export default function CommunityMemberProfile({
   const [unfriendConfirm, setUnfriendConfirm] = useState(false)
   const [moreMenuOpen, setMoreMenuOpen] = useState(false)
 
-  // Optimistic reaction & bookmark trackers for posts
-  const [postReactions, setPostReactions] = useState<
-    Record<string, { reacted: boolean; count: number }>
-  >({})
-  const [postBookmarks, setPostBookmarks] = useState<Record<string, boolean>>(
-    {},
-  )
-
+  // Same post card as the home feed: topic labels and the reply avatar.
+  const ownAvatar = useOwnCommunityAvatar()
+  const [topics, setTopics] = useState<CommunityTopic[]>([])
+  useEffect(() => {
+    let active = true
+    getCommunityTopics()
+      .then((value) => {
+        if (active) setTopics(value)
+      })
+      .catch(() => undefined)
+    return () => {
+      active = false
+    }
+  }, [])
   const generation = useRef(0)
 
   const showToast = useCallback((msg: string) => {
@@ -300,59 +304,25 @@ export default function CommunityMemberProfile({
     }
   }
 
-  // Handle post reaction toggle
-  async function togglePostReaction(
+  function updatePost(
     postId: string,
-    currentCount: number,
-    initialReacted: boolean,
+    change: (post: CommunityFeedPost) => CommunityFeedPost | null,
   ) {
-    const current = postReactions[postId] ?? {
-      reacted: initialReacted,
-      count: currentCount,
-    }
-    const nextReacted = !current.reacted
-    const nextCount = nextReacted
-      ? current.count + 1
-      : Math.max(0, current.count - 1)
-
-    setPostReactions((prev) => ({
-      ...prev,
-      [postId]: { reacted: nextReacted, count: nextCount },
-    }))
-
-    try {
-      if (nextReacted) {
-        await putCommunityReaction(postId, 'RELATE')
-      } else {
-        await deleteCommunityReaction(postId)
-      }
-    } catch {
-      // Revert on failure
-      setPostReactions((prev) => ({ ...prev, [postId]: current }))
-    }
-  }
-
-  // Handle post bookmark toggle
-  async function togglePostBookmark(
-    postId: string,
-    initialBookmarked: boolean,
-  ) {
-    const isBookmarked = postBookmarks[postId] ?? initialBookmarked
-    const nextBookmarked = !isBookmarked
-
-    setPostBookmarks((prev) => ({ ...prev, [postId]: nextBookmarked }))
-
-    try {
-      if (nextBookmarked) {
-        await putCommunityBookmark(postId)
-        showToast('Đã lưu bài viết vào bộ sưu tập riêng.')
-      } else {
-        await deleteCommunityBookmark(postId)
-        showToast('Đã gỡ bài viết khỏi bộ sưu tập.')
-      }
-    } catch {
-      setPostBookmarks((prev) => ({ ...prev, [postId]: isBookmarked }))
-    }
+    setProfile((current) =>
+      current
+        ? {
+            ...current,
+            posts: {
+              ...current.posts,
+              items: current.posts.items.flatMap((item) => {
+                if (item.postId !== postId) return [item]
+                const next = change(item)
+                return next ? [next] : []
+              }),
+            },
+          }
+        : current,
+    )
   }
 
   // Share profile link
@@ -871,132 +841,39 @@ export default function CommunityMemberProfile({
             {/* Left Column: Posts Feed */}
             <div className={styles.postsFeedColumn}>
               {/* 1. Real posts from profile */}
-              {filteredPosts.map((post) => {
-                const reactionState = postReactions[post.postId] ?? {
-                  reacted: Boolean(post.viewerState?.reaction),
-                  count: post.counts.reactions,
-                }
-                const isBookmarked =
-                  postBookmarks[post.postId] ??
-                  Boolean(post.viewerState?.bookmarked)
-
-                return (
-                  <article key={post.postId} className={styles.profilePostCard}>
-                    <div className={styles.postCardHeader}>
-                      <div className={styles.postAuthorBlock}>
-                        <CommunityAvatar
-                          displayName={post.author.displayName}
-                          avatarPreset={post.author.avatarPreset}
-                          avatarImage={post.author.avatarImage}
-                        />
-                        <div className={styles.postAuthorMeta}>
-                          <div className={styles.postAuthorNameLine}>
-                            <span className={styles.authorName}>
-                              {post.author.displayName}
-                            </span>
-                            <span className={styles.postCategoryTag}>
-                              {post.media[0]?.type === 'VIDEO'
-                                ? '🎬 Video • Chia sẻ trải nghiệm'
-                                : '📝 Chiêm nghiệm nội tâm'}
-                            </span>
-                          </div>
-                          <div className={styles.postDateLine}>
-                            {new Intl.DateTimeFormat('vi-VN', {
-                              dateStyle: 'medium',
-                              timeStyle: 'short',
-                            }).format(new Date(post.publishedAt))}{' '}
-                            • 🌐 Công khai trong Sanctuary
-                          </div>
-                        </div>
-                      </div>
-
-                      <button
-                        className={styles.btnIcon}
-                        style={{ border: 0, width: 30, height: 30 }}
-                        aria-label="Tùy chọn bài viết"
-                      >
-                        <MoreHorizontal size={16} />
-                      </button>
-                    </div>
-
-                    {post.contentPreview && (
-                      <p className={styles.postCardBody}>
-                        {post.contentPreview}
-                      </p>
-                    )}
-
-                    {/* Media render if present - responsive adaptive frame */}
-                    {post.media.length > 0 && (
-                      <div style={{ marginTop: 12 }}>
-                        <CommunityMedia media={post.media} />
-                      </div>
-                    )}
-
-                    {/* Post Interactions */}
-                    <div className={styles.postInteractionsBar}>
-                      <div className={styles.interactionButtons}>
-                        <button
-                          className={`${styles.btnInteraction} ${
-                            reactionState.reacted
-                              ? styles.btnInteractionActive
-                              : ''
-                          }`}
-                          onClick={() =>
-                            void togglePostReaction(
-                              post.postId,
-                              post.counts.reactions,
-                              Boolean(post.viewerState?.reaction),
-                            )
-                          }
-                        >
-                          <Heart
-                            size={16}
-                            fill={reactionState.reacted ? '#e76f51' : 'none'}
-                          />
-                          <span>{reactionState.count} Đồng cảm</span>
-                        </button>
-
-                        <button
-                          className={styles.btnInteraction}
-                          onClick={(e) => {
-                            trigger.current = e.currentTarget
-                            setDiscussion({
-                              postId: post.postId,
-                              authorName: post.author.displayName,
-                            })
-                            setDiscussionOpen(true)
-                          }}
-                        >
-                          <MessageSquare size={16} />
-                          <span>{post.counts.comments} Hồi âm ấm áp</span>
-                        </button>
-
-                        <button
-                          className={`${styles.btnInteraction} ${
-                            isBookmarked ? styles.btnInteractionActive : ''
-                          }`}
-                          onClick={() =>
-                            void togglePostBookmark(
-                              post.postId,
-                              Boolean(post.viewerState?.bookmarked),
-                            )
-                          }
-                        >
-                          <Bookmark
-                            size={16}
-                            fill={isBookmarked ? '#2a9d8f' : 'none'}
-                          />
-                          <span>Lưu giữ</span>
-                        </button>
-                      </div>
-
-                      <div className={styles.reactionPileAvatars}>
-                        Đã đọc: 1.2k lần
-                      </div>
-                    </div>
-                  </article>
-                )
-              })}
+              {filteredPosts.map((post) => (
+                <CommunityPostCard
+                  key={post.postId}
+                  post={post}
+                  topics={topics}
+                  ownAvatar={ownAvatar}
+                  onOpenComments={(button) => {
+                    trigger.current = button
+                    setDiscussion({
+                      postId: post.postId,
+                      authorName: post.author.displayName,
+                    })
+                    setDiscussionOpen(true)
+                  }}
+                  onInteractionsChange={(viewerState, reactions) =>
+                    updatePost(post.postId, (item) => ({
+                      ...item,
+                      viewerState,
+                      counts: { ...item.counts, reactions },
+                    }))
+                  }
+                  onHidden={() => updatePost(post.postId, () => null)}
+                  onCommentCreated={() =>
+                    updatePost(post.postId, (item) => ({
+                      ...item,
+                      counts: {
+                        ...item.counts,
+                        comments: item.counts.comments + 1,
+                      },
+                    }))
+                  }
+                />
+              ))}
 
               {filteredPosts.length === 0 && (
                 <div

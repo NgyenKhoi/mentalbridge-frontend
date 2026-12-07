@@ -548,6 +548,20 @@ describe('Community response validation', () => {
       }),
     ).toBeNull()
     expect(
+      parseCommunityCommentPage({
+        items: [{ ...comment, postAuthor: true, viewerIsAuthor: false }],
+        nextCursor: null,
+        hasMore: false,
+      }),
+    ).not.toBeNull()
+    expect(
+      parseCommunityCommentPage({
+        items: [{ ...comment, viewerIsAuthor: 'yes' }],
+        nextCursor: null,
+        hasMore: false,
+      }),
+    ).toBeNull()
+    expect(
       parseCreateCommentRequest({
         content: 'Một lời động viên.',
         parentCommentId: comment.commentId,
