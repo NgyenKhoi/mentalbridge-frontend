@@ -332,9 +332,12 @@ export default function CommunityComments({
       ) : comments.length > 0 ? (
         <ol className="community-comment-list">
           {comments.map((comment) => {
+            // An anonymous post author's comment carries no profile id, so the server says who wrote it.
             const own =
               comment.state === 'ACTIVE' &&
-              comment.author.communityProfileId === ownProfileId
+              (comment.viewerIsAuthor ??
+                (ownProfileId !== null &&
+                  comment.author.communityProfileId === ownProfileId))
             const editing = editingId === comment.commentId
             return (
               <li
@@ -353,9 +356,16 @@ export default function CommunityComments({
                 <div className="community-comment-body">
                   <div className="community-comment-bubble">
                     <header>
-                      <strong>
-                        <CommunityAuthorLink author={comment.author} />
-                      </strong>
+                      <span className="community-comment-author-line">
+                        <strong>
+                          <CommunityAuthorLink author={comment.author} />
+                        </strong>
+                        {comment.postAuthor && (
+                          <span className="community-comment-author-badge">
+                            Tác giả
+                          </span>
+                        )}
+                      </span>
                       <time dateTime={comment.createdAt}>
                         {commentTime(comment.createdAt)}
                       </time>

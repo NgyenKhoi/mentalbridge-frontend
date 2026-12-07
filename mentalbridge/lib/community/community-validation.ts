@@ -917,6 +917,9 @@ export function parseCommunityPostDetail(
 export function parseCommunityComment(value: unknown): CommunityComment | null {
   const comment = record(value)
   const author = parseAuthor(comment?.author)
+  const optionalKeys = ['postAuthor', 'viewerIsAuthor'].filter((key) =>
+    Object.hasOwn(comment ?? {}, key),
+  )
   if (
     !comment ||
     !exactKeys(comment, [
@@ -929,7 +932,9 @@ export function parseCommunityComment(value: unknown): CommunityComment | null {
       'version',
       'createdAt',
       'updatedAt',
+      ...optionalKeys,
     ]) ||
+    optionalKeys.some((key) => typeof comment[key] !== 'boolean') ||
     typeof comment.commentId !== 'string' ||
     !UUID.test(comment.commentId) ||
     typeof comment.postId !== 'string' ||

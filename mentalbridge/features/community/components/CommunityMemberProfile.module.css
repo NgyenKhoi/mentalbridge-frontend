@@ -503,7 +503,7 @@
 .postsFeedColumn {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 20px;
 }
 
 /* Custom Post Card matching design */
@@ -513,89 +513,6 @@
   border-radius: 14px;
   padding: 20px;
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.03);
-}
-
-.postCardHeader {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 12px;
-}
-
-.postAuthorBlock {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.postAuthorBlock :global(.community-avatar) {
-  width: 42px;
-  height: 42px;
-  border-radius: 50%;
-}
-
-.postAuthorMeta {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.postAuthorNameLine {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.authorName {
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--ink, #10201c);
-}
-
-.postCategoryTag {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 8px;
-  border-radius: 4px;
-  background: #edf7f3;
-  color: #1b4332;
-  font-size: 0.6875rem;
-  font-weight: 500;
-}
-
-.postDateLine {
-  font-size: 0.6875rem;
-  color: var(--ink-soft, #748781);
-}
-
-.postCardTitle {
-  font-size: 0.9375rem;
-  font-weight: 600;
-  line-height: 1.45;
-  color: var(--ink, #10201c);
-  margin: 0 0 8px;
-}
-
-.postCardBody {
-  font-size: 0.84375rem;
-  line-height: 1.6;
-  color: #2c423b;
-  margin: 0 0 10px;
-}
-
-.postHashtags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 12px;
-}
-
-.postHashtags span {
-  color: #2a9d8f;
-  font-size: 0.75rem;
-  font-weight: 500;
 }
 
 /* Quote Box Styling for reflection posts */
@@ -708,51 +625,6 @@
   color: #ffffff;
 }
 
-/* Post Interaction Bar */
-.postInteractionsBar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-top: 12px;
-  margin-top: 12px;
-  border-top: 1px solid var(--line, #e2e8e5);
-  font-size: 0.78125rem;
-  color: var(--ink-soft, #556b64);
-}
-
-.interactionButtons {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.btnInteraction {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background: transparent;
-  border: 0;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-  padding: 4px 0;
-  transition: color 0.15s ease;
-}
-
-.btnInteraction:hover {
-  color: #1b4332;
-}
-
-.btnInteractionActive {
-  color: #e76f51 !important;
-  font-weight: 600;
-}
-
-.reactionPileAvatars {
-  font-size: 0.75rem;
-  color: var(--ink-soft, #748781);
-}
-
 /* --- Right Column: Sidebar Widgets --- */
 .sidebarWidgetsColumn {
   display: flex;
@@ -824,7 +696,10 @@
 .connectionItemLink {
   text-decoration: none;
   cursor: pointer;
-  transition: transform 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+  transition:
+    transform 0.15s ease,
+    background 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
 .connectionItemLink:hover {
