@@ -219,6 +219,12 @@
   white-space: nowrap;
 }
 
+.waitingCount[data-clear] {
+  background: var(--teal-pale, #e3f1ec);
+  color: #1f5c3f;
+  font-weight: 600;
+}
+
 .refreshNote {
   color: #a0a7b0;
   font-size: 12px;
