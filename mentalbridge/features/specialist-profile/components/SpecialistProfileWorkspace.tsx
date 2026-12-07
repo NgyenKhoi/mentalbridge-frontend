@@ -442,7 +442,28 @@ export default function SpecialistProfileWorkspace() {
     )
 
   return (
-    <section className={styles.workspace}>
+    <section
+      className={styles.workspace}
+      onFocusCapture={(event) => {
+        // The sticky save bar can cover the focused field (the browser only scrolls it into view, not clear of the bar).
+        // Measured after the browser's own focus scroll, so the bar's real height at any width is used.
+        const target = event.target
+        const bar = event.currentTarget.querySelector(`.${styles.actionBar}`)
+        if (!(target instanceof HTMLElement) || !bar || bar.contains(target))
+          return
+        requestAnimationFrame(() => {
+          const field = target.getBoundingClientRect()
+          const sticky = bar.getBoundingClientRect()
+          if (
+            field.bottom > sticky.top &&
+            field.top < sticky.bottom &&
+            field.left < sticky.right &&
+            field.right > sticky.left
+          )
+            target.scrollIntoView({ block: 'center' })
+        })
+      }}
+    >
       <header className={styles.heading}>
         <div>
           <h1>Hồ sơ chuyên gia</h1>
