@@ -234,17 +234,6 @@
   transform: translateY(-1px);
 }
 
-.btnMessage {
-  background: var(--surface, #ffffff);
-  color: #1b4332;
-  border-color: var(--line, #ccd8d3);
-}
-
-.btnMessage:hover {
-  background: #f4f8f6;
-  border-color: #1b4332;
-}
-
 .btnIcon {
   display: grid;
   place-items: center;
@@ -832,6 +821,8 @@
 }
 
 .audioTrackTitle {
+  /* The global h3 colour is dark ink; this card is dark green. */
+  color: #ffffff;
   font-size: 0.9375rem;
   font-weight: 600;
   margin: 0 0 2px;
@@ -841,147 +832,73 @@
   font-size: 0.75rem;
   color: rgba(255, 255, 255, 0.7);
   margin: 0 0 12px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
-.audioProgressRow {
-  display: flex;
+.audioListenLink {
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
-  font-size: 0.6875rem;
-  color: rgba(255, 255, 255, 0.7);
-  font-variant-numeric: tabular-nums;
-  margin-bottom: 12px;
-}
-
-.audioProgressBar {
-  flex: 1;
-  height: 4px;
-  border-radius: 9999px;
-  background: rgba(255, 255, 255, 0.2);
-  position: relative;
-  cursor: pointer;
-}
-
-.audioProgressFill {
-  height: 100%;
-  border-radius: 9999px;
-  background: #74c69d;
-  width: 33%;
-}
-
-.audioControlsRow {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 16px;
-}
-
-.audioControlBtn {
-  background: transparent;
-  border: 0;
-  color: rgba(255, 255, 255, 0.85);
-  cursor: pointer;
-  display: grid;
-  place-items: center;
-  transition: all 0.15s ease;
-}
-
-.audioControlBtn:hover {
-  color: #ffffff;
-}
-
-.audioPlayBtnMain {
-  width: 36px;
+  gap: 6px;
   height: 36px;
-  border-radius: 50%;
+  padding: 0 14px;
+  border-radius: 9999px;
   background: #ffffff;
   color: #0d2820;
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-  border: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-decoration: none;
   transition: transform 0.15s ease;
 }
 
-.audioPlayBtnMain:hover {
-  transform: scale(1.08);
+.audioListenLink:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
 }
 
-/* --- Encouragement Modal Dialog --- */
-.encourageModal {
-  padding: 24px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  color: var(--ink, #10201c);
+@media (prefers-reduced-motion: no-preference) {
+  .audioListenLink:hover {
+    transform: scale(1.04);
+  }
 }
 
-.encourageModalHeader {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.encourageModalHeader h2 {
-  margin: 0;
-  font-size: 1.25rem;
-  font-weight: 600;
-}
-
-.quickPillsRow {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.quickPillBtn {
-  text-align: left;
-  padding: 8px 12px;
+.moreMenu {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  margin-top: 6px;
+  background: #fff;
+  border: 1px solid #e2e8e5;
   border-radius: 8px;
-  background: #f7faf9;
-  border: 1px solid var(--line, #e2e8e5);
-  font: inherit;
-  font-size: 0.8125rem;
-  cursor: pointer;
-  color: #1b4332;
-  transition: all 0.15s ease;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+  z-index: 50;
+  min-width: 180px;
+  padding: 6px 0;
 }
 
-.quickPillBtn:hover {
-  background: #edf7f3;
-  border-color: #2a9d8f;
-}
-
-.encourageTextarea {
+.moreMenuItem {
+  display: block;
   width: 100%;
-  min-height: 80px;
-  padding: 10px 12px;
-  border-radius: 8px;
-  border: 1px solid var(--line, #e2e8e5);
+  text-align: left;
+  padding: 8px 14px;
+  background: none;
+  border: 0;
   font: inherit;
   font-size: 0.8125rem;
-  resize: vertical;
-}
-
-.encourageSendBtn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  height: 40px;
-  border-radius: 8px;
-  background: #1b4332;
-  color: #ffffff;
-  font: inherit;
-  font-size: 0.875rem;
-  font-weight: 600;
   cursor: pointer;
-  border: 0;
-  transition: background 0.15s ease;
 }
 
-.encourageSendBtn:hover {
-  background: #123326;
+.moreMenuItem:focus-visible {
+  outline: 2px solid #1b4332;
+  outline-offset: -2px;
+}
+
+.moreMenuItemDanger {
+  color: #e76f51;
+  border-top: 1px solid #e2e8e5;
 }
 
 /* Toast Message */

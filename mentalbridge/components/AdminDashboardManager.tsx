@@ -173,11 +173,11 @@ export function ProductJourneyMetricsPanel({
               </div>
               <div>
                 <h2 id="journey-title" className="adm-funnel-title">
-                  Biểu đồ Phễu Hành trình Lâm sàng (Clinical Flow Pipeline)
+                  Phễu hành trình người dùng
                 </h2>
                 <p className="adm-funnel-subtitle">
-                  Trực quan hóa luồng chuyển hóa liên tục qua 9 mốc trải nghiệm
-                  y tế.
+                  Số tài khoản đi qua từng mốc của hành trình trong khoảng đã
+                  chọn.
                 </p>
               </div>
             </div>
