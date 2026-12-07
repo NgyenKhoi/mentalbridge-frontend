@@ -532,6 +532,19 @@
   .ref-community-link {
     padding-inline: var(--space-2);
   }
+  /* Icon-only on phones; the label stays for screen readers. */
+  .ref-community-link > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  /* The page heading already names the page: give the search the row. */
+  .ref-topbar:has(> label) > .ref-topbar-left {
+    display: none;
+  }
   .ref-notify {
     display: none;
   }
