@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -430,7 +436,7 @@ describe('LookBackPage', () => {
     render(<LookBackPage />)
     expect(isMamFeatureSuppressed()).toBe(true)
     await screen.findByText(narrativeCopy.IMPROVING)
-    expect(isMamFeatureSuppressed()).toBe(false)
+    await waitFor(() => expect(isMamFeatureSuppressed()).toBe(false))
   })
 
   it('moves focus to the title after retrying, and marks the page busy while loading', async () => {
