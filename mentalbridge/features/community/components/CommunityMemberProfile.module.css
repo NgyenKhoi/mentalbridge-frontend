@@ -91,21 +91,6 @@
   font-weight: 600;
 }
 
-.companionTenureBadge {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 10px;
-  border-radius: 9999px;
-  background: rgba(255, 255, 255, 0.85);
-  border: 1px solid rgba(42, 157, 143, 0.2);
-  font-size: 0.75rem;
-  font-weight: 500;
-  color: #1b4332;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
 /* --- Hero Card --- */
 .heroCard {
   background: var(--surface, #ffffff);
@@ -431,6 +416,8 @@
   align-items: center;
   gap: 8px;
   overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
   padding-bottom: 4px;
 }
 
@@ -444,8 +431,13 @@
   font-size: 0.8125rem;
   font-weight: 500;
   cursor: pointer;
+  flex-shrink: 0;
+  scroll-snap-align: start;
   white-space: nowrap;
-  transition: all 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
   border: 1px solid var(--line, #dce4e1);
   background: var(--surface, #ffffff);
   color: var(--ink-soft, #425851);
@@ -1068,13 +1060,37 @@
   .heroActionsGroup {
     width: 100%;
   }
+  /* Wrap whole buttons onto a new line instead of squeezing their labels to three lines. */
   .btnAction {
-    flex: 1;
+    flex: 1 1 auto;
+    height: 44px;
+    white-space: nowrap;
   }
   .statsContainer {
     grid-template-columns: 1fr;
   }
   .statColumn::after {
     display: none;
+  }
+}
+
+@media (pointer: coarse), (max-width: 560px) {
+  .tabPill {
+    height: 44px;
+  }
+}
+
+/* Phones: fade the strip's right edge so the off-screen tabs read as scrollable. */
+@media (max-width: 560px) {
+  .filterTabsList {
+    padding-inline-end: 32px;
+    /* Alpha mask for the scroll cue, not a colour fill. */
+    mask-image: linear-gradient(90deg, #000 85%, #0000);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tabPill {
+    transition: none;
   }
 }

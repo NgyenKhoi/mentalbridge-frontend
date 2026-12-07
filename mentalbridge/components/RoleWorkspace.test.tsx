@@ -1,7 +1,18 @@
 import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
+import { getCommunityProfile } from '@/features/community/api/browser-community'
 import RoleWorkspace from './RoleWorkspace'
+
+vi.mock(
+  '@/features/community/api/browser-community',
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import('@/features/community/api/browser-community')
+    >()),
+    getCommunityProfile: vi.fn(),
+  }),
+)
 
 vi.mock('@/features/notifications/api/browser-notifications', () => ({
   getNotifications: vi.fn().mockResolvedValue({
@@ -86,6 +97,11 @@ const props = {
 }
 
 describe('RoleWorkspace specialist production closure', () => {
+  it('never reads a Community profile, which only USER accounts have', () => {
+    render(<RoleWorkspace {...props} sectionKey="dashboard" />)
+    expect(getCommunityProfile).not.toHaveBeenCalled()
+  })
+
   it('contains no alternate admin console path or fabricated admin records', () => {
     render(<RoleWorkspace {...props} sectionKey="dashboard" />)
 

@@ -433,8 +433,8 @@ const styles = StyleSheet.create({
   },
   rangeItem: {
     flex: 1,
-    minHeight: 38,
-    marginVertical: 3,
+    // 44pt touch target; the old 38 + margin left a 38pt hit area.
+    minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: radii.control,

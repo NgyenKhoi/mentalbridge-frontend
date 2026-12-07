@@ -415,10 +415,6 @@ export default function CommunityMemberProfile({
                 : `Bạn đang ghé thăm trang cá nhân của ${profile.member.displayName}. Mọi tương tác đều được diễn ra trong không gian an lành & thấu cảm.`}
             </div>
           </div>
-          <div className={styles.companionTenureBadge}>
-            <Clock size={13} />
-            <span>Đã đồng hành 4 tháng</span>
-          </div>
         </div>
       )}
 
@@ -791,7 +787,7 @@ export default function CommunityMemberProfile({
                 role="tab"
                 aria-selected={activeTab === 'VIDEO'}
               >
-                <span>🎬 Video & Khoảnh khắc</span>
+                <span>Video & Khoảnh khắc</span>
                 <span className={styles.pillBadgeCount}>{videoPostsCount}</span>
               </button>
 
@@ -803,7 +799,7 @@ export default function CommunityMemberProfile({
                 role="tab"
                 aria-selected={activeTab === 'REFLECTION'}
               >
-                <span>📝 Bài viết chiêm nghiệm</span>
+                <span>Bài viết chiêm nghiệm</span>
                 <span className={styles.pillBadgeCount}>
                   {reflectionPostsCount}
                 </span>
@@ -817,7 +813,7 @@ export default function CommunityMemberProfile({
                 role="tab"
                 aria-selected={activeTab === 'QUOTES'}
               >
-                <span>💬 Trích dẫn yêu thích</span>
+                <span>Trích dẫn yêu thích</span>
               </button>
             </div>
 
