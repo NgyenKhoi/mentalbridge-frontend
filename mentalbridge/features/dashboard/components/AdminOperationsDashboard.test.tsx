@@ -154,15 +154,9 @@ describe('AdminOperationsDashboard Component', () => {
     expect(screen.getByText('Tổng vụ việc kiểm duyệt')).toBeInTheDocument()
 
     // Verify appointment states and settlement outcomes are rendered
-    expect(
-      screen.getByText('Người dùng vắng mặt (User No-show):'),
-    ).toBeInTheDocument()
-    expect(
-      screen.getByText('Chuyên gia vắng mặt (Specialist No-show):'),
-    ).toBeInTheDocument()
-    expect(
-      screen.getByText('Cả hai vắng mặt (Both No-show):'),
-    ).toBeInTheDocument()
+    expect(screen.getByText('Người dùng vắng mặt:')).toBeInTheDocument()
+    expect(screen.getByText('Chuyên gia vắng mặt:')).toBeInTheDocument()
+    expect(screen.getByText('Cả hai vắng mặt:')).toBeInTheDocument()
   })
 
   it('renders unintegrated metrics clearly marked as UNAVAILABLE', async () => {
@@ -185,7 +179,7 @@ describe('AdminOperationsDashboard Component', () => {
     expect(
       screen.getByText('Chỉ số bảo mật (Platform Security Score)'),
     ).toBeInTheDocument()
-    expect(screen.getAllByText('UNAVAILABLE').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Không khả dụng').length).toBeGreaterThan(0)
   })
 
   it('renders partial failure gracefully when a service is UNAVAILABLE', async () => {
@@ -243,11 +237,12 @@ describe('AdminOperationsDashboard Component', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByText(/Dữ liệu đang hiển thị có thể bị cũ \(STALE\)/i),
+        screen.getByText(/Dữ liệu đang hiển thị có thể đã cũ/i),
       ).toBeInTheDocument()
     })
 
-    expect(screen.getAllByText('STALE').length).toBeGreaterThan(0)
+    expect(screen.getByRole('status')).toHaveTextContent(/đã cũ/)
+    expect(screen.getAllByText('Dữ liệu cũ').length).toBeGreaterThan(0)
     // Data remains rendered
     expect(screen.getByText('100')).toBeInTheDocument()
   })
@@ -280,14 +275,171 @@ describe('AdminOperationsDashboard Component', () => {
     expect(screen.getByText('85')).toBeInTheDocument()
 
     // Identity badge is STALE
-    expect(screen.getByText('STALE')).toBeInTheDocument()
+    expect(screen.getByText('Dữ liệu cũ')).toBeInTheDocument()
 
     // Other sources remain AVAILABLE
-    expect(screen.getAllByText('AVAILABLE').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Khả dụng').length).toBeGreaterThan(0)
 
     // Global network disconnect banner is NOT displayed
     expect(
       screen.queryByText(/Kết nối máy chủ bị gián đoạn/i),
     ).not.toBeInTheDocument()
+  })
+
+  it('shows a dash instead of invented numbers when sections are missing', async () => {
+    const missing: AdminOperationsDashboardResponse = {
+      ...mockDashboardData,
+      identity: {
+        ...mockDashboardData.identity,
+        status: 'UNAVAILABLE',
+        data: null,
+      },
+      consultation: {
+        ...mockDashboardData.consultation,
+        status: 'UNAVAILABLE',
+        data: null,
+      },
+      notifications: {
+        ...mockDashboardData.notifications,
+        status: 'UNAVAILABLE',
+        data: null,
+      },
+    }
+    vi.spyOn(global, 'fetch').mockResolvedValueOnce({
+      ok: true,
+      json: async () => missing,
+    } as Response)
+
+    const { container } = render(<AdminOperationsDashboard />)
+
+    await waitFor(() => {
+      expect(screen.getByText('Kiểm duyệt cộng đồng')).toBeInTheDocument()
+    })
+
+    expect(screen.getAllByText('—').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Không có dữ liệu').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Chưa tải được dữ liệu').length).toBeGreaterThan(
+      0,
+    )
+    expect(screen.queryAllByRole('progressbar')).toHaveLength(0)
+    const text = container.textContent ?? ''
+    for (const fake of ['42', '667', '15', '+14.2%', 'EMR']) {
+      expect(text).not.toContain(fake)
+    }
+    expect(screen.queryByText(/chờ phê duyệt/i)).not.toBeInTheDocument()
+  })
+
+  it('shows progressbars with values when figures exist and skips the success toast when nothing is available', async () => {
+    const onNotice = vi.fn()
+    vi.spyOn(global, 'fetch').mockResolvedValueOnce({
+      ok: true,
+      json: async () => mockDashboardData,
+    } as Response)
+    const first = render(<AdminOperationsDashboard onNotice={onNotice} />)
+    await waitFor(() => {
+      expect(screen.getByText('Tài khoản người dùng')).toBeInTheDocument()
+    })
+    expect(screen.getAllByRole('progressbar').length).toBe(3)
+    expect(
+      screen.getByRole('progressbar', { name: /đã xử lý/ }),
+    ).toHaveAttribute('aria-valuenow', '47')
+    expect(onNotice).toHaveBeenCalledWith(
+      'Đã đồng bộ dữ liệu vận hành thành công.',
+    )
+    first.unmount()
+
+    const allDown: AdminOperationsDashboardResponse = {
+      ...mockDashboardData,
+      identity: {
+        ...mockDashboardData.identity,
+        status: 'UNAVAILABLE',
+        data: null,
+      },
+      consultation: {
+        ...mockDashboardData.consultation,
+        status: 'UNAVAILABLE',
+        data: null,
+      },
+      notifications: {
+        ...mockDashboardData.notifications,
+        status: 'UNAVAILABLE',
+        data: null,
+      },
+      community: {
+        ...mockDashboardData.community,
+        status: 'UNAVAILABLE',
+        data: null,
+      },
+    }
+    const quiet = vi.fn()
+    vi.spyOn(global, 'fetch').mockResolvedValueOnce({
+      ok: true,
+      json: async () => allDown,
+    } as Response)
+    render(<AdminOperationsDashboard onNotice={quiet} />)
+    await waitFor(() => {
+      expect(screen.getByText('Kiểm duyệt cộng đồng')).toBeInTheDocument()
+    })
+    expect(quiet).not.toHaveBeenCalled()
+  })
+
+  it('has no telemetry label, fake export or filter controls in the header', async () => {
+    vi.spyOn(global, 'fetch').mockResolvedValueOnce({
+      ok: true,
+      json: async () => mockDashboardData,
+    } as Response)
+
+    const { container } = render(<AdminOperationsDashboard />)
+
+    await waitFor(() => {
+      expect(screen.getByText(/Cập nhật lúc/)).toBeInTheDocument()
+    })
+
+    expect(container.textContent).not.toMatch(
+      /AUTHORITATIVE TELEMETRY|Live Sync/,
+    )
+    expect(screen.queryByText(/Xuất CSV/)).not.toBeInTheDocument()
+    expect(screen.queryByText('Real-time Live')).not.toBeInTheDocument()
+  })
+
+  it('shows the pending specialist banner only when profiles are pending', async () => {
+    vi.spyOn(global, 'fetch').mockResolvedValueOnce({
+      ok: true,
+      json: async () => mockDashboardData,
+    } as Response)
+
+    const first = render(<AdminOperationsDashboard />)
+    await waitFor(() => {
+      expect(
+        screen.getByText('Có 4 hồ sơ chuyên gia đang chờ phê duyệt'),
+      ).toBeInTheDocument()
+    })
+    expect(
+      screen.getByRole('link', { name: /Xem hồ sơ chờ duyệt/ }),
+    ).toHaveAttribute('href', '/admin/specialists')
+    first.unmount()
+
+    const none: AdminOperationsDashboardResponse = {
+      ...mockDashboardData,
+      consultation: {
+        ...mockDashboardData.consultation,
+        data: {
+          ...mockDashboardData.consultation.data!,
+          specialists: {
+            ...mockDashboardData.consultation.data!.specialists,
+            pendingReview: 0,
+          },
+        },
+      },
+    }
+    vi.spyOn(global, 'fetch').mockResolvedValueOnce({
+      ok: true,
+      json: async () => none,
+    } as Response)
+    render(<AdminOperationsDashboard />)
+    await waitFor(() => {
+      expect(screen.getByText('Tài khoản người dùng')).toBeInTheDocument()
+    })
+    expect(screen.queryByText(/chờ phê duyệt/i)).not.toBeInTheDocument()
   })
 })
