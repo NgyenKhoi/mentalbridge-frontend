@@ -198,7 +198,7 @@ function ResourceEditor({
           <span>CHI TIẾT TÀI NGUYÊN</span>
           <h2>{resource.title}</h2>
           <p>
-            {resource.id.substring(0, 8)} · Cập nhật gần nhất{' '}
+            {resource.id.slice(-8).toUpperCase()} · Cập nhật gần nhất{' '}
             {formatDate(resource.updatedAt ?? null)}
           </p>
         </div>
@@ -1082,7 +1082,7 @@ export default function AdminContentManager({
                     <strong>{item.title}</strong>
                     <small>{item.meta}</small>
                     <em>
-                      {item.id.substring(0, 8)} · Cập nhật{' '}
+                      {item.id.slice(-8).toUpperCase()} · Cập nhật{' '}
                       {formatDate(item.updatedAt ?? null)}
                     </em>
                   </span>

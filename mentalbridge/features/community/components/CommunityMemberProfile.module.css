@@ -278,18 +278,6 @@
   margin-bottom: 2px;
 }
 
-.pillMint {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 3px 9px;
-  border-radius: 9999px;
-  background: rgba(42, 157, 143, 0.12);
-  color: #1b4332;
-  font-size: 0.6875rem;
-  font-weight: 500;
-}
-
 .pillOnline {
   display: inline-flex;
   align-items: center;
@@ -338,10 +326,10 @@
   color: var(--ink-soft, #425851);
 }
 
-/* --- 4 Stats Columns --- */
+/* --- Stats Columns --- */
 .statsContainer {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   border-top: 1px solid var(--line, #e2e8e5);
   background: #fafcfb;
 }
@@ -392,13 +380,6 @@
   font-size: 0.75rem;
   font-weight: 400;
   color: var(--ink-soft, #748781);
-}
-
-.statPillSafe {
-  font-size: 0.6875rem;
-  font-weight: 500;
-  color: #1b4332;
-  margin-top: 2px;
 }
 
 /* --- Filter & Tab Bar --- */
@@ -1034,12 +1015,6 @@
 @media (max-width: 900px) {
   .contentGrid {
     grid-template-columns: 1fr;
-  }
-  .statsContainer {
-    grid-template-columns: repeat(2, 1fr);
-  }
-  .statColumn:nth-child(2)::after {
-    display: none;
   }
 }
 
