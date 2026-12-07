@@ -126,7 +126,9 @@ describe('SpecialistAppointmentDecisionPanel', () => {
 
   it('shows the amber alert dot only while requests are waiting', async () => {
     const { unmount } = render(<SpecialistAppointmentDecisionPanel />)
-    const tab = await screen.findByRole('button', { name: /Cần phản hồi ngay/ })
+    // The tab renders while the list loads; wait for the data before reading the dot.
+    await screen.findByText('1 cần duyệt')
+    const tab = screen.getByRole('button', { name: /Cần phản hồi ngay/ })
     expect(tab.querySelector('span[aria-hidden="true"]')).not.toBeNull()
     unmount()
 
