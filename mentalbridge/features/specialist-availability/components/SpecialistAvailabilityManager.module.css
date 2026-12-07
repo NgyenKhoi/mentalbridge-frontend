@@ -45,6 +45,7 @@
   box-shadow: none;
 }
 .manager button:focus-visible,
+.manager a:focus-visible,
 .manager input:focus-visible,
 .manager select:focus-visible {
   outline: 2px solid var(--teal);
@@ -934,6 +935,10 @@
   color: var(--ink-soft);
   background: var(--bg-deep);
 }
+.readiness[data-readiness='BOOKED'] {
+  color: var(--ink);
+  background: var(--teal-pale);
+}
 .readiness[data-readiness='VIDEO_DISABLED'] {
   color: var(--amber-deep);
   background: var(--amber-soft);
@@ -976,11 +981,26 @@
   color: var(--ink-soft);
   border: 1px solid var(--line);
   border-radius: 8px;
+  text-decoration: none;
+  transition:
+    color 120ms var(--ease-standard),
+    border-color 120ms var(--ease-standard),
+    background-color 120ms var(--ease-standard),
+    transform 120ms var(--ease-standard);
 }
-.withdrawButton:hover:not(:disabled) {
+.withdrawButton:active:not(:disabled) {
+  transform: scale(0.97);
+}
+button.withdrawButton:hover:not(:disabled) {
   color: var(--amber-deep);
   border-color: var(--terracotta);
   background: var(--terracotta-soft);
+}
+/* The booked slot's link leads to its appointment: neutral, not the destructive withdraw tint. */
+a.withdrawButton:hover {
+  color: var(--teal-deep);
+  border-color: var(--teal);
+  background: var(--teal-pale);
 }
 .listFooter {
   display: flex;
@@ -1568,5 +1588,8 @@
   .empty:hover .emptyIcon,
   .modality:hover {
     transform: none !important;
+  }
+  .withdrawButton:active:not(:disabled) {
+    transform: none;
   }
 }

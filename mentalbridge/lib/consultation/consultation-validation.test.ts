@@ -264,6 +264,11 @@ describe('Consultation contract validation', () => {
       version: 0,
     }
     expect(parseAvailabilitySlot(slot)).toEqual(slot)
+    expect(parseAvailabilitySlot({ ...slot, booked: true })).toEqual({
+      ...slot,
+      booked: true,
+    })
+    expect(parseAvailabilitySlot({ ...slot, booked: 'yes' })).toBeNull()
     expect(
       parseAvailabilitySlot({ ...slot, endAt: '2026-09-18T02:45:00Z' }),
     ).toBeNull()
