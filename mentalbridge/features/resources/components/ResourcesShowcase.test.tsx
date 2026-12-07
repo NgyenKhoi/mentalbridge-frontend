@@ -212,6 +212,24 @@ describe('ResourcesShowcase owner data', () => {
     ).toHaveAttribute('href', '#plan-resources')
   })
 
+  it('says a plan day has no activity instead of 0/0 and points to the plan schedule', async () => {
+    const projection = planProjection()
+    projection.planState = 'ACTIVE'
+    projection.actions = projection.actions.map((action) => ({
+      ...action,
+      today: null,
+    }))
+    api.planProjection = projection
+    render(<ResourcesShowcase />)
+    expect(
+      await screen.findByText('Hôm nay không có hoạt động trong kế hoạch'),
+    ).toBeVisible()
+    expect(screen.queryByText(/0\/0/)).toBeNull()
+    expect(
+      screen.getByRole('link', { name: 'Xem lịch hoạt động trong kế hoạch' }),
+    ).toHaveAttribute('href', '#plan-resources')
+  })
+
   it('neither counts today nor asks for the journey while the plan is paused', async () => {
     api.planProjection!.planState = 'PAUSED'
     render(<ResourcesShowcase />)

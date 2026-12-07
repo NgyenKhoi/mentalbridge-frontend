@@ -134,7 +134,7 @@
 .workspace,
 .loadingState {
   display: grid;
-  grid-template-columns: minmax(240px, 0.4fr) minmax(0, 1fr);
+  grid-template-columns: minmax(280px, 0.4fr) minmax(0, 1fr);
   align-items: start;
   gap: 24px;
   min-width: 0;
@@ -465,15 +465,18 @@
   .heading > div:first-child {
     flex-basis: 100%;
   }
-  .workspace {
-    grid-template-columns: minmax(220px, 0.4fr) minmax(0, 1fr);
+  .workspace,
+  .loadingState {
+    /* 220px wrapped a full Vietnamese name over three lines beside the avatar. */
+    grid-template-columns: minmax(280px, 0.42fr) minmax(0, 1fr);
     gap: 16px;
   }
   .detailHeader {
     flex-wrap: wrap;
   }
 }
-@media (max-width: 960px) {
+/* Below this the 280px list would leave the session pane cramped: one pane at a time. */
+@media (max-width: 1080px) {
   .workspace,
   .loadingState {
     grid-template-columns: minmax(0, 1fr);

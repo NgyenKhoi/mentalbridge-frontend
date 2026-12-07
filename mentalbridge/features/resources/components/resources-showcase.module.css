@@ -192,8 +192,12 @@
   align-items: flex-start;
   gap: 12px;
 }
+/* The streak chip wraps under the title instead of leaving the card. */
+.energyHead {
+  flex-wrap: wrap;
+}
 .energyHead h2 {
-  white-space: nowrap;
+  min-width: 0;
   font-family: var(--font-be-vietnam), sans-serif;
   font-size: 13px;
   font-weight: 800;
