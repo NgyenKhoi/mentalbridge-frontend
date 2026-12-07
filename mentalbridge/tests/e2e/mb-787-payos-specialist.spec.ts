@@ -197,7 +197,7 @@ test('bank account lifecycle: add, pending, confirmed, withdraw, processing step
   ).toBeVisible()
   await expect(page.getByText('Tài khoản đang chờ xác nhận')).toBeVisible()
   const withdraw = page.getByRole('button', {
-    name: 'Rút toàn bộ số dư',
+    name: 'Rút tiền',
     exact: true,
   })
   await expect(withdraw).toBeDisabled()
@@ -217,7 +217,7 @@ test('bank account lifecycle: add, pending, confirmed, withdraw, processing step
   // Submitting is locked, then the payout shows its steps while the bank confirms.
   await withdraw.click()
   const confirmDialog = page.getByRole('dialog', {
-    name: 'Rút toàn bộ số dư khả dụng',
+    name: 'Rút tiền',
   })
   await confirmDialog.getByRole('button', { name: 'Xác nhận rút tiền' }).click()
   await expect(
@@ -228,6 +228,7 @@ test('bank account lifecycle: add, pending, confirmed, withdraw, processing step
   expect(commands[0].key).toBeTruthy()
   expect(commands[0].body).toEqual({
     destinationId: payosConfirmedDestination.id,
+    amountVnd: expect.any(Number),
   })
   const steps = page.getByRole('list', { name: 'Tiến trình chuyển tiền' })
   await expect(steps).toBeVisible()
@@ -326,7 +327,7 @@ test('operator-side and uncertain states stay calm and never ask the specialist 
   await expect(page.getByText('Đang kiểm tra', { exact: true })).toBeVisible()
   await expect(page.getByText(/vẫn được giữ cho bạn/)).toBeVisible()
   await expect(
-    page.getByRole('button', { name: 'Rút toàn bộ số dư', exact: true }),
+    page.getByRole('button', { name: 'Rút tiền', exact: true }),
   ).toBeDisabled()
 
   // Provider disabled or not ready: one neutral reason, no internal code.
@@ -343,7 +344,7 @@ test('operator-side and uncertain states stay calm and never ask the specialist 
   ).toBeVisible()
   await expect(page.getByText(/CONFIGURATION/)).toHaveCount(0)
   await expect(
-    page.getByRole('button', { name: 'Rút toàn bộ số dư', exact: true }),
+    page.getByRole('button', { name: 'Rút tiền', exact: true }),
   ).toBeDisabled()
 
   // Legacy MoMo wallet under PayOS: history only, one primary action to add a bank.
@@ -406,12 +407,12 @@ test('a lost response keeps the same key and a not-open answer is a definite ref
     })
   })
   const withdraw = page.getByRole('button', {
-    name: 'Rút toàn bộ số dư',
+    name: 'Rút tiền',
     exact: true,
   })
   await withdraw.click()
   const dialog = page.getByRole('dialog', {
-    name: 'Rút toàn bộ số dư khả dụng',
+    name: 'Rút tiền',
   })
   await dialog.getByRole('button', { name: 'Xác nhận rút tiền' }).click()
   await expect(dialog.getByRole('alert')).toContainText(

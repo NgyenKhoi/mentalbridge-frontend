@@ -1050,7 +1050,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Returns the authenticated approved specialist's evidence-backed earning balances, immutable earning snapshots, current pending or confirmed masked destination, provider readiness, retry-pending linked earnings, and immutable provider payout history. Settlement eligibility is evaluated against server time. */
+        /** @description Returns the authenticated approved specialist's evidence-backed earning balances, immutable earning snapshots, current pending or confirmed masked destination, provider readiness, retry-pending item amounts, and immutable provider payout history. Settlement eligibility is evaluated against server time. */
         get: operations["getSpecialistEarnings"];
         put?: never;
         post?: never;
@@ -1086,7 +1086,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description SPECIALIST-only idempotent request attaching all eligible unlinked earnings, at most one logical request per server day. Amount is server-derived. Missing/foreign resources are indistinguishable 404. Requires the exact confirmed compatible destination and readiness before dispatch; confirmation/provider/minimum/day/synthetic conflicts return 409. Same key/body replay only observes the prior outcome, including FAILED, without another attempt; changed body conflicts. Known attempt failures are returned in history. Uncertain acceptance remains reserved and polled, never resubmitted. */
+        /** @description SPECIALIST-only idempotent request allocating oldest eligible earning remainders first. Optional amountVnd selects an exact amount; omitted means the entire available balance. There is no daily cap; PENDING, PROCESSING or UNKNOWN payouts block a new request with PAYOUT_IN_PROGRESS. Missing/foreign resources are indistinguishable 404. Requires the exact confirmed compatible destination and readiness before dispatch; confirmation/provider/minimum/amount/in-progress/synthetic conflicts return 409. Same key/body replay only observes the prior outcome, including FAILED, without another attempt; changed body conflicts. Known attempt failures are returned in history. Uncertain acceptance remains reserved and polled, never resubmitted. */
         post: operations["requestSpecialistPayout"];
         delete?: never;
         options?: never;
@@ -1171,7 +1171,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description ADMIN-only closure of the latest definitely FAILED/COMPLETE payout with an unusable destination. Makes no provider call. Retains immutable destination, amount and allocation history, releases active earning ownership for a later normally eligible withdrawal, and forbids retry. Daily cap, minimum, hold, dispute, synthetic and confirmation gates still apply. Same key/body observes the closed payout; conflicting reuse returns 409. */
+        /** @description ADMIN-only closure of the latest definitely FAILED/COMPLETE payout with an unusable destination. Makes no provider call. Retains immutable destination, amount and allocation history, releases active earning ownership for a later normally eligible withdrawal, and forbids retry. Unfinished-payout, minimum, hold, dispute, synthetic and confirmation gates still apply. Same key/body observes the closed payout; conflicting reuse returns 409. */
         post: operations["closeFailedAdminPayout"];
         delete?: never;
         options?: never;
@@ -2741,6 +2741,11 @@ export interface components {
         CreateSpecialistPayout: {
             /** Format: uuid */
             destinationId: string;
+            /**
+             * Format: int64
+             * @description Optional exact whole-VND withdrawal. Omitted means all available VND. Must meet the configured minimum and not exceed the available balance (409 PAYOUT_AMOUNT_INVALID). Negative or non-integer values return 400 VALIDATION_FAILED. Idempotent replay requires the same destination and optional amount
+             */
+            amountVnd?: number;
         };
         /**
          * @example {
@@ -2756,12 +2761,12 @@ export interface components {
             pendingSettlementVnd: number;
             /**
              * Format: int64
-             * @description Only eligible AVAILABLE earnings not linked to any prior logical payout.
+             * @description Free eligible earning remainders after subtracting unreleased payout-item amounts.
              */
             availableVnd: number;
             /**
              * Format: int64
-             * @description Linked AVAILABLE earnings awaiting explicit retry of their original failed payout.
+             * @description Exact unreleased item amounts awaiting explicit retry of their original failed payout; closure returns only those amounts to available balance.
              */
             retryPendingVnd?: number;
             /** Format: int64 */
@@ -4390,7 +4395,7 @@ export interface components {
             title: string;
             status: number;
             detail?: string;
-            /** @description Stable payout codes: 400 PAYOUT_DESTINATION_INVALID; 409 PAYOUT_DESTINATION_CONFIRMATION_REQUIRED, PAYOUT_DESTINATION_PROVIDER_MISMATCH, PAYOUT_DESTINATION_VERSION_CONFLICT, PAYOUT_RETRY_NOT_AVAILABLE, PAYOUT_CLOSE_NOT_AVAILABLE, IDEMPOTENCY_KEY_CONFLICT, PAYOUT_MINIMUM_NOT_REACHED, PAYOUT_DAILY_LIMIT_REACHED, SANDBOX_EARNINGS_REAL_PAYOUT_DISABLED; 503 REAL_PAYOUT_DISABLED, PAYOUT_PROVIDER_UNAVAILABLE, PAYOUT_BANK_LIST_UNAVAILABLE, PAYOUT_CONFIGURATION_UNAVAILABLE. Outage before possible acceptance is unavailable; after possible acceptance it remains UNKNOWN/POLLING in payout history. */
+            /** @description Stable payout codes: 400 PAYOUT_DESTINATION_INVALID, VALIDATION_FAILED; 409 PAYOUT_DESTINATION_CONFIRMATION_REQUIRED, PAYOUT_DESTINATION_PROVIDER_MISMATCH, PAYOUT_DESTINATION_VERSION_CONFLICT, PAYOUT_RETRY_NOT_AVAILABLE, PAYOUT_CLOSE_NOT_AVAILABLE, IDEMPOTENCY_KEY_CONFLICT, PAYOUT_MINIMUM_NOT_REACHED, PAYOUT_IN_PROGRESS, PAYOUT_AMOUNT_INVALID, SANDBOX_EARNINGS_REAL_PAYOUT_DISABLED; 503 REAL_PAYOUT_DISABLED, PAYOUT_PROVIDER_UNAVAILABLE, PAYOUT_BANK_LIST_UNAVAILABLE, PAYOUT_CONFIGURATION_UNAVAILABLE. Outage before possible acceptance is unavailable; after possible acceptance it remains UNKNOWN/POLLING in payout history. */
             code: string;
             /** Format: uuid */
             correlationId: string;
