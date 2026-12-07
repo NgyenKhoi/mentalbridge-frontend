@@ -39,7 +39,7 @@ describe('specialist payout BFF', () => {
     })
   })
 
-  it('forwards only destination identity and never accepts a client amount', async () => {
+  it('forwards destination identity and the optional amount', async () => {
     const response = await POST(
       new NextRequest('http://localhost/api/consultation/specialist/payouts', {
         method: 'POST',
@@ -57,11 +57,12 @@ describe('specialist payout BFF', () => {
       expect.any(String),
       destinationId,
       'payout-request-123456',
+      undefined,
     )
   })
 
-  it('rejects a browser-supplied amount instead of forwarding it', async () => {
-    const response = await POST(
+  const post = (body: unknown) =>
+    POST(
       new NextRequest('http://localhost/api/consultation/specialist/payouts', {
         method: 'POST',
         headers: {
@@ -69,10 +70,37 @@ describe('specialist payout BFF', () => {
           'content-type': 'application/json',
           'Idempotency-Key': 'payout-request-123456',
         },
-        body: JSON.stringify({ destinationId, amountVnd: 1 }),
+        body: JSON.stringify(body),
       }),
     )
-    expect(response.status).toBe(422)
+
+  it('forwards a whole-VND amount unchanged', async () => {
+    expect((await post({ destinationId, amountVnd: 2000 })).status).toBe(200)
+    expect(consultationMocks.createSpecialistPayout).toHaveBeenCalledWith(
+      'access-token',
+      expect.any(String),
+      destinationId,
+      'payout-request-123456',
+      2000,
+    )
+  })
+
+  it.each([0, -5, 1.5, '2000', null, Number.MAX_SAFE_INTEGER + 2])(
+    'rejects amount %s instead of forwarding it',
+    async (amountVnd) => {
+      const response = await post({ destinationId, amountVnd })
+      expect(response.status).toBe(422)
+      expect((await response.json()).violations).toEqual([
+        { field: 'amountVnd', code: 'INVALID_VALUE' },
+      ])
+      expect(consultationMocks.createSpecialistPayout).not.toHaveBeenCalled()
+    },
+  )
+
+  it('rejects unknown fields', async () => {
+    expect(
+      (await post({ destinationId, amountVnd: 2000, extra: 1 })).status,
+    ).toBe(422)
     expect(consultationMocks.createSpecialistPayout).not.toHaveBeenCalled()
   })
 })

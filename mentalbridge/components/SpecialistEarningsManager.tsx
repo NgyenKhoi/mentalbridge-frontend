@@ -166,14 +166,17 @@ function denied(error: unknown) {
 function requestError(
   error: unknown,
   action: 'load' | 'destination' | 'withdraw',
+  minimumVnd = 0,
 ) {
   if (error instanceof ApiError) {
     if (error.status === 401)
       return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'
     if (error.status === 403)
       return 'Tài khoản hiện tại chưa có quyền quản lý thu nhập.'
-    if (error.code === 'PAYOUT_DAILY_LIMIT_REACHED')
-      return 'Bạn đã gửi yêu cầu rút tiền hôm nay. Hãy làm mới để xem trạng thái yêu cầu.'
+    if (error.code === 'PAYOUT_IN_PROGRESS')
+      return 'Bạn đang có một yêu cầu rút tiền chưa xong. Hãy chờ yêu cầu đó hoàn tất.'
+    if (error.code === 'PAYOUT_AMOUNT_INVALID')
+      return `Số tiền không hợp lệ: cần từ ${formatCurrency(minimumVnd)} đến số dư khả dụng.`
     if (error.code === 'PAYOUT_MINIMUM_NOT_REACHED')
       return 'Số dư khả dụng hiện tại chưa đạt mức rút tối thiểu. Hãy làm mới số dư.'
     if (error.code === 'PAYOUT_DESTINATION_NOT_FOUND')
@@ -310,13 +313,16 @@ export default function SpecialistEarningsManager() {
   const [invalidField, setInvalidField] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [unconfirmedPayout, setUnconfirmedPayout] = useState(false)
+  const [amountText, setAmountText] = useState('')
   const [celebrating, setCelebrating] = useState<ReadonlySet<string>>(new Set())
   const sequence = useRef(0)
   const loadBusy = useRef(false)
   const mutationBusy = useRef(false)
-  const payoutIntent = useRef<{ key: string; destinationId: string } | null>(
-    null,
-  )
+  const payoutIntent = useRef<{
+    key: string
+    destinationId: string
+    amountVnd: number
+  } | null>(null)
   const seenPayouts = useRef<Map<string, string> | null>(null)
   const celebrateTimer = useRef<number | undefined>(undefined)
   const nameInput = useRef<HTMLInputElement>(null)
@@ -457,6 +463,19 @@ export default function SpecialistEarningsManager() {
     !error &&
     !loading,
   )
+  const amountVnd = amountText ? Number(amountText) : 0
+  // An unconfirmed attempt is replayed as sent; only the server judges its range again.
+  const amountError = data
+    ? !amountVnd
+      ? 'Nhập số tiền muốn rút.'
+      : unconfirmedPayout
+        ? ''
+        : amountVnd < data.minimumWithdrawalVnd
+          ? `Tối thiểu ${formatCurrency(data.minimumWithdrawalVnd)}.`
+          : amountVnd > data.balance.availableVnd
+            ? `Vượt quá số dư khả dụng ${formatCurrency(data.balance.availableVnd)}.`
+            : ''
+    : ''
   const inFlight = Boolean(
     data?.payouts.some(
       (p) =>
@@ -510,6 +529,12 @@ export default function SpecialistEarningsManager() {
   function openWithdraw() {
     if (mutationBusy.current) return
     setFormError('')
+    // A replay keeps the amount that was sent; otherwise start from the full balance.
+    setAmountText(
+      String(
+        payoutIntent.current?.amountVnd ?? data?.balance.availableVnd ?? '',
+      ),
+    )
     setDialog('withdraw')
   }
   async function saveDestination(event: FormEvent) {
@@ -596,13 +621,19 @@ export default function SpecialistEarningsManager() {
     if (
       mutationBusy.current ||
       !data?.destination ||
-      (!canWithdraw && !unconfirmedPayout)
+      (!canWithdraw && !unconfirmedPayout) ||
+      amountError
     )
       return
-    const intent = payoutIntent.current ?? {
-      key: 'payout-' + crypto.randomUUID(),
-      destinationId: data.destination.id,
-    }
+    // The idempotency key is bound to the amount: a changed amount is a new request.
+    const intent =
+      payoutIntent.current?.amountVnd === amountVnd
+        ? payoutIntent.current
+        : {
+            key: 'payout-' + crypto.randomUUID(),
+            destinationId: data.destination.id,
+            amountVnd,
+          }
     payoutIntent.current = intent
     mutationBusy.current = true
     setSubmitting(true)
@@ -613,6 +644,7 @@ export default function SpecialistEarningsManager() {
       const response = await specialistEarningsBrowserClient.createPayout(
         intent.destinationId,
         intent.key,
+        intent.amountVnd,
       )
       if (request !== sequence.current) return
       commit(response)
@@ -639,7 +671,7 @@ export default function SpecialistEarningsManager() {
       if (request !== sequence.current) return
       if (denied(caught)) {
         clearProtected()
-        setError(requestError(caught, 'withdraw'))
+        setError(requestError(caught, 'withdraw', data.minimumWithdrawalVnd))
       } else {
         // A 4xx, or a 503 "not open" answer, is a definite refusal before dispatch: the next try may use a new key.
         const definitive =
@@ -650,7 +682,9 @@ export default function SpecialistEarningsManager() {
             Boolean(caught.code && NOT_OPEN_CODES.includes(caught.code)))
         if (definitive) payoutIntent.current = null
         setUnconfirmedPayout(!definitive)
-        setFormError(requestError(caught, 'withdraw'))
+        setFormError(
+          requestError(caught, 'withdraw', data.minimumWithdrawalVnd),
+        )
       }
     } finally {
       mutationBusy.current = false
@@ -755,7 +789,7 @@ export default function SpecialistEarningsManager() {
             ? 'Bạn có thể rút ngay khi tài khoản được xác nhận.'
             : destination?.status === 'VERIFIED' && !usable
               ? 'Hãy cập nhật lại nơi nhận tiền để xác minh thông tin trước khi rút.'
-              : 'Rút toàn bộ số dư khả dụng; số tiền do hệ thống tính.'
+              : 'Rút một phần hoặc toàn bộ số dư khả dụng.'
   const destinationBadge = !destination
     ? 'Chưa thiết lập'
     : legacy
@@ -889,7 +923,7 @@ export default function SpecialistEarningsManager() {
               {unconfirmedPayout
                 ? 'Kiểm tra lại yêu cầu'
                 : destination
-                  ? 'Rút toàn bộ số dư'
+                  ? 'Rút tiền'
                   : 'Thiết lập nơi nhận'}
             </button>
           </footer>
@@ -1302,10 +1336,10 @@ export default function SpecialistEarningsManager() {
       >
         <header className={styles.dialogHeader}>
           <div>
-            <h2 id="withdraw-title">Rút toàn bộ số dư khả dụng</h2>
+            <h2 id="withdraw-title">Rút tiền</h2>
             <p id="withdraw-description">
-              Hệ thống tự tính số tiền từ các khoản đủ điều kiện; bạn không cần
-              nhập số tiền.
+              Nhập số tiền muốn rút, tối thiểu{' '}
+              {formatCurrency(data.minimumWithdrawalVnd)}.
             </p>
           </div>
           <button
@@ -1319,14 +1353,57 @@ export default function SpecialistEarningsManager() {
           </button>
         </header>
         <div className={styles.form}>
-          <div className={styles.confirmAmount}>
-            <small>
-              {unconfirmedPayout
-                ? 'Số dư ở lần tải gần nhất'
-                : 'Số dư khả dụng ở lần tải gần nhất'}
+          <div className={styles.fieldGroup}>
+            <label className={styles.field}>
+              <span>Số tiền rút (VND)</span>
+              <input
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
+                spellCheck={false}
+                name="withdraw-amount"
+                disabled={submitting}
+                // An unconfirmed request is checked again with the amount it was sent with, never a new one.
+                readOnly={unconfirmedPayout}
+                value={amountVnd ? amountVnd.toLocaleString('vi-VN') : ''}
+                onChange={(e) =>
+                  setAmountText(
+                    e.target.value
+                      .replace(/\D/g, '')
+                      .replace(/^0+/, '')
+                      .slice(0, 12),
+                  )
+                }
+                aria-invalid={Boolean(amountError)}
+                aria-describedby={
+                  amountError
+                    ? 'withdraw-amount-hint withdraw-amount-error'
+                    : 'withdraw-amount-hint'
+                }
+              />
+            </label>
+            <div className={styles.amountMeta}>
+              <small id="withdraw-amount-hint">
+                Khả dụng: {formatCurrency(data.balance.availableVnd)}
+              </small>
+              <button
+                className={styles.linkButton}
+                type="button"
+                disabled={submitting || unconfirmedPayout}
+                onClick={() => setAmountText(String(data.balance.availableVnd))}
+              >
+                Rút hết
+              </button>
+            </div>
+            {/* Always mounted so screen readers announce the message; the row keeps its height. */}
+            <small className={styles.fieldError} aria-live="polite">
+              {amountError && (
+                <span id="withdraw-amount-error">
+                  <Info size={14} aria-hidden="true" />
+                  {amountError}
+                </span>
+              )}
             </small>
-            <strong>{formatCurrency(data.balance.availableVnd)}</strong>
-            <p>Số tiền thực tế được xác định khi hệ thống tiếp nhận yêu cầu.</p>
           </div>
           <div className={styles.destination}>
             <CreditCard size={22} aria-hidden="true" />
@@ -1337,10 +1414,7 @@ export default function SpecialistEarningsManager() {
               </strong>
             </div>
           </div>
-          <p className={styles.meta}>
-            Mỗi chuyên gia được tạo tối đa một yêu cầu trong ngày. Kiểm tra kết
-            quả trong lịch sử chi trả.
-          </p>
+          <p className={styles.meta}>Kiểm tra kết quả trong lịch sử chi trả.</p>
           {sandbox && (
             <p className={styles.meta}>
               Giao dịch thử nghiệm không chuyển tiền thật.
@@ -1368,6 +1442,7 @@ export default function SpecialistEarningsManager() {
               submitting ||
               loading ||
               Boolean(error) ||
+              Boolean(amountError) ||
               (!canWithdraw && !unconfirmedPayout)
             }
             onClick={() => void createPayout()}
