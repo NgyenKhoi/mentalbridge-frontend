@@ -339,7 +339,8 @@
   gap: 12px;
 }
 
-.timeLine h3 {
+/* .panel outranks the specialist shell serif on h3 (role-workspace.css). */
+.panel .timeLine h3 {
   font-family: var(--font-be-vietnam), sans-serif;
   font-size: clamp(21px, 2vw, 25px);
   font-weight: 750;
@@ -497,7 +498,7 @@
   margin-top: 18px;
 }
 
-.group h3 {
+.group > h3 {
   color: #31424e;
   font-size: 15px;
   font-weight: 750;
@@ -563,7 +564,7 @@
   font-weight: 500;
 }
 
-.compactCard h3 {
+.panel .compactCard h3 {
   font-family: var(--font-be-vietnam), sans-serif;
   font-size: 18px;
   font-weight: 750;
@@ -1259,6 +1260,20 @@ dialog.drawer > div {
   font-size: 14px;
   font-weight: 700;
   text-decoration: none;
+}
+
+/* The dispute entry sits under the drawer links: same control look, no second divider. */
+.drawerDispute > * {
+  margin-top: 0;
+  border-top: 0;
+  padding-top: 0;
+}
+
+.drawerDispute > div > button {
+  border-color: #d9e7df;
+  border-radius: 10px;
+  color: var(--color-primary, #1f5c3f);
+  font-size: 14px;
 }
 
 .drawer :is(button, a):focus-visible,
