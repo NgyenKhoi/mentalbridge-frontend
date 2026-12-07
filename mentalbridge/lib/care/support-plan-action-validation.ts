@@ -217,6 +217,7 @@ export function parsePlanResourceActions(
         'timeZone',
         'targetDomains',
         'activatedAt',
+        'currentDay',
       ],
     ) ||
     !['ACTIVE', 'PAUSED', 'NONE'].includes(String(value.planState)) ||
@@ -231,7 +232,8 @@ export function parsePlanResourceActions(
       value.representationMode === undefined &&
       value.timeZone === undefined &&
       value.targetDomains === undefined &&
-      value.activatedAt === undefined
+      value.activatedAt === undefined &&
+      value.currentDay === undefined
       ? (value as PlanResourceActionsV1)
       : null
   }
@@ -249,7 +251,11 @@ export function parsePlanResourceActions(
         new Set(value.targetDomains).size === value.targetDomains.length &&
         value.targetDomains.every((domain) => TARGET_DOMAINS.includes(domain)))
     ) ||
-    !(value.activatedAt === undefined || instant(value.activatedAt))
+    !(value.activatedAt === undefined || instant(value.activatedAt)) ||
+    !(
+      value.currentDay === undefined ||
+      (integer(value.currentDay, 1) && Number(value.currentDay) <= 14)
+    )
   )
     return null
   for (const entry of value.actions) {

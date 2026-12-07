@@ -235,7 +235,7 @@ describe('SpecialistEarningsManager under PayOS', () => {
     expect(screen.queryByText(/970436/)).not.toBeInTheDocument()
     expect(screen.queryByText('Đã xác minh')).not.toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'Rút toàn bộ số dư' }),
+      screen.getByRole('button', { name: 'Rút tiền' }),
     ).toBeDisabled()
   })
 
@@ -245,7 +245,7 @@ describe('SpecialistEarningsManager under PayOS', () => {
     expect(await screen.findByText('Đã xác nhận')).toBeInTheDocument()
     expect(screen.getByText(/Xác nhận lúc/)).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'Rút toàn bộ số dư' }),
+      screen.getByRole('button', { name: 'Rút tiền' }),
     ).toBeEnabled()
   })
 
@@ -265,7 +265,7 @@ describe('SpecialistEarningsManager under PayOS', () => {
     ).toBeInTheDocument()
     expect(screen.getByText(/Tối thiểu.*2.000/)).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'Rút toàn bộ số dư' }),
+      screen.getByRole('button', { name: 'Rút tiền' }),
     ).toBeEnabled()
   })
 
@@ -298,7 +298,7 @@ describe('SpecialistEarningsManager under PayOS', () => {
       screen.getByText(/Ví MoMo không còn nhận tiền rút/),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'Rút toàn bộ số dư' }),
+      screen.getByRole('button', { name: 'Rút tiền' }),
     ).toBeDisabled()
     await user.click(
       screen.getByRole('button', { name: 'Thêm tài khoản ngân hàng' }),
@@ -327,7 +327,7 @@ describe('SpecialistEarningsManager under PayOS', () => {
     ).toBeInTheDocument()
     expect(screen.queryByText(/PAYOUT_CONFIGURATION/)).not.toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'Rút toàn bộ số dư' }),
+      screen.getByRole('button', { name: 'Rút tiền' }),
     ).toBeDisabled()
   })
 
@@ -485,7 +485,7 @@ describe('SpecialistEarningsManager under PayOS', () => {
     )
     render(<SpecialistEarningsManager />)
     await user.click(
-      await screen.findByRole('button', { name: 'Rút toàn bộ số dư' }),
+      await screen.findByRole('button', { name: 'Rút tiền' }),
     )
     await user.click(screen.getByRole('button', { name: 'Xác nhận rút tiền' }))
     expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -626,14 +626,14 @@ describe('SpecialistEarningsManager under PayOS', () => {
       })
     render(<SpecialistEarningsManager />)
     await user.click(
-      await screen.findByRole('button', { name: 'Rút toàn bộ số dư' }),
+      await screen.findByRole('button', { name: 'Rút tiền' }),
     )
     await user.click(screen.getByRole('button', { name: 'Xác nhận rút tiền' }))
     await waitFor(() => expect(api.createPayout).toHaveBeenCalledTimes(1))
     // New funds become withdrawable on the mounted screen.
     await user.click(await screen.findByRole('button', { name: 'Làm mới' }))
     await user.click(
-      await screen.findByRole('button', { name: 'Rút toàn bộ số dư' }),
+      await screen.findByRole('button', { name: 'Rút tiền' }),
     )
     await user.click(screen.getByRole('button', { name: 'Xác nhận rút tiền' }))
     await waitFor(() => expect(api.createPayout).toHaveBeenCalledTimes(2))

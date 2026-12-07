@@ -96,6 +96,22 @@ describe('MB-670 minimized plan resource boundary', () => {
         }),
       ).toBeNull()
   })
+  it('accepts currentDay 1..14 for a plan and never for NONE', () => {
+    for (const currentDay of [1, 14])
+      expect(
+        parsePlanResourceActions({ ...projection, currentDay }),
+      ).toMatchObject({ currentDay })
+    for (const currentDay of [0, 15, 2.5, '3', null])
+      expect(parsePlanResourceActions({ ...projection, currentDay })).toBeNull()
+    expect(
+      parsePlanResourceActions({
+        planState: 'NONE',
+        localDate: '2026-10-21',
+        actions: [],
+        currentDay: 1,
+      }),
+    ).toBeNull()
+  })
   it('preserves an occurrence zone separately from the plan week zone', () => {
     const today = {
       occurrenceId: '50000000-0000-4000-8000-000000000670',

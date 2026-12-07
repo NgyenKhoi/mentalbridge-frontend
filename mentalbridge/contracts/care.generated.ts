@@ -4275,9 +4275,11 @@ export interface components {
             targetDomains?: ("DEPRESSIVE_SYMPTOMS" | "ANXIETY_SYMPTOMS")[];
             /**
              * Format: date-time
-             * @description Start of the current plan period. For support-plan-cycle-v1 plans this is the start of the current cycle's first local day (activation or explicit continuation); otherwise the activation instant. Content counts journey days 1-14 from it.
+             * @description Start of the current plan period. For support-plan-cycle-v1 plans this is the start of the current cycle's first local day (activation or explicit continuation); otherwise the activation instant. Legacy consumers count journey days 1-14 from it when currentDay is absent.
              */
             activatedAt?: string;
+            /** @description Care-authoritative current cycle day at response time under support-plan-cycle-v1, excluding paused days and clamped at day 14 while review is due. Omitted for plans without a cycle. Forward to Content supportPlan.currentDay for the current journey. */
+            currentDay?: number;
             /** Format: date */
             localDate: string;
             /** @description ACTIVE RESOURCE actions in plan order, without rationale or treatment meaning. */
