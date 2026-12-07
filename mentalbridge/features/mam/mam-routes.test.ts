@@ -31,6 +31,8 @@ describe('mamRouteMode', () => {
     '/specialists',
     '/resources/resource-1',
     '/initial-check',
+    '/go-stress',
+    '/chang/2026-12-04',
   ])('is QUIET on %s', (path) => expect(mamRouteMode(path)).toBe('quiet'))
 
   it.each([

@@ -6,11 +6,18 @@ import { readJournalServerConfig } from '@/lib/config/server'
 import type {
   CompanionCommitment,
   CompanionState,
+  CompanionStressSession,
   CreateCompanionCommitmentRequest,
+  CreateCompanionStressSessionRequest,
   ResolveCompanionCommitmentRequest,
   UpdateCompanionStateRequest,
+  UpdateCompanionStressSessionRequest,
 } from './contract'
-import { parseCompanionCommitment, parseCompanionState } from './validation'
+import {
+  parseCompanionCommitment,
+  parseCompanionState,
+  parseCompanionStressSession,
+} from './validation'
 
 type Options = Readonly<{
   method: 'GET' | 'POST' | 'PATCH'
@@ -179,6 +186,42 @@ export const companionStateClient = {
       (value) => {
         const parsed = parseCompanionCommitment(value)
         return parsed?.id === commitmentId ? parsed : null
+      },
+    )
+  },
+  createSession(
+    accessToken: string,
+    body: CreateCompanionStressSessionRequest,
+    correlationId: string,
+  ) {
+    return call<CompanionStressSession>(
+      {
+        method: 'POST',
+        path: `${base}/sessions`,
+        accessToken,
+        correlationId,
+        body,
+      },
+      parseCompanionStressSession,
+    )
+  },
+  updateSession(
+    accessToken: string,
+    sessionId: string,
+    body: UpdateCompanionStressSessionRequest,
+    correlationId: string,
+  ) {
+    return call<CompanionStressSession>(
+      {
+        method: 'PATCH',
+        path: `${base}/sessions/${sessionId}`,
+        accessToken,
+        correlationId,
+        body,
+      },
+      (value) => {
+        const parsed = parseCompanionStressSession(value)
+        return parsed?.id === sessionId ? parsed : null
       },
     )
   },

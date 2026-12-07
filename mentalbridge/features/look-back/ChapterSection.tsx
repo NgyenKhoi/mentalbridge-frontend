@@ -266,8 +266,9 @@ export function ChapterSection({
   const { state, patch, createCommitment } = useCompanionState(accountId)
   const insight = lookBackInsight(data.days)
   const known = chapter && state ? state : null
+  // A chặng is its kind plus its start date: a stress chặng that began the same day is not this one.
   const saved = known?.chapters.find(
-    (item) => item.startedOn === chapter?.start,
+    (item) => item.startedOn === chapter?.start && item.kind !== 'STRESS',
   )
   // A focus chosen after a closed chặng ended belongs to the next one.
   const focus = known?.focus

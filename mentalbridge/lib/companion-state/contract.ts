@@ -20,3 +20,11 @@ export type CreateCompanionCommitmentRequest =
   Schemas['CreateCompanionCommitmentRequest']
 export type ResolveCompanionCommitmentRequest =
   Schemas['ResolveCompanionCommitmentRequest']
+export type CompanionChapterKind = Schemas['CompanionChapterKind']
+export type CompanionStressSession = Schemas['CompanionStressSession']
+export type CompanionStressTool = Schemas['CompanionStressTool']
+export type CompanionStressFactor = Schemas['CompanionStressFactors'][number]
+export type CreateCompanionStressSessionRequest =
+  Schemas['CreateCompanionStressSessionRequest']
+export type UpdateCompanionStressSessionRequest =
+  Schemas['UpdateCompanionStressSessionRequest']

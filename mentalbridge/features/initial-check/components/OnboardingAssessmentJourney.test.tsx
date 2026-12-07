@@ -463,10 +463,17 @@ describe('OnboardingAssessmentJourney', () => {
       }),
     ).toBeNull()
 
+    expect(
+      screen.queryByRole('link', { name: 'Xem phiếu chặng vừa qua' }),
+    ).toBeNull()
+
     resolve({ plan: { supportPlanId: 'plan-1' } } as never)
     expect(
       await screen.findByRole('link', { name: 'Xem lại kế hoạch →' }),
     ).toHaveAttribute('href', '/support-plan?review=open')
+    expect(
+      screen.getByRole('link', { name: 'Xem phiếu chặng vừa qua' }),
+    ).toHaveAttribute('href', '/nhin-lai')
   })
 
   it('keeps the step-4 action held with a retry when the plan state cannot be read', async () => {

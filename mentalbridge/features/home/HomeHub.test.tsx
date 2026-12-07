@@ -1,4 +1,10 @@
-﻿import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+﻿import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import type { HomeNextStep } from '@/features/assessment/api/care-contract'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -271,6 +277,37 @@ describe('HomeHub', () => {
     await screen.findByRole('link', { name: 'Xem nơi hỗ trợ' })
     expect(screen.queryByText('review-entry')).not.toBeInTheDocument()
     expect(screen.queryByText('look-back-entry')).not.toBeInTheDocument()
+  })
+
+  it('offers the stress session on every ordinary Home, after the emotion section, and hides it on safety Home and in the plan emotion task', async () => {
+    const ordinary = render(<HomeHub />)
+    const entry = await screen.findByRole('region', { name: 'Đang căng?' })
+    expect(
+      within(entry).getByRole('link', { name: 'Gỡ ngay' }),
+    ).toHaveAttribute('href', '/go-stress')
+    expect(within(entry).queryByRole('link', { name: /Cứu nguy/ })).toBeNull()
+    expect(
+      screen
+        .getByRole('region', { name: 'Cảm xúc' })
+        .compareDocumentPosition(entry) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    ordinary.unmount()
+
+    vi.mocked(getHomeNextStep).mockResolvedValue(
+      homeNextStepFixture({
+        journey: homeJourneyFixture({ nextAction: 'REVIEW_SAFETY_SUPPORT' }),
+      }),
+    )
+    const safety = render(<HomeHub />)
+    await screen.findByRole('link', { name: 'Xem nơi hỗ trợ' })
+    expect(screen.queryByRole('region', { name: 'Đang căng?' })).toBeNull()
+    safety.unmount()
+
+    vi.mocked(getHomeNextStep).mockResolvedValue(homeFirstUseFixture())
+    location.query = 'occurrenceId=invalid'
+    render(<HomeHub />)
+    await screen.findByRole('button', { name: 'Lưu cảm xúc trong kế hoạch' })
+    expect(screen.queryByRole('region', { name: 'Đang căng?' })).toBeNull()
   })
 
   it('shows the journey entry when there is no saved review', async () => {

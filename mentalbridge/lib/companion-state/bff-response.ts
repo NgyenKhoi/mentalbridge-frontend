@@ -9,7 +9,7 @@ export { emotionSuccessResponse as companionSuccessResponse } from '@/lib/emotio
 const titles: Record<string, string> = {
   VALIDATION_FAILED: 'Dữ liệu gửi cho Mầm không hợp lệ.',
   AUTHENTICATION_REQUIRED: 'Bạn cần đăng nhập để trò chuyện với Mầm.',
-  RESOURCE_NOT_FOUND: 'Mầm không tìm thấy lời hẹn này.',
+  RESOURCE_NOT_FOUND: 'Mầm không tìm thấy mục này.',
   CONFLICT: 'Thay đổi này đang được cập nhật ở nơi khác.',
   COMMITMENT_LIMIT: 'Bạn đang có 3 lời hẹn rồi.',
   COMMITMENT_RESOLVED: 'Lời hẹn này đã được trả lời rồi.',

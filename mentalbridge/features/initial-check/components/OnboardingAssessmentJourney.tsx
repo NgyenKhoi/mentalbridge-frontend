@@ -1459,18 +1459,23 @@ export default function OnboardingAssessmentJourney({
               planReview={planReview}
               footer={
                 planReview || planState === 'known' ? (
-                  <Link
-                    href={
-                      hasPlan || planReview
-                        ? '/support-plan?review=open'
-                        : '/dashboard'
-                    }
-                    className="oj-btn-primary oj-btn-large oj-review-next"
-                  >
-                    {hasPlan || planReview
-                      ? 'Xem lại kế hoạch →'
-                      : 'Về trang tổng quan →'}
-                  </Link>
+                  <>
+                    <Link
+                      href={
+                        hasPlan || planReview
+                          ? '/support-plan?review=open'
+                          : '/dashboard'
+                      }
+                      className="oj-btn-primary oj-btn-large oj-review-next"
+                    >
+                      {hasPlan || planReview
+                        ? 'Xem lại kế hoạch →'
+                        : 'Về trang tổng quan →'}
+                    </Link>
+                    <Link href="/nhin-lai" className="rr-link">
+                      Xem phiếu chặng vừa qua
+                    </Link>
+                  </>
                 ) : planState === 'failed' ? (
                   <div className="oj-plan-error" role="alert">
                     Chưa kiểm tra được kế hoạch của bạn.{' '}

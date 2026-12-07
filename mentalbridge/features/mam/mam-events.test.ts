@@ -396,6 +396,42 @@ describe('mamEventReaction', () => {
     })
   })
 
+  it('stress session: a drop cheers softly on the quiet page, a rise comforts', () => {
+    expect(
+      mamEventReaction({ type: 'stress-done', change: 'LOWER' }, ctx),
+    ).toEqual({
+      intent: 'CELEBRATE',
+      line: 'STRESS_LOWER',
+      prefer: ['celebrate_soft', 'clap'],
+      quiet: true,
+    })
+    expect(
+      mamEventReaction({ type: 'stress-done', change: 'HIGHER' }, ctx),
+    ).toEqual({
+      intent: 'COMFORT',
+      line: 'STRESS_HIGHER',
+      prefer: ['gentle', 'sit_hug'],
+    })
+    expect(
+      parseMamEvent('stress-done', { ...base, change: 'LOWER' }, ACCOUNT),
+    ).toEqual({
+      ...base,
+      type: 'stress-done',
+      change: 'LOWER',
+    })
+    // A level or a text never rides along; an unknown change is dropped.
+    expect(
+      parseMamEvent(
+        'stress-done',
+        { ...base, change: 'LOWER', text: 'x', after: 3 },
+        ACCOUNT,
+      ),
+    ).toEqual({ ...base, type: 'stress-done', change: 'LOWER' })
+    expect(
+      parseMamEvent('stress-done', { ...base, change: 'SAME' }, ACCOUNT),
+    ).toBeNull()
+  })
+
   it('reassessment: lower encourages, equal listens, higher or moderate+ comforts and points to the guide', () => {
     const at = (
       band: 'LOWER' | 'SAME' | 'HIGHER',

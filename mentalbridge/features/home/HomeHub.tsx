@@ -19,6 +19,7 @@ import { HomeResources } from './HomeResources'
 import { HomeUpcomingAppointment } from './HomeUpcomingAppointment'
 import { HomeLookBackEntry } from './HomeLookBackEntry'
 import { HomeReviewEntry } from './HomeReviewEntry'
+import { HomeStressEntry } from '@/features/stress/HomeStressEntry'
 import { HomeScreeningNotice } from './HomeScreeningNotice'
 import { getHomeNextStep } from './browser-home-next-step'
 import { homeDestination } from './home-destination'
@@ -188,6 +189,9 @@ export function HomeHub() {
           onPersisted={reload}
           motionOff={safety}
         />
+      )}
+      {!loading && !planEmotion && !safety && (
+        <HomeStressEntry accountId={accountId} />
       )}
       {home?.plan && !planEmotion && !safety && (
         <HomeCheckInDialog

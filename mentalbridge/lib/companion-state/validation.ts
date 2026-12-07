@@ -3,6 +3,7 @@ import type {
   CompanionChapter,
   CompanionChapterConnected,
   CompanionChapterInput,
+  CompanionChapterKind,
   CompanionChapterObstacle,
   CompanionChapterRating,
   CompanionCommitment,
@@ -13,9 +14,14 @@ import type {
   CompanionFocus,
   CompanionFocusGoal,
   CompanionState,
+  CompanionStressFactor,
+  CompanionStressSession,
+  CompanionStressTool,
   CreateCompanionCommitmentRequest,
+  CreateCompanionStressSessionRequest,
   ResolveCompanionCommitmentRequest,
   UpdateCompanionStateRequest,
+  UpdateCompanionStressSessionRequest,
 } from './contract'
 
 const set = (...values: string[]): ReadonlySet<string> => new Set(values)
@@ -85,6 +91,28 @@ const statuses = set(
     'SWAPPED',
   ] satisfies CompanionCommitmentStatus[]),
 )
+const chapterKinds = set(
+  ...(['PLAN', 'STRESS'] satisfies CompanionChapterKind[]),
+)
+const stressTools = set(
+  ...([
+    'BREATHE',
+    'STRETCH',
+    'WRITE_OFF',
+    'NONE',
+  ] satisfies NonNullable<CompanionStressTool>[]),
+)
+const stressFactors = set(
+  ...([
+    'sleep',
+    'work',
+    'study',
+    'family',
+    'friends',
+    'health',
+    'other',
+  ] satisfies CompanionStressFactor[]),
+)
 const minutesValues: readonly CompanionCommitmentMinutes[] = [
   5,
   10,
@@ -114,6 +142,21 @@ const timestamp = (value: unknown) =>
 export const isCommitmentId = (value: unknown): value is string =>
   typeof value === 'string' && uuid.test(value)
 
+export const isSessionId = isCommitmentId
+
+const isWho5 = (value: unknown) =>
+  Array.isArray(value) &&
+  value.length === 5 &&
+  value.every((item) => Number.isInteger(item) && item >= 0 && item <= 5)
+const isLevel = (value: unknown): value is number =>
+  Number.isInteger(value) && (value as number) >= 0 && (value as number) <= 10
+// A stored session may repeat a factor (the contract has no uniqueItems): reading accepts it, requests do not.
+const isFactors = (value: unknown, unique: boolean) =>
+  Array.isArray(value) &&
+  value.length <= 3 &&
+  (!unique || new Set(value).size === value.length) &&
+  value.every((item) => oneOf(stressFactors, item))
+
 const isMinutes = (value: unknown): value is CompanionCommitmentMinutes =>
   minutesValues.includes(value as CompanionCommitmentMinutes)
 
@@ -128,12 +171,24 @@ function parseFocus(value: unknown): CompanionFocus | null {
 
 function parseChapterInput(value: unknown): CompanionChapterInput | null {
   return object(value) &&
-    exact(value, ['startedOn', 'goal', 'rating', 'obstacle', 'connected']) &&
+    exact(value, [
+      'startedOn',
+      'goal',
+      'rating',
+      'obstacle',
+      'connected',
+      'kind',
+      'who5Start',
+      'who5End',
+    ]) &&
     isLocalDate(value.startedOn) &&
     optional(goals, value.goal) &&
     optional(ratings, value.rating) &&
     optional(obstacles, value.obstacle) &&
-    optional(connections, value.connected)
+    optional(connections, value.connected) &&
+    optional(chapterKinds, value.kind) &&
+    (value.who5Start === undefined || isWho5(value.who5Start)) &&
+    (value.who5End === undefined || isWho5(value.who5End))
     ? (value as CompanionChapterInput)
     : null
 }
@@ -220,10 +275,63 @@ const isChapter = (value: unknown): value is CompanionChapter =>
   optional(ratings, value.rating) &&
   optional(obstacles, value.obstacle) &&
   optional(connections, value.connected) &&
+  optional(chapterKinds, value.kind) &&
+  (value.who5Start === undefined || isWho5(value.who5Start)) &&
+  (value.who5End === undefined || isWho5(value.who5End)) &&
   timestamp(value.updatedAt)
+
+/** Request body of POST /companion-state/sessions: strict, so a vented text can never ride along. */
+export function parseCreateStressSession(
+  value: unknown,
+): CreateCompanionStressSessionRequest | null {
+  return object(value) &&
+    exact(value, ['localDate', 'before', 'factors', 'tool']) &&
+    isLocalDate(value.localDate) &&
+    isLevel(value.before) &&
+    isFactors(value.factors, true) &&
+    (value.tool === undefined ||
+      value.tool === null ||
+      oneOf(stressTools, value.tool))
+    ? (value as CreateCompanionStressSessionRequest)
+    : null
+}
+
+/** Request body of PATCH /companion-state/sessions/{id}: strict, at least one field. */
+export function parseUpdateStressSession(
+  value: unknown,
+): UpdateCompanionStressSessionRequest | null {
+  return object(value) &&
+    exact(value, ['after', 'tool']) &&
+    Object.keys(value).length > 0 &&
+    (value.after === undefined || isLevel(value.after)) &&
+    (value.tool === undefined ||
+      value.tool === null ||
+      oneOf(stressTools, value.tool))
+    ? (value as UpdateCompanionStressSessionRequest)
+    : null
+}
+
+export function parseCompanionStressSession(
+  value: unknown,
+): CompanionStressSession | null {
+  return object(value) &&
+    isCommitmentId(value.id) &&
+    isLocalDate(value.localDate) &&
+    isLevel(value.before) &&
+    (value.after === null || isLevel(value.after)) &&
+    isFactors(value.factors, false) &&
+    (value.tool === null || oneOf(stressTools, value.tool)) &&
+    timestamp(value.createdAt) &&
+    timestamp(value.updatedAt)
+    ? (value as CompanionStressSession)
+    : null
+}
 
 /** Response check, used by the BFF client and the browser client. */
 export function parseCompanionState(value: unknown): CompanionState | null {
+  // Older documents carry no sessions: read them as none.
+  if (object(value) && value.sessions === undefined)
+    value = { ...value, sessions: [] }
   if (
     !object(value) ||
     !(value.focus === null || parseFocus(value.focus)) ||
@@ -231,6 +339,8 @@ export function parseCompanionState(value: unknown): CompanionState | null {
     !value.chapters.every(isChapter) ||
     !Array.isArray(value.commitments) ||
     !value.commitments.every((item) => parseCompanionCommitment(item)) ||
+    !Array.isArray(value.sessions) ||
+    !value.sessions.every((item) => parseCompanionStressSession(item)) ||
     !object(value.ui) ||
     !(
       value.ui.guide === null ||

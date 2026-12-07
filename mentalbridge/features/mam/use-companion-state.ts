@@ -4,11 +4,15 @@ import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react'
 
 import type {
   CreateCompanionCommitmentRequest,
+  CreateCompanionStressSessionRequest,
   ResolveCompanionCommitmentRequest,
   UpdateCompanionStateRequest,
+  UpdateCompanionStressSessionRequest,
 } from '@/lib/companion-state/contract'
 import {
   createCompanionCommitment,
+  createCompanionStressSession,
+  updateCompanionStressSession,
   loadCompanionState,
   patchCompanionState,
   peekCompanionState,
@@ -48,6 +52,17 @@ export function useCompanionState(accountId: string | null) {
       createCommitment: (body: CreateCompanionCommitmentRequest) =>
         accountId
           ? createCompanionCommitment(accountId, body)
+          : Promise.resolve(null),
+      createStressSession: (body: CreateCompanionStressSessionRequest) =>
+        accountId
+          ? createCompanionStressSession(accountId, body)
+          : Promise.resolve(null),
+      updateStressSession: (
+        sessionId: string,
+        body: UpdateCompanionStressSessionRequest,
+      ) =>
+        accountId
+          ? updateCompanionStressSession(accountId, sessionId, body)
           : Promise.resolve(null),
       resolveCommitment: (
         commitmentId: string,

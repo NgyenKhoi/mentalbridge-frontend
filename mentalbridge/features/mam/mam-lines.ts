@@ -142,6 +142,19 @@ export const MAM_LINES = {
     'Hẹn rồi làm được luôn, tớ ghi nhận nha.',
     'Việc nhỏ này xong rồi. Nghỉ một chút nha bạn.',
   ],
+  // A stress session that ended lower by two steps or more, and one that ended higher (the vented text is never read).
+  STRESS_LOWER: [
+    'Bạn nhẹ đi rồi nè. Tớ vui cùng bạn đó.',
+    'Căng ít hơn lúc đầu rồi nè. Bạn làm được rồi đó.',
+    'Nhẹ đi thấy rõ luôn. Lần sau căng, mình thử lại nha.',
+    'Tớ thấy bạn dịu xuống rồi nè. Nghỉ một chút nha.',
+  ],
+  STRESS_HIGHER: [
+    'Lần này chưa nhẹ hơn nhỉ. Tớ ở đây với bạn.',
+    'Căng hơn lúc đầu nhỉ. Mình nói chuyện thêm một chút nhé?',
+    'Có hôm cần nhiều hơn một lần. Tớ ngồi cạnh bạn nè.',
+    'Cảm ơn bạn đã thử. Nếu muốn kể, tớ nghe nha.',
+  ],
   REASSESSMENT_LOWER: [
     'Lần kiểm tra lại này, điểm tự đánh giá của bạn thấp hơn trước. Đáng ghi nhận lắm.',
     'Điểm tự đánh giá lần này thấp hơn lần trước. Tớ ghi nhận sự cố gắng của bạn nha.',

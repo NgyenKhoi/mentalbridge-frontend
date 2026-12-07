@@ -38,6 +38,8 @@ describe('Mầm lines', () => {
         'REASSESSMENT_LOWER',
         'REASSESSMENT_SAME',
         'REASSESSMENT_CARE',
+        'STRESS_LOWER',
+        'STRESS_HIGHER',
       ]),
     )
   })
