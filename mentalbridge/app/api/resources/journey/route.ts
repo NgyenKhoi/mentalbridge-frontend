@@ -98,6 +98,10 @@ export async function GET(request: NextRequest) {
           version: plan.supportPlanVersion,
           status: 'ACTIVE',
           activatedAt: plan.activatedAt,
+          // Care's cycle day skips paused days; Content falls back to activatedAt only when it is absent.
+          ...(plan.currentDay === undefined
+            ? {}
+            : { currentDay: plan.currentDay }),
           domains: plan.targetDomains,
           selectedResourceIds,
         },

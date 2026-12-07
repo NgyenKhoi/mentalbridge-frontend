@@ -95,6 +95,20 @@ describe('GET /api/resources/journey', () => {
     )
   })
 
+  it('forwards the Care cycle day only when Care sends it', async () => {
+    careMocks.resourceActions.mockResolvedValue(activePlan({ currentDay: 5 }))
+    await GET(journeyRequest())
+    expect(journeyMocks.materialize.mock.calls[0][2].supportPlan).toMatchObject(
+      { currentDay: 5 },
+    )
+
+    careMocks.resourceActions.mockResolvedValue(activePlan())
+    await GET(journeyRequest())
+    expect(
+      journeyMocks.materialize.mock.calls[1][2].supportPlan,
+    ).not.toHaveProperty('currentDay')
+  })
+
   it('de-duplicates resource ids in plan order and caps them at 12', async () => {
     careMocks.resourceActions.mockResolvedValue(
       activePlan({
