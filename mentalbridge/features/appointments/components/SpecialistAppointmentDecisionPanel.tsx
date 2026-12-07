@@ -24,6 +24,7 @@ import { consultationBriefBrowserClient } from '../api/consultation-brief-browse
 import {
   appointmentCreditLabel,
   appointmentStatusLabel,
+  awaitingSessionResult,
   matchesAppointmentFilter,
   nextAppointment,
   orderSpecialistAppointments,
@@ -166,11 +167,13 @@ const videoLinkable = (appointment: Appointment) =>
 function SessionDetailDrawer({
   appointment,
   clientName,
+  generatedAt,
   open,
   onClose,
 }: Readonly<{
   appointment: Appointment | undefined
   clientName: string
+  generatedAt: string
   open: boolean
   onClose: () => void
 }>) {
@@ -299,6 +302,18 @@ function SessionDetailDrawer({
               )}
             </nav>
           )}
+          {/* One dispute read for the opened session, not one per list card. */}
+          {appointment.sessionSettledAt &&
+            ['SESSION_ENDED', 'COMPLETED'].includes(appointment.status) && (
+              <div className={styles.drawerDispute}>
+                <AppointmentDisputePanel
+                  key={appointment.id}
+                  appointment={appointment}
+                  role="SPECIALIST"
+                  generatedAt={generatedAt}
+                />
+              </div>
+            )}
         </div>
       )}
     </Dialog>
@@ -455,15 +470,24 @@ export default function SpecialistAppointmentDecisionPanel({
   }, [initialAppointmentId, visibleAppointments])
 
   // visibleAppointments is already in specialist order, so each group keeps it.
-  const groups: [string, string, Appointment['status'][]][] = [
-    ['in-progress', 'ĐANG DIỄN RA', ['IN_PROGRESS']],
-    ['confirmed', 'ĐÃ XÁC NHẬN, SẮP TỚI', ['CONFIRMED']],
-    ['requested', 'CHỜ BẠN PHẢN HỒI', ['REQUESTED']],
-    ['ended', 'ĐÃ KẾT THÚC, CHỜ KẾT QUẢ', ['SESSION_ENDED']],
+  // A settled outcome (no-show, insufficient evidence) stays SESSION_ENDED for good: it is history.
+  const groups: [string, string, (item: Appointment) => boolean][] = [
+    ['in-progress', 'ĐANG DIỄN RA', (item) => item.status === 'IN_PROGRESS'],
+    [
+      'confirmed',
+      'ĐÃ XÁC NHẬN, SẮP TỚI',
+      (item) => item.status === 'CONFIRMED',
+    ],
+    ['requested', 'CHỜ BẠN PHẢN HỒI', (item) => item.status === 'REQUESTED'],
+    ['ended', 'ĐÃ KẾT THÚC, CHỜ KẾT QUẢ', awaitingSessionResult],
     [
       'history',
       'LỊCH SỬ & ĐÃ HỦY',
-      ['COMPLETED', 'REJECTED', 'EXPIRED', 'CANCELLED'],
+      (item) =>
+        ['COMPLETED', 'REJECTED', 'EXPIRED', 'CANCELLED'].includes(
+          item.status,
+        ) ||
+        (item.status === 'SESSION_ENDED' && !awaitingSessionResult(item)),
     ],
   ]
   const detail =
@@ -762,14 +786,6 @@ export default function SpecialistAppointmentDecisionPanel({
                 viewer="SPECIALIST"
               />
             )}
-            {appointment.sessionSettledAt &&
-              ['SESSION_ENDED', 'COMPLETED'].includes(appointment.status) && (
-                <AppointmentDisputePanel
-                  appointment={appointment}
-                  role="SPECIALIST"
-                  generatedAt={generatedAt}
-                />
-              )}
           </>
         )}
       </li>
@@ -906,10 +922,8 @@ export default function SpecialistAppointmentDecisionPanel({
             </div>
           ) : (
             <>
-              {groups.map(([id, title, statuses]) => {
-                const items = visibleAppointments.filter((item) =>
-                  statuses.includes(item.status),
-                )
+              {groups.map(([id, title, belongs]) => {
+                const items = visibleAppointments.filter(belongs)
                 return items.length === 0 ? null : (
                   <section
                     key={id}
@@ -1073,6 +1087,7 @@ export default function SpecialistAppointmentDecisionPanel({
       <SessionDetailDrawer
         appointment={detail}
         clientName={detail ? clientName(detail) : FALLBACK_CLIENT}
+        generatedAt={generatedAt}
         open={detailOpen}
         onClose={() => setDetailOpen(false)}
       />
