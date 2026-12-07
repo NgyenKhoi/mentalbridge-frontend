@@ -90,8 +90,11 @@ export function useMamMoments(
       guide.declined.plan &&
       guide.plan !== 'PLUS' &&
       guide.plan !== 'PREMIUM' &&
-      guide.declined.plan.at.slice(0, 10) <
-        new Date().toISOString().slice(0, 10)
+      // Both sides in the user's local day: a UTC slice re-asks a 00:00-07:00 (VN) decline the same morning.
+      localDateInTimeZone(
+        new Date(guide.declined.plan.at),
+        Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+      ) < today()
     const reask = freePlanLater
       ? window.setTimeout(() =>
           dispatchMamMoment({ kind: 'plan-reask', key: 'plan-reask' }),

@@ -806,7 +806,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** @description Withdraws one owned future slot while retaining an auditable tombstone. */
+        /** @description Withdraws one owned future slot while retaining an auditable tombstone. Rejects slots held by a REQUESTED, CONFIRMED, IN_PROGRESS, SESSION_ENDED or COMPLETED appointment with 409 AVAILABILITY_SLOT_BOOKED; cancel or decline the appointment through its lifecycle first. Started slots retain AVAILABILITY_SLOT_STALE precedence. */
         delete: operations["withdrawOwnAvailabilitySlot"];
         options?: never;
         head?: never;
@@ -2238,6 +2238,8 @@ export interface components {
             modality: components["schemas"]["AvailabilityModality"];
             status: components["schemas"]["AvailabilitySlotStatus"];
             readiness: components["schemas"]["AvailabilityReadiness"];
+            /** @description True when an appointment on this slot is REQUESTED, CONFIRMED, IN_PROGRESS, SESSION_ENDED or COMPLETED. Optional for compatibility with older providers; the current provider includes it on list, publish and withdraw responses. */
+            booked?: boolean;
             /** Format: date-time */
             withdrawnAt: string | null;
             /** Format: date-time */
@@ -4638,7 +4640,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description Slot overlaps active availability, is stale/withdrawn, reuses a key for another command, belongs to an unapproved specialist, or requests disabled video. */
+        /** @description Slot overlaps active availability, is stale/withdrawn, holds a blocking appointment (AVAILABILITY_SLOT_BOOKED on withdrawal), reuses a key for another command, belongs to an unapproved specialist, or requests disabled video. */
         AvailabilityConflictProblem: {
             headers: {
                 [name: string]: unknown;
