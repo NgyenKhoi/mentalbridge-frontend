@@ -841,7 +841,10 @@ export default function SpecialistAppointmentDecisionPanel({
               {label}
               {value === 'requested' && (
                 <>
-                  <span className={styles.tabAlert} aria-hidden="true" />
+                  {/* The amber dot only signals requests that are actually waiting. */}
+                  {counts.waiting > 0 && (
+                    <span className={styles.tabAlert} aria-hidden="true" />
+                  )}
                   <span className={styles.tabCount}>{counts.waiting}</span>
                 </>
               )}
