@@ -7,7 +7,10 @@ import type {
   ReassessmentSummary,
   ScreeningLevel,
 } from '@/features/assessment/api/care-contract'
-import { helpfulSources } from '@/features/assessment/components/reassessment-review-model'
+import {
+  helpfulCounts,
+  helpfulSources,
+} from '@/features/assessment/components/reassessment-review-model'
 import type { SupportPlanV3 } from '@/features/support-plan/api/support-plan-contract'
 
 import { isModerateOrAbove, levelRank, localDateOf } from './look-back-model'
@@ -51,6 +54,8 @@ export type LookBackChapter = Readonly<{
   }>
   journal: Readonly<{ current: number | null; previous: number | null }>
   reflections: readonly ChapterReflection[]
+  /** Activities rated at all and found helpful, over every source; null when Care could not say. */
+  helpful: Readonly<{ rated: number; helpful: number }> | null
   /** null = outside the 90-day activity window (or the mood source could not be read). */
   days: readonly ChapterDay[] | null
   /** Days with a mood of "tốt" or better (level 4+); null when `days` is. */
@@ -158,6 +163,7 @@ function chapterOf(
       current: coverage?.currentPeriodJournalEntryCount ?? null,
       previous: coverage?.previousPeriodJournalEntryCount ?? null,
     },
+    helpful: helpfulCounts(summary),
     reflections: helpfulSources(summary).map((source) => {
       const origin = engagement.sources?.find(
         (item) => item.occurrenceId === source.occurrenceId,

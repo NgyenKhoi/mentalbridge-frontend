@@ -6,9 +6,12 @@ import { ApiError } from '@/lib/api/api-error'
 import type {
   CompanionCommitment,
   CompanionState,
+  CompanionStressSession,
   CreateCompanionCommitmentRequest,
+  CreateCompanionStressSessionRequest,
   ResolveCompanionCommitmentRequest,
   UpdateCompanionStateRequest,
+  UpdateCompanionStressSessionRequest,
 } from '@/lib/companion-state/contract'
 import {
   MAX_GUIDE_LENGTH,
@@ -16,6 +19,7 @@ import {
   SEEN_KEY,
   parseCompanionCommitment,
   parseCompanionState,
+  parseCompanionStressSession,
 } from '@/lib/companion-state/validation'
 
 export const MAM_COMPANION_STATE_EVENT = 'mam:companion-state'
@@ -128,6 +132,16 @@ function withCommitment(accountId: string, commitment: CompanionCommitment) {
   void readState(accountId)
 }
 
+// A session answer carries no state revision and may be older than what the cache already holds, so it is never
+// published: the caller gets the session, and the authoritative state is read once any read in flight has ended
+// (that one may have started before the write).
+function confirmSession(accountId: string) {
+  const reading = entry(accountId).loading
+  void (reading
+    ? reading.then(() => readState(accountId))
+    : refreshCompanionState(accountId))
+}
+
 const errorCode = (error: unknown) =>
   error instanceof ApiError ? error.code : undefined
 
@@ -173,6 +187,43 @@ export async function resolveCompanionCommitment(
     if (errorCode(error) !== 'COMMITMENT_RESOLVED') return null
     const state = await refreshCompanionState(accountId)
     return state?.commitments.find((item) => item.id === commitmentId) ?? null
+  }
+}
+
+/** Starts a stress session with its before level. Null: it failed (the user carries on without it). */
+export async function createCompanionStressSession(
+  accountId: string,
+  body: CreateCompanionStressSessionRequest,
+): Promise<CompanionStressSession | null> {
+  try {
+    const { data } = await browserApiClient.post<unknown>(
+      '/companion-state/sessions',
+      { ...body, factors: [...new Set(body.factors)] },
+    )
+    const session = parseCompanionStressSession(data)
+    if (session) confirmSession(accountId)
+    return session
+  } catch {
+    return null
+  }
+}
+
+/** Saves the after level and tool of a session. Null: it failed and nothing changed. */
+export async function updateCompanionStressSession(
+  accountId: string,
+  sessionId: string,
+  body: UpdateCompanionStressSessionRequest,
+): Promise<CompanionStressSession | null> {
+  try {
+    const { data } = await browserApiClient.patch<unknown>(
+      `/companion-state/sessions/${sessionId}`,
+      body,
+    )
+    const session = parseCompanionStressSession(data)
+    if (session) confirmSession(accountId)
+    return session
+  } catch {
+    return null
   }
 }
 

@@ -284,3 +284,45 @@ describe('buildJourney', () => {
     })
   })
 })
+
+describe('helpful counts', () => {
+  const source = (
+    index: number,
+    helpfulness: string | null,
+    period = 'CURRENT',
+  ) => ({
+    occurrenceId: `00000000-0000-4000-8000-00000000000${index}`,
+    period,
+    helpfulness,
+    reflection: null,
+    engagementUpdatedAt: at('2026-11-20'),
+  })
+  const chapterWith = (activityReflection: unknown) =>
+    build({
+      summaries: [
+        summary('a', '2026-11-15', '2026-11-29', { activityReflection }),
+      ],
+    }).chapters[0]
+
+  it('counts every helpful source, not only the three examples that are shown', () => {
+    const chapter = chapterWith({
+      state: 'AVAILABLE',
+      sources: [
+        ...[1, 2, 3, 4].map((index) => source(index, 'HELPFUL')),
+        source(5, 'VERY_HELPFUL'),
+        source(6, 'NOT_HELPFUL'),
+        source(7, null),
+        source(8, 'VERY_HELPFUL', 'PREVIOUS'),
+      ],
+    })
+    expect(chapter.reflections).toHaveLength(3)
+    expect(chapter.helpful).toEqual({ rated: 6, helpful: 5 })
+  })
+
+  it('is unknown when Care has no activity reflection to read', () => {
+    expect(
+      chapterWith({ state: 'INSUFFICIENT_DATA', sources: [] }).helpful,
+    ).toBeNull()
+    expect(chapterWith(undefined).helpful).toBeNull()
+  })
+})

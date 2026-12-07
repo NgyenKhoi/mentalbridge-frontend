@@ -31,6 +31,8 @@ const HIDDEN_ROUTES = [
 const QUIET_ROUTES = [
   /^\/initial-check$/,
   /^\/journal$/,
+  /^\/go-stress$/,
+  /^\/chang\/[^/]+$/,
   /^\/ai-companion$/,
   /^\/support-plan$/,
   /^\/support-guides(\/[^/]+)?$/,

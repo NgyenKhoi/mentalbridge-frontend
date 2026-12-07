@@ -30,6 +30,11 @@ const mam = vi.hoisted(() => ({
 }))
 vi.mock('@/features/mam/MamDockSlot', () => ({
   slottedMamAccountId: mam.slottedMamAccountId,
+  useMamAccountId: () => 'account-a',
+}))
+// The chặng outcome block reads the companion state; it is not what these tests are about.
+vi.mock('@/features/mam/use-companion-state', () => ({
+  useCompanionState: () => ({ state: null }),
 }))
 vi.mock('@/features/mam/mam-events', async (actual) => ({
   ...(await actual<typeof import('@/features/mam/mam-events')>()),

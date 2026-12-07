@@ -1,6 +1,7 @@
 import Link from 'next/link'
 
 import { Skeleton } from '@/components/ui/Skeleton'
+import { PlanChapterOutcome } from '@/features/chapter-report/PlanChapterOutcome'
 import { levelLabels } from '@/features/assessment/components/assessment-meanings'
 import { emotionPresentation } from '@/lib/emotion-check-in/presentation'
 
@@ -168,6 +169,7 @@ export function ChapterDetail({
     pointer && chapter.screening.some((s) => isModerateOrAbove(s.current.level))
   return (
     <div className={styles.chapter}>
+      <PlanChapterOutcome chapter={chapter} />
       {chapter.screening.length > 0 && (
         // Clinical result: it reads still, with no entrance.
         <section

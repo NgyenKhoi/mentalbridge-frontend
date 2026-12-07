@@ -912,6 +912,7 @@ describe('LookBackPage', () => {
         focus: null,
         chapters: [],
         commitments: [],
+        sessions: [],
         ui: { guide: null, seen: [] },
         revision: 1,
         ...patch,
@@ -1177,6 +1178,25 @@ describe('LookBackPage', () => {
         { kind: 'rating', value: 'UNSURE', moderatePlus: true },
       ])
       stop()
+    })
+
+    it('reads only the plan chặng answer when a stress chặng started the same day', async () => {
+      const base = closed({}, {})
+      setServer({
+        focus: sleep,
+        chapters: [
+          {
+            startedOn: startOf(base),
+            kind: 'STRESS',
+            rating: 'LIGHTER',
+            updatedAt: stamp,
+          },
+          { startedOn: startOf(base), rating: 'SAME', updatedAt: stamp },
+        ],
+      })
+      api.getLookBack.mockResolvedValue(base)
+      render(<LookBackPage />)
+      expect(await screen.findByText(/Có khi cần thêm thời gian/)).toBeVisible()
     })
 
     it('arrow keys move between chips without answering', async () => {
