@@ -755,3 +755,15 @@
     min-height: 40px;
   }
 }
+
+/* Touch: the 33px reload icon gets a 45px hit area without changing the look. */
+@media (pointer: coarse) {
+  .iconButton {
+    position: relative;
+  }
+  .iconButton::before {
+    content: '';
+    position: absolute;
+    inset: -6px;
+  }
+}

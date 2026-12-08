@@ -923,3 +923,11 @@
     transition: none;
   }
 }
+
+/* Touch: refresh (34px) and the pending-review link (37px) reach 44px. */
+@media (pointer: coarse) {
+  .refreshBtn,
+  .bannerActionBtn {
+    min-height: 44px;
+  }
+}
