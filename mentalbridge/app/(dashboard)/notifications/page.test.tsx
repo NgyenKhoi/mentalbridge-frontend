@@ -354,6 +354,14 @@ describe('Notification preferences page', () => {
     )
     await waitFor(() => expect(inboxApi.remove).toHaveBeenCalledWith(second.id))
     expect(screen.queryByText(second.title)).not.toBeInTheDocument()
+    expect(screen.getByText('Đã xóa thông báo khỏi hộp thư.')).toBeVisible()
+    await waitFor(
+      () =>
+        expect(
+          screen.queryByText('Đã xóa thông báo khỏi hộp thư.'),
+        ).not.toBeInTheDocument(),
+      { timeout: 4000 },
+    )
   })
 
   it('shows recoverable inbox dependency failure and explicit empty state', async () => {
