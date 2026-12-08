@@ -351,7 +351,9 @@ function JournalContent({
   return (
     <Screen
       layout={browsing ? 'dashboard' : 'form'}
-      {...(browsing ? { backgroundColor: '#F7FAF8' } : {})}
+      {...(browsing
+        ? { backgroundColor: '#F7FAF8', onRefresh: () => list.refetch() }
+        : {})}
     >
       {!browsing && (
         <>

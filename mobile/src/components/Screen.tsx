@@ -9,7 +9,7 @@ import {
   type ReactNode,
   type Ref,
 } from 'react'
-import { ScrollView, StyleSheet, View } from 'react-native'
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
 
 import { emitMamScroll } from '@/mam/mam-scroll'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -32,6 +32,7 @@ export function Screen({
   header,
   backgroundColor,
   clearSafetyButton,
+  onRefresh,
 }: Readonly<{
   children: ReactNode
   footer?: ReactNode
@@ -42,6 +43,8 @@ export function Screen({
   contentRef?: Ref<View>
   layout?: 'form' | 'dashboard' | 'bleed'
   clearSafetyButton?: boolean
+  /** Pull to refresh; the spinner shows only while this pull's promise runs, not during background polls. */
+  onRefresh?: () => Promise<unknown> | undefined
 }>) {
   const insets = useSafeAreaInsets()
   const includeBottomInset = useContext(ScreenBottomInsetContext)
@@ -77,6 +80,13 @@ export function Screen({
   const footerRef = useRef<View>(null)
   useMamPageAction(footerRef)
   const [liftOwner] = useState(() => ({}))
+  const [pulling, setPulling] = useState(false)
+  const pull = useCallback(() => {
+    const pending = onRefresh?.()
+    if (!pending) return
+    setPulling(true)
+    void pending.finally(() => setPulling(false))
+  }, [onRefresh])
   useEffect(() => {
     if (hasFooter) return () => setSafetyButtonLift(liftOwner, null)
   }, [hasFooter, liftOwner])
@@ -111,6 +121,17 @@ export function Screen({
             dockSpace && styles.dockSpace,
           ]}
           keyboardShouldPersistTaps="handled"
+          refreshControl={
+            onRefresh ? (
+              <RefreshControl
+                refreshing={pulling}
+                onRefresh={pull}
+                tintColor={colors.teal}
+                colors={[colors.teal]}
+                title="Đang làm mới…"
+              />
+            ) : undefined
+          }
         >
           <View
             ref={contentRef}
