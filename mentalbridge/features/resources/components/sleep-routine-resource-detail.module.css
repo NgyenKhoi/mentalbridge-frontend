@@ -893,9 +893,10 @@
 }
 
 .lightbulbIcon {
-  font-size: 15px;
-  line-height: 1;
+  display: inline-flex;
+  flex: 0 0 auto;
   margin-top: 1px;
+  color: #b7791f;
 }
 
 .lightbulbText {

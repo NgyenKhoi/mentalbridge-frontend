@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   Clock,
   Headphones,
+  Lightbulb,
   ListOrdered,
   Maximize2,
   Minimize2,
@@ -275,7 +276,7 @@ export function SleepRoutineResourceDetail({
         <div className={styles.heroLeft}>
           <div className={styles.badgesRow}>
             <span className={styles.badgeEmerald}>
-              <span>📼</span> Micro-practice
+              <Sparkles size={12} aria-hidden="true" /> Thực hành ngắn
             </span>
             <span className={styles.badgeAmber}>Dễ thực hiện</span>
             <span className={styles.badgeMuted}>
@@ -706,7 +707,9 @@ export function SleepRoutineResourceDetail({
 
             {/* Lightbulb Callout */}
             <div className={styles.lightbulbCallout}>
-              <span className={styles.lightbulbIcon}>💡</span>
+              <span className={styles.lightbulbIcon} aria-hidden="true">
+                <Lightbulb size={18} />
+              </span>
               <p className={styles.lightbulbText}>
                 Không ép bản thân phải ngủ ngay. Nếu sau 20 phút còn tỉnh, hãy
                 ngồi dậy đọc vài trang sách.

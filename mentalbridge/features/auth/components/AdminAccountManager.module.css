@@ -286,3 +286,8 @@
     transition: none;
   }
 }
+
+/* The previous account stays visible while the next one loads, dimmed so it does not read as current. */
+.detail[data-loading] > :not([role='status']) {
+  opacity: 0.5;
+}
