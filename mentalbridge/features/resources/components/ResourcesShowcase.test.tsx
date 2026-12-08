@@ -254,6 +254,27 @@ describe('ResourcesShowcase owner data', () => {
     ).toBeNull()
   })
 
+  it('retries the recent-activity history and the bookmarks after a failed load', async () => {
+    api.getResourceProgress.mockRejectedValueOnce(new Error('Unavailable'))
+    api.getResourceBookmarks.mockRejectedValueOnce(new Error('Unavailable'))
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    render(<ResourcesShowcase />)
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Chưa tải được lịch sử hoạt động.')
+    await user.click(screen.getByRole('button', { name: 'Thử lại' }))
+    expect(
+      await screen.findByText(/Chưa có hoạt động hoàn thành nào/),
+    ).toBeVisible()
+    expect(api.getResourceProgress).toHaveBeenCalledTimes(2)
+    await user.click(
+      screen.getByRole('button', { name: 'Chưa tải được mục đã lưu. Thử lại' }),
+    )
+    expect(
+      await screen.findByRole('button', { name: 'Lưu hoạt động nổi bật' }),
+    ).toBeVisible()
+    expect(api.getResourceBookmarks).toHaveBeenCalledTimes(2)
+  })
+
   it('persists bookmarks through the owner API', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     render(<ResourcesShowcase />)

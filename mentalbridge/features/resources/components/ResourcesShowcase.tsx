@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import Image from 'next/image'
-import { Music, Play } from 'lucide-react'
+import { Music, Play, RotateCw } from 'lucide-react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { TodayEmotionSummary } from '@/features/emotion-check-in/TodayEmotionSummary'
 import { publishMamResources } from '@/features/mam/mam-resources'
@@ -109,6 +109,7 @@ export default function ResourcesShowcase() {
   const [progressState, setProgressState] = useState<
     'loading' | 'ready' | 'error'
   >('loading')
+  const [progressAttempt, setProgressAttempt] = useState(0)
   const [journeyState, setJourneyState] = useState<
     'loading' | 'ready' | 'plan-required' | 'missing' | 'error'
   >('loading')
@@ -183,6 +184,14 @@ export default function ResourcesShowcase() {
         if (active && !(error instanceof Error && error.name === 'AbortError'))
           setCatalogueState('error')
       })
+    return () => {
+      active = false
+      controller.abort()
+    }
+  }, [today])
+
+  useEffect(() => {
+    let active = true
     void getResourceProgress(shiftDate(today, -14), today)
       .then((items) => {
         if (active) {
@@ -195,9 +204,8 @@ export default function ResourcesShowcase() {
       })
     return () => {
       active = false
-      controller.abort()
     }
-  }, [today])
+  }, [today, progressAttempt])
 
   useEffect(() => {
     if (!planActive) return
@@ -396,6 +404,17 @@ export default function ResourcesShowcase() {
                 onClick={() => void bookmarks.toggle(feature.id)}
               >
                 {bookmarks.isBookmarked(feature.id) ? '◆' : '◇'}
+              </button>
+            )}
+            {feature && bookmarks.state === 'error' && (
+              <button
+                type="button"
+                className={styles.bookmark}
+                aria-label="Chưa tải được mục đã lưu. Thử lại"
+                title="Chưa tải được mục đã lưu. Thử lại"
+                onClick={() => void bookmarks.retry()}
+              >
+                <RotateCw size={20} strokeWidth={2.2} aria-hidden="true" />
               </button>
             )}
           </div>
@@ -674,12 +693,23 @@ export default function ResourcesShowcase() {
             <h2 id="recent-title">Hoạt động đã lưu gần đây</h2>
             <span>14 ngày</span>
           </div>
-          {progressState !== 'ready' ? (
+          {progressState === 'loading' ? (
             <p className={styles.panelEmpty} role="status">
-              {progressState === 'loading'
-                ? 'Đang tải hoạt động đã hoàn thành…'
-                : 'Chưa tải được lịch sử hoạt động.'}
+              Đang tải hoạt động đã hoàn thành…
             </p>
+          ) : progressState === 'error' ? (
+            <div className={styles.panelError} role="alert">
+              <p>Chưa tải được lịch sử hoạt động.</p>
+              <button
+                type="button"
+                onClick={() => {
+                  setProgressState('loading')
+                  setProgressAttempt((value) => value + 1)
+                }}
+              >
+                Thử lại
+              </button>
+            </div>
           ) : completedRecent.length ? (
             <div className={styles.recentList}>
               {completedRecent.map(({ entry, resource }) => (

@@ -185,6 +185,8 @@ function SpecialistForm({
   current,
   draft,
   resources,
+  resourcesFailed,
+  onRetryResources,
   onPublished,
   onCancel,
   onDiscardDraft,
@@ -193,6 +195,8 @@ function SpecialistForm({
   current: SessionSummary | null
   draft: SummaryDraft | null
   resources: PublicResourceSummary[]
+  resourcesFailed: boolean
+  onRetryResources: () => void
   onPublished: (summary: SessionSummary) => void
   onCancel: () => void
   onDiscardDraft: () => void
@@ -435,6 +439,15 @@ function SpecialistForm({
               <Plus size={16} aria-hidden="true" /> Thêm bước
             </button>
           </div>
+          {resourcesFailed &&
+            steps.some((step) => step.type === 'PLATFORM_RESOURCE') && (
+              <p className={styles.error} role="alert">
+                Chưa tải được danh sách tài nguyên.
+                <button type="button" onClick={onRetryResources}>
+                  Thử lại
+                </button>
+              </p>
+            )}
           {steps.map((step, index) => (
             <div className={styles.stepEditor} key={step.id}>
               <select
@@ -571,6 +584,7 @@ export function SessionSummaryPanel({
   const [loading, setLoading] = useState(false)
   const [summaries, setSummaries] = useState<SessionSummary[]>([])
   const [resources, setResources] = useState<PublicResourceSummary[]>([])
+  const [resourcesFailed, setResourcesFailed] = useState(false)
   const [editing, setEditing] = useState(false)
   const [pending, setPending] = useState<string | null>(null)
   const [error, setError] = useState('')
@@ -583,6 +597,18 @@ export function SessionSummaryPanel({
     )
   }
 
+  // A failed catalogue read is said next to the picker, not shown as an empty list.
+  const loadResources = useCallback(async () => {
+    try {
+      const catalogue = await getResourceCatalogue(undefined, 'vi-VN')
+      if (catalogue.unavailable) throw new Error('unavailable')
+      setResources(catalogue.items)
+      setResourcesFailed(false)
+    } catch {
+      setResourcesFailed(true)
+    }
+  }, [])
+
   const load = useCallback(async () => {
     setLoading(true)
     setError('')
@@ -592,19 +618,14 @@ export function SessionSummaryPanel({
       setLoaded(true)
       if (viewer === 'SPECIALIST') {
         setDraft(readSummaryDraft(appointmentId))
-        try {
-          const catalogue = await getResourceCatalogue(undefined, 'vi-VN')
-          setResources(catalogue.items)
-        } catch {
-          setResources([])
-        }
+        await loadResources()
       }
     } catch (caught) {
       setError(errorText(caught))
     } finally {
       setLoading(false)
     }
-  }, [appointmentId, viewer])
+  }, [appointmentId, viewer, loadResources])
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- initial fetch on mount
@@ -827,6 +848,8 @@ export function SessionSummaryPanel({
             current={latest}
             draft={draft}
             resources={resources}
+            resourcesFailed={resourcesFailed}
+            onRetryResources={() => void loadResources()}
             onCancel={finishEditing}
             onDiscardDraft={() => setDraft(null)}
             onPublished={(saved) => {

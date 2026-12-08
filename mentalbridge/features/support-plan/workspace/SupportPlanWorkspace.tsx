@@ -131,6 +131,8 @@ type Loaded = Readonly<{
   draft?: SupportPlanV3
   history?: SupportPlanActionHistory
   journey: GuidedJourney | null
+  // The journey read failed: the next step is unknown, not "no guide yet".
+  journeyFailed?: boolean
 }>
 type Proposal =
   | 'idle'
@@ -199,11 +201,17 @@ async function readWorkspace(): Promise<Loaded> {
   const [current, draft, journey] = await Promise.all([
     optionalPlan(getCurrentSupportPlanActions()),
     optionalPlan(getCurrentNativeSupportPlanDraft()),
-    getGuidedJourney().catch(() => null),
+    getGuidedJourney().catch(() => undefined),
   ])
   const history =
     !current && !draft ? await getSupportPlanActionHistory() : undefined
-  return { current, draft, history, journey }
+  return {
+    current,
+    draft,
+    history,
+    journey: journey ?? null,
+    journeyFailed: journey === undefined,
+  }
 }
 
 function code(error: unknown) {
@@ -1639,6 +1647,20 @@ export default function SupportPlanWorkspace({
           </WorkspaceMessage>
         ) : !hadPlan && access.status === 'loading' ? (
           <WorkspaceLoading label="Đang kiểm tra gói của bạn…" />
+        ) : loaded.journeyFailed && proposal === 'idle' ? (
+          <WorkspaceMessage
+            alert
+            title="Chưa tải được bước tiếp theo"
+            primary={{
+              label: 'Thử lại',
+              onClick: () =>
+                void reload().catch(() =>
+                  setMessage('Vẫn chưa tải được. Thử lại sau ít phút nhé.'),
+                ),
+            }}
+          >
+            <p>Kết nối vừa bị gián đoạn nên chưa biết bước phù hợp với bạn.</p>
+          </WorkspaceMessage>
         ) : proposal === 'no-screening' ||
           loaded.journey?.stage === 'ASSESSMENT_REQUIRED' ? (
           <WorkspaceMessage
