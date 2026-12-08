@@ -95,13 +95,14 @@
   color: var(--ink-soft);
   font-style: italic;
 }
+/* Running text, not flex items: on a phone the title wraps like a sentence and the date stays with it. */
 .hero .latest {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: baseline;
   font-size: 13px;
+  line-height: 1.6;
   margin-top: 16px;
+}
+.hero .latestDate {
+  white-space: nowrap;
 }
 .progress {
   display: flex;
