@@ -813,6 +813,18 @@
   .convActions > .btnSecondary {
     padding: 0 12px;
   }
+  /* The expert name gets its own row and up to two lines instead of "Chuyê…". */
+  .convIdentity {
+    flex-basis: 100%;
+  }
+  .convName h1 {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
