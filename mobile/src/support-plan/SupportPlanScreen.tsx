@@ -1748,7 +1748,9 @@ export function SupportPlanScreen({
                 />
               </View>
             )}
+            {/* "No activity" only from a loaded answer: not while loading, not under a load error. */}
             {!occurrenceAuthorityMismatch &&
+              occurrenceQuery.isSuccess &&
               orderedOccurrences.length === 0 && (
                 <Text style={styles.supportingText}>
                   Chưa có hoạt động trong khoảng thời gian này.

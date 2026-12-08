@@ -456,6 +456,17 @@
   background: #e3efe8;
   border-color: #1f4a3d;
 }
+/* Touch: the month arrows stay 34px but their hit area grows to 44px. */
+@media (pointer: coarse) {
+  .journal-live .nav {
+    position: relative;
+  }
+  .journal-live .nav::before {
+    content: '';
+    position: absolute;
+    inset: -5px;
+  }
+}
 .journal-live .g {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
