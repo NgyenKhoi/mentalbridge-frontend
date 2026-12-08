@@ -293,8 +293,8 @@ export default function AchievementGallery() {
           </p>
           {latest && (
             <p className={styles.latest}>
-              <span>Dấu mốc gần nhất:</span> <strong>{latest.title}</strong>{' '}
-              <span>{latest.unlockedAt}</span>
+              Dấu mốc gần nhất: <strong>{latest.title}</strong>&nbsp;·{' '}
+              <span className={styles.latestDate}>{latest.unlockedAt}</span>
             </p>
           )}
         </div>
