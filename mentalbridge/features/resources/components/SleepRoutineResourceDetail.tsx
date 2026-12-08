@@ -114,6 +114,16 @@ const VIDEO_CONFIGS = {
   },
 } as const
 
+// role="button" and role="checkbox" divs: Enter and Space activate them like native controls.
+function activateOnKey(
+  event: React.KeyboardEvent<HTMLElement>,
+  action: () => void,
+) {
+  if (event.key !== 'Enter' && event.key !== ' ') return
+  event.preventDefault()
+  action()
+}
+
 function formatSeconds(sec: number) {
   const m = Math.floor(sec / 60)
   const s = Math.floor(sec % 60)
@@ -445,6 +455,7 @@ export function SleepRoutineResourceDetail({
                 <div
                   className={styles.centerPlayOverlay}
                   onClick={handleTogglePlay}
+                  onKeyDown={(event) => activateOnKey(event, handleTogglePlay)}
                   role="button"
                   tabIndex={0}
                   aria-label="Phát video hướng dẫn"
@@ -565,6 +576,9 @@ export function SleepRoutineResourceDetail({
             <div
               className={styles.secondaryCard}
               onClick={() => handleSelectVideo('secondary1')}
+              onKeyDown={(event) =>
+                activateOnKey(event, () => handleSelectVideo('secondary1'))
+              }
               role="button"
               tabIndex={0}
               aria-label="Xem video Thực hành 3 phút: Ghi chép xả lo âu"
@@ -591,6 +605,9 @@ export function SleepRoutineResourceDetail({
             <div
               className={styles.secondaryCard}
               onClick={() => handleSelectVideo('secondary2')}
+              onKeyDown={(event) =>
+                activateOnKey(event, () => handleSelectVideo('secondary2'))
+              }
               role="button"
               tabIndex={0}
               aria-label="Xem video Thiền buông thư 4 phút: Thư giãn tâm trí"
@@ -649,6 +666,9 @@ export function SleepRoutineResourceDetail({
                       isCurrentActive ? styles.stepperItemActive : ''
                     }`}
                     onClick={() => handleJumpToStep(step.start)}
+                    onKeyDown={(event) =>
+                      activateOnKey(event, () => handleJumpToStep(step.start))
+                    }
                     role="button"
                     tabIndex={0}
                     aria-label={`Xem đoạn Bước ${step.num}: ${step.title} (${step.time})`}
@@ -713,6 +733,9 @@ export function SleepRoutineResourceDetail({
               <div
                 className={`${styles.checkItem} ${effectiveSteps.includes('step1') ? styles.checkItemActive : ''}`}
                 onClick={() => toggleStep('step1')}
+                onKeyDown={(event) =>
+                  activateOnKey(event, () => toggleStep('step1'))
+                }
                 role="checkbox"
                 aria-checked={effectiveSteps.includes('step1')}
                 tabIndex={0}
@@ -731,6 +754,9 @@ export function SleepRoutineResourceDetail({
               <div
                 className={`${styles.checkItem} ${effectiveSteps.includes('step2') ? styles.checkItemActive : ''}`}
                 onClick={() => toggleStep('step2')}
+                onKeyDown={(event) =>
+                  activateOnKey(event, () => toggleStep('step2'))
+                }
                 role="checkbox"
                 aria-checked={effectiveSteps.includes('step2')}
                 tabIndex={0}
@@ -749,6 +775,9 @@ export function SleepRoutineResourceDetail({
               <div
                 className={`${styles.checkItem} ${effectiveSteps.includes('step3') ? styles.checkItemActive : ''}`}
                 onClick={() => toggleStep('step3')}
+                onKeyDown={(event) =>
+                  activateOnKey(event, () => toggleStep('step3'))
+                }
                 role="checkbox"
                 aria-checked={effectiveSteps.includes('step3')}
                 tabIndex={0}
