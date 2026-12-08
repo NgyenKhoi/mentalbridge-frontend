@@ -92,6 +92,23 @@ describe('AdminReportsManager', () => {
     expect(screen.queryByText('486,2 tr')).not.toBeInTheDocument()
   })
 
+  it('does not call a failed history read an empty report list', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) =>
+        String(input).endsWith('/catalogue')
+          ? json(catalogue)
+          : json({ detail: 'down' }, 503),
+      ),
+    )
+    render(<AdminReportsManager onNotice={vi.fn()} />)
+
+    expect(
+      await screen.findByText('Không thể hoàn tất yêu cầu'),
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Chưa có báo cáo')).not.toBeInTheDocument()
+  })
+
   it('submits a bounded report request with an idempotency key', async () => {
     const notice = vi.fn()
     const user = userEvent.setup()
