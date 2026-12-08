@@ -96,4 +96,18 @@ describe('SmallStepsResourceDetail', () => {
 
     expect(handleConfirm).toHaveBeenCalled()
   })
+
+  it('moves the audio timeline with the keyboard', () => {
+    render(<SmallStepsResourceDetail resource={mockResource} />)
+    const slider = screen.getByRole('slider', {
+      name: 'Thanh thời gian âm thanh',
+    })
+    fireEvent.keyDown(slider, { key: 'ArrowRight' })
+    expect(slider).toHaveAttribute('aria-valuenow', '5')
+    expect(slider).toHaveAttribute('aria-valuetext', '00:05 / 03:12')
+    fireEvent.keyDown(slider, { key: 'End' })
+    expect(slider).toHaveAttribute('aria-valuenow', '192')
+    fireEvent.keyDown(slider, { key: 'Home' })
+    expect(slider).toHaveAttribute('aria-valuenow', '0')
+  })
 })

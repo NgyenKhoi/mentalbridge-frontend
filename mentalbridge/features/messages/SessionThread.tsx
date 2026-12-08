@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { AlertCircle, Clock, Lock, MessageSquare } from 'lucide-react'
+import { AlertCircle, Clock, Lock, MessageSquare, RotateCw } from 'lucide-react'
 
 import { Skeleton } from '@/components/ui/Skeleton'
 import AppointmentChatPanel from '@/features/appointments/components/AppointmentChatPanel'
@@ -45,7 +45,12 @@ function notOpenNotice(appointment: Appointment, scheduledStartAt: string) {
 
 function useSessionHistory(appointment: Appointment, enabled: boolean) {
   const id = appointment.id
-  const [loaded, setLoaded] = useState<{ id: string; state: HistoryState }>()
+  const [attempt, setAttempt] = useState(0)
+  const [loaded, setLoaded] = useState<{
+    id: string
+    attempt: number
+    state: HistoryState
+  }>()
 
   useEffect(() => {
     if (!enabled) return
@@ -69,15 +74,19 @@ function useSessionHistory(appointment: Appointment, enabled: boolean) {
       } catch {
         state = { kind: 'error' }
       }
-      if (!cancelled) setLoaded({ id, state })
+      if (!cancelled) setLoaded({ id, attempt, state })
     })()
     return () => {
       cancelled = true
     }
-  }, [id, enabled, appointment])
+  }, [id, enabled, appointment, attempt])
 
   // Never paint another session's messages while this one loads.
-  return loaded?.id === id ? loaded.state : ({ kind: 'loading' } as const)
+  const state: HistoryState =
+    loaded?.id === id && loaded.attempt === attempt
+      ? loaded.state
+      : { kind: 'loading' }
+  return { history: state, retry: () => setAttempt((n) => n + 1) }
 }
 
 const LIVE = ['CONFIRMED', 'IN_PROGRESS']
@@ -88,7 +97,7 @@ export default function SessionThread({
 }: Readonly<{ appointment: Appointment }>) {
   const live = LIVE.includes(appointment.status)
   const ended = ENDED.includes(appointment.status)
-  const history = useSessionHistory(appointment, !live)
+  const { history, retry } = useSessionHistory(appointment, !live)
   const name = appointment.specialistDisplayName || 'Chuyên gia'
   const timeline = `Phiên tham vấn lúc ${sessionTimeRange(appointment)} • ${sessionFullDate(appointment)}`
 
@@ -155,7 +164,17 @@ export default function SessionThread({
               <AlertCircle size={18} />
             </span>
             <strong>Chưa tải được lịch sử trò chuyện</strong>
-            <p>Kiểm tra kết nối rồi mở lại buổi này.</p>
+            <p>Kiểm tra kết nối rồi thử lại.</p>
+            <div className={styles.infoRetry}>
+              <button
+                type="button"
+                onClick={retry}
+                aria-label="Thử tải lại lịch sử trò chuyện"
+              >
+                <RotateCw size={14} aria-hidden="true" />
+                Thử lại
+              </button>
+            </div>
           </div>
         )}
 
