@@ -2071,3 +2071,11 @@
   margin: 0 0 8px;
   text-transform: uppercase;
 }
+
+/* Touch: the heading actions and pagination were 38-39px tall. */
+@media (pointer: coarse) {
+  .apo-heading-actions button,
+  .apo-pagination button {
+    min-height: 44px;
+  }
+}

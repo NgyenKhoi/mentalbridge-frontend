@@ -1327,3 +1327,10 @@ button.compactAction:focus-visible {
   white-space: nowrap;
   border: 0;
 }
+
+/* Touch: the status tabs were 40px tall. */
+@media (pointer: coarse) {
+  .filters button {
+    min-height: 44px;
+  }
+}
