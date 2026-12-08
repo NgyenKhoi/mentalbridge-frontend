@@ -107,6 +107,25 @@ export const PHQ9_OPTIONS = [
   { value: 3, label: 'Gần như mỗi ngày' },
 ]
 
+type Questionnaire = Awaited<ReturnType<typeof getCurrentQuestionnaire>>
+
+// Answers go to the server's current question ids, matched by item number. A missing item fails the
+// send (the user keeps the answers and retries) instead of guessing ids the server would misfile.
+function serverAnswers(
+  questionnaire: Questionnaire,
+  items: readonly { id: string; itemNumber: number }[],
+  values: Record<string, number>,
+) {
+  return items.map((item) => {
+    const questionId = questionnaire.questions.find(
+      (question) => question.itemNumber === item.itemNumber,
+    )?.questionId
+    if (!questionId)
+      throw new Error(`Questionnaire item ${item.itemNumber} is missing`)
+    return { questionId, value: values[item.id] ?? 0 }
+  })
+}
+
 export const GAD7_QUESTIONS = [
   {
     id: 'gad7_1',
@@ -401,18 +420,12 @@ export default function OnboardingAssessmentJourney({
     setSubmitFailed(false)
     try {
       // Save PHQ-9 in background
-      const qRes = await getCurrentQuestionnaire('PHQ9').catch(() => null)
-      const definitionId =
-        qRes?.definitionId || '10000000-0000-0000-0000-000000000004'
-
+      const questionnaire = await getCurrentQuestionnaire('PHQ9')
       const submissionPayload = {
-        questionnaireDefinitionId: definitionId,
+        questionnaireDefinitionId: questionnaire.definitionId,
         privacyPolicyVersion,
         privacyDisclosureAcknowledged: true as const,
-        answers: PHQ9_QUESTIONS.map((q, idx) => ({
-          questionId: qRes?.questions[idx]?.questionId ?? q.id,
-          value: phq9Answers[q.id] ?? 0,
-        })),
+        answers: serverAnswers(questionnaire, PHQ9_QUESTIONS, phq9Answers),
       }
 
       await submitInitialCheckAssessment(
@@ -457,18 +470,12 @@ export default function OnboardingAssessmentJourney({
     setSubmitting(true)
     setSubmitFailed(false)
     try {
-      const qRes = await getCurrentQuestionnaire('GAD7').catch(() => null)
-      const definitionId =
-        qRes?.definitionId || '10000000-0000-0000-0000-000000000003'
-
+      const questionnaire = await getCurrentQuestionnaire('GAD7')
       const submissionPayload = {
-        questionnaireDefinitionId: definitionId,
+        questionnaireDefinitionId: questionnaire.definitionId,
         privacyPolicyVersion,
         privacyDisclosureAcknowledged: true as const,
-        answers: GAD7_QUESTIONS.map((q, idx) => ({
-          questionId: qRes?.questions[idx]?.questionId ?? q.id,
-          value: gad7Answers[q.id] ?? 0,
-        })),
+        answers: serverAnswers(questionnaire, GAD7_QUESTIONS, gad7Answers),
       }
 
       try {
