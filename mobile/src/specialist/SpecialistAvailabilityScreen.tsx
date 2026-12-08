@@ -556,6 +556,7 @@ export function SpecialistAvailabilityScreen({
     >
       <View style={styles.masthead}>
         <Pressable
+          hitSlop={2}
           accessibilityRole="button"
           accessibilityLabel="Về Tổng quan"
           style={styles.avatar}
