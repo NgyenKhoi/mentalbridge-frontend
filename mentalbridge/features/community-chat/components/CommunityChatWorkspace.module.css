@@ -1505,6 +1505,14 @@
   border: 0;
   font-size: 0.625rem;
 }
+/* Touch: the flag stays 28-30px to sit beside the bubble, but its hit area grows to 44px. */
+@media (pointer: coarse) {
+  .messageAction::before {
+    content: '';
+    position: absolute;
+    inset: -8px;
+  }
+}
 @media (hover: hover) and (pointer: fine) {
   .messageAction {
     opacity: 0;
