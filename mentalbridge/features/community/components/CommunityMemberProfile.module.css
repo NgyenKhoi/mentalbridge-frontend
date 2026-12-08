@@ -986,3 +986,20 @@
     transition: none;
   }
 }
+
+.btnChatSmall:focus-visible {
+  outline: 2px solid #1b4332;
+  outline-offset: 2px;
+}
+
+/* The 30px chat icon gets a 44px hit area on touch screens without changing its look. */
+@media (pointer: coarse) {
+  .btnChatSmall {
+    position: relative;
+  }
+  .btnChatSmall::before {
+    content: '';
+    position: absolute;
+    inset: -7px;
+  }
+}

@@ -364,6 +364,50 @@ describe('Notification preferences page', () => {
     )
   })
 
+  it('drops an older page that answers after Đọc tất cả reloaded the inbox', async () => {
+    const user = userEvent.setup()
+    const stale = {
+      ...notification,
+      id: 'e13e4567-e89b-42d3-a456-426614174000',
+      title: 'Trang cũ về muộn',
+    }
+    let answerOlder: (page: unknown) => void = () => {}
+    inboxApi.get
+      .mockResolvedValueOnce({
+        items: [notification],
+        nextCursor: 'next-page',
+        hasMore: true,
+        unreadCount: 1,
+      })
+      .mockImplementationOnce(
+        () => new Promise((resolve) => (answerOlder = resolve)),
+      )
+      .mockResolvedValueOnce({
+        items: [{ ...notification, read: true }],
+        nextCursor: null,
+        hasMore: false,
+        unreadCount: 0,
+      })
+    inboxApi.readAll.mockResolvedValue({ updatedCount: 1 })
+
+    render(<NotificationsPage />)
+    await user.click(
+      await screen.findByRole('button', { name: 'Xem thêm thông báo' }),
+    )
+    await user.click(screen.getByRole('button', { name: /Đọc tất cả/i }))
+    expect(
+      await screen.findByText('Bạn đã xem tất cả thông báo.'),
+    ).toBeVisible()
+    answerOlder({
+      items: [stale],
+      nextCursor: 'later',
+      hasMore: true,
+      unreadCount: 1,
+    })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(screen.queryByText('Trang cũ về muộn')).not.toBeInTheDocument()
+  })
+
   it('shows recoverable inbox dependency failure and explicit empty state', async () => {
     const user = userEvent.setup()
     inboxApi.get.mockRejectedValueOnce(new Error('offline'))
