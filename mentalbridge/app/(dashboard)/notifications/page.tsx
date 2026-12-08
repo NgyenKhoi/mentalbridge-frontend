@@ -1,10 +1,11 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { AnimatePresence, motion } from 'framer-motion'
 import { CheckCheck } from 'lucide-react'
 
+import { useFeedback } from '@/components/ui/FeedbackProvider'
 import { ApiError } from '@/lib/api/api-error'
 import {
   getNotificationPreferences,
@@ -227,6 +228,9 @@ export default function NotificationsPage() {
   const [error, setError] = useState('')
   const [timeNote, setTimeNote] = useState('')
   const [toast, setToast] = useState('')
+  const { confirm } = useFeedback()
+  // One confirm at a time: a second Xóa tap while the dialog is open does nothing.
+  const confirming = useRef(false)
   const [digestPreview, setDigestPreview] = useState<WellbeingDigestPreview>()
   const [digestPreviewError, setDigestPreviewError] = useState('')
 
@@ -285,6 +289,13 @@ export default function NotificationsPage() {
       active = false
     }
   }, [])
+
+  // Every toast (save, delete, mark-all) clears itself; a newer toast restarts the timer.
+  useEffect(() => {
+    if (!toast) return
+    const timer = window.setTimeout(() => setToast(''), 2600)
+    return () => window.clearTimeout(timer)
+  }, [toast])
 
   useEffect(() => {
     let active = true
@@ -374,7 +385,18 @@ export default function NotificationsPage() {
   }
 
   async function removeNotification(item: Notification) {
-    if (inboxActionId) return
+    if (inboxActionId || confirming.current) return
+    confirming.current = true
+    const accepted = await confirm({
+      title: 'Xóa thông báo này?',
+      description: 'Thông báo sẽ bị xóa khỏi hộp thư và không khôi phục được.',
+      confirmLabel: 'Xóa',
+      cancelLabel: 'Giữ lại',
+      tone: 'warning',
+    }).finally(() => {
+      confirming.current = false
+    })
+    if (!accepted) return
     setInboxActionId(item.id)
     setInboxError('')
     try {
@@ -438,7 +460,6 @@ export default function NotificationsPage() {
         setTimeNote(`Đã lưu giờ nhắc ${result.preferences.dailyReminderTime}.`)
       setToast('Đã lưu cài đặt thông báo.')
       void loadDigestPreview()
-      window.setTimeout(() => setToast(''), 2600)
     } catch (cause) {
       setError(
         cause instanceof ApiError && cause.status === 412
@@ -1173,12 +1194,15 @@ export default function NotificationsPage() {
       ) : (
         settingsView()
       )}
-      {toast && (
-        <div className="notifications-toast" role="status">
-          <span>✓</span>
-          {toast}
-        </div>
-      )}
+      {/* The live region stays mounted so screen readers announce each new toast. */}
+      <div role="status" aria-live="polite">
+        {toast && (
+          <div className="notifications-toast">
+            <span aria-hidden="true">✓</span>
+            {toast}
+          </div>
+        )}
+      </div>
     </div>
   )
 }

@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import {
   deleteNotification,
@@ -15,6 +15,7 @@ import {
   saveNotificationPreferences,
   type NotificationPreferences,
 } from '../api/browser-notification-preferences'
+import { useFeedback } from '@/components/ui/FeedbackProvider'
 import styles from './SpecialistNotificationCenter.module.css'
 
 type View = 'inbox' | 'settings'
@@ -37,38 +38,61 @@ export default function SpecialistNotificationCenter() {
   const [preferences, setPreferences] = useState<NotificationPreferences>()
   const [etag, setEtag] = useState('')
   const [saved, setSaved] = useState(false)
+  // Load failures are kept apart from action errors: each gets its own retry in its own panel.
+  const [inboxFailed, setInboxFailed] = useState(false)
+  const [preferencesFailed, setPreferencesFailed] = useState(false)
+  const [preferencesLoading, setPreferencesLoading] = useState(true)
+  const { confirm } = useFeedback()
+  // One confirm at a time: a second Xóa tap while the dialog is open does nothing.
+  const confirming = useRef(false)
+  // After a retry succeeds the retry button unmounts, so focus moves to the panel heading.
+  const focusAfterRetry = useRef<HTMLHeadingElement | null>(null)
+  const inboxHeading = useRef<HTMLHeadingElement>(null)
+  const settingsHeading = useRef<HTMLHeadingElement>(null)
 
-  async function loadInbox(cursor?: string, append = false) {
-    try {
-      const page = await getNotifications(cursor)
-      setError('')
-      setItems((current) =>
-        append ? [...current, ...page.items] : [...page.items],
-      )
-      setUnreadCount(page.unreadCount)
-      setNextCursor(page.nextCursor)
-    } catch {
-      setError('Hộp thư thông báo tạm thời chưa tải được.')
-    } finally {
-      setLoading(false)
-    }
+  function restoreFocus(heading: HTMLHeadingElement | null) {
+    if (!focusAfterRetry.current || focusAfterRetry.current !== heading) return
+    focusAfterRetry.current = null
+    window.requestAnimationFrame(() => heading?.focus())
   }
 
-  useEffect(() => {
-    void getNotifications()
+  function loadInbox(cursor?: string, append = false) {
+    return getNotifications(cursor)
       .then((page) => {
-        setItems([...page.items])
+        setError('')
+        setInboxFailed(false)
+        setItems((current) =>
+          append ? [...current, ...page.items] : [...page.items],
+        )
         setUnreadCount(page.unreadCount)
         setNextCursor(page.nextCursor)
+        restoreFocus(inboxHeading.current)
       })
-      .catch(() => setError('Hộp thư thông báo tạm thời chưa tải được.'))
+      .catch(() => {
+        // A failed first page has its own retry below; a failed next page keeps the list and says so here.
+        if (append) setError('Hộp thư thông báo tạm thời chưa tải được.')
+        else setInboxFailed(true)
+      })
       .finally(() => setLoading(false))
-    void getNotificationPreferences()
+  }
+
+  function loadPreferences() {
+    return getNotificationPreferences()
       .then((result) => {
         setPreferences(result.preferences)
         setEtag(result.etag)
+        setPreferencesFailed(false)
+        restoreFocus(settingsHeading.current)
       })
-      .catch(() => setError('Cài đặt thông báo tạm thời chưa tải được.'))
+      .catch(() => setPreferencesFailed(true))
+      .finally(() => setPreferencesLoading(false))
+  }
+
+  useEffect(() => {
+    void loadInbox()
+    void loadPreferences()
+    // Mount-only load; the retry buttons call the same functions.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   async function markRead(item: Notification) {
@@ -89,6 +113,18 @@ export default function SpecialistNotificationCenter() {
   }
 
   async function remove(item: Notification) {
+    if (confirming.current) return
+    confirming.current = true
+    const accepted = await confirm({
+      title: 'Xóa thông báo này?',
+      description: 'Thông báo sẽ bị xóa khỏi hộp thư và không khôi phục được.',
+      confirmLabel: 'Xóa',
+      cancelLabel: 'Giữ lại',
+      tone: 'warning',
+    }).finally(() => {
+      confirming.current = false
+    })
+    if (!accepted) return
     setBusy(item.id)
     setError('')
     try {
@@ -200,7 +236,9 @@ export default function SpecialistNotificationCenter() {
       {view === 'inbox' ? (
         <div className={styles.panel}>
           <div className={styles.toolbar}>
-            <h2>Thông báo gần đây</h2>
+            <h2 ref={inboxHeading} tabIndex={-1}>
+              Thông báo gần đây
+            </h2>
             <button
               disabled={!unreadCount || busy === 'all'}
               onClick={() => void markAll()}
@@ -208,8 +246,28 @@ export default function SpecialistNotificationCenter() {
               Đánh dấu tất cả đã đọc
             </button>
           </div>
-          {loading && !items.length && <p>Đang tải thông báo…</p>}
-          {!loading && !items.length && !error && (
+          {loading && !items.length && !inboxFailed && (
+            <p role="status">Đang tải thông báo…</p>
+          )}
+          {inboxFailed && !items.length && (
+            <div className={styles.loadFailed}>
+              <p role="alert">Chưa tải được thông báo.</p>
+              <button
+                type="button"
+                aria-disabled={loading}
+                aria-busy={loading}
+                onClick={() => {
+                  if (loading) return
+                  focusAfterRetry.current = inboxHeading.current
+                  setLoading(true)
+                  void loadInbox()
+                }}
+              >
+                {loading ? 'Đang tải lại…' : 'Thử lại'}
+              </button>
+            </div>
+          )}
+          {!loading && !items.length && !error && !inboxFailed && (
             <div className={styles.empty}>
               <strong>Chưa có thông báo</strong>
               <p>Các cập nhật vận hành mới sẽ xuất hiện tại đây.</p>
@@ -243,7 +301,9 @@ export default function SpecialistNotificationCenter() {
                     </Link>
                   )}
                   <button
+                    type="button"
                     aria-label={`Xóa ${item.title}`}
+                    disabled={busy === item.id}
                     onClick={() => void remove(item)}
                   >
                     Xóa
@@ -267,11 +327,34 @@ export default function SpecialistNotificationCenter() {
         </div>
       ) : (
         <div className={styles.panel}>
-          <h2>Cài đặt thông báo chuyên gia</h2>
+          <h2 ref={settingsHeading} tabIndex={-1}>
+            Cài đặt thông báo chuyên gia
+          </h2>
           <p className={styles.note}>
             Các lựa chọn này tách biệt với lời nhắc Journal, cảm xúc và hoạt
             động wellbeing của người dùng.
           </p>
+          {!preferences && preferencesFailed && (
+            <div className={styles.loadFailed}>
+              <p role="alert">Chưa tải được cài đặt thông báo.</p>
+              <button
+                type="button"
+                aria-disabled={preferencesLoading}
+                aria-busy={preferencesLoading}
+                onClick={() => {
+                  if (preferencesLoading) return
+                  focusAfterRetry.current = settingsHeading.current
+                  setPreferencesLoading(true)
+                  void loadPreferences()
+                }}
+              >
+                {preferencesLoading ? 'Đang tải lại…' : 'Thử lại'}
+              </button>
+            </div>
+          )}
+          {!preferences && !preferencesFailed && preferencesLoading && (
+            <p role="status">Đang tải cài đặt…</p>
+          )}
           {preferences && (
             <div className={styles.settings}>
               <label>

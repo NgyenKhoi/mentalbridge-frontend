@@ -20,6 +20,10 @@ vi.mock('../api/browser-notifications', () => ({
   markAllNotificationsRead: vi.fn(),
   deleteNotification: vi.fn(),
 }))
+const confirm = vi.fn<() => Promise<boolean>>()
+vi.mock('@/components/ui/FeedbackProvider', () => ({
+  useFeedback: () => ({ confirm }),
+}))
 vi.mock('../api/browser-notification-preferences', () => ({
   getNotificationPreferences: vi.fn(),
   saveNotificationPreferences: vi.fn(),
@@ -96,6 +100,7 @@ describe('SpecialistNotificationCenter', () => {
     })
     vi.mocked(markAllNotificationsRead).mockResolvedValue({ updatedCount: 1 })
     vi.mocked(deleteNotification).mockResolvedValue(undefined)
+    confirm.mockResolvedValue(true)
   })
 
   it('renders the durable empty inbox without fabricated specialist activity', async () => {
@@ -231,5 +236,92 @@ describe('SpecialistNotificationCenter', () => {
     expect(await screen.findByRole('alert')).toBeVisible()
     expect(screen.getByText('Lịch hẹn mới')).toBeVisible()
     expect(screen.queryByText(/pagination detail/i)).not.toBeInTheDocument()
+  })
+
+  it('asks before deleting and keeps the notification when the user declines', async () => {
+    vi.mocked(getNotifications).mockResolvedValue({
+      items: [unreadNotification],
+      nextCursor: null,
+      hasMore: false,
+      unreadCount: 1,
+    })
+    confirm.mockResolvedValueOnce(false)
+    const user = userEvent.setup()
+    render(<SpecialistNotificationCenter />)
+
+    await user.click(
+      await screen.findByRole('button', { name: /Xóa Lịch hẹn mới/i }),
+    )
+
+    expect(confirm).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Xóa thông báo này?' }),
+    )
+    expect(deleteNotification).not.toHaveBeenCalled()
+    expect(screen.getByText('Lịch hẹn mới')).toBeVisible()
+  })
+
+  it('sends one delete request while the first is still running', async () => {
+    vi.mocked(getNotifications).mockResolvedValue({
+      items: [unreadNotification],
+      nextCursor: null,
+      hasMore: false,
+      unreadCount: 1,
+    })
+    vi.mocked(deleteNotification).mockReturnValue(new Promise(() => {}))
+    const user = userEvent.setup()
+    render(<SpecialistNotificationCenter />)
+
+    const button = await screen.findByRole('button', {
+      name: /Xóa Lịch hẹn mới/i,
+    })
+    await user.click(button)
+    await waitFor(() => expect(button).toBeDisabled())
+    await user.click(button)
+
+    expect(deleteNotification).toHaveBeenCalledTimes(1)
+  })
+
+  it('offers a retry when the inbox cannot load', async () => {
+    vi.mocked(getNotifications).mockRejectedValueOnce(new Error('down'))
+    const user = userEvent.setup()
+    render(<SpecialistNotificationCenter />)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Chưa tải được thông báo.',
+    )
+    expect(screen.queryByText('Chưa có thông báo')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Thử lại' }))
+
+    expect(await screen.findByText('Chưa có thông báo')).toBeVisible()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(getNotifications).toHaveBeenCalledTimes(2)
+    await waitFor(() =>
+      expect(
+        screen.getByRole('heading', { name: 'Thông báo gần đây' }),
+      ).toHaveFocus(),
+    )
+  })
+
+  it('keeps a settings failure in the settings panel with its own retry', async () => {
+    vi.mocked(getNotificationPreferences).mockRejectedValueOnce(
+      new Error('down'),
+    )
+    const user = userEvent.setup()
+    render(<SpecialistNotificationCenter />)
+
+    expect(await screen.findByText('Chưa có thông báo')).toBeVisible()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Cài đặt' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Chưa tải được cài đặt thông báo.',
+    )
+    await user.click(screen.getByRole('button', { name: 'Thử lại' }))
+
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Cài đặt thông báo chuyên gia',
+      }),
+    ).toBeVisible()
+    expect(getNotificationPreferences).toHaveBeenCalledTimes(2)
   })
 })
