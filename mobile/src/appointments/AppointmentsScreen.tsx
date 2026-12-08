@@ -490,7 +490,16 @@ function AccountAppointmentsScreen({
       />
     )
   return (
-    <Screen layout="dashboard" backgroundColor="#F4F8F6">
+    <Screen
+      layout="dashboard"
+      backgroundColor="#F4F8F6"
+      // Same rule as the foreground refresh: never refetch over a command in flight.
+      onRefresh={() =>
+        inFlight.current
+          ? undefined
+          : Promise.all([listRefetch(), creditRefetch()])
+      }
+    >
       <View style={styles.stack}>
         <View style={styles.topbar}>
           <Pressable
