@@ -1578,3 +1578,10 @@
     flex-wrap: wrap;
   }
 }
+
+/* Touch: the "Đánh giá" text button was 30px tall. */
+@media (pointer: coarse) {
+  .textActionBtn {
+    min-height: 44px;
+  }
+}

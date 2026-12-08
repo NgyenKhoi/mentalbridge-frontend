@@ -1003,3 +1003,18 @@
     inset: -7px;
   }
 }
+
+/* Touch: the back link was 21px and the icon buttons 38px; reach 44px without changing the look. */
+@media (pointer: coarse) {
+  .backLink {
+    min-height: 44px;
+  }
+  .btnIcon {
+    position: relative;
+  }
+  .btnIcon::before {
+    content: '';
+    position: absolute;
+    inset: -3px;
+  }
+}
