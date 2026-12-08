@@ -554,3 +554,11 @@
     transition: none;
   }
 }
+
+/* Phone: four filters did not fit one row and the last dropped alone to a second line; a 2 x 2 grid keeps them even. */
+@media (max-width: 480px) {
+  .filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
