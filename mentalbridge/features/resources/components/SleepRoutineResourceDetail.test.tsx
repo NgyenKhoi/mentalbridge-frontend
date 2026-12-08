@@ -49,7 +49,7 @@ describe('SleepRoutineResourceDetail', () => {
         name: /Chuẩn bị một nhịp ngủ dễ chịu hơn/i,
       }),
     ).toBeInTheDocument()
-    expect(screen.getByText(/Micro-practice/i)).toBeInTheDocument()
+    expect(screen.getByText(/Thực hành ngắn/)).toBeInTheDocument()
     expect(screen.getByText(/Nhịp sinh học 30 phút/i)).toBeInTheDocument()
     expect(screen.getByText(/22:30 • Tắt màn hình xanh/i)).toBeInTheDocument()
     expect(screen.getByText(/22:40 • Trút bỏ lo âu/i)).toBeInTheDocument()
