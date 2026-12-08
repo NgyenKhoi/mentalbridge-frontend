@@ -78,6 +78,26 @@ describe('SleepRoutineResourceDetail', () => {
     expect(screen.getByText('1/3 hoàn thành')).toBeInTheDocument()
   })
 
+  it('toggles a checklist item with Space and Enter', () => {
+    render(
+      <SleepRoutineResourceDetail
+        resource={mockResource}
+        backHref="/support-plan"
+        status="IN_PROGRESS"
+        progressLoadState="ready"
+        saving={false}
+        message=""
+        onConfirmCompletion={vi.fn().mockResolvedValue(true)}
+      />,
+    )
+    const [first] = screen.getAllByRole('checkbox')
+    fireEvent.keyDown(first, { key: ' ' })
+    expect(first).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByText('1/3 hoàn thành')).toBeInTheDocument()
+    fireEvent.keyDown(first, { key: 'Enter' })
+    expect(first).toHaveAttribute('aria-checked', 'false')
+  })
+
   it('calls onConfirmCompletion when mark complete button is clicked', async () => {
     const onConfirmCompletion = vi.fn().mockResolvedValue(true)
     render(
