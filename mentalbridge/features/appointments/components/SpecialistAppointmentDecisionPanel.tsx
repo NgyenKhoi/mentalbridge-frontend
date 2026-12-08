@@ -432,6 +432,7 @@ export default function SpecialistAppointmentDecisionPanel({
     }),
     [appointments],
   )
+  const countsKnown = Boolean(generatedAt)
   const now = generatedAt ? Date.parse(generatedAt) : 0
   const next = useMemo(
     () => nextAppointment(appointments, now),
@@ -825,9 +826,18 @@ export default function SpecialistAppointmentDecisionPanel({
         <div className={styles.filters} role="group" aria-label="Lọc lịch hẹn">
           {(
             [
-              ['all', 'Tất cả (' + appointments.length + ')'],
+              // Counts appear only once a list arrived: before that (loading or a failed read) a 0 would be a guess.
+              [
+                'all',
+                countsKnown ? 'Tất cả (' + appointments.length + ')' : 'Tất cả',
+              ],
               ['requested', 'Cần phản hồi ngay'],
-              ['upcoming', 'Đã xác nhận (' + counts.confirmed + ')'],
+              [
+                'upcoming',
+                countsKnown
+                  ? 'Đã xác nhận (' + counts.confirmed + ')'
+                  : 'Đã xác nhận',
+              ],
               ['history', 'Lịch sử & Đã hủy'],
             ] as const
           ).map(([value, label]) => (
@@ -845,7 +855,9 @@ export default function SpecialistAppointmentDecisionPanel({
                   {counts.waiting > 0 && (
                     <span className={styles.tabAlert} aria-hidden="true" />
                   )}
-                  <span className={styles.tabCount}>{counts.waiting}</span>
+                  {countsKnown && (
+                    <span className={styles.tabCount}>{counts.waiting}</span>
+                  )}
                 </>
               )}
             </button>
@@ -869,15 +881,17 @@ export default function SpecialistAppointmentDecisionPanel({
                 Yêu cầu giao cho bạn
               </h2>
               {/* Red only when something waits; zero reads as calm, not as an alarm. */}
-              <span
-                className={styles.waitingCount}
-                role="status"
-                data-clear={counts.waiting === 0 || undefined}
-              >
-                {counts.waiting > 0
-                  ? `${counts.waiting} cần duyệt`
-                  : 'Không có yêu cầu chờ'}
-              </span>
+              {countsKnown && (
+                <span
+                  className={styles.waitingCount}
+                  role="status"
+                  data-clear={counts.waiting === 0 || undefined}
+                >
+                  {counts.waiting > 0
+                    ? `${counts.waiting} cần duyệt`
+                    : 'Không có yêu cầu chờ'}
+                </span>
+              )}
             </div>
             <span className={styles.refreshNote}>
               Cập nhật khi làm mới danh sách
@@ -1028,7 +1042,14 @@ export default function SpecialistAppointmentDecisionPanel({
                   <i aria-hidden="true" /> PHIÊN TƯ VẤN TIẾP THEO
                 </span>
               </div>
-              <p className={styles.noNext}>Chưa có phiên tư vấn sắp tới.</p>
+              {/* Before a list arrived (loading or a failed read) "no session" would be a guess. */}
+              <p className={styles.noNext}>
+                {countsKnown
+                  ? 'Chưa có phiên tư vấn sắp tới.'
+                  : loading
+                    ? 'Đang tải lịch hẹn…'
+                    : 'Chưa tải được lịch hẹn.'}
+              </p>
             </section>
           )}
 

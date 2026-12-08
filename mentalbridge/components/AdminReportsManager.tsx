@@ -59,6 +59,8 @@ export default function AdminReportsManager({
   const [error, setError] = useState<string | null>(null)
   const createKey = useRef<{ fingerprint: string; key: string } | null>(null)
   const retryKeys = useRef(new Map<string, string>())
+  // True once "Tải thêm" appended a page; the status poll then must not reset the cursor.
+  const appended = useRef(false)
 
   const load = useCallback(async (cursor?: string, quiet = false) => {
     if (!quiet) setLoading(true)
@@ -87,10 +89,25 @@ export default function AdminReportsManager({
           ? current
           : (types[0]?.reportType ?? ''),
       )
-      setReports((current) =>
-        cursor ? [...current, ...page.items] : page.items,
-      )
-      setNextCursor(page.nextCursor)
+      setReports((current) => {
+        if (cursor) {
+          const known = new Set(current.map((item) => item.reportId))
+          return [
+            ...current,
+            ...page.items.filter((item) => !known.has(item.reportId)),
+          ]
+        }
+        if (!quiet) return page.items
+        // Status poll: refresh the first page in place and keep the pages loaded with "Tải thêm".
+        const fresh = new Set(page.items.map((item) => item.reportId))
+        return [
+          ...page.items,
+          ...current.filter((item) => !fresh.has(item.reportId)),
+        ]
+      })
+      if (cursor) appended.current = true
+      else if (!quiet) appended.current = false
+      if (!quiet || !appended.current) setNextCursor(page.nextCursor)
       setError(null)
     } catch (cause) {
       setError(
@@ -359,7 +376,7 @@ export default function AdminReportsManager({
             <strong>Đang tải báo cáo…</strong>
           </div>
         )}
-        {!loading && !visibleReports.length && (
+        {!loading && !error && !visibleReports.length && (
           <div className="arm-empty">
             <span>▤</span>
             <strong>Chưa có báo cáo</strong>
