@@ -298,4 +298,28 @@ describe('Journal page', () => {
     expect(screen.getByRole('dialog')).not.toHaveTextContent('Phiên bản 3')
     expect(patchHeaders).toEqual(['1', '2'])
   })
+
+  it('keeps loaded entries when an older page fails', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-09-12T03:00:00.000Z'))
+    const fetchMock = vi.fn<typeof fetch>(async (url) =>
+      String(url).includes('cursor=')
+        ? json({ code: 'UNAVAILABLE', title: 'Unavailable' }, 503)
+        : json({
+            items: [summary(entry('trang đầu còn đó'))],
+            page: { limit: 20, hasMore: true, nextCursor: 'c2' },
+          }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    const user = userEvent.setup()
+    render(<JournalPage />)
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Xem thêm nhật ký cũ hơn' }),
+    )
+    expect(
+      await screen.findByRole('button', { name: 'Thử tải lại' }),
+    ).toBeInTheDocument()
+    expect(screen.getByText('trang đầu còn đó')).toBeInTheDocument()
+  })
 })

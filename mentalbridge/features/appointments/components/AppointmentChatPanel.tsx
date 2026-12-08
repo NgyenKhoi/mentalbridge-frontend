@@ -291,13 +291,20 @@ export default function AppointmentChatPanel({
       setError('')
     } catch (caught) {
       if (sequence !== refreshSequence.current) return undefined
+      const denied = caught instanceof ApiError && caught.status === 404
+      // A failed poll is not a revoked room: keep the last decision and transcript.
+      if (!denied && decisionRef.current) {
+        setRefreshing(false)
+        setError('Không thể cập nhật phòng chat. Vui lòng thử lại.')
+        return undefined
+      }
       decisionRef.current = undefined
       finishPendingSend(false)
       setEligibility(undefined)
       setMessages([])
       setRefreshing(false)
       setError(
-        caught instanceof ApiError && caught.status === 404
+        denied
           ? 'Bạn không có quyền truy cập phòng chat này.'
           : 'Không thể cập nhật phòng chat. Vui lòng thử lại.',
       )
@@ -1347,14 +1354,14 @@ export default function AppointmentChatPanel({
               setFollowingLive(following)
             }}
           >
-            {isSpecialist && refreshing && !eligibility ? (
+            {!eligibility && refreshing ? (
               <div className={styles.historySkeleton} role="status">
                 <span>Đang kiểm tra phòng chat…</span>
                 <Skeleton height={64} />
                 <Skeleton height={90} />
                 <Skeleton height={64} />
               </div>
-            ) : messages.length === 0 ? (
+            ) : !eligibility ? null : messages.length === 0 ? (
               <div className={styles.empty}>
                 <svg viewBox="0 0 120 84" aria-hidden="true">
                   <path d="M4 84V50a56 56 0 0 1 112 0v34" />
