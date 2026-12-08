@@ -401,6 +401,7 @@ function AccountDiscoveryScreen({
           </Pressable>
 
           <Pressable
+            hitSlop={5}
             accessibilityRole="button"
             accessibilityLabel="Hồ sơ người dùng"
             style={styles.userProfileCircle}
@@ -919,6 +920,7 @@ function AccountDiscoveryScreen({
                   {/* Action Buttons: Xem hồ sơ & Đặt lịch hẹn */}
                   <View style={styles.actionsRow}>
                     <Pressable
+                      hitSlop={{ top: 1, bottom: 1 }}
                       accessibilityRole="button"
                       accessibilityLabel={`Xem hồ sơ ${specialist.displayName}`}
                       testID={`discovery-open-${specialist.specialistAccountId}`}
@@ -936,6 +938,7 @@ function AccountDiscoveryScreen({
                     </Pressable>
 
                     <Pressable
+                      hitSlop={{ top: 1, bottom: 1 }}
                       accessibilityRole="button"
                       accessibilityLabel={`${canChooseSlot ? 'Đặt lịch hẹn cùng' : 'Xem khung giờ của'} ${specialist.displayName}`}
                       style={styles.bookBtn}
