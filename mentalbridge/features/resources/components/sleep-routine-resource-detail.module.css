@@ -1005,3 +1005,12 @@
     gap: 6px;
   }
 }
+
+/* Keyboard focus for the custom role="button"/"checkbox" controls (Enter/Space activate them). */
+.centerPlayOverlay:focus-visible,
+.secondaryCard:focus-visible,
+.stepperItem:focus-visible,
+.checkItem:focus-visible {
+  outline: 2px solid #164e3f;
+  outline-offset: 2px;
+}

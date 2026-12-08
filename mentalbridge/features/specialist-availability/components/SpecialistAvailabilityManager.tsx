@@ -810,7 +810,7 @@ export default function SpecialistAvailabilityManager() {
                       />
                       <span>
                         <Video size={18} />
-                        <strong>Video call</strong>
+                        <strong>Gọi video</strong>
                         {videoEnabled ? (
                           <Check size={14} />
                         ) : (
