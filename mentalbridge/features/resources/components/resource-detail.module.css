@@ -126,12 +126,16 @@
 }
 
 .breadcrumb a {
+  flex: 0 0 auto;
   color: #27695c;
   font-weight: 800;
   text-decoration: none;
+  /* The back link stays on one line; the page title beside it is the part that truncates. */
+  white-space: nowrap;
 }
 
 .breadcrumb span:last-child {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
