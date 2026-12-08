@@ -239,6 +239,24 @@ describe('mobile SupportPlan journey', () => {
     expect(api.changeStatus).not.toHaveBeenCalled()
   })
 
+  it('never says there is no activity while occurrences load or after they fail', async () => {
+    const plan = makePlan('ACTIVE')
+    const api = makeApi({
+      getCurrent: jest.fn().mockResolvedValue(plan),
+      getOccurrences: jest.fn().mockRejectedValue(new Error('offline')),
+    })
+    await renderScreen(<SupportPlanScreen api={api} />)
+
+    expect(
+      await screen.findByText(
+        'Chưa thể tải hoạt động. Trạng thái kế hoạch vẫn được giữ nguyên.',
+      ),
+    ).toBeTruthy()
+    expect(
+      screen.queryByText('Chưa có hoạt động trong khoảng thời gian này.'),
+    ).toBeNull()
+  })
+
   it('focuses a non-UUID v2 Resource slot opened from Home', async () => {
     const plan = makePlan()
     const occurrence = makeOccurrence()

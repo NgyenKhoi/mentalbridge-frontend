@@ -51,7 +51,10 @@ function Figure({
   value: number | null
   suffix?: string
 }) {
-  if (value !== null) return <>{`${value}${suffix}`}</>
+  // Non-breaking spaces inside a word suffix (" chuyên gia"): a narrow card breaks between
+  // the number and the unit, never inside the unit.
+  if (value !== null)
+    return <>{`${value}${suffix.replace(/(?<=\S) /g, ' ')}`}</>
   return (
     <>
       <span className={styles.noData} aria-hidden="true">
