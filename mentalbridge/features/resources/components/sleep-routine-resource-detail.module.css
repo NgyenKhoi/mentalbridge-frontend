@@ -225,7 +225,8 @@
     justify-content: space-between;
   }
   .mainGrid {
-    grid-template-columns: 1fr;
+    /* minmax(0, …): the step tracker's min-content must not widen the column past the screen. */
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -892,9 +893,10 @@
 }
 
 .lightbulbIcon {
-  font-size: 15px;
-  line-height: 1;
+  display: inline-flex;
+  flex: 0 0 auto;
   margin-top: 1px;
+  color: #b7791f;
 }
 
 .lightbulbText {
@@ -965,6 +967,35 @@
 }
 
 @media (max-width: 680px) {
+  /* Phone: the 32px page and 36px card gutters left a 230px column, and the nowrap
+     completion button pushed the page 40px past the screen edge. */
+  .page {
+    padding: 16px 16px 48px;
+  }
+
+  .topBar {
+    flex-wrap: wrap;
+    gap: 4px 12px;
+  }
+
+  .backLink {
+    white-space: nowrap;
+  }
+
+  .heroCard {
+    padding: 22px 20px;
+  }
+
+  .progressWidget {
+    flex-wrap: wrap;
+  }
+
+  .completeBtn {
+    flex: 1 1 100%;
+    justify-content: center;
+    min-height: 44px;
+  }
+
   .stepTrackerSegments {
     grid-template-columns: 1fr;
   }
@@ -974,4 +1005,13 @@
     align-items: flex-start;
     gap: 6px;
   }
+}
+
+/* Keyboard focus for the custom role="button"/"checkbox" controls (Enter/Space activate them). */
+.centerPlayOverlay:focus-visible,
+.secondaryCard:focus-visible,
+.stepperItem:focus-visible,
+.checkItem:focus-visible {
+  outline: 2px solid #164e3f;
+  outline-offset: 2px;
 }

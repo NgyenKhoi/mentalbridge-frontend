@@ -986,3 +986,35 @@
     transition: none;
   }
 }
+
+.btnChatSmall:focus-visible {
+  outline: 2px solid #1b4332;
+  outline-offset: 2px;
+}
+
+/* The 30px chat icon gets a 44px hit area on touch screens without changing its look. */
+@media (pointer: coarse) {
+  .btnChatSmall {
+    position: relative;
+  }
+  .btnChatSmall::before {
+    content: '';
+    position: absolute;
+    inset: -7px;
+  }
+}
+
+/* Touch: the back link was 21px and the icon buttons 38px; reach 44px without changing the look. */
+@media (pointer: coarse) {
+  .backLink {
+    min-height: 44px;
+  }
+  .btnIcon {
+    position: relative;
+  }
+  .btnIcon::before {
+    content: '';
+    position: absolute;
+    inset: -3px;
+  }
+}

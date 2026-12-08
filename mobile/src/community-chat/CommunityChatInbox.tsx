@@ -63,8 +63,15 @@ type Props = Readonly<{
   onTab: (tab: CommunityTab) => void
 }>
 
-const expiry = (value: string) =>
-  `Hết hạn: ${new Date(value).toLocaleString('vi-VN')}`
+// "Hết hạn: 11:44, 4/12/2026": no seconds, same order as the web.
+const expiry = (value: string) => {
+  const date = new Date(value)
+  const time = date.toLocaleTimeString('vi-VN', {
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+  return `Hết hạn: ${time}, ${date.toLocaleDateString('vi-VN')}`
+}
 const roleLabel = {
   OWNER: 'Chủ nhóm',
   ADMIN: 'Quản trị viên',

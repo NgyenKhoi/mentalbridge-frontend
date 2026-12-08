@@ -975,6 +975,20 @@ button.compactAction {
   background: #fde3df;
 }
 
+/* The retry was bare text: give it a button shape and a 44px target. */
+.error button {
+  min-height: 44px;
+  margin-top: 12px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  color: #8a2a38;
+  background: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
 .state,
 .empty {
   color: #5b6470;
@@ -1312,4 +1326,11 @@ button.compactAction:focus-visible {
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
+}
+
+/* Touch: the status tabs were 40px tall. */
+@media (pointer: coarse) {
+  .filters button {
+    min-height: 44px;
+  }
 }

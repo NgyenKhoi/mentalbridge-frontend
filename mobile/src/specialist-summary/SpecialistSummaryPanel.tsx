@@ -408,6 +408,7 @@ export function SpecialistSummaryPanel({
               <View style={styles.stepTypes}>
                 {STEP_TYPES.map((option) => (
                   <Pressable
+                    hitSlop={{ top: 2, bottom: 2 }}
                     accessibilityRole="radio"
                     accessibilityState={{
                       selected: step.type === option.value,

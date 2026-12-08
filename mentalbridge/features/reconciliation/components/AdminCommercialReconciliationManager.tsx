@@ -1055,7 +1055,7 @@ export default function AdminCommercialReconciliationManager({
                   type="text"
                   className="acr-input"
                   style={{ width: '140px' }}
-                  placeholder="Order ID..."
+                  placeholder="Mã đơn hàng…"
                   value={paymentOrderIdFilter}
                   onChange={(e) => {
                     setPaymentOrderIdFilter(e.target.value)
@@ -1069,7 +1069,7 @@ export default function AdminCommercialReconciliationManager({
                   type="text"
                   className="acr-input"
                   style={{ width: '160px' }}
-                  placeholder="Idempotency key..."
+                  placeholder="Mã idempotency…"
                   value={paymentIdempotencyFilter}
                   onChange={(e) => {
                     setPaymentIdempotencyFilter(e.target.value)
@@ -1267,7 +1267,7 @@ export default function AdminCommercialReconciliationManager({
                   type="text"
                   className="acr-input"
                   style={{ width: '160px' }}
-                  placeholder="Idempotency key..."
+                  placeholder="Mã idempotency…"
                   value={payoutIdempotencyFilter}
                   onChange={(e) => {
                     setPayoutIdempotencyFilter(e.target.value)

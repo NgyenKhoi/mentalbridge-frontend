@@ -111,6 +111,7 @@ export function SpecialistAgendaHeader({
         </Pressable>
         <NotificationBell accessibilityLabel="Thông báo chuyên môn" />
         <Pressable
+          hitSlop={3}
           accessibilityRole="button"
           accessibilityLabel="Hồ sơ chuyên gia"
           onPress={() => router.push('/(specialist)/profile')}

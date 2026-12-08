@@ -1574,3 +1574,10 @@
     overflow-wrap: anywhere;
   }
 }
+
+/* Touch: the review filter chips were 35-38px tall. */
+@media (pointer: coarse) {
+  .filters button {
+    min-height: 44px;
+  }
+}

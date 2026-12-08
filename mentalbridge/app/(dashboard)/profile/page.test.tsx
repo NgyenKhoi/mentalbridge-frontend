@@ -95,6 +95,34 @@ describe('Care profile page', () => {
     await screen.findByText(/đã bật xử lý dữ liệu/i)
   })
 
+  it('shows a retry instead of an empty create form when loading fails, and recovers on retry', async () => {
+    let profileCalls = 0
+    mockServer.use(
+      http.get('http://localhost/api/care/profile', () => {
+        profileCalls += 1
+        return profileCalls === 1
+          ? HttpResponse.json({ title: 'down' }, { status: 503 })
+          : HttpResponse.json(profile)
+      }),
+      http.get('http://localhost/api/care/privacy-disclosure', () =>
+        HttpResponse.json(disclosure),
+      ),
+      http.get('http://localhost/api/care/consents', () =>
+        HttpResponse.json({ decisions: [] }),
+      ),
+    )
+    renderProfile()
+    expect(
+      await screen.findByRole('heading', { name: 'Chưa tải được hồ sơ' }),
+    ).toBeVisible()
+    expect(screen.queryByText('Bạn chưa có hồ sơ')).toBeNull()
+    expect(screen.queryByLabelText(/Tên hiển thị/)).toBeNull()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Thử lại' }))
+    expect(await screen.findByDisplayValue('Nguyễn An')).toBeVisible()
+    expect(profileCalls).toBe(2)
+  })
+
   it('shows first-time onboarding when profile and consent data are empty', async () => {
     mockServer.use(
       http.get('http://localhost/api/care/profile', () =>

@@ -424,6 +424,22 @@
   padding: 12px 16px;
   overflow-wrap: anywhere;
 }
+.error button {
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: var(--teal-deep);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.error button:focus-visible {
+  outline: 2px solid var(--teal-deep);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
 .notice {
   color: var(--teal-deep);
   background: var(--surface);
@@ -737,5 +753,17 @@
   }
   .member button {
     min-height: 40px;
+  }
+}
+
+/* Touch: the 33px reload icon gets a 45px hit area without changing the look. */
+@media (pointer: coarse) {
+  .iconButton {
+    position: relative;
+  }
+  .iconButton::before {
+    content: '';
+    position: absolute;
+    inset: -6px;
   }
 }

@@ -396,6 +396,11 @@
   overflow: hidden;
 }
 
+.timelineTrack:focus-visible {
+  outline: 2px solid #174e3e;
+  outline-offset: 4px;
+}
+
 .timelineFill {
   height: 100%;
   background: #174e3e;

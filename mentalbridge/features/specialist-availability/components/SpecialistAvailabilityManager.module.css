@@ -1502,7 +1502,7 @@ a.withdrawButton:hover {
     font-size: 15px;
   }
   .refreshButton {
-    min-height: 38px;
+    min-height: 44px;
   }
   .empty {
     min-height: 325px;
@@ -1591,5 +1591,12 @@ a.withdrawButton:hover {
   }
   .withdrawButton:active:not(:disabled) {
     transform: none;
+  }
+}
+
+/* Touch: the slot summary filters were 40px tall. */
+@media (pointer: coarse) {
+  .summary button {
+    min-height: 44px;
   }
 }

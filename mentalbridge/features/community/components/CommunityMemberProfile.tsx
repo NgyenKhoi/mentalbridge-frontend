@@ -1017,8 +1017,9 @@ export default function CommunityMemberProfile({
                           href={`/community/messages?to=${friend.peer.communityProfileId}`}
                           className={styles.btnChatSmall}
                           title={`Nhắn tin cho ${friend.peer.displayName}`}
+                          aria-label={`Nhắn tin cho ${friend.peer.displayName}`}
                         >
-                          <MessageSquare size={15} />
+                          <MessageSquare size={15} aria-hidden="true" />
                         </Link>
                       </div>
                     ))}

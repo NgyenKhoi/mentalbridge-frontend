@@ -765,7 +765,7 @@ function CallControls({
             <>
               <DeviceSelect
                 kind="audioinput"
-                label="Microphone"
+                label="Micro"
                 onError={deviceFailed}
               />
               <DeviceSelect

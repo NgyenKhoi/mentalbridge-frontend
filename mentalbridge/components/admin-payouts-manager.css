@@ -1445,6 +1445,11 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  /* Three cards in two columns: the reconciliation card takes the whole second row instead of leaving half of it empty. */
+  .apo-metrics .apo-reconciliation-card {
+    grid-column: 1 / -1;
+  }
+
   .apo-workspace {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -2065,4 +2070,12 @@
   color: #475569;
   margin: 0 0 8px;
   text-transform: uppercase;
+}
+
+/* Touch: the heading actions and pagination were 38-39px tall. */
+@media (pointer: coarse) {
+  .apo-heading-actions button,
+  .apo-pagination button {
+    min-height: 44px;
+  }
 }

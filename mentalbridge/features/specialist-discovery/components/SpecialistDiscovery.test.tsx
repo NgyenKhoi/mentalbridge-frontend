@@ -146,6 +146,29 @@ describe('SpecialistDiscovery', () => {
     expect(appointmentClient.request).not.toHaveBeenCalled()
   })
 
+  it('says verified documents failed to load instead of hiding them, and retries', async () => {
+    const user = userEvent.setup()
+    discoveryClient.badges
+      .mockRejectedValueOnce(new Error('down'))
+      .mockResolvedValueOnce([{ title: 'Chứng chỉ hành nghề' }] as never)
+    discoveryClient.list.mockResolvedValue(page('FREE'))
+    renderDiscovery()
+    await screen.findByRole('heading', { name: 'Chuyên gia An' })
+    await user.click(screen.getByRole('button', { name: 'Hồ sơ' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(
+      await within(dialog).findByText('Chưa tải được giấy tờ đã xác minh.'),
+    ).toBeInTheDocument()
+    expect(within(dialog).queryByText('Giấy tờ đã xác minh')).toBeNull()
+    await user.click(within(dialog).getByRole('button', { name: 'Thử lại' }))
+    expect(
+      await within(dialog).findByText('Chứng chỉ hành nghề'),
+    ).toBeInTheDocument()
+    expect(
+      within(dialog).queryByText('Chưa tải được giấy tờ đã xác minh.'),
+    ).toBeNull()
+  })
+
   it('shows a specialist photo from one avatar lookup per page', async () => {
     discoveryClient.list.mockResolvedValue(page('PLUS'))
     communityApi.getCommunityAvatars.mockResolvedValue([

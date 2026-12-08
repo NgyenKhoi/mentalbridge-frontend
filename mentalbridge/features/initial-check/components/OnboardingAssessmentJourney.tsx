@@ -107,6 +107,25 @@ export const PHQ9_OPTIONS = [
   { value: 3, label: 'Gần như mỗi ngày' },
 ]
 
+type Questionnaire = Awaited<ReturnType<typeof getCurrentQuestionnaire>>
+
+// Answers go to the server's current question ids, matched by item number. A missing item fails the
+// send (the user keeps the answers and retries) instead of guessing ids the server would misfile.
+function serverAnswers(
+  questionnaire: Questionnaire,
+  items: readonly { id: string; itemNumber: number }[],
+  values: Record<string, number>,
+) {
+  return items.map((item) => {
+    const questionId = questionnaire.questions.find(
+      (question) => question.itemNumber === item.itemNumber,
+    )?.questionId
+    if (!questionId)
+      throw new Error(`Questionnaire item ${item.itemNumber} is missing`)
+    return { questionId, value: values[item.id] ?? 0 }
+  })
+}
+
 export const GAD7_QUESTIONS = [
   {
     id: 'gad7_1',
@@ -178,6 +197,13 @@ export default function OnboardingAssessmentJourney({
   // "Để sau" on the focus picker; the picker lives on the first screening's result only.
   const [focusSkipped, setFocusSkipped] = useState(false)
   const continueRef = useRef<HTMLButtonElement>(null)
+  // One idempotency key per questionnaire, so pressing again after a failed send cannot save it twice.
+  const submissionKeys = useRef<Partial<Record<'PHQ9' | 'GAD7', string>>>({})
+  const submissionKey = (code: 'PHQ9' | 'GAD7') =>
+    (submissionKeys.current[code] ??= crypto.randomUUID())
+  // Inline, next to the button: a toast would vanish while the user is still on the last question.
+  const [submitFailed, setSubmitFailed] = useState(false)
+  const showSubmitFailed = () => setSubmitFailed(true)
   const [showSafetyModal, setShowSafetyModal] = useState(false)
   // Safety never shares the screen with Mầm: the crisis panel, a SAFETY result, or one whose tier is unknown
   // hides her.
@@ -340,6 +366,9 @@ export default function OnboardingAssessmentJourney({
 
   // Answer handler for current question (allows free changing anytime)
   const handleSelectCurrentAnswer = (val: number) => {
+    // Changed answers are a new submission: a key reused for a different payload would be rejected or replay the old one.
+    delete submissionKeys.current[assessmentPhase]
+    setSubmitFailed(false)
     if (assessmentPhase === 'PHQ9') {
       const q = PHQ9_QUESTIONS[questionIndex]
       if (q) {
@@ -388,28 +417,23 @@ export default function OnboardingAssessmentJourney({
     }
 
     setSubmitting(true)
+    setSubmitFailed(false)
     try {
       // Save PHQ-9 in background
-      const qRes = await getCurrentQuestionnaire('PHQ9').catch(() => null)
-      const definitionId =
-        qRes?.definitionId || '10000000-0000-0000-0000-000000000004'
-
+      const questionnaire = await getCurrentQuestionnaire('PHQ9')
       const submissionPayload = {
-        questionnaireDefinitionId: definitionId,
+        questionnaireDefinitionId: questionnaire.definitionId,
         privacyPolicyVersion,
         privacyDisclosureAcknowledged: true as const,
-        answers: PHQ9_QUESTIONS.map((q, idx) => ({
-          questionId: qRes?.questions[idx]?.questionId ?? q.id,
-          value: phq9Answers[q.id] ?? 0,
-        })),
+        answers: serverAnswers(questionnaire, PHQ9_QUESTIONS, phq9Answers),
       }
 
       await submitInitialCheckAssessment(
         'PHQ9',
         submissionPayload,
-        crypto.randomUUID(),
+        submissionKey('PHQ9'),
         purpose,
-      ).catch(() => undefined)
+      )
 
       showActionToast({
         title: 'Đã lưu bài PHQ-9. Tiếp tục làm bài GAD-7',
@@ -426,9 +450,7 @@ export default function OnboardingAssessmentJourney({
       setQuestionIndex(0)
       window.scrollTo({ top: 0, behavior: 'smooth' })
     } catch {
-      setAssessmentPhase('GAD7')
-      setQuestionIndex(0)
-      window.scrollTo({ top: 0, behavior: 'smooth' })
+      showSubmitFailed()
     } finally {
       setSubmitting(false)
     }
@@ -446,27 +468,27 @@ export default function OnboardingAssessmentJourney({
     }
 
     setSubmitting(true)
+    setSubmitFailed(false)
     try {
-      const qRes = await getCurrentQuestionnaire('GAD7').catch(() => null)
-      const definitionId =
-        qRes?.definitionId || '10000000-0000-0000-0000-000000000003'
-
+      const questionnaire = await getCurrentQuestionnaire('GAD7')
       const submissionPayload = {
-        questionnaireDefinitionId: definitionId,
+        questionnaireDefinitionId: questionnaire.definitionId,
         privacyPolicyVersion,
         privacyDisclosureAcknowledged: true as const,
-        answers: GAD7_QUESTIONS.map((q, idx) => ({
-          questionId: qRes?.questions[idx]?.questionId ?? q.id,
-          value: gad7Answers[q.id] ?? 0,
-        })),
+        answers: serverAnswers(questionnaire, GAD7_QUESTIONS, gad7Answers),
       }
 
-      await submitInitialCheckAssessment(
-        'GAD7',
-        submissionPayload,
-        crypto.randomUUID(),
-        purpose,
-      ).catch(() => undefined)
+      try {
+        await submitInitialCheckAssessment(
+          'GAD7',
+          submissionPayload,
+          submissionKey('GAD7'),
+          purpose,
+        )
+      } catch {
+        showSubmitFailed()
+        return
+      }
 
       // Ensure evaluation baseline
       const evaluation = await createInitialCheckEvaluation(purpose).catch(
@@ -1106,6 +1128,12 @@ export default function OnboardingAssessmentJourney({
                 </div>
               </fieldset>
 
+              {submitFailed && isLastQuestionOfCurrent && (
+                <div className="oj-plan-error oj-submit-error" role="alert">
+                  Chưa gửi được câu trả lời. Câu trả lời của bạn vẫn còn đây,
+                  hãy bấm lại để thử.
+                </div>
+              )}
               <footer className="care-question-actions">
                 <button
                   className="btn btn-ghost"

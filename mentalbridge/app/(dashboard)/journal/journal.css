@@ -456,6 +456,17 @@
   background: #e3efe8;
   border-color: #1f4a3d;
 }
+/* Touch: the month arrows stay 34px but their hit area grows to 44px. */
+@media (pointer: coarse) {
+  .journal-live .nav {
+    position: relative;
+  }
+  .journal-live .nav::before {
+    content: '';
+    position: absolute;
+    inset: -5px;
+  }
+}
 .journal-live .g {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
@@ -608,6 +619,20 @@
 }
 .journal-load-more:hover {
   background: #e3efe8;
+}
+.journal-load-more[aria-disabled='true'] {
+  opacity: 0.7;
+  cursor: progress;
+}
+.journal-load-more-error {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 1.25rem 0 0;
+  color: #8b2e2e;
+  font-size: 14px;
+  text-align: center;
 }
 
 /* Skeletons */

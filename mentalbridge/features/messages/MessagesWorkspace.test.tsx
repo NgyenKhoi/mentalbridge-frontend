@@ -182,6 +182,24 @@ describe('MessagesWorkspace (USER)', () => {
     ).toBeInTheDocument()
   })
 
+  it('says the session summary failed to load, not that none was sent, and retries', async () => {
+    api.summaries.mockRejectedValueOnce(new Error('down'))
+    nav.search = 'specialist=spec-1'
+    render(<MessagesWorkspace />)
+    expect(
+      await screen.findByText('Chưa tải được tóm tắt và bước tiếp theo.'),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByText('Chuyên gia chưa gửi tóm tắt cho buổi này.'),
+    ).toBeNull()
+    expect(screen.queryByText('Chưa có bước tiếp theo.')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }))
+    expect(
+      await screen.findByText('Chuyên gia chưa gửi tóm tắt cho buổi này.'),
+    ).toBeInTheDocument()
+    expect(api.summaries).toHaveBeenCalledTimes(2)
+  })
+
   it('resolves a deep link to its expert and session, read-only for an ended one', async () => {
     nav.search = 'appointmentId=a-old'
     render(<MessagesWorkspace />)
@@ -245,5 +263,20 @@ describe('MessagesWorkspace (USER)', () => {
     expect(await screen.findByTestId('chat-error-state')).toHaveTextContent(
       'Chưa tải được lịch sử trò chuyện',
     )
+  })
+
+  it('reloads a past session history from Thử lại', async () => {
+    api.eligibility.mockRejectedValueOnce(new Error('down'))
+    nav.search = 'appointmentId=a-old'
+    render(<MessagesWorkspace />)
+    await screen.findByTestId('chat-error-state')
+    const calls = api.eligibility.mock.calls.length
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Thử tải lại lịch sử trò chuyện' }),
+    )
+    await waitFor(() =>
+      expect(screen.queryByTestId('chat-error-state')).not.toBeInTheDocument(),
+    )
+    expect(api.eligibility.mock.calls.length).toBeGreaterThan(calls)
   })
 })

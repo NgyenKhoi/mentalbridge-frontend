@@ -132,6 +132,82 @@ describe('AdminAccountManager', () => {
     ).toBeInTheDocument()
   })
 
+  it('acts on the account opened last when an earlier detail answers late', async () => {
+    const second = {
+      ...userAccount,
+      accountId: '10000000-0000-4000-8000-0000000000b2',
+      email: 'second@example.com',
+    }
+    api.search.mockResolvedValue({
+      items: [userAccount, second],
+      nextCursor: null,
+    })
+    let answerFirst: (value: unknown) => void = () => undefined
+    api.detail.mockImplementation((id: string) =>
+      id === userAccount.accountId
+        ? new Promise((resolve) => {
+            answerFirst = resolve
+          })
+        : Promise.resolve({ data: second, etag: '"7"' }),
+    )
+    const user = userEvent.setup()
+    render(<AdminAccountManager />)
+
+    await user.click(
+      await screen.findByRole('button', { name: /member@example.com/ }),
+    )
+    await user.click(screen.getByRole('button', { name: /second@example.com/ }))
+    await screen.findByRole('button', { name: 'Tạm ngưng tài khoản' })
+    answerFirst({ data: userAccount, etag: '"2"' })
+    await user.click(
+      screen.getByRole('button', { name: 'Tạm ngưng tài khoản' }),
+    )
+
+    await waitFor(() =>
+      expect(api.changeState).toHaveBeenCalledWith(
+        second.accountId,
+        expect.anything(),
+        '"7"',
+      ),
+    )
+  })
+
+  it('offers no action on the shown account while another one loads', async () => {
+    const second = {
+      ...userAccount,
+      accountId: '10000000-0000-4000-8000-0000000000b3',
+      email: 'third@example.com',
+    }
+    api.search.mockResolvedValue({
+      items: [userAccount, second],
+      nextCursor: null,
+    })
+    let answerSecond: (value: unknown) => void = () => undefined
+    api.detail.mockImplementation((id: string) =>
+      id === userAccount.accountId
+        ? Promise.resolve({ data: userAccount, etag: '"2"' })
+        : new Promise((resolve) => {
+            answerSecond = resolve
+          }),
+    )
+    const user = userEvent.setup()
+    render(<AdminAccountManager />)
+
+    await user.click(
+      await screen.findByRole('button', { name: /member@example.com/ }),
+    )
+    await screen.findByRole('button', { name: 'Tạm ngưng tài khoản' })
+    await user.click(screen.getByRole('button', { name: /third@example.com/ }))
+    expect(
+      screen.queryByRole('button', { name: 'Tạm ngưng tài khoản' }),
+    ).not.toBeInTheDocument()
+    expect(screen.getByText('Đang tải chi tiết tài khoản…')).toBeInTheDocument()
+    answerSecond({ data: second, etag: '"9"' })
+    expect(
+      await screen.findByRole('button', { name: 'Tạm ngưng tài khoản' }),
+    ).toBeInTheDocument()
+  })
+
   it('restores an already disabled account', async () => {
     const disabled = { ...userAccount, status: 'DISABLED' as const, version: 3 }
     api.search.mockResolvedValue({ items: [disabled], nextCursor: null })

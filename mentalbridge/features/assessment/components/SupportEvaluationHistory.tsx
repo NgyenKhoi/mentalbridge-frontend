@@ -13,6 +13,7 @@ import { getSupportEvaluationHistory } from '@/features/assessment/api/browser-c
 import { HistoricalCombinedMeaning } from './HistoricalCombinedMeaning'
 import { MamAnLoadingState } from './MamAnLoadingState'
 
+import { formatDateTimeVi } from '@/lib/date-time-vi'
 import styles from './SupportEvaluationHistory.module.css'
 
 const tierLabels: Record<SupportTier, string> = {
@@ -22,7 +23,7 @@ const tierLabels: Record<SupportTier, string> = {
 }
 
 function evaluationDate(item: SupportEvaluation) {
-  return new Date(item.evaluatedAt).toLocaleString('vi-VN')
+  return formatDateTimeVi(item.evaluatedAt)
 }
 
 export function SupportEvaluationHistory({

@@ -143,7 +143,7 @@ function AccountInbox({
       />
     )
   return (
-    <Screen>
+    <Screen onRefresh={() => query.refetch()}>
       <View style={styles.column}>
         <NotificationButton label="Về không gian của bạn" onPress={onBack} />
         <Text accessibilityRole="header" style={styles.title}>

@@ -281,3 +281,10 @@
     margin-bottom: 72px;
   }
 }
+
+/* Touch: the status filters were 40px tall. */
+@media (pointer: coarse) {
+  .filters button {
+    min-height: 44px;
+  }
+}

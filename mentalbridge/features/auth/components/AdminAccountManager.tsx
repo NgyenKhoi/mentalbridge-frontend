@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { BadgeCheck, CircleAlert } from 'lucide-react'
 import { ApiError } from '@/lib/api/api-error'
 import { useFeedback } from '@/components/ui/FeedbackProvider'
@@ -84,12 +84,17 @@ export default function AdminAccountManager() {
   const [cursorHistory, setCursorHistory] = useState<string[]>([])
   const [currentCursor, setCurrentCursor] = useState<string | undefined>()
   const [selected, setSelected] = useState<AccountDetail | null>(null)
+  // While another account's detail loads, the panel still shows the previous one: no actions on it.
+  const [inspecting, setInspecting] = useState(false)
   const [etag, setEtag] = useState<string | null>(null)
   const [reason, setReason] = useState<SuspensionReason>('SAFETY_CONCERN')
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [conflict, setConflict] = useState(false)
+  // Only the latest detail read may fill the panel: a late answer for an earlier row must not
+  // replace the account the admin opened last (its "Tạm ngưng" would act on the wrong account).
+  const inspectRequest = useRef(0)
 
   const load = useCallback(
     async (cursor?: string) => {
@@ -144,19 +149,26 @@ export default function AdminAccountManager() {
   }, [])
 
   async function inspect(accountId: string) {
+    const request = ++inspectRequest.current
     setError('')
     setConflict(false)
+    setInspecting(true)
     try {
       const result = await browserAdminAccounts.detail(accountId)
+      if (request !== inspectRequest.current) return
       setSelected(result.data)
       setEtag(result.etag)
     } catch (cause) {
-      setError(errorMessage(cause))
+      if (request === inspectRequest.current) setError(errorMessage(cause))
+    } finally {
+      if (request === inspectRequest.current) setInspecting(false)
     }
   }
 
   function submitSearch(event: FormEvent) {
     event.preventDefault()
+    inspectRequest.current += 1
+    setInspecting(false)
     setCursorHistory([])
     setSelected(null)
     setEtag(null)
@@ -166,6 +178,8 @@ export default function AdminAccountManager() {
   function nextPage() {
     if (!nextCursor) return
     setCursorHistory((history) => [...history, currentCursor ?? ''])
+    inspectRequest.current += 1
+    setInspecting(false)
     setSelected(null)
     void load(nextCursor)
   }
@@ -174,6 +188,8 @@ export default function AdminAccountManager() {
     const previous = cursorHistory.at(-1)
     if (previous === undefined) return
     setCursorHistory((history) => history.slice(0, -1))
+    inspectRequest.current += 1
+    setInspecting(false)
     setSelected(null)
     void load(previous || undefined)
   }
@@ -234,6 +250,7 @@ export default function AdminAccountManager() {
   }
 
   const actionable =
+    !inspecting &&
     selected &&
     !selected.roles.includes('ADMIN') &&
     ['ACTIVE', 'PENDING_EMAIL_VERIFICATION', 'DISABLED'].includes(
@@ -350,7 +367,15 @@ export default function AdminAccountManager() {
           </div>
         </div>
 
-        <article className={styles.detail}>
+        <article
+          className={styles.detail}
+          data-loading={inspecting || undefined}
+        >
+          {inspecting && selected && (
+            <p className={styles.protected} role="status">
+              Đang tải chi tiết tài khoản…
+            </p>
+          )}
           {!selected ? (
             <div className={styles.empty}>
               <strong>Chọn một tài khoản</strong>
@@ -443,7 +468,7 @@ export default function AdminAccountManager() {
                         : 'Tạm ngưng tài khoản'}
                   </button>
                 </div>
-              ) : (
+              ) : inspecting ? null : (
                 <p className={styles.protected}>
                   Không thể tạm ngưng hoặc khôi phục tài khoản ở trạng thái này.
                 </p>

@@ -240,7 +240,7 @@
 }
 .settings-fields {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 13px;
 }
 .settings-fields label,
@@ -610,6 +610,12 @@
   from {
     opacity: 0;
     transform: translateY(10px) scale(0.97);
+  }
+}
+/* Beside the avatar card the form column is 380px: birth date and gender each get a full row. */
+@media (min-width: 1051px) {
+  .settings-grid .settings-fields {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (max-width: 1050px) {
@@ -1032,6 +1038,33 @@
   font-size: 13px;
   line-height: 1.65;
   white-space: pre-line;
+}
+.settings-load-failed .btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-top: 16px;
+  transition: transform 120ms var(--ease-standard);
+}
+.settings-load-failed .btn-primary:active {
+  transform: scale(0.97);
+}
+.settings-load-failed .btn-primary:focus-visible {
+  outline: 2px solid var(--teal-deep);
+  outline-offset: 2px;
+}
+.settings-load-failed .btn-primary[aria-disabled='true'] {
+  opacity: 0.7;
+  cursor: progress;
+}
+.settings-hero h1:focus {
+  outline: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .settings-load-failed .btn-primary {
+    transition: none;
+  }
 }
 .settings-runtime-error {
   margin-bottom: 18px;

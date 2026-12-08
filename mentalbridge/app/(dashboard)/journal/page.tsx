@@ -185,6 +185,7 @@ export default function JournalPage() {
   const [loading, setLoading] = useState(true)
   const [loadingMore, setLoadingMore] = useState(false)
   const [pageError, setPageError] = useState('')
+  const [loadMoreError, setLoadMoreError] = useState('')
   const [pageNotice, setPageNotice] = useState('')
   const [mode, setMode] = useState<Mode>('closed')
   const [selected, setSelected] = useState<JournalEntry | null>(null)
@@ -341,10 +342,14 @@ export default function JournalPage() {
       )
       setCursor(parsed.page.nextCursor)
       setHasMore(parsed.page.hasMore)
+      // Cleared only on success so a retry does not make the alert blink out.
+      setLoadMoreError('')
     } catch (error) {
-      setPageError(
-        error instanceof Error ? error.message : 'Không thể tải nhật ký.',
-      )
+      const message =
+        error instanceof Error ? error.message : 'Không thể tải nhật ký.'
+      // A failed older page keeps the entries already shown.
+      if (next) setLoadMoreError(message)
+      else setPageError(message)
     } finally {
       setLoading(false)
       setLoadingMore(false)
@@ -992,6 +997,7 @@ export default function JournalPage() {
                 onOpenDetail={(entry, target) => void openDetail(entry, target)}
                 hasMore={hasMore}
                 loadingMore={loadingMore}
+                loadMoreError={loadMoreError}
                 onLoadMore={() => void load(cursor)}
               />
             </div>

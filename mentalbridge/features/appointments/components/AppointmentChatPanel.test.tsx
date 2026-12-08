@@ -876,4 +876,36 @@ describe('AppointmentChatPanel', () => {
     )
     expect(realtime.connect).not.toHaveBeenCalled()
   })
+
+  it('keeps the transcript when one refresh fails without revoking access', async () => {
+    api.chatEligibility.mockResolvedValue({
+      ...baseDecision,
+      phase: 'ENDED_PROCESSING',
+      subscribeAllowed: false,
+      checkInAllowed: false,
+    })
+    api.chatHistory.mockResolvedValue({
+      items: [
+        {
+          messageId: 'm1',
+          conversationId: appointmentId,
+          senderId: baseDecision.userAccountId,
+          content: 'Lịch sử còn đó',
+          sentAt: baseDecision.scheduledStartAt,
+        },
+      ],
+      hasMore: false,
+      nextCursor: null,
+    })
+    render(<AppointmentChatPanel appointmentId={appointmentId} />)
+    expect(await screen.findByText('Lịch sử còn đó')).toBeVisible()
+    api.chatEligibility.mockRejectedValueOnce(new Error('network down'))
+    fireEvent.click(screen.getByRole('button', { name: 'Tải lại phòng chat' }))
+    expect(
+      await screen.findByText(
+        'Không thể cập nhật phòng chat. Vui lòng thử lại.',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Lịch sử còn đó')).toBeVisible()
+  })
 })
