@@ -150,6 +150,10 @@ function EntryCard({
     [confirm, setConfirm] = useState<CircleEntry | null>(null),
     [busy, setBusy] = useState(false)
   const generation = useRef(0)
+  // Retry repeats the page that failed: an older page must not reset the list to the newest.
+  const lastCursor = useRef<string | undefined>(undefined)
+  // Only a failed read offers "Thử lại"; a failed delete is retried from its own dialog.
+  const [loadFailed, setLoadFailed] = useState(false)
   useEffect(
     () => () => {
       generation.current += 1
@@ -158,6 +162,7 @@ function EntryCard({
   )
   async function load(cursor?: string) {
     const current = ++generation.current
+    lastCursor.current = cursor
     setLoading(true)
     setError('')
     try {
@@ -175,7 +180,10 @@ function EntryCard({
             : page.items,
         }))
     } catch (error) {
-      if (current === generation.current) setError(failure(error))
+      if (current === generation.current) {
+        setLoadFailed(true)
+        setError(failure(error))
+      }
     } finally {
       if (current === generation.current) setLoading(false)
     }
@@ -194,6 +202,7 @@ function EntryCard({
         }))
       setConfirm(null)
     } catch (error) {
+      setLoadFailed(false)
       setError(failure(error))
     } finally {
       setBusy(false)
@@ -290,7 +299,15 @@ function EntryCard({
           )}
           {error && (
             <div role="alert" className={styles.error}>
-              {error} <button onClick={() => void load()}>Thử lại</button>
+              {error}{' '}
+              {loadFailed && (
+                <button
+                  type="button"
+                  onClick={() => void load(lastCursor.current)}
+                >
+                  Thử lại
+                </button>
+              )}
             </div>
           )}
           <EntryComposer
@@ -547,9 +564,11 @@ export default function CommunityCircles({
     } | null>(null)
   const generation = useRef(0),
     listGeneration = useRef(0),
+    lastListCursor = useRef<string | undefined>(undefined),
     mutation = useRef(false)
   const loadList = useCallback(async (cursor?: string) => {
     const current = ++listGeneration.current
+    lastListCursor.current = cursor
     setListLoading(true)
     setListError('')
     try {
@@ -721,7 +740,12 @@ export default function CommunityCircles({
           {listError && (
             <p role="alert" className={styles.error}>
               {listError}{' '}
-              <button onClick={() => void loadList()}>Thử lại</button>
+              <button
+                type="button"
+                onClick={() => void loadList(lastListCursor.current)}
+              >
+                Thử lại
+              </button>
             </p>
           )}
           {listLoading && !list.items.length && (
