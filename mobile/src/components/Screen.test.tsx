@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native'
+import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import { StyleSheet, Text } from 'react-native'
 
 import { useSafetyButtonLift } from '@/crisis-support/safety-button-lift'
@@ -83,5 +83,43 @@ describe('Screen dock space', () => {
       </Screen>,
     )
     expect(bottom()).toBeUndefined()
+  })
+})
+
+describe('Screen pull to refresh', () => {
+  it('spins only while the pull runs and has no control without onRefresh', async () => {
+    let finish: () => void = () => {}
+    const onRefresh = jest.fn(
+      () => new Promise<void>((resolve) => (finish = resolve)),
+    )
+    const view = await render(
+      <Screen onRefresh={onRefresh}>
+        <Text>Danh sách</Text>
+      </Screen>,
+    )
+    // The host ScrollView carries the RefreshControl element as a prop.
+    const controls = () =>
+      view.container
+        .queryAll((node) => Boolean(node.props.refreshControl))
+        .map(
+          (node) =>
+            node.props.refreshControl as {
+              props: { refreshing: boolean; onRefresh: () => void }
+            },
+        )
+    const control = () => controls()[0]!
+    expect(control().props.refreshing).toBe(false)
+    await act(async () => control().props.onRefresh())
+    expect(onRefresh).toHaveBeenCalledTimes(1)
+    expect(control().props.refreshing).toBe(true)
+    await act(async () => finish())
+    expect(control().props.refreshing).toBe(false)
+
+    await view.rerender(
+      <Screen>
+        <Text>Danh sách</Text>
+      </Screen>,
+    )
+    expect(controls()).toHaveLength(0)
   })
 })
