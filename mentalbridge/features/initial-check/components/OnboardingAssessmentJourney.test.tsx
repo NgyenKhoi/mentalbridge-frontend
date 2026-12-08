@@ -13,6 +13,7 @@ import { getHomeNextStep } from '@/features/home/browser-home-next-step'
 import {
   createInitialCheckEvaluation,
   saveCareProfile,
+  submitInitialCheckAssessment,
 } from '@/features/assessment/api/browser-care'
 import { useMamSuppress } from '@/features/mam/mam-suppression'
 import OnboardingAssessmentJourney, {
@@ -294,6 +295,68 @@ describe('OnboardingAssessmentJourney', () => {
     ).not.toBeInTheDocument()
     expect(screen.queryByText(/Kỹ thuật thở cơ hoành/)).not.toBeInTheDocument()
     expect(screen.getByText('4. Gợi ý hỗ trợ')).toBeInTheDocument()
+  })
+
+  it('keeps the answers and stays on PHQ-9 when sending fails, then resends with the same key', async () => {
+    vi.mocked(submitInitialCheckAssessment).mockRejectedValueOnce(
+      new Error('down'),
+    )
+    render(<OnboardingAssessmentJourney />)
+    fireEvent.click(
+      await screen.findByText(/Lưu thông tin & Bắt đầu bài sàng lọc đầu tiên/i),
+    )
+    await screen.findByText('PHQ-9 — Sàng lọc triệu chứng')
+    for (let i = 0; i < 8; i++) {
+      fireEvent.click(screen.getByText('Vài ngày'))
+      fireEvent.click(screen.getByText('Câu tiếp theo →'))
+    }
+    fireEvent.click(screen.getByText('Vài ngày'))
+    fireEvent.click(screen.getByText('Lưu PHQ-9 và tiếp tục sang GAD-7 →'))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Chưa gửi được câu trả lời',
+    )
+    expect(mockShowActionToast).not.toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'Đã lưu bài PHQ-9. Tiếp tục làm bài GAD-7',
+      }),
+    )
+    expect(screen.getByText(/Câu 9 \/ 9/i)).toBeInTheDocument()
+    expect(screen.queryByText('GAD-7 — Sàng lọc triệu chứng lo âu')).toBeNull()
+
+    fireEvent.click(screen.getByText('Lưu PHQ-9 và tiếp tục sang GAD-7 →'))
+    expect(
+      await screen.findByText('GAD-7 — Sàng lọc triệu chứng lo âu'),
+    ).toBeInTheDocument()
+    const calls = vi.mocked(submitInitialCheckAssessment).mock.calls
+    expect(calls).toHaveLength(2)
+    expect(calls[1][2]).toBe(calls[0][2])
+  })
+
+  it('uses a new idempotency key when an answer changes after a failed send', async () => {
+    vi.mocked(submitInitialCheckAssessment).mockRejectedValueOnce(
+      new Error('down'),
+    )
+    render(<OnboardingAssessmentJourney />)
+    fireEvent.click(
+      await screen.findByText(/Lưu thông tin & Bắt đầu bài sàng lọc đầu tiên/i),
+    )
+    await screen.findByText('PHQ-9 — Sàng lọc triệu chứng')
+    for (let i = 0; i < 8; i++) {
+      fireEvent.click(screen.getByText('Vài ngày'))
+      fireEvent.click(screen.getByText('Câu tiếp theo →'))
+    }
+    fireEvent.click(screen.getByText('Vài ngày'))
+    fireEvent.click(screen.getByText('Lưu PHQ-9 và tiếp tục sang GAD-7 →'))
+    await screen.findByRole('alert')
+
+    fireEvent.click(screen.getByText('Gần như mỗi ngày'))
+    expect(screen.queryByRole('alert')).toBeNull()
+    fireEvent.click(screen.getByText('Lưu PHQ-9 và tiếp tục sang GAD-7 →'))
+    await screen.findByText('GAD-7 — Sàng lọc triệu chứng lo âu')
+    const calls = vi.mocked(submitInitialCheckAssessment).mock.calls
+    expect(calls).toHaveLength(2)
+    expect(calls[1][2]).not.toBe(calls[0][2])
   })
 
   it('opens the Support Guide from Step 3 without touching the plan', async () => {
