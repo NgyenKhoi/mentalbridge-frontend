@@ -642,3 +642,19 @@
     margin-left: 66px;
   }
 }
+
+/* Phone: the three list tabs did not fit one row, so the third dropped alone to a second line. Three equal columns keep one row; long labels wrap inside their tab. */
+@media (max-width: 480px) {
+  .tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .tabs > button {
+    justify-content: center;
+    gap: 6px;
+    padding-inline: 6px;
+    line-height: 1.25;
+    text-align: center;
+    text-wrap: balance;
+  }
+}
