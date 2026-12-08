@@ -12,6 +12,7 @@ import {
 import { getHomeNextStep } from '@/features/home/browser-home-next-step'
 import {
   createInitialCheckEvaluation,
+  getCurrentQuestionnaire,
   saveCareProfile,
   submitInitialCheckAssessment,
 } from '@/features/assessment/api/browser-care'
@@ -57,8 +58,16 @@ vi.mock('@/features/assessment/api/browser-care', () => ({
       referencePeriodDays: 14,
       questions:
         instrument === 'PHQ9'
-          ? PHQ9_QUESTIONS.map((q) => ({ questionId: q.id, prompt: q.prompt }))
-          : GAD7_QUESTIONS.map((q) => ({ questionId: q.id, prompt: q.prompt })),
+          ? PHQ9_QUESTIONS.map((q) => ({
+              questionId: q.id,
+              itemNumber: q.itemNumber,
+              prompt: q.prompt,
+            }))
+          : GAD7_QUESTIONS.map((q) => ({
+              questionId: q.id,
+              itemNumber: q.itemNumber,
+              prompt: q.prompt,
+            })),
     }),
   ),
   getPrivacyDisclosure: vi.fn().mockResolvedValue({
@@ -331,6 +340,36 @@ describe('OnboardingAssessmentJourney', () => {
     const calls = vi.mocked(submitInitialCheckAssessment).mock.calls
     expect(calls).toHaveLength(2)
     expect(calls[1][2]).toBe(calls[0][2])
+  })
+
+  it('sends nothing when the questionnaire cannot be read, then sends server ids on retry', async () => {
+    vi.mocked(getCurrentQuestionnaire).mockRejectedValueOnce(new Error('down'))
+    render(<OnboardingAssessmentJourney />)
+    fireEvent.click(
+      await screen.findByText(/Lưu thông tin & Bắt đầu bài sàng lọc đầu tiên/i),
+    )
+    await screen.findByText('PHQ-9 — Sàng lọc triệu chứng')
+    for (let i = 0; i < 8; i++) {
+      fireEvent.click(screen.getByText('Vài ngày'))
+      fireEvent.click(screen.getByText('Câu tiếp theo →'))
+    }
+    fireEvent.click(screen.getByText('Vài ngày'))
+    fireEvent.click(screen.getByText('Lưu PHQ-9 và tiếp tục sang GAD-7 →'))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Chưa gửi được câu trả lời',
+    )
+    expect(submitInitialCheckAssessment).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByText('Lưu PHQ-9 và tiếp tục sang GAD-7 →'))
+    expect(
+      await screen.findByText('GAD-7 — Sàng lọc triệu chứng lo âu'),
+    ).toBeInTheDocument()
+    const [, payload] = vi.mocked(submitInitialCheckAssessment).mock.calls[0]
+    expect(payload.questionnaireDefinitionId).toBe('phq9-def-1')
+    expect(payload.answers.map((answer) => answer.questionId)).toEqual(
+      PHQ9_QUESTIONS.map((q) => q.id),
+    )
   })
 
   it('uses a new idempotency key when an answer changes after a failed send', async () => {
