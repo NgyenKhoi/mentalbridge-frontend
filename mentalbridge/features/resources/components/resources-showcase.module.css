@@ -777,6 +777,44 @@
   color: var(--rs-muted);
   font-size: 14px;
 }
+.panelError {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 20px 0;
+  color: #16302a;
+  font-size: 14px;
+}
+.panelError p {
+  margin: 0;
+}
+.panelError button {
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid var(--teal-deep);
+  border-radius: 11px;
+  background: transparent;
+  color: var(--teal-deep);
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    color 160ms ease;
+}
+.panelError button:hover {
+  background: var(--teal-deep);
+  color: #fff;
+}
+.panelError button:focus-visible {
+  outline: 2px solid var(--teal-deep);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .panelError button {
+    transition: none;
+  }
+}
 .pageState {
   display: grid;
   justify-items: center;
