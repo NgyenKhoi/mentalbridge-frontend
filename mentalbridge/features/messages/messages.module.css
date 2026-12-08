@@ -636,6 +636,45 @@
   font-size: 0.875rem;
   line-height: 1.5;
 }
+.infoRetry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+.infoRetry button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--teal-deep);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 160ms var(--ease-standard),
+    transform 120ms var(--ease-standard);
+}
+.infoRetry button:hover {
+  background: var(--surface-soft);
+}
+.infoRetry button:active {
+  transform: scale(0.97);
+}
+.infoRetry button:focus-visible {
+  outline: 2px solid var(--teal-deep);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .infoRetry button {
+    transition: none;
+  }
+}
 .infoMuted strong {
   color: var(--ink);
 }
@@ -809,4 +848,8 @@
 .threadHead .railStatus {
   flex: none;
   white-space: nowrap;
+}
+.infoRetry button[aria-disabled='true'] {
+  opacity: 0.7;
+  cursor: progress;
 }
