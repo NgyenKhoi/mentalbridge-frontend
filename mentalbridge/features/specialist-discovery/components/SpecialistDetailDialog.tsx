@@ -159,7 +159,8 @@ function bookingBlock(
 type Props = Readonly<{
   item: SpecialistDiscoveryItem | null
   avatar?: AccountAvatarSource | null
-  badges: VerifiedCredentialBadge[]
+  /** null when the read failed: say so instead of looking unverified. */
+  badges: VerifiedCredentialBadge[] | null
   loading: boolean
   error: string
   open: boolean
@@ -169,6 +170,8 @@ type Props = Readonly<{
   reservationCapacity?: ServiceCreditAccount['reservationCapacity'] | null
   onClose: () => void
   onRetry: () => void
+  onRetryBadges?: () => void
+  badgesRetrying?: boolean
   onBooked: (slot: DiscoverySlot, name: string) => void
   originatingPlanActionId: string | null
 }>
@@ -186,6 +189,8 @@ export default function SpecialistDetailDialog({
   reservationCapacity = null,
   onClose,
   onRetry,
+  onRetryBadges,
+  badgesRetrying = false,
   onBooked,
   originatingPlanActionId,
 }: Props) {
@@ -358,7 +363,7 @@ export default function SpecialistDetailDialog({
                 )}
               </p>
             )}
-            {badges.length > 0 && (
+            {badges && badges.length > 0 && (
               <span className={styles.badge}>
                 <BadgeCheck size={14} aria-hidden="true" /> Giấy tờ đã xác minh
               </span>
@@ -551,7 +556,24 @@ export default function SpecialistDetailDialog({
                     <span key={area}>{areaLabels[area] ?? area}</span>
                   ))}
                 </div>
-                {badges.length > 0 && (
+                <div aria-live="polite">
+                  {badges === null && (
+                    <div className={styles.credentialsError}>
+                      <div>Chưa tải được giấy tờ đã xác minh.</div>
+                      {onRetryBadges && (
+                        <button
+                          type="button"
+                          aria-disabled={badgesRetrying}
+                          aria-busy={badgesRetrying}
+                          onClick={() => !badgesRetrying && onRetryBadges()}
+                        >
+                          {badgesRetrying ? 'Đang tải lại…' : 'Thử lại'}
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+                {badges && badges.length > 0 && (
                   <div className={styles.credentials}>
                     {badges.map((badge, index) => (
                       <span key={`${badge.title}-${index}`}>

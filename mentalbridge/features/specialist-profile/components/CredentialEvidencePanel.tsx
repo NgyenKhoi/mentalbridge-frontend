@@ -2,6 +2,7 @@
 
 import Image from 'next/image'
 import { useEffect, useRef, useState } from 'react'
+import { formatDateTimeVi } from '@/lib/date-time-vi'
 
 import type { CredentialDocument } from '../api/credential-validation'
 import {
@@ -203,10 +204,7 @@ export default function CredentialEvidencePanel({
           </p>
         )}
         {credential.reviewedAt && (
-          <p>
-            Ngày xử lý ·{' '}
-            {new Date(credential.reviewedAt).toLocaleString('vi-VN')}
-          </p>
+          <p>Ngày xử lý · {formatDateTimeVi(credential.reviewedAt)}</p>
         )}
       </details>
     </aside>

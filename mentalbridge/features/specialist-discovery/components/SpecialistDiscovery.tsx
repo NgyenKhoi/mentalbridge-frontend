@@ -177,9 +177,14 @@ export default function SpecialistDiscovery({
   const [error, setError] = useState('')
   const [detailId, setDetailId] = useState<string | null>(null)
   const [detail, setDetail] = useState<SpecialistDiscoveryItem | null>(null)
-  const [detailBadges, setDetailBadges] = useState<VerifiedCredentialBadge[]>(
-    [],
-  )
+  // null: the read failed, which must not look like "no verified documents".
+  const [detailBadges, setDetailBadges] = useState<
+    VerifiedCredentialBadge[] | null
+  >([])
+  const [badgesRetrying, setBadgesRetrying] = useState(false)
+  // Each badges read gets a number; only the newest may write, so a late retry never lands on another profile.
+  const badgeRequest = useRef(0)
+  const detailRequest = useRef(0)
   const [detailLoading, setDetailLoading] = useState(false)
   const [detailError, setDetailError] = useState('')
   const [initialTab, setInitialTab] = useState<'profile' | 'slots'>('profile')
@@ -286,32 +291,48 @@ export default function SpecialistDiscovery({
 
   const loadDetail = useCallback(
     async (id: string) => {
+      const request = ++detailRequest.current
       setDetailLoading(true)
       setDetailError('')
       setDetail(null)
       setDetailBadges([])
+      badgeRequest.current += 1
+      setBadgesRetrying(false)
       try {
         const [profile, badges] = await Promise.all([
           specialistDiscoveryBrowserClient.detail(id, {
             ...(modality ? { modality } : {}),
             timezone,
           }),
-          specialistDiscoveryBrowserClient.badges(id).catch(() => []),
+          specialistDiscoveryBrowserClient.badges(id).catch(() => null),
         ])
+        if (request !== detailRequest.current) return
         setDetail(profile)
         setDetailBadges(badges)
       } catch (caught) {
+        if (request !== detailRequest.current) return
         if (caught instanceof ApiError && caught.status === 404)
           setDetailError(
             'Hồ sơ không còn trong danh sách hiện tại. Hãy đóng cửa sổ và tải lại.',
           )
         else setDetailError(discoveryError(caught))
       } finally {
-        setDetailLoading(false)
+        if (request === detailRequest.current) setDetailLoading(false)
       }
     },
     [modality, timezone],
   )
+
+  const reloadBadges = useCallback(async (id: string) => {
+    const request = ++badgeRequest.current
+    setBadgesRetrying(true)
+    const badges = await specialistDiscoveryBrowserClient
+      .badges(id)
+      .catch(() => null)
+    if (request !== badgeRequest.current) return
+    setDetailBadges(badges)
+    setBadgesRetrying(false)
+  }, [])
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -860,6 +881,7 @@ export default function SpecialistDiscovery({
         open={detailId !== null}
         item={detail}
         badges={detailBadges}
+        badgesRetrying={badgesRetrying}
         loading={detailLoading}
         error={detailError}
         packageCode={page?.packageCode ?? null}
@@ -870,9 +892,13 @@ export default function SpecialistDiscovery({
           setDetailId(null)
           setDetail(null)
           setDetailBadges([])
+          badgeRequest.current += 1
+          detailRequest.current += 1
+          setBadgesRetrying(false)
           setDetailError('')
         }}
         onRetry={() => detailId && void loadDetail(detailId)}
+        onRetryBadges={() => detailId && void reloadBadges(detailId)}
         onBooked={(slot, name) => {
           setBookedSlot({ slot, name })
           void booked()

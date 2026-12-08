@@ -20,6 +20,7 @@ import { useFeedback } from '@/components/ui/FeedbackProvider'
 import PasswordChangeForm from '@/features/auth/components/PasswordChangeForm'
 import { ApiError } from '@/lib/api/api-error'
 import { validateProfileUpdate } from '@/lib/care/care-validation'
+import { formatDateTimeVi } from '@/lib/date-time-vi'
 import AccountAvatar from '@/features/community/components/AccountAvatar'
 import AccountAvatarSettings from '@/features/community/components/AccountAvatarSettings'
 import { useOwnCommunityAvatar } from '@/features/community/components/useOwnCommunityAvatar'
@@ -412,7 +413,7 @@ export default function ProfilePage() {
             </div>
             <p>
               {profile
-                ? `Cập nhật ${new Date(profile.updatedAt).toLocaleString('vi-VN')}`
+                ? `Cập nhật ${formatDateTimeVi(profile.updatedAt)}`
                 : 'Thông tin bạn nhập chỉ được hiển thị ở biểu mẫu cho đến khi lưu.'}
             </p>
             <div className="settings-badges">
