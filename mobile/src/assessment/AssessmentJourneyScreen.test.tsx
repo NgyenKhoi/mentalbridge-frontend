@@ -794,6 +794,33 @@ describe('mobile assessment and support-guide journey', () => {
     })
   })
 
+  it('says the next step failed to load on a reopened Guide and retries it', async () => {
+    const api = assessmentApi({
+      listSupportGuides: jest.fn().mockResolvedValue({
+        items: [guide],
+        nextCursor: null,
+        hasMore: false,
+      }),
+      getGuidedJourney: jest
+        .fn()
+        .mockRejectedValueOnce(new Error('down'))
+        .mockResolvedValue(guidedJourney('FIND_SPECIALIST')),
+    })
+    await render(<AssessmentJourneyScreen api={api} />)
+
+    await fireEvent.press(
+      await screen.findByRole('button', { name: /Gợi ý sau sàng lọc/ }),
+    )
+    expect(
+      await screen.findByText(/Chưa tải được bước tiếp theo/),
+    ).toBeOnTheScreen()
+    await fireEvent.press(screen.getByRole('button', { name: 'Thử lại' }))
+    expect(
+      await screen.findByRole('button', { name: 'Tìm chuyên gia phù hợp' }),
+    ).toBeOnTheScreen()
+    expect(api.getGuidedJourney).toHaveBeenCalledTimes(2)
+  })
+
   it('opens the Guide exact first resource for the free resource step', async () => {
     const resourceId = '60000000-0000-4000-8000-000000000668'
     const api = assessmentApi({

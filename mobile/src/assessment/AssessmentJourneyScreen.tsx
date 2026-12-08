@@ -587,6 +587,7 @@ export function AssessmentJourneyScreen({
   const [historyUnavailable, setHistoryUnavailable] = useState({
     assessments: false,
     guides: false,
+    journey: false,
   })
   const [runtimeError, setRuntimeError] = useState<string | null>(null)
   const [answers, setAnswers] = useState<Record<string, number>>({})
@@ -625,7 +626,7 @@ export function AssessmentJourneyScreen({
         }),
         api.listAssessments(),
         api.listSupportGuides(),
-        api.getGuidedJourney().catch(() => null),
+        api.getGuidedJourney(),
       ])
       for (const result of [episode, assessments, guides]) {
         if (
@@ -639,6 +640,8 @@ export function AssessmentJourneyScreen({
       setHistoryUnavailable({
         assessments: assessments.status === 'rejected',
         guides: guides.status === 'rejected',
+        // A failed read is not "no next step": the saved-guide view offers a retry.
+        journey: journey.status === 'rejected',
       })
       setOverview({
         episode: episode.value,
@@ -1151,6 +1154,7 @@ export function AssessmentJourneyScreen({
         <JourneyContinuation
           guide={view.data}
           journey={overview?.journey ?? null}
+          showUnavailable={historyUnavailable.journey}
           working={loading}
           onRetry={() => void loadOverview()}
         />

@@ -178,6 +178,13 @@ export default function OnboardingAssessmentJourney({
   // "Để sau" on the focus picker; the picker lives on the first screening's result only.
   const [focusSkipped, setFocusSkipped] = useState(false)
   const continueRef = useRef<HTMLButtonElement>(null)
+  // One idempotency key per questionnaire, so pressing again after a failed send cannot save it twice.
+  const submissionKeys = useRef<Partial<Record<'PHQ9' | 'GAD7', string>>>({})
+  const submissionKey = (code: 'PHQ9' | 'GAD7') =>
+    (submissionKeys.current[code] ??= crypto.randomUUID())
+  // Inline, next to the button: a toast would vanish while the user is still on the last question.
+  const [submitFailed, setSubmitFailed] = useState(false)
+  const showSubmitFailed = () => setSubmitFailed(true)
   const [showSafetyModal, setShowSafetyModal] = useState(false)
   // Safety never shares the screen with Mầm: the crisis panel, a SAFETY result, or one whose tier is unknown
   // hides her.
@@ -340,6 +347,9 @@ export default function OnboardingAssessmentJourney({
 
   // Answer handler for current question (allows free changing anytime)
   const handleSelectCurrentAnswer = (val: number) => {
+    // Changed answers are a new submission: a key reused for a different payload would be rejected or replay the old one.
+    delete submissionKeys.current[assessmentPhase]
+    setSubmitFailed(false)
     if (assessmentPhase === 'PHQ9') {
       const q = PHQ9_QUESTIONS[questionIndex]
       if (q) {
@@ -388,6 +398,7 @@ export default function OnboardingAssessmentJourney({
     }
 
     setSubmitting(true)
+    setSubmitFailed(false)
     try {
       // Save PHQ-9 in background
       const qRes = await getCurrentQuestionnaire('PHQ9').catch(() => null)
@@ -407,9 +418,9 @@ export default function OnboardingAssessmentJourney({
       await submitInitialCheckAssessment(
         'PHQ9',
         submissionPayload,
-        crypto.randomUUID(),
+        submissionKey('PHQ9'),
         purpose,
-      ).catch(() => undefined)
+      )
 
       showActionToast({
         title: 'Đã lưu bài PHQ-9. Tiếp tục làm bài GAD-7',
@@ -426,9 +437,7 @@ export default function OnboardingAssessmentJourney({
       setQuestionIndex(0)
       window.scrollTo({ top: 0, behavior: 'smooth' })
     } catch {
-      setAssessmentPhase('GAD7')
-      setQuestionIndex(0)
-      window.scrollTo({ top: 0, behavior: 'smooth' })
+      showSubmitFailed()
     } finally {
       setSubmitting(false)
     }
@@ -446,6 +455,7 @@ export default function OnboardingAssessmentJourney({
     }
 
     setSubmitting(true)
+    setSubmitFailed(false)
     try {
       const qRes = await getCurrentQuestionnaire('GAD7').catch(() => null)
       const definitionId =
@@ -461,12 +471,17 @@ export default function OnboardingAssessmentJourney({
         })),
       }
 
-      await submitInitialCheckAssessment(
-        'GAD7',
-        submissionPayload,
-        crypto.randomUUID(),
-        purpose,
-      ).catch(() => undefined)
+      try {
+        await submitInitialCheckAssessment(
+          'GAD7',
+          submissionPayload,
+          submissionKey('GAD7'),
+          purpose,
+        )
+      } catch {
+        showSubmitFailed()
+        return
+      }
 
       // Ensure evaluation baseline
       const evaluation = await createInitialCheckEvaluation(purpose).catch(
@@ -1106,6 +1121,12 @@ export default function OnboardingAssessmentJourney({
                 </div>
               </fieldset>
 
+              {submitFailed && isLastQuestionOfCurrent && (
+                <div className="oj-plan-error oj-submit-error" role="alert">
+                  Chưa gửi được câu trả lời. Câu trả lời của bạn vẫn còn đây,
+                  hãy bấm lại để thử.
+                </div>
+              )}
               <footer className="care-question-actions">
                 <button
                   className="btn btn-ghost"
