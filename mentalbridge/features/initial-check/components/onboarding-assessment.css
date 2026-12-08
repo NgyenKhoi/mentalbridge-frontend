@@ -1590,6 +1590,9 @@
 }
 
 /* Step 3 guide failure and step 4 reassessment review */
+.oj-submit-error {
+  margin: 12px 0 0;
+}
 .oj-plan-error {
   max-width: 500px;
   padding: 10px 14px;

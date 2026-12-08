@@ -9,7 +9,14 @@ import {
 } from 'react'
 import Link from 'next/link'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import { ArrowLeft, CalendarDays, Check, PanelRight, X } from 'lucide-react'
+import {
+  ArrowLeft,
+  CalendarDays,
+  Check,
+  PanelRight,
+  RotateCw,
+  X,
+} from 'lucide-react'
 
 import {
   appointmentCreditLabel,
@@ -38,26 +45,43 @@ function subscribeNarrow(onChange: () => void) {
 const isNarrowViewport = () =>
   window.matchMedia?.(NARROW_QUERY).matches ?? false
 
+type SummaryState =
+  | { status: 'loading'; summary: null }
+  | { status: 'failed'; summary: null; retrying?: boolean }
+  | { status: 'ready'; summary: SessionSummary | null }
+
 function useSessionSummary(appointmentId: string) {
-  const [loaded, setLoaded] = useState<{
-    id: string
-    summary: SessionSummary | null
-  }>()
+  const [attempt, setAttempt] = useState(0)
+  const [loaded, setLoaded] = useState<
+    { id: string; attempt: number } & SummaryState
+  >()
   useEffect(() => {
     let cancelled = false
     sessionSummaryBrowserClient
       .list(appointmentId, 'USER')
-      .then((r) => r.items?.[0] ?? null)
-      .catch(() => null)
-      .then((summary) => {
-        if (!cancelled) setLoaded({ id: appointmentId, summary })
+      .then(
+        (r): SummaryState => ({
+          status: 'ready',
+          summary: r.items?.[0] ?? null,
+        }),
+        (): SummaryState => ({ status: 'failed', summary: null }),
+      )
+      .then((state) => {
+        if (!cancelled) setLoaded({ id: appointmentId, attempt, ...state })
       })
     return () => {
       cancelled = true
     }
-  }, [appointmentId])
+  }, [appointmentId, attempt])
   // Fail closed: never show one session's summary next to another session.
-  return loaded?.id === appointmentId ? loaded.summary : null
+  const current = loaded?.id === appointmentId ? loaded : undefined
+  const state: SummaryState =
+    current && current.attempt === attempt
+      ? current
+      : current?.status === 'failed'
+        ? { status: 'failed', summary: null, retrying: true }
+        : { status: 'loading', summary: null }
+  return { ...state, retry: () => setAttempt((n) => n + 1) }
 }
 
 export default function ExpertConversation({
@@ -97,7 +121,14 @@ export default function ExpertConversation({
 
   const selected =
     group.sessions.find((s) => s.id === selectedId) ?? group.latest
-  const summary = useSessionSummary(selected.id)
+  const summaryState = useSessionSummary(selected.id)
+  const summary = summaryState.summary
+  const focusAfterSummaryRetry = useRef(false)
+  const retrySummary = () => {
+    if (summaryState.status === 'failed' && summaryState.retrying) return
+    focusAfterSummaryRetry.current = true
+    summaryState.retry()
+  }
 
   const railSessions = useMemo(
     () =>
@@ -116,6 +147,15 @@ export default function ExpertConversation({
       infoHeading.current?.focus()
     }
   }, [infoOpen])
+  const summaryRetrying =
+    summaryState.status === 'failed' && summaryState.retrying
+  useEffect(() => {
+    if (!focusAfterSummaryRetry.current) return
+    if (summaryState.status === 'ready') infoHeading.current?.focus()
+    // A retry that fails again ends here too, so a later load cannot steal focus.
+    if (summaryState.status === 'ready' || !summaryRetrying)
+      focusAfterSummaryRetry.current = false
+  }, [summaryState.status, summaryRetrying])
   const setInfo = (open: boolean) => {
     focusInfo.current = open
     setInfoOverride(open)
@@ -165,7 +205,26 @@ export default function ExpertConversation({
       </section>
       <section className={styles.infoBlock}>
         <h3>Tóm tắt phiên</h3>
-        {note ? (
+        {summaryState.status === 'loading' ? (
+          <div className={styles.infoMuted} role="status">
+            Đang tải tóm tắt…
+          </div>
+        ) : summaryState.status === 'failed' ? (
+          <div className={styles.infoRetry}>
+            <div className={styles.infoMuted} role="alert">
+              Chưa tải được tóm tắt và bước tiếp theo.
+            </div>
+            <button
+              type="button"
+              aria-disabled={summaryState.retrying ?? false}
+              aria-busy={summaryState.retrying ?? false}
+              onClick={retrySummary}
+            >
+              <RotateCw size={14} aria-hidden="true" />
+              {summaryState.retrying ? 'Đang tải lại…' : 'Thử lại'}
+            </button>
+          </div>
+        ) : note ? (
           <div className={styles.infoText}>{note}</div>
         ) : (
           <div className={styles.infoMuted}>
@@ -173,23 +232,25 @@ export default function ExpertConversation({
           </div>
         )}
       </section>
-      <section className={styles.infoBlock}>
-        <h3>Bước tiếp theo</h3>
-        {steps.length > 0 ? (
-          <ol className={styles.steps}>
-            {steps.map((step) => (
-              <li key={step.id}>
-                {step.state === 'COMPLETED' && (
-                  <Check size={14} aria-label="Đã xong" />
-                )}
-                <div>{step.title}</div>
-              </li>
-            ))}
-          </ol>
-        ) : (
-          <div className={styles.infoMuted}>Chưa có bước tiếp theo.</div>
-        )}
-      </section>
+      {summaryState.status === 'ready' && (
+        <section className={styles.infoBlock}>
+          <h3>Bước tiếp theo</h3>
+          {steps.length > 0 ? (
+            <ol className={styles.steps}>
+              {steps.map((step) => (
+                <li key={step.id}>
+                  {step.state === 'COMPLETED' && (
+                    <Check size={14} aria-label="Đã xong" />
+                  )}
+                  <div>{step.title}</div>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <div className={styles.infoMuted}>Chưa có bước tiếp theo.</div>
+          )}
+        </section>
+      )}
     </>
   )
 

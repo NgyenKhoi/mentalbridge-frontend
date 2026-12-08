@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
+import { RotateCw } from 'lucide-react'
 
 import LightSelect from '@/components/LightSelect'
 import type {
@@ -88,6 +89,11 @@ export default function ProfilePage() {
   const [disclosure, setDisclosure] = useState<PrivacyDisclosure | null>(null)
   const [privacyGranted, setPrivacyGranted] = useState(false)
   const [loading, setLoading] = useState(true)
+  const [loadFailed, setLoadFailed] = useState(false)
+  const [loadAttempt, setLoadAttempt] = useState(0)
+  const [retrying, setRetrying] = useState(false)
+  const pageHeadingRef = useRef<HTMLHeadingElement>(null)
+  const focusAfterRetry = useRef(false)
   const [saving, setSaving] = useState(false)
   const [privacySaving, setPrivacySaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -173,21 +179,36 @@ export default function ProfilePage() {
         )) {
           throw consentResult.reason
         }
+        setLoadFailed(false)
       } catch {
-        if (active) {
-          setError(
-            'Không thể tải đầy đủ thông tin tài khoản lúc này. Vui lòng thử lại sau.',
-          )
-        }
+        // A failed read must not look like "no profile yet": saving then would skip If-Match.
+        if (active) setLoadFailed(true)
       } finally {
-        if (active) setLoading(false)
+        if (active) {
+          setLoading(false)
+          setRetrying(false)
+        }
       }
     })()
     return () => {
       active = false
       window.clearTimeout(returnTimer)
     }
-  }, [])
+  }, [loadAttempt])
+
+  // The failed block stays mounted while retrying, so focus stays on the button; once loaded, focus moves to the page heading.
+  const retryLoad = () => {
+    if (retrying) return
+    focusAfterRetry.current = true
+    setRetrying(true)
+    setLoadAttempt((attempt) => attempt + 1)
+  }
+  useEffect(() => {
+    if (!loadFailed && !loading && focusAfterRetry.current) {
+      focusAfterRetry.current = false
+      pageHeadingRef.current?.focus()
+    }
+  }, [loadFailed, loading])
 
   const updateField = (field: keyof FormState, value: string) => {
     setForm((current) => ({ ...current, [field]: value }))
@@ -289,6 +310,34 @@ export default function ProfilePage() {
     )
   }
 
+  if (loadFailed) {
+    return (
+      <div className="settings-page">
+        <section
+          className="settings-runtime-state settings-load-failed"
+          data-user-page-header
+          data-user-page-heading
+        >
+          <span data-user-page-kicker>Tài khoản của bạn</span>
+          <h1>Chưa tải được hồ sơ</h1>
+          <p role="alert">
+            Thông tin tài khoản chưa hiện ra được lúc này. Hãy thử tải lại.
+          </p>
+          <button
+            className="btn-primary"
+            type="button"
+            aria-disabled={retrying}
+            aria-busy={retrying}
+            onClick={retryLoad}
+          >
+            <RotateCw size={16} aria-hidden="true" />
+            {retrying ? 'Đang tải lại…' : 'Thử lại'}
+          </button>
+        </section>
+      </div>
+    )
+  }
+
   return (
     <div className="settings-page">
       <header
@@ -297,7 +346,9 @@ export default function ProfilePage() {
         data-user-page-heading
       >
         <span data-user-page-kicker>Tài khoản của bạn</span>
-        <h1>Hồ sơ và quyền riêng tư</h1>
+        <h1 ref={pageHeadingRef} tabIndex={-1}>
+          Hồ sơ và quyền riêng tư
+        </h1>
         <p>Quản lý thông tin cá nhân và lựa chọn xử lý dữ liệu của bạn.</p>
       </header>
 
