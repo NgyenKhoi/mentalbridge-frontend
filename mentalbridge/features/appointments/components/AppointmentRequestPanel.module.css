@@ -655,6 +655,15 @@
   color: #12382c !important;
 }
 
+/* Touch: the text link was 20px tall; give it a 44px target without changing the desktop row. */
+@media (pointer: coarse) {
+  .detailLink {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+
 .outlineBtn {
   border: 1px solid #d1d5db !important;
   border-radius: 8px;
