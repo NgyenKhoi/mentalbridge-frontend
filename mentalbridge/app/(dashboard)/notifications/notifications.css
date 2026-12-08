@@ -854,7 +854,8 @@
 .notifications-toast {
   position: fixed;
   right: 24px;
-  bottom: 24px;
+  /* Clears the floating Mầm assist button in the bottom-right corner. */
+  bottom: 104px;
   z-index: 180;
   display: flex;
   align-items: center;
@@ -977,7 +978,7 @@
   .notifications-toast {
     left: 16px;
     right: 16px;
-    bottom: 16px;
+    bottom: 84px;
   }
 }
 @media (max-width: 470px) {

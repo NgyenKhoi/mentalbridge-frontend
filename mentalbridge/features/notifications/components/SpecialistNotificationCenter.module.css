@@ -126,6 +126,56 @@
   padding: 48px 16px;
   color: #637974;
 }
+.loadFailed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 12px;
+  padding: 40px 16px;
+  color: #637974;
+  text-align: center;
+}
+.loadFailed button {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid #cfe0db;
+  border-radius: 999px;
+  background: transparent;
+  color: #276f64;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    background-color 160ms var(--ease-standard),
+    transform 120ms var(--ease-standard);
+}
+.loadFailed button:not([aria-disabled='true']):hover {
+  background: #eef6f3;
+}
+.loadFailed button:not([aria-disabled='true']):active {
+  transform: scale(0.97);
+}
+.loadFailed button:focus-visible {
+  outline: 2px solid #276f64;
+  outline-offset: 2px;
+}
+.loadFailed button[aria-disabled='true'] {
+  opacity: 0.7;
+  cursor: progress;
+}
+@media (prefers-reduced-motion: reduce) {
+  .loadFailed button {
+    transition: none;
+  }
+}
+.actions button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+.panel h2:focus {
+  outline: none;
+}
 .more {
   display: block;
   margin: 18px auto 0;
