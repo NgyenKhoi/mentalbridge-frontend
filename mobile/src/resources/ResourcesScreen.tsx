@@ -384,6 +384,7 @@ export function ResourcesScreen({
             <Text style={styles.brandCaption}>MENTALBRIDGE</Text>
           </View>
           <Pressable
+            hitSlop={{ top: 4, bottom: 4 }}
             accessibilityRole="button"
             accessibilityLabel={`Gọi ${emergency.name}`}
             onPress={callEmergency}
@@ -392,6 +393,7 @@ export function ResourcesScreen({
             <Text style={styles.sosText}>✻ SOS</Text>
           </Pressable>
           <Pressable
+            hitSlop={2}
             accessibilityRole="button"
             accessibilityLabel="Tìm tài nguyên"
             onPress={() => searchRef.current?.focus()}
@@ -402,6 +404,7 @@ export function ResourcesScreen({
             </Text>
           </Pressable>
           <Pressable
+            hitSlop={2}
             accessibilityRole="button"
             accessibilityLabel="Mở hồ sơ cá nhân"
             onPress={() => router.push('/(user)/profile')}
@@ -424,6 +427,7 @@ export function ResourcesScreen({
           </View>
           {rewardApi ? (
             <Pressable
+              hitSlop={2}
               accessibilityRole="button"
               accessibilityLabel={
                 savedOnly ? 'Xem tất cả tài nguyên' : 'Xem tài nguyên đã lưu'
@@ -464,6 +468,7 @@ export function ResourcesScreen({
             onSubmitEditing={showCatalogue}
           />
           <Pressable
+            hitSlop={2}
             accessibilityRole="button"
             accessibilityLabel="Ngày xem tiến độ"
             accessibilityState={{ expanded: showDates }}
@@ -485,6 +490,7 @@ export function ResourcesScreen({
             >
               {dates.map((date) => (
                 <Pressable
+                  hitSlop={{ top: 2, bottom: 2 }}
                   key={date}
                   accessibilityRole="button"
                   accessibilityLabel={dateLabel(date)}
@@ -648,6 +654,7 @@ export function ResourcesScreen({
             <View accessibilityRole="radiogroup" style={styles.chips}>
               {resourceCategories.map((option) => (
                 <Pressable
+                  hitSlop={{ top: 2, bottom: 2 }}
                   key={option.value}
                   accessibilityRole="radio"
                   accessibilityState={{ checked: category === option.value }}
@@ -781,6 +788,7 @@ export function ResourcesScreen({
                       ) : null}
                       {rewardApi ? (
                         <Pressable
+                          hitSlop={4}
                           accessibilityRole="button"
                           accessibilityLabel={`${saved ? 'Bỏ lưu' : 'Lưu'} ${resource.title}`}
                           accessibilityState={{

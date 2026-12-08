@@ -167,6 +167,7 @@ export function SpecialistAnalyticsPanel({
       <View accessibilityRole="tablist" style={s.segment}>
         {periods.map((period) => (
           <Pressable
+            hitSlop={{ top: 1, bottom: 1 }}
             key={period}
             accessibilityRole="tab"
             accessibilityState={{ selected: days === period }}

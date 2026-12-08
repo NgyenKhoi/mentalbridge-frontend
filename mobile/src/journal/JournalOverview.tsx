@@ -298,6 +298,7 @@ export function JournalOverview({
                 </View>
                 <View style={s.monthNav}>
                   <Pressable
+                    hitSlop={1}
                     accessibilityRole="button"
                     accessibilityLabel="Tháng trước"
                     style={s.monthButton}
@@ -306,6 +307,7 @@ export function JournalOverview({
                     <Text style={s.icon}>‹</Text>
                   </Pressable>
                   <Pressable
+                    hitSlop={1}
                     accessibilityRole="button"
                     accessibilityLabel="Tháng sau"
                     style={s.monthButton}
@@ -405,6 +407,7 @@ export function JournalOverview({
           {([null, ...Object.keys(moodLabels)] as (JournalMood | null)[]).map(
             (value) => (
               <Pressable
+                hitSlop={{ top: 4, bottom: 4 }}
                 key={value ?? 'all'}
                 accessibilityRole="button"
                 accessibilityState={{ selected: value === mood }}
@@ -424,6 +427,7 @@ export function JournalOverview({
             <View style={s.tagRow}>
               {tags.map((value) => (
                 <Pressable
+                  hitSlop={{ top: 4, bottom: 4 }}
                   key={value}
                   accessibilityRole="button"
                   accessibilityState={{ selected: tag === value }}
