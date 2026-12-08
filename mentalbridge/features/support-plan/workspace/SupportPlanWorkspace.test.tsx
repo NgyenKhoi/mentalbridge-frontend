@@ -730,6 +730,26 @@ describe('SupportPlan workspace', () => {
     expect(api.proposeNativeSupportPlanDraft).not.toHaveBeenCalled()
   })
 
+  it('says the next step is unknown when the journey read fails, and retries it', async () => {
+    withoutPlan()
+    journey.getGuidedJourney.mockRejectedValueOnce(new Error('offline'))
+    render(<SupportPlanWorkspace />)
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Chưa tải được bước tiếp theo',
+      }),
+    ).toBeVisible()
+    expect(screen.queryByText('Chưa có kế hoạch')).not.toBeInTheDocument()
+    expect(api.proposeNativeSupportPlanDraft).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Thử lại' }))
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('heading', { name: 'Chưa tải được bước tiếp theo' }),
+      ).not.toBeInTheDocument(),
+    )
+    expect(journey.getGuidedJourney).toHaveBeenCalledTimes(2)
+  })
+
   it('E2 keeps owned history visible after Care denies a fresh paid proposal', async () => {
     withoutPlan([{ ...nativeSupportPlanFixture(), status: 'COMPLETED' }])
     api.proposeNativeSupportPlanDraft.mockRejectedValue(

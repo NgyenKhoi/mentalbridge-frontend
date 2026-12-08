@@ -1,32 +1,25 @@
 'use client'
 
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ArrowLeft,
   Check,
-  CheckCircle2,
   Clock,
   FileText,
   Heart,
   Headphones,
   MessageSquare,
   MoreHorizontal,
-  Pause,
   Play,
-  RotateCcw,
-  RotateCw,
   Share2,
   ShieldCheck,
-  Sparkles,
   Sprout,
   UserCheck,
   UserPlus,
   Users,
-  Volume2,
-  X,
 } from 'lucide-react'
-import { Dialog } from '@/components/ui/Dialog'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { ApiError } from '@/lib/api/api-error'
 import {
@@ -36,6 +29,7 @@ import {
   requestFriend,
 } from '../api/browser-community-social'
 import {
+  blockCommunityProfile,
   COMMUNITY_PROFILE_CHANGED,
   getCommunityTopics,
   type CommunityTopic,
@@ -46,6 +40,7 @@ import {
   getResourceCatalogue,
   type PublicResourceSummary,
 } from '@/features/resources/api/browser-resources'
+import { localDate } from '@/features/resources/model/resource-experience'
 import CommunityAvatar from './CommunityAvatar'
 import CommunityCommentsDialog from './CommunityCommentsDialog'
 import CommunityPostCard, { type CommunityFeedPost } from './CommunityPostCard'
@@ -136,13 +131,6 @@ export default function CommunityMemberProfile({
   const [discussionOpen, setDiscussionOpen] = useState(false)
   const trigger = useRef<HTMLButtonElement | null>(null)
 
-  // Audio player mock interactivity
-  const [audioPlaying, setAudioPlaying] = useState(false)
-
-  // Encouragement modal dialog
-  const [encourageOpen, setEncourageOpen] = useState(false)
-  const [encourageText, setEncourageText] = useState('')
-
   // Edit profile dialog state & custom metadata
   const [editProfileOpen, setEditProfileOpen] = useState(false)
   const [customProfileVersion, setCustomProfileVersion] = useState(0)
@@ -156,7 +144,12 @@ export default function CommunityMemberProfile({
   // Friendship action management
   const [friendBusy, setFriendBusy] = useState(false)
   const [unfriendConfirm, setUnfriendConfirm] = useState(false)
+  const [blockConfirm, setBlockConfirm] = useState(false)
+  const blockBusy = useRef(false)
   const [moreMenuOpen, setMoreMenuOpen] = useState(false)
+  const moreMenuRef = useRef<HTMLDivElement>(null)
+  const moreTriggerRef = useRef<HTMLButtonElement>(null)
+  const router = useRouter()
 
   // Same post card as the home feed: topic labels and the reply avatar.
   const ownAvatar = useOwnCommunityAvatar()
@@ -326,22 +319,44 @@ export default function CommunityMemberProfile({
   }
 
   // Share profile link
-  function handleShareProfile() {
-    if (typeof window !== 'undefined' && navigator.clipboard) {
-      void navigator.clipboard.writeText(window.location.href)
-      showToast('Đã sao chép liên kết trang cá nhân vào khay nhớ tạm!')
+  async function handleShareProfile() {
+    try {
+      await navigator.clipboard.writeText(window.location.href)
+      showToast('Đã sao chép liên kết trang cá nhân vào khay nhớ tạm.')
+    } catch {
+      showToast('Chưa sao chép được liên kết, hãy thử lại.')
     }
   }
 
-  // Handle submit encouragement
-  function handleSendEncouragement() {
-    if (!encourageText.trim()) return
-    setEncourageOpen(false)
-    setEncourageText('')
-    showToast(
-      `Đã gửi lời động viên ấm áp đến ${profile?.member.displayName ?? 'người đồng hành'}!`,
-    )
+  async function handleBlockMember() {
+    if (blockBusy.current) return
+    blockBusy.current = true
+    const name = profile?.member.displayName ?? 'thành viên này'
+    try {
+      await blockCommunityProfile(profileId)
+      showToast(`Đã chặn ${name}.`)
+      router.push('/community')
+    } catch (cause) {
+      showToast(
+        cause instanceof ApiError &&
+          (cause.status === 401 || cause.status === 403)
+          ? 'Phiên đăng nhập đã hết hạn, hãy đăng nhập lại.'
+          : 'Chưa chặn được thành viên này, vui lòng thử lại.',
+      )
+    } finally {
+      blockBusy.current = false
+    }
   }
+
+  useEffect(() => {
+    if (!moreMenuOpen) return
+    const close = (event: MouseEvent) => {
+      if (!moreMenuRef.current?.contains(event.target as Node))
+        setMoreMenuOpen(false)
+    }
+    document.addEventListener('mousedown', close)
+    return () => document.removeEventListener('mousedown', close)
+  }, [moreMenuOpen])
 
   // Dynamic stats & filtering calculated from REAL data (NO mock data)
   const realPosts = profile?.posts.items ?? []
@@ -376,10 +391,9 @@ export default function CommunityMemberProfile({
       )
     })
 
-  const audioResource =
-    resources.find(
-      (r) => r.category === 'MEDITATION' || r.category === 'BREATHING',
-    ) ?? resources[0]
+  const audioResource = resources.find(
+    (r) => r.category === 'MEDITATION' || r.category === 'BREATHING',
+  )
 
   // Handle slug for display
   const userSlug = (profile?.member.displayName ?? 'khoi')
@@ -414,10 +428,6 @@ export default function CommunityMemberProfile({
                 ? 'Bạn đang trong không gian trang cá nhân của chính mình. Mọi tương tác đều được diễn ra trong không gian an lành & thấu cảm.'
                 : `Bạn đang ghé thăm trang cá nhân của ${profile.member.displayName}. Mọi tương tác đều được diễn ra trong không gian an lành & thấu cảm.`}
             </div>
-          </div>
-          <div className={styles.companionTenureBadge}>
-            <Clock size={13} />
-            <span>Đã đồng hành 4 tháng</span>
           </div>
         </div>
       )}
@@ -582,19 +592,11 @@ export default function CommunityMemberProfile({
                     </button>
                   )}
 
-                  {/* Only visitors see encouragement and messaging buttons */}
+                  {/* Only visitors see the messaging link */}
                   {profile.friendship.state !== 'SELF' && (
                     <>
-                      <button
-                        type="button"
-                        className={`${styles.btnAction} ${styles.btnEncourage}`}
-                        onClick={() => setEncourageOpen(true)}
-                      >
-                        <Sprout size={16} /> Gửi lời động viên
-                      </button>
-
                       <Link
-                        className={`${styles.btnAction} ${styles.btnMessage}`}
+                        className={`${styles.btnAction} ${styles.btnEncourage}`}
                         href={`/community/messages?to=${profileId}`}
                       >
                         <MessageSquare size={16} /> Nhắn tin an lành
@@ -603,42 +605,32 @@ export default function CommunityMemberProfile({
                   )}
 
                   {/* More options menu */}
-                  <div style={{ position: 'relative' }}>
+                  <div
+                    style={{ position: 'relative' }}
+                    ref={moreMenuRef}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Escape' && moreMenuOpen) {
+                        setMoreMenuOpen(false)
+                        moreTriggerRef.current?.focus()
+                      }
+                    }}
+                  >
                     <button
+                      ref={moreTriggerRef}
                       className={styles.btnIcon}
                       aria-label="Thao tác khác"
+                      aria-haspopup="menu"
+                      aria-expanded={moreMenuOpen}
                       onClick={() => setMoreMenuOpen((v) => !v)}
                     >
                       <MoreHorizontal size={17} />
                     </button>
                     {moreMenuOpen && (
-                      <div
-                        style={{
-                          position: 'absolute',
-                          top: '100%',
-                          right: 0,
-                          marginTop: 6,
-                          background: '#fff',
-                          border: '1px solid #e2e8e5',
-                          borderRadius: 8,
-                          boxShadow: '0 4px 16px rgba(0,0,0,0.1)',
-                          zIndex: 50,
-                          minWidth: 180,
-                          padding: '6px 0',
-                        }}
-                      >
+                      <div className={styles.moreMenu} role="menu">
                         <button
-                          style={{
-                            display: 'block',
-                            width: '100%',
-                            textAlign: 'left',
-                            padding: '8px 14px',
-                            background: 'none',
-                            border: 0,
-                            font: 'inherit',
-                            fontSize: '0.8125rem',
-                            cursor: 'pointer',
-                          }}
+                          type="button"
+                          role="menuitem"
+                          className={styles.moreMenuItem}
                           onClick={() => {
                             setMoreMenuOpen(false)
                             handleShareProfile()
@@ -646,28 +638,19 @@ export default function CommunityMemberProfile({
                         >
                           Sao chép liên kết trang
                         </button>
-                        <button
-                          style={{
-                            display: 'block',
-                            width: '100%',
-                            textAlign: 'left',
-                            padding: '8px 14px',
-                            background: 'none',
-                            border: 0,
-                            font: 'inherit',
-                            fontSize: '0.8125rem',
-                            color: '#e76f51',
-                            cursor: 'pointer',
-                          }}
-                          onClick={() => {
-                            setMoreMenuOpen(false)
-                            showToast(
-                              'Đã gửi phản ánh an toàn đến ban điều hành.',
-                            )
-                          }}
-                        >
-                          Báo cáo không gian này
-                        </button>
+                        {profile.friendship.state !== 'SELF' && (
+                          <button
+                            type="button"
+                            role="menuitem"
+                            className={`${styles.moreMenuItem} ${styles.moreMenuItemDanger}`}
+                            onClick={() => {
+                              setMoreMenuOpen(false)
+                              setBlockConfirm(true)
+                            }}
+                          >
+                            Chặn thành viên này
+                          </button>
+                        )}
                       </div>
                     )}
                   </div>
@@ -685,19 +668,15 @@ export default function CommunityMemberProfile({
 
               {/* User Bio and Badges */}
               <div className={styles.userMetaSection}>
-                <div className={styles.statusPillsRow}>
-                  <div className={styles.pillMint}>
-                    <Sparkles size={13} />
-                    <span>Thành viên tích cực chia sẻ</span>
+                {/* Only what the member chose: no badge or mood without data behind it. */}
+                {customProfile?.energyStatus && (
+                  <div className={styles.statusPillsRow}>
+                    <div className={styles.pillOnline}>
+                      <span className={styles.greenDot} aria-hidden="true" />
+                      <span>{customProfile.energyStatus}</span>
+                    </div>
                   </div>
-                  <div className={styles.pillOnline}>
-                    <span className={styles.greenDot} aria-hidden="true" />
-                    <span>
-                      {customProfile?.energyStatus ||
-                        'Đang tĩnh tâm • Thư thái'}
-                    </span>
-                  </div>
-                </div>
+                )}
 
                 <div className={styles.nameAndHandleRow}>
                   <h1 className={styles.profileName}>
@@ -708,14 +687,13 @@ export default function CommunityMemberProfile({
                   </span>
                 </div>
 
-                <p className={styles.profileBio}>
-                  {customProfile?.bio ||
-                    'Trang cá nhân cộng đồng • Những câu chuyện bạn chia sẻ bằng danh tính an toàn, không phán xét. Nơi lưu giữ hành trình tự chữa lành và nâng đỡ cảm xúc mỗi ngày.'}
-                </p>
+                {customProfile?.bio && (
+                  <p className={styles.profileBio}>{customProfile.bio}</p>
+                )}
               </div>
             </div>
 
-            {/* 4. 4-Column Stats Card */}
+            {/* 4. Stats card: real counts only. */}
             <div className={styles.statsContainer}>
               <div className={styles.statColumn}>
                 <div className={styles.statHeader}>
@@ -749,20 +727,6 @@ export default function CommunityMemberProfile({
                   <span className={styles.statSubLabel}>tâm hồn kết nối</span>
                 </div>
               </div>
-
-              <div className={styles.statColumn}>
-                <div className={styles.statHeader}>
-                  <CheckCircle2 size={14} />
-                  <span>CHỈ SỐ THẤU CẢM</span>
-                </div>
-                <div
-                  className={styles.statMainValue}
-                  style={{ fontSize: '1.05rem' }}
-                >
-                  <span>Ấm áp & Chân thành</span>
-                </div>
-                <div className={styles.statPillSafe}>(100% An toàn)</div>
-              </div>
             </div>
           </section>
 
@@ -791,7 +755,7 @@ export default function CommunityMemberProfile({
                 role="tab"
                 aria-selected={activeTab === 'VIDEO'}
               >
-                <span>🎬 Video & Khoảnh khắc</span>
+                <span>Video & Khoảnh khắc</span>
                 <span className={styles.pillBadgeCount}>{videoPostsCount}</span>
               </button>
 
@@ -803,7 +767,7 @@ export default function CommunityMemberProfile({
                 role="tab"
                 aria-selected={activeTab === 'REFLECTION'}
               >
-                <span>📝 Bài viết chiêm nghiệm</span>
+                <span>Bài viết chiêm nghiệm</span>
                 <span className={styles.pillBadgeCount}>
                   {reflectionPostsCount}
                 </span>
@@ -817,7 +781,7 @@ export default function CommunityMemberProfile({
                 role="tab"
                 aria-selected={activeTab === 'QUOTES'}
               >
-                <span>💬 Trích dẫn yêu thích</span>
+                <span>Trích dẫn yêu thích</span>
               </button>
             </div>
 
@@ -965,46 +929,10 @@ export default function CommunityMemberProfile({
                     ))}
                   </div>
                 ) : (
-                  <div className={styles.connectionItemsList}>
-                    <Link
-                      href="/resources?category=BREATHING"
-                      className={`${styles.connectionItem} ${styles.connectionItemLink}`}
-                    >
-                      <div className={styles.connectionItemIcon}>
-                        <Clock size={16} />
-                      </div>
-                      <div className={styles.connectionItemText}>
-                        <strong>Thực hành thở sâu 4-7-8</strong>
-                        <span>
-                          Cả hai cùng theo đuổi chuỗi 21 ngày tĩnh tâm
-                        </span>
-                      </div>
-                    </Link>
-                    <Link
-                      href="/community"
-                      className={`${styles.connectionItem} ${styles.connectionItemLink}`}
-                    >
-                      <div className={styles.connectionItemIcon}>
-                        <Users size={16} />
-                      </div>
-                      <div className={styles.connectionItemText}>
-                        <strong>Nhóm “Lắng nghe bản thân”</strong>
-                        <span>
-                          Cùng sinh hoạt trong không gian ấm hàng tuần
-                        </span>
-                      </div>
-                    </Link>
-                    <Link
-                      href="/resources?category=JOURNALING"
-                      className={`${styles.connectionItem} ${styles.connectionItemLink}`}
-                    >
-                      <div className={styles.connectionItemIcon}>
-                        <FileText size={16} />
-                      </div>
-                      <div className={styles.connectionItemText}>
-                        <strong>Nhật ký biết ơn</strong>
-                        <span>Đều yêu thích ghi chép những điều nhỏ bé</span>
-                      </div>
+                  <div className={styles.emptyWidgetState}>
+                    <span>Chưa có tài nguyên để gợi ý lúc này.</span>
+                    <Link href="/resources" className={styles.widgetLink}>
+                      Mở Tài nguyên
                     </Link>
                   </div>
                 )}
@@ -1082,7 +1010,7 @@ export default function CommunityMemberProfile({
                             >
                               <strong>{friend.peer.displayName}</strong>
                             </Link>
-                            <span>Bạn đồng hành Sanctuary</span>
+                            <span>Bạn đồng hành</span>
                           </div>
                         </div>
                         <Link
@@ -1098,189 +1026,40 @@ export default function CommunityMemberProfile({
                 )}
               </div>
 
-              {/* Widget 3: Audio Player Card from REAL RESOURCE */}
-              <div className={styles.audioPlayerCard}>
-                <div className={styles.audioHeader}>
-                  <div className={styles.audioHeaderTitle}>
-                    <Headphones size={14} />
-                    <span>GIAI ĐIỆU AN THẦN YÊU THÍCH</span>
-                  </div>
-                  <span className={styles.audioTimeBadge}>
-                    {audioResource?.expectedDurationMinutes ?? 10} phút
-                  </span>
-                </div>
-
-                <h3 className={styles.audioTrackTitle}>
-                  {audioResource?.title ?? 'Thả lỏng cơ thể 10 phút'}
-                </h3>
-                <p className={styles.audioTrackSubtitle}>
-                  {audioResource?.summary
-                    ? `${audioResource.summary.slice(0, 75)}…`
-                    : 'Dẫn thiền bởi chuyên gia Nguyễn Hương • Tiếng mưa dịu êm'}
-                </p>
-
-                <div className={styles.audioProgressRow}>
-                  <span>03:20</span>
-                  <div
-                    className={styles.audioProgressBar}
-                    role="progressbar"
-                    aria-valuenow={33}
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    onClick={() =>
-                      showToast('Tua bài tập thư giãn đến vị trí đã chọn')
-                    }
-                  >
-                    <div className={styles.audioProgressFill} />
-                  </div>
-                  <span>
-                    {audioResource?.expectedDurationMinutes
-                      ? `0${audioResource.expectedDurationMinutes}:00`
-                      : '10:00'}
-                  </span>
-                </div>
-
-                <div className={styles.audioControlsRow}>
-                  <button
-                    className={styles.audioControlBtn}
-                    aria-label="Tua lại 10 giây"
-                    onClick={() => showToast('Đã tua lại 10 giây')}
-                  >
-                    <RotateCcw size={15} />
-                  </button>
-
-                  <button
-                    className={styles.audioPlayBtnMain}
-                    aria-label={
-                      audioPlaying ? 'Tạm dừng giai điệu' : 'Phát giai điệu'
-                    }
-                    onClick={() => {
-                      const next = !audioPlaying
-                      setAudioPlaying(next)
-                      showToast(
-                        next
-                          ? `Đang phát: ${audioResource?.title ?? 'Thả lỏng cơ thể 10 phút'} 🎶`
-                          : 'Đã tạm dừng bài nhạc ⏸',
-                      )
-                    }}
-                  >
-                    {audioPlaying ? (
-                      <Pause size={17} fill="currentColor" />
-                    ) : (
-                      <Play
-                        size={17}
-                        fill="currentColor"
-                        style={{ marginLeft: 2 }}
-                      />
+              {/* Widget 3: resource card from REAL RESOURCE */}
+              {audioResource && (
+                <div className={styles.audioPlayerCard}>
+                  <div className={styles.audioHeader}>
+                    <div className={styles.audioHeaderTitle}>
+                      <Headphones size={14} />
+                      <span>BÀI THƯ GIÃN GỢI Ý</span>
+                    </div>
+                    {audioResource.expectedDurationMinutes && (
+                      <span className={styles.audioTimeBadge}>
+                        {audioResource.expectedDurationMinutes} phút
+                      </span>
                     )}
-                  </button>
+                  </div>
 
-                  <button
-                    className={styles.audioControlBtn}
-                    aria-label="Tua đi 10 giây"
-                    onClick={() => showToast('Đã tua đi 10 giây')}
-                  >
-                    <RotateCw size={15} />
-                  </button>
+                  <h3 className={styles.audioTrackTitle}>
+                    {audioResource.title}
+                  </h3>
+                  <p className={styles.audioTrackSubtitle}>
+                    {audioResource.summary}
+                  </p>
 
-                  <button
-                    className={styles.audioControlBtn}
-                    aria-label="Âm lượng"
-                    onClick={() => showToast('Âm lượng ở mức nhẹ nhàng')}
+                  <Link
+                    className={styles.audioListenLink}
+                    href={`/resources/${audioResource.id}?from=resources&date=${localDate()}`}
                   >
-                    <Volume2 size={16} />
-                  </button>
+                    <Play size={15} fill="currentColor" /> Nghe trong Tài nguyên
+                  </Link>
                 </div>
-              </div>
+              )}
             </aside>
           </div>
         </>
       )}
-
-      {/* Encouragement Dialog */}
-      <Dialog
-        open={encourageOpen}
-        onOpenChange={setEncourageOpen}
-        labelledBy="encourage-dialog-title"
-      >
-        <div className={styles.encourageModal}>
-          <div className={styles.encourageModalHeader}>
-            <h2 id="encourage-dialog-title">
-              Gửi lời động viên đến {profile?.member.displayName}
-            </h2>
-            <button
-              className={styles.btnIcon}
-              style={{ border: 0 }}
-              onClick={() => setEncourageOpen(false)}
-              aria-label="Đóng"
-            >
-              <X size={18} />
-            </button>
-          </div>
-
-          <p
-            style={{
-              margin: 0,
-              fontSize: '0.8125rem',
-              color: 'var(--ink-soft)',
-            }}
-          >
-            Một thông điệp tử tế có thể thắp sáng cả ngày dài của người bạn đồng
-            hành. Hãy chọn gợi ý hoặc viết cảm xúc của riêng bạn:
-          </p>
-
-          <div className={styles.quickPillsRow}>
-            <button
-              className={styles.quickPillBtn}
-              onClick={() =>
-                setEncourageText(
-                  'Cảm ơn bạn đã luôn hiện diện và lan tỏa năng lượng tích cực 🌱',
-                )
-              }
-            >
-              🌱 &ldquo;Cảm ơn bạn đã luôn hiện diện và lan tỏa năng lượng tích
-              cực&rdquo;
-            </button>
-            <button
-              className={styles.quickPillBtn}
-              onClick={() =>
-                setEncourageText(
-                  'Chúc bạn một ngày thật bình an, nhẹ lòng và ngủ ngon giấc ☕',
-                )
-              }
-            >
-              ☕ &ldquo;Chúc bạn một ngày thật bình an, nhẹ lòng và ngủ ngon
-              giấc&rdquo;
-            </button>
-            <button
-              className={styles.quickPillBtn}
-              onClick={() =>
-                setEncourageText(
-                  'Hành trình chữa lành của bạn tiếp thêm rất nhiều can đảm cho tôi 💚',
-                )
-              }
-            >
-              💚 &ldquo;Hành trình chữa lành của bạn tiếp thêm rất nhiều can đảm
-              cho tôi&rdquo;
-            </button>
-          </div>
-
-          <textarea
-            className={styles.encourageTextarea}
-            placeholder="Viết lời nhắn gửi dịu dàng tại đây…"
-            value={encourageText}
-            onChange={(e) => setEncourageText(e.target.value)}
-          />
-
-          <button
-            className={styles.encourageSendBtn}
-            onClick={handleSendEncouragement}
-            disabled={!encourageText.trim()}
-          >
-            <Sprout size={16} /> Gửi lời chúc ấm áp
-          </button>
-        </div>
-      </Dialog>
 
       {/* Unfriend Confirm Dialog */}
       <ConfirmDialog
@@ -1297,6 +1076,24 @@ export default function CommunityMemberProfile({
         onResolve={(confirmed) => {
           setUnfriendConfirm(false)
           if (confirmed) void handleFriendAction('remove')
+        }}
+      />
+
+      <ConfirmDialog
+        request={
+          blockConfirm && profile
+            ? {
+                title: `Chặn ${profile.member.displayName}?`,
+                description:
+                  'Bạn sẽ không thấy bài viết và tin nhắn của họ nữa. Bạn có thể bỏ chặn sau.',
+                confirmLabel: 'Chặn',
+                restoreFocusTo: () => moreTriggerRef.current,
+              }
+            : null
+        }
+        onResolve={(confirmed) => {
+          setBlockConfirm(false)
+          if (confirmed) void handleBlockMember()
         }}
       />
 

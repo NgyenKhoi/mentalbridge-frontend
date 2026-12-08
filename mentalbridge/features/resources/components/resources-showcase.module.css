@@ -159,12 +159,16 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 8px;
   min-height: 44px;
   padding: 10px 16px;
   border-radius: 12px;
   text-decoration: none;
   font-size: 13px;
   font-weight: 700;
+}
+.heroActions a > svg {
+  flex: 0 0 auto;
 }
 .mintButton {
   background: #49bea4;
@@ -192,8 +196,12 @@
   align-items: flex-start;
   gap: 12px;
 }
+/* The streak chip wraps under the title instead of leaving the card. */
+.energyHead {
+  flex-wrap: wrap;
+}
 .energyHead h2 {
-  white-space: nowrap;
+  min-width: 0;
   font-family: var(--font-be-vietnam), sans-serif;
   font-size: 13px;
   font-weight: 800;
@@ -769,6 +777,44 @@
   color: var(--rs-muted);
   font-size: 14px;
 }
+.panelError {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 20px 0;
+  color: #16302a;
+  font-size: 14px;
+}
+.panelError p {
+  margin: 0;
+}
+.panelError button {
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid var(--teal-deep);
+  border-radius: 11px;
+  background: transparent;
+  color: var(--teal-deep);
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    color 160ms ease;
+}
+.panelError button:hover {
+  background: var(--teal-deep);
+  color: #fff;
+}
+.panelError button:focus-visible {
+  outline: 2px solid var(--teal-deep);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .panelError button {
+    transition: none;
+  }
+}
 .pageState {
   display: grid;
   justify-items: center;
@@ -873,5 +919,14 @@
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* Phones: fade the strip edge so the off-screen filters read as scrollable. */
+@media (max-width: 560px) {
+  .filters {
+    padding-inline: 4px 28px;
+    scroll-padding-inline-end: 28px;
+    mask-image: linear-gradient(90deg, #000 calc(100% - 28px), #0000);
   }
 }

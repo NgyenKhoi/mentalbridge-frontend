@@ -212,6 +212,24 @@ describe('ResourcesShowcase owner data', () => {
     ).toHaveAttribute('href', '#plan-resources')
   })
 
+  it('says a plan day has no activity instead of 0/0 and points to the plan schedule', async () => {
+    const projection = planProjection()
+    projection.planState = 'ACTIVE'
+    projection.actions = projection.actions.map((action) => ({
+      ...action,
+      today: null,
+    }))
+    api.planProjection = projection
+    render(<ResourcesShowcase />)
+    expect(
+      await screen.findByText('Hôm nay không có hoạt động trong kế hoạch'),
+    ).toBeVisible()
+    expect(screen.queryByText(/0\/0/)).toBeNull()
+    expect(
+      screen.getByRole('link', { name: 'Xem lịch hoạt động trong kế hoạch' }),
+    ).toHaveAttribute('href', '#plan-resources')
+  })
+
   it('neither counts today nor asks for the journey while the plan is paused', async () => {
     api.planProjection!.planState = 'PAUSED'
     render(<ResourcesShowcase />)
@@ -234,6 +252,27 @@ describe('ResourcesShowcase owner data', () => {
     expect(
       screen.queryByRole('link', { name: 'Hoạt động trong kế hoạch hôm nay' }),
     ).toBeNull()
+  })
+
+  it('retries the recent-activity history and the bookmarks after a failed load', async () => {
+    api.getResourceProgress.mockRejectedValueOnce(new Error('Unavailable'))
+    api.getResourceBookmarks.mockRejectedValueOnce(new Error('Unavailable'))
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    render(<ResourcesShowcase />)
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Chưa tải được lịch sử hoạt động.')
+    await user.click(screen.getByRole('button', { name: 'Thử lại' }))
+    expect(
+      await screen.findByText(/Chưa có hoạt động hoàn thành nào/),
+    ).toBeVisible()
+    expect(api.getResourceProgress).toHaveBeenCalledTimes(2)
+    await user.click(
+      screen.getByRole('button', { name: 'Chưa tải được mục đã lưu. Thử lại' }),
+    )
+    expect(
+      await screen.findByRole('button', { name: 'Lưu hoạt động nổi bật' }),
+    ).toBeVisible()
+    expect(api.getResourceBookmarks).toHaveBeenCalledTimes(2)
   })
 
   it('persists bookmarks through the owner API', async () => {

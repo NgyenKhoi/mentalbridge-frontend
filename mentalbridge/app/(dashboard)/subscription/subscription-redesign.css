@@ -552,6 +552,7 @@
   display: inline-flex;
   width: auto;
   height: 44px;
+  white-space: nowrap;
   flex: 0 0 auto;
   flex-direction: row;
   align-items: center;

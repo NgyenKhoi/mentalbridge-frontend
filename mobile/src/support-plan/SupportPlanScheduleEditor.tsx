@@ -122,7 +122,9 @@ function localDate(timezone: string) {
     )
     return `${values.year}-${values.month}-${values.day}`
   } catch {
-    return new Date().toISOString().slice(0, 10)
+    // Device-local day, not the UTC day: before 07:00 in VN the UTC date is still yesterday.
+    const now = new Date()
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
   }
 }
 

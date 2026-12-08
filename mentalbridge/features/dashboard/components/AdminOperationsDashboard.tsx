@@ -7,11 +7,11 @@ import {
   UserCheck,
   ShieldCheck,
   Users,
-  Download,
   RefreshCw,
-  Shield,
   ArrowRight,
   Server,
+  AlertTriangle,
+  XCircle,
 } from 'lucide-react'
 
 import type { AdminOperationsDashboardResponse } from '@/features/dashboard/types/admin-operations'
@@ -33,18 +33,73 @@ function formatDate(isoString: string): string {
   }
 }
 
-function formatTime(isoString: string): string {
-  try {
-    const d = new Date(isoString)
-    return d.toLocaleTimeString('vi-VN', {
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-    })
-  } catch {
-    return '10:20:11'
-  }
+function formatTime(isoString: string): string | null {
+  const d = new Date(isoString)
+  if (Number.isNaN(d.getTime())) return null
+  return d.toLocaleTimeString('vi-VN', {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  })
 }
+
+// Missing figures render a muted dash that screen readers announce as text.
+function Figure({
+  value,
+  suffix = '',
+}: {
+  value: number | null
+  suffix?: string
+}) {
+  if (value !== null) return <>{`${value}${suffix}`}</>
+  return (
+    <>
+      <span className={styles.noData} aria-hidden="true">
+        —
+      </span>
+      <span className={styles.srOnly}>Không có dữ liệu</span>
+    </>
+  )
+}
+
+// Track only when the percent is unknown, so an empty bar never reads as 0%.
+function CapacityBar({
+  percent,
+  label,
+}: {
+  percent: number | null
+  label: string
+}) {
+  if (percent === null)
+    return <div className={styles.capacityTrack} aria-hidden="true" />
+  return (
+    <div
+      className={styles.capacityTrack}
+      role="progressbar"
+      aria-label={label}
+      aria-valuenow={percent}
+      aria-valuemin={0}
+      aria-valuemax={100}
+    >
+      <div className={styles.capacityFill} style={{ width: `${percent}%` }} />
+    </div>
+  )
+}
+
+const UnavailableNote = ({ status }: { status: string | undefined }) =>
+  status === 'UNAVAILABLE' ? (
+    <p className={styles.unavailableNote}>Chưa tải được dữ liệu</p>
+  ) : null
+
+const hasAvailableSection = (r: AdminOperationsDashboardResponse): boolean =>
+  [r.identity, r.consultation, r.notifications, r.community].some(
+    (section) => section.status === 'AVAILABLE',
+  )
+
+const percentOf = (part: number | null, whole: number | null): number | null =>
+  part === null || whole === null || whole === 0
+    ? null
+    : Math.round((part / whole) * 100)
 
 export interface AdminOperationsDashboardProps {
   onNotice?: (message: string) => void
@@ -61,9 +116,6 @@ export function AdminOperationsDashboard({
   const [loading, setLoading] = useState<boolean>(true)
   const [error, setError] = useState<string | null>(null)
   const [isStale, setIsStale] = useState<boolean>(false)
-  const [activeFilter, setActiveFilter] = useState<'live' | 'today' | '7days'>(
-    'live',
-  )
 
   useEffect(() => {
     let ignore = false
@@ -88,7 +140,9 @@ export function AdminOperationsDashboard({
           setIsStale(false)
           setError(null)
           setLoading(false)
-          onNotice?.('Đã đồng bộ dữ liệu vận hành thành công.')
+          if (hasAvailableSection(result)) {
+            onNotice?.('Đã đồng bộ dữ liệu vận hành thành công.')
+          }
         }
       })
       .catch((err: unknown) => {
@@ -127,7 +181,9 @@ export function AdminOperationsDashboard({
         setIsStale(false)
         setError(null)
         setLoading(false)
-        onNotice?.('Đã đồng bộ dữ liệu vận hành thành công.')
+        if (hasAvailableSection(result)) {
+          onNotice?.('Đã đồng bộ dữ liệu vận hành thành công.')
+        }
       })
       .catch((err: unknown) => {
         const msg =
@@ -145,99 +201,59 @@ export function AdminOperationsDashboard({
       })
   }
 
-  // Calculated authoritative values
-  const totalAppointments = data?.consultation.data?.appointments.total ?? 42
-  const completedAppointments =
-    data?.consultation.data?.appointments.completed ?? 20
-  const inProgressAppointments =
-    data?.consultation.data?.appointments.inProgress ?? 18
-  const pendingReviewAppointments =
-    data?.consultation.data?.appointments.expired ?? 5
-  const processedPercent =
-    totalAppointments > 0
-      ? Math.round(
-          ((completedAppointments + inProgressAppointments) /
-            totalAppointments) *
-            100,
-        )
-      : 88
+  // Figures stay null (rendered as "—") when their service section is absent.
+  const appointments = data?.consultation.data?.appointments
+  const specialists = data?.consultation.data?.specialists
+  const identity = data?.identity.data
 
-  const totalSpecialists = data?.consultation.data?.specialists.total ?? 5
-  const activeSpecialists = data?.consultation.data?.specialists.active ?? 4
-  const pendingSpecialists =
-    data?.consultation.data?.specialists.pendingReview ?? 1
-  const specialistCapacity =
-    totalSpecialists > 0
-      ? Math.round((activeSpecialists / totalSpecialists) * 100)
-      : 80
+  const asOfTime = data?.asOf ? formatTime(data.asOf) : null
 
-  const inAppNotifications = data?.notifications.data?.inApp.total ?? 667
-  const totalUsers = data?.identity.data?.total ?? 15
-  const activeUsers = data?.identity.data?.active ?? 12
-  const pendingActivationUsers = data?.identity.data?.pendingActivation ?? 2
-  const userRoleCount = data?.identity.data?.roles.users ?? 9
-  const specialistRoleCount = data?.identity.data?.roles.specialists ?? 5
-  const adminRoleCount = data?.identity.data?.roles.administrators ?? 1
-  const userActivePercent =
-    totalUsers > 0 ? Math.round((activeUsers / totalUsers) * 100) : 80
+  const totalAppointments = appointments?.total ?? null
+  const completedAppointments = appointments?.completed ?? null
+  const inProgressAppointments = appointments?.inProgress ?? null
+  const expiredAppointments = appointments?.expired ?? null
+  const processedPercent = percentOf(
+    completedAppointments === null || inProgressAppointments === null
+      ? null
+      : completedAppointments + inProgressAppointments,
+    totalAppointments,
+  )
+
+  const totalSpecialists = specialists?.total ?? null
+  const activeSpecialists = specialists?.active ?? null
+  const pendingSpecialists = specialists?.pendingReview ?? null
+  const approvedPercent = percentOf(activeSpecialists, totalSpecialists)
+
+  const inAppNotifications = data?.notifications.data?.inApp.total ?? null
+  const totalUsers = identity?.total ?? null
+  const activeUsers = identity?.active ?? null
+  const pendingActivationUsers = identity?.pendingActivation ?? null
+  const userRoleCount = identity?.roles.users ?? null
+  const specialistRoleCount = identity?.roles.specialists ?? null
+  const adminRoleCount = identity?.roles.administrators ?? null
+  const userActivePercent = percentOf(activeUsers, totalUsers)
 
   return (
     <div className={styles.container}>
       {/* 1) Subheader / Top Actions Bar */}
       <div className={styles.header}>
         <div className={styles.titleArea}>
-          <div className={styles.telemetryTag}>
-            <span className={styles.telemetryDot} aria-hidden="true" />
-            <span className={styles.telemetryText}>
-              AUTHORITATIVE TELEMETRY
-            </span>
-            <span className={styles.telemetrySep}>•</span>
-            <span className={styles.telemetryTime}>
-              Cập nhật: {data?.asOf ? formatTime(data.asOf) : '10:20:11'} (Live
-              Sync)
-            </span>
-          </div>
+          {asOfTime && (
+            <div className={styles.telemetryTag}>
+              <span className={styles.telemetryDot} aria-hidden="true" />
+              <span className={styles.telemetryTime}>
+                Cập nhật lúc {asOfTime}
+              </span>
+            </div>
+          )}
           <h1 className={styles.title}>Bảng điều khiển vận hành hệ thống</h1>
           <p className={styles.subtitle}>
-            Điều phối luồng trực tiếp theo thời gian thực từ các máy chủ thẩm
-            quyền lâm sàng EMR và các dịch vụ MentalBridge.
+            Số liệu tổng hợp từ các dịch vụ MentalBridge: tài khoản, chuyên gia,
+            lịch hẹn và thông báo.
           </p>
         </div>
 
         <div className={styles.headerActions}>
-          <div className={styles.filterPills} role="tablist">
-            <button
-              type="button"
-              className={`${styles.filterPill} ${activeFilter === 'live' ? styles.filterPillActive : ''}`}
-              onClick={() => setActiveFilter('live')}
-            >
-              Real-time Live
-            </button>
-            <button
-              type="button"
-              className={`${styles.filterPill} ${activeFilter === 'today' ? styles.filterPillActive : ''}`}
-              onClick={() => setActiveFilter('today')}
-            >
-              Hôm nay
-            </button>
-            <button
-              type="button"
-              className={`${styles.filterPill} ${activeFilter === '7days' ? styles.filterPillActive : ''}`}
-              onClick={() => setActiveFilter('7days')}
-            >
-              7 ngày qua
-            </button>
-          </div>
-
-          <button
-            type="button"
-            className={styles.exportBtn}
-            onClick={() => onNotice?.('Đang chuẩn bị gói xuất dữ liệu EMR...')}
-          >
-            <Download size={14} />
-            <span>Xuất CSV / EMR</span>
-          </button>
-
           <button
             type="button"
             className={styles.refreshBtn}
@@ -246,6 +262,7 @@ export function AdminOperationsDashboard({
           >
             <RefreshCw
               size={14}
+              aria-hidden="true"
               className={loading ? styles.spinIcon : undefined}
             />
             <span>{loading ? 'Đang làm mới...' : 'Làm mới dữ liệu'}</span>
@@ -253,45 +270,41 @@ export function AdminOperationsDashboard({
         </div>
       </div>
 
-      {/* 2) Cluster 04 Security Banner */}
-      <section
-        className={`${styles.banner} ${styles.bannerAdmin}`}
-        aria-label="Xác thực quản trị"
-      >
-        <div className={styles.bannerLeft}>
-          <div className={styles.bannerShieldIcon} aria-hidden="true">
-            <Shield size={20} strokeWidth={2.2} />
-          </div>
-          <div>
+      {/* 2) Pending specialist profiles */}
+      {pendingSpecialists !== null && pendingSpecialists > 0 && (
+        <section
+          className={`${styles.banner} ${styles.bannerAdmin}`}
+          aria-label="Hồ sơ chuyên gia chờ duyệt"
+        >
+          <div className={styles.bannerLeft}>
+            <div className={styles.bannerShieldIcon} aria-hidden="true">
+              <UserCheck size={20} strokeWidth={2.2} />
+            </div>
             <h2 className={styles.bannerHeading}>
-              Quyền ADMIN đã được xác minh • Quyền Quản trị viên lâm sàng đã xác
-              minh • Phân vùng: SEC-CLUSTER-04
+              Có {pendingSpecialists} hồ sơ chuyên gia đang chờ phê duyệt
             </h2>
-            <p className={styles.bannerSubtext}>
-              Toàn bộ 5 node dịch vụ EMR &amp; Telehealth đang hoạt động trên
-              trụ sở. Có {pendingSpecialists} hồ sơ chuyên gia đang chờ quản trị
-              viên phê duyệt.
-            </p>
           </div>
-        </div>
 
-        <Link href="/admin/specialists" className={styles.bannerActionBtn}>
-          <span>Xử lý ngay ({pendingSpecialists} tồn tại)</span>
-          <ArrowRight size={14} />
-        </Link>
-      </section>
+          <Link href="/admin/specialists" className={styles.bannerActionBtn}>
+            <span>Xem hồ sơ chờ duyệt</span>
+            <ArrowRight size={14} aria-hidden="true" />
+          </Link>
+        </section>
+      )}
 
       {/* Warning/Error Banners */}
       {isStale && (
-        <div className={`${styles.banner} ${styles.bannerStale}`}>
-          ⚠ Cảnh báo: Kết nối máy chủ bị gián đoạn. Dữ liệu đang hiển thị có thể
-          bị cũ (STALE) so với trạng thái mới nhất.
+        <div className={`${styles.banner} ${styles.bannerStale}`} role="status">
+          <AlertTriangle size={14} aria-hidden="true" /> Cảnh báo: Kết nối máy
+          chủ bị gián đoạn. Dữ liệu đang hiển thị có thể đã cũ so với trạng thái
+          mới nhất.
         </div>
       )}
 
       {error && !data && (
-        <div className={`${styles.banner} ${styles.bannerError}`}>
-          ✕ Không thể tải dữ liệu: {error}
+        <div className={`${styles.banner} ${styles.bannerError}`} role="alert">
+          <XCircle size={14} aria-hidden="true" /> Không thể tải dữ liệu:{' '}
+          {error}
         </div>
       )}
 
@@ -305,12 +318,10 @@ export function AdminOperationsDashboard({
         <>
           {/* 3) Top 4 KPI Cards Grid */}
           <div className={styles.topKpiGrid}>
-            {/* Card 1: PHIÊN TRỊ LIỆU & EMR */}
+            {/* Card 1: PHIÊN TƯ VẤN */}
             <div className={styles.kpiCard}>
               <div className={styles.kpiCardHeader}>
-                <span className={styles.kpiCardEyebrow}>
-                  PHIÊN TRỊ LIỆU &amp; EMR
-                </span>
+                <span className={styles.kpiCardEyebrow}>PHIÊN TƯ VẤN</span>
                 <div className={styles.kpiCardIcon} aria-hidden="true">
                   <Activity size={16} />
                 </div>
@@ -319,15 +330,27 @@ export function AdminOperationsDashboard({
               <div className={styles.kpiMainRow}>
                 <div className={styles.kpiBigNumber}>
                   <span className={styles.kpiBigText}>
-                    {totalAppointments} phiên
+                    <Figure value={totalAppointments} suffix=" phiên" />
                   </span>
-                  <span className={styles.kpiUnit}>Tổng liên lạc</span>
+                  <span className={styles.kpiUnit}>Tổng lịch hẹn</span>
                 </div>
               </div>
+              <UnavailableNote status={data?.consultation.status} />
 
               {/* Gauge Circle & Mini Stats */}
               <div className={styles.gaugeContainer}>
-                <div className={styles.gaugeSvgWrapper}>
+                <div
+                  className={styles.gaugeSvgWrapper}
+                  {...(processedPercent === null
+                    ? {}
+                    : {
+                        role: 'progressbar',
+                        'aria-label': 'Tỷ lệ lịch hẹn đã xử lý',
+                        'aria-valuenow': processedPercent,
+                        'aria-valuemin': 0,
+                        'aria-valuemax': 100,
+                      })}
+                >
                   <svg
                     viewBox="0 0 100 100"
                     className={styles.gaugeSvg}
@@ -339,20 +362,22 @@ export function AdminOperationsDashboard({
                       r="40"
                       className={styles.gaugeTrack}
                     />
-                    <circle
-                      cx="50"
-                      cy="50"
-                      r="40"
-                      className={styles.gaugeProgress}
-                      style={{
-                        strokeDasharray: '251.2',
-                        strokeDashoffset: `${251.2 * (1 - processedPercent / 100)}`,
-                      }}
-                    />
+                    {processedPercent !== null && (
+                      <circle
+                        cx="50"
+                        cy="50"
+                        r="40"
+                        className={styles.gaugeProgress}
+                        style={{
+                          strokeDasharray: '251.2',
+                          strokeDashoffset: `${251.2 * (1 - processedPercent / 100)}`,
+                        }}
+                      />
+                    )}
                   </svg>
                   <div className={styles.gaugeCenterLabel}>
                     <span className={styles.gaugePercent}>
-                      {processedPercent}%
+                      <Figure value={processedPercent} suffix="%" />
                     </span>
                     <span className={styles.gaugeSub}>Đã xử lý</span>
                   </div>
@@ -361,35 +386,52 @@ export function AdminOperationsDashboard({
                 <div className={styles.gaugeMiniStats}>
                   <div className={styles.gaugeMiniRow}>
                     <span className={styles.gaugeMiniValue}>
-                      {completedAppointments}
+                      <Figure value={completedAppointments} />
                     </span>
                     <span className={styles.gaugeMiniLabel}>Hoàn thành</span>
-                    <span className={styles.gaugeMiniRatio}>48%</span>
+                    <span className={styles.gaugeMiniRatio}>
+                      <Figure
+                        value={percentOf(
+                          completedAppointments,
+                          totalAppointments,
+                        )}
+                        suffix="%"
+                      />
+                    </span>
                   </div>
                   <div className={styles.gaugeMiniRow}>
                     <span className={styles.gaugeMiniValue}>
-                      {inProgressAppointments}
+                      <Figure value={inProgressAppointments} />
                     </span>
                     <span className={styles.gaugeMiniLabel}>
                       Đang thực hiện
                     </span>
-                    <span className={styles.gaugeMiniRatio}>43%</span>
+                    <span className={styles.gaugeMiniRatio}>
+                      <Figure
+                        value={percentOf(
+                          inProgressAppointments,
+                          totalAppointments,
+                        )}
+                        suffix="%"
+                      />
+                    </span>
                   </div>
                   <div className={styles.gaugeMiniRow}>
                     <span className={styles.gaugeMiniValue}>
-                      {pendingReviewAppointments}
+                      <Figure value={expiredAppointments} />
                     </span>
-                    <span className={styles.gaugeMiniLabel}>Cần rà soát</span>
-                    <span className={styles.gaugeMiniRatio}>12%</span>
+                    <span className={styles.gaugeMiniLabel}>Hết hạn</span>
+                    <span className={styles.gaugeMiniRatio}>
+                      <Figure
+                        value={percentOf(
+                          expiredAppointments,
+                          totalAppointments,
+                        )}
+                        suffix="%"
+                      />
+                    </span>
                   </div>
                 </div>
-              </div>
-
-              <div className={styles.kpiCardFooter}>
-                <span>Tiêu chuẩn mệnh mục:</span>
-                <span className={styles.kpiPositive}>
-                  +14.2% so với tuần trước
-                </span>
               </div>
             </div>
 
@@ -407,57 +449,25 @@ export function AdminOperationsDashboard({
               <div className={styles.kpiMainRow}>
                 <div className={styles.kpiBigNumber}>
                   <span className={styles.kpiBigText}>
-                    {totalSpecialists} chuyên gia
+                    <Figure value={totalSpecialists} suffix=" chuyên gia" />
                   </span>
-                  <span className={styles.kpiUnit}>Bác sĩ chuyên khoa</span>
+                  <span className={styles.kpiUnit}>Tổng hồ sơ chuyên gia</span>
                 </div>
               </div>
+              <UnavailableNote status={data?.consultation.status} />
 
               {/* Capacity Progress Bar */}
               <div className={styles.capacityWrapper}>
                 <div className={styles.capacityHeader}>
-                  <span className={styles.capacityLabel}>
-                    Công suất trực ca (Capacity)
-                  </span>
+                  <span className={styles.capacityLabel}>Hồ sơ đã duyệt</span>
                   <span className={styles.capacityValue}>
-                    {specialistCapacity}% sẵn sàng
+                    <Figure value={approvedPercent} suffix="%" />
                   </span>
                 </div>
-                <div className={styles.capacityTrack}>
-                  <div
-                    className={styles.capacityFill}
-                    style={{ width: `${specialistCapacity}%` }}
-                  />
-                </div>
-              </div>
-
-              {/* Specialists Avatar Row */}
-              <div className={styles.avatarRow}>
-                <div className={styles.avatarStack}>
-                  <div className={styles.avatarCircle}>KT</div>
-                  <div className={styles.avatarCircle}>NM</div>
-                  <div className={styles.avatarCircle}>HA</div>
-                  <div className={styles.avatarCircle}>TH</div>
-                </div>
-                <span className={styles.avatarStatusText}>
-                  {activeSpecialists} Đang bận / trực ca
-                </span>
-              </div>
-
-              {/* Subcard: 1 Chờ duyệt */}
-              <div className={styles.subcardBox}>
-                <div className={styles.subcardLeft}>
-                  <span className={styles.subcardDot} />
-                  <span className={styles.subcardText}>
-                    <strong>1 Chờ duyệt:</strong> ThS. BS. Lê Thị Ph...
-                  </span>
-                </div>
-                <Link
-                  href="/admin/specialists"
-                  className={styles.subcardActionBtn}
-                >
-                  Duyệt ngay
-                </Link>
+                <CapacityBar
+                  percent={approvedPercent}
+                  label="Tỷ lệ hồ sơ chuyên gia đã duyệt"
+                />
               </div>
             </div>
 
@@ -475,64 +485,22 @@ export function AdminOperationsDashboard({
               <div className={styles.kpiMainRow}>
                 <div className={styles.kpiBigNumber}>
                   <span className={styles.kpiBigText}>
-                    {inAppNotifications}
+                    <Figure value={inAppNotifications} />
                   </span>
-                  <span className={styles.kpiUnit}>Bản tin phát hành</span>
+                  <span className={styles.kpiUnit}>
+                    Thông báo trong ứng dụng
+                  </span>
                 </div>
               </div>
-
-              {/* Wave Sparkline SVG */}
-              <div className={styles.sparklineBox}>
-                <svg
-                  viewBox="0 0 200 45"
-                  className={styles.sparklineSvg}
-                  preserveAspectRatio="none"
-                  aria-hidden="true"
-                >
-                  <defs>
-                    <linearGradient
-                      id="waveGrad"
-                      x1="0%"
-                      y1="0%"
-                      x2="0%"
-                      y2="100%"
-                    >
-                      <stop
-                        offset="0%"
-                        stopColor="#10b981"
-                        stopOpacity="0.25"
-                      />
-                      <stop offset="100%" stopColor="#10b981" stopOpacity="0" />
-                    </linearGradient>
-                  </defs>
-                  <path
-                    d="M0,35 Q30,12 70,22 T140,8 T200,18 L200,45 L0,45 Z"
-                    fill="url(#waveGrad)"
-                  />
-                  <path
-                    d="M0,35 Q30,12 70,22 T140,8 T200,18"
-                    fill="none"
-                    stroke="#10b981"
-                    strokeWidth="2.5"
-                    strokeLinecap="round"
-                  />
-                </svg>
-              </div>
+              <UnavailableNote status={data?.notifications.status} />
 
               <div className={styles.notifyStatsRow}>
                 <div className={styles.notifyStatCol}>
                   <span className={styles.notifyLabel}>Nguồn ghi nhận:</span>
                   <span className={styles.notifyValue}>
-                    In-App Notification Stream
+                    Thông báo trong ứng dụng
                   </span>
                 </div>
-              </div>
-
-              <div className={styles.kpiCardFooter}>
-                <span>Nhật ký thông báo</span>
-                <span className={styles.kpiAuditOk}>
-                  Dữ liệu thời gian thực
-                </span>
               </div>
             </div>
 
@@ -550,19 +518,24 @@ export function AdminOperationsDashboard({
               <div className={styles.kpiMainRow}>
                 <div className={styles.kpiBigNumber}>
                   <span className={styles.kpiBigText}>
-                    {totalUsers} người dùng
+                    <Figure value={totalUsers} suffix=" người dùng" />
                   </span>
                   <span className={styles.kpiUnit}>Tài khoản định danh</span>
                 </div>
               </div>
+              <UnavailableNote status={data?.identity.status} />
 
               {/* Role Pills */}
               <div className={styles.rolePillsRow}>
-                <span className={styles.rolePill}>Khách: {userRoleCount}</span>
                 <span className={styles.rolePill}>
-                  Bác sĩ: {specialistRoleCount}
+                  Người dùng: <Figure value={userRoleCount} />
                 </span>
-                <span className={styles.rolePill}>Admin: {adminRoleCount}</span>
+                <span className={styles.rolePill}>
+                  Chuyên gia: <Figure value={specialistRoleCount} />
+                </span>
+                <span className={styles.rolePill}>
+                  Quản trị viên: <Figure value={adminRoleCount} />
+                </span>
               </div>
 
               {/* Active Meter */}
@@ -570,30 +543,27 @@ export function AdminOperationsDashboard({
                 <div className={styles.capacityHeader}>
                   <span className={styles.capacityLabel}>Tỷ lệ kích hoạt:</span>
                   <span className={styles.capacityValue}>
-                    {userActivePercent}% Active
+                    <Figure value={userActivePercent} suffix="%" />
                   </span>
                 </div>
-                <div className={styles.segmentedMeter}>
-                  <div className={styles.meterSegActive} />
-                  <div className={styles.meterSegActive} />
-                  <div className={styles.meterSegActive} />
-                  <div className={styles.meterSegActive} />
-                  <div className={styles.meterSegPending} />
-                </div>
+                <CapacityBar
+                  percent={userActivePercent}
+                  label="Tỷ lệ tài khoản đã kích hoạt"
+                />
               </div>
 
               {/* Status footer highlight */}
               <div className={styles.userStatusHighlight}>
                 <div>
                   <strong className={styles.userActiveCount}>
-                    {activeUsers} Đang hoạt động
+                    <Figure value={activeUsers} /> đang hoạt động
                   </strong>
                   <div className={styles.userPendingText}>
-                    {pendingActivationUsers} Chờ xác thực email
+                    <Figure value={pendingActivationUsers} /> chờ xác thực email
                   </div>
                 </div>
                 <span className={styles.userActiveBadge}>
-                  {userActivePercent}% Active
+                  <Figure value={userActivePercent} suffix="%" /> kích hoạt
                 </span>
               </div>
             </div>
@@ -605,17 +575,14 @@ export function AdminOperationsDashboard({
           {/* 5) Authoritative Provenance & Unintegrated Audit Details */}
           <details className={styles.auditDetailsWrapper}>
             <summary className={styles.auditSummary}>
-              <Server size={14} />
-              <span>
-                Tra cứu chi tiết chỉ số vận hành thẩm quyền (Authoritative
-                Projections &amp; Governance Ledger)
-              </span>
+              <Server size={14} aria-hidden="true" />
+              <span>Nguồn và trạng thái của từng nhóm số liệu</span>
             </summary>
 
             <div className={styles.section}>
               <div className={styles.sectionHeader}>
                 <h2 className={styles.sectionTitle}>
-                  Chỉ số vận hành hệ thống thẩm quyền
+                  Nguồn và trạng thái số liệu
                 </h2>
                 {data.asOf && (
                   <span className={styles.asOf}>
@@ -644,8 +611,8 @@ export function AdminOperationsDashboard({
                           }
                         >
                           {isStale || data.identity.status === 'STALE'
-                            ? 'STALE'
-                            : 'AVAILABLE'}
+                            ? 'Dữ liệu cũ'
+                            : 'Khả dụng'}
                         </span>
                       </div>
                     </div>
@@ -680,24 +647,20 @@ export function AdminOperationsDashboard({
                     </div>
                     <div className={styles.metricList}>
                       <div className={styles.metricItem}>
-                        <span className={styles.metricName}>
-                          Người dùng (User):
-                        </span>
+                        <span className={styles.metricName}>Người dùng:</span>
                         <span className={styles.metricValue}>
                           {data.identity.data.roles.users}
                         </span>
                       </div>
                       <div className={styles.metricItem}>
-                        <span className={styles.metricName}>
-                          Chuyên gia (Specialist):
-                        </span>
+                        <span className={styles.metricName}>Chuyên gia:</span>
                         <span className={styles.metricValue}>
                           {data.identity.data.roles.specialists}
                         </span>
                       </div>
                       <div className={styles.metricItem}>
                         <span className={styles.metricName}>
-                          Quản trị viên (Admin):
+                          Quản trị viên:
                         </span>
                         <span className={styles.metricValue}>
                           {data.identity.data.roles.administrators}
@@ -710,12 +673,12 @@ export function AdminOperationsDashboard({
                     <div className={styles.cardHeader}>
                       <h3 className={styles.cardTitle}>Tài khoản người dùng</h3>
                       <span className={styles.badgeUnavailable}>
-                        UNAVAILABLE
+                        Không khả dụng
                       </span>
                     </div>
                     <p className={styles.unintegratedRationale}>
                       {data.identity.error ||
-                        'Nguồn dữ liệu Identity Service hiện không khả dụng.'}
+                        'Nguồn dữ liệu Dịch vụ định danh hiện không khả dụng.'}
                     </p>
                   </div>
                 )}
@@ -739,8 +702,8 @@ export function AdminOperationsDashboard({
                           }
                         >
                           {isStale || data.consultation.status === 'STALE'
-                            ? 'STALE'
-                            : 'AVAILABLE'}
+                            ? 'Dữ liệu cũ'
+                            : 'Khả dụng'}
                         </span>
                       </div>
                     </div>
@@ -789,12 +752,12 @@ export function AdminOperationsDashboard({
                     <div className={styles.cardHeader}>
                       <h3 className={styles.cardTitle}>Hồ sơ chuyên gia</h3>
                       <span className={styles.badgeUnavailable}>
-                        UNAVAILABLE
+                        Không khả dụng
                       </span>
                     </div>
                     <p className={styles.unintegratedRationale}>
                       {data.consultation.error ||
-                        'Nguồn dữ liệu Consultation Service hiện không khả dụng.'}
+                        'Nguồn dữ liệu Dịch vụ tư vấn hiện không khả dụng.'}
                     </p>
                   </div>
                 )}
@@ -818,8 +781,8 @@ export function AdminOperationsDashboard({
                           }
                         >
                           {isStale || data.consultation.status === 'STALE'
-                            ? 'STALE'
-                            : 'AVAILABLE'}
+                            ? 'Dữ liệu cũ'
+                            : 'Khả dụng'}
                         </span>
                       </div>
                     </div>
@@ -848,25 +811,19 @@ export function AdminOperationsDashboard({
                     </div>
                     <div className={styles.metricList}>
                       <div className={styles.metricItem}>
-                        <span className={styles.metricName}>
-                          Chờ phản hồi (Requested):
-                        </span>
+                        <span className={styles.metricName}>Chờ phản hồi:</span>
                         <span className={styles.metricValue}>
                           {data.consultation.data.appointments.requested}
                         </span>
                       </div>
                       <div className={styles.metricItem}>
-                        <span className={styles.metricName}>
-                          Đang diễn ra (In Progress):
-                        </span>
+                        <span className={styles.metricName}>Đang diễn ra:</span>
                         <span className={styles.metricValue}>
                           {data.consultation.data.appointments.inProgress}
                         </span>
                       </div>
                       <div className={styles.metricItem}>
-                        <span className={styles.metricName}>
-                          Đã kết thúc phiên (Session Ended):
-                        </span>
+                        <span className={styles.metricName}>Đã kết thúc:</span>
                         <span className={styles.metricValue}>
                           {data.consultation.data.appointments.sessionEnded}
                         </span>
@@ -884,16 +841,14 @@ export function AdminOperationsDashboard({
                         </span>
                       </div>
                       <div className={styles.metricItem}>
-                        <span className={styles.metricName}>
-                          Hết hạn (Expired):
-                        </span>
+                        <span className={styles.metricName}>Hết hạn:</span>
                         <span className={styles.metricValue}>
                           {data.consultation.data.appointments.expired}
                         </span>
                       </div>
                       <div className={styles.metricItem}>
                         <span className={styles.metricName}>
-                          Người dùng vắng mặt (User No-show):
+                          Người dùng vắng mặt:
                         </span>
                         <span className={styles.metricValue}>
                           {data.consultation.data.appointments.userNoShow}
@@ -901,7 +856,7 @@ export function AdminOperationsDashboard({
                       </div>
                       <div className={styles.metricItem}>
                         <span className={styles.metricName}>
-                          Chuyên gia vắng mặt (Specialist No-show):
+                          Chuyên gia vắng mặt:
                         </span>
                         <span className={styles.metricValue}>
                           {data.consultation.data.appointments.specialistNoShow}
@@ -909,7 +864,7 @@ export function AdminOperationsDashboard({
                       </div>
                       <div className={styles.metricItem}>
                         <span className={styles.metricName}>
-                          Cả hai vắng mặt (Both No-show):
+                          Cả hai vắng mặt:
                         </span>
                         <span className={styles.metricValue}>
                           {data.consultation.data.appointments.bothNoShow}
@@ -922,12 +877,12 @@ export function AdminOperationsDashboard({
                     <div className={styles.cardHeader}>
                       <h3 className={styles.cardTitle}>Lịch hẹn tư vấn</h3>
                       <span className={styles.badgeUnavailable}>
-                        UNAVAILABLE
+                        Không khả dụng
                       </span>
                     </div>
                     <p className={styles.unintegratedRationale}>
                       {data.consultation.error ||
-                        'Nguồn dữ liệu Consultation Service hiện không khả dụng.'}
+                        'Nguồn dữ liệu Dịch vụ tư vấn hiện không khả dụng.'}
                     </p>
                   </div>
                 )}
@@ -953,8 +908,8 @@ export function AdminOperationsDashboard({
                           }
                         >
                           {isStale || data.notifications.status === 'STALE'
-                            ? 'STALE'
-                            : 'AVAILABLE'}
+                            ? 'Dữ liệu cũ'
+                            : 'Khả dụng'}
                         </span>
                       </div>
                     </div>
@@ -967,14 +922,16 @@ export function AdminOperationsDashboard({
                           {data.notifications.data.inApp.total}
                         </span>
                         <span className={styles.statLabel}>
-                          Thông báo In-app
+                          Thông báo trong ứng dụng
                         </span>
                       </div>
                       <div className={styles.statBox}>
                         <span className={styles.statValue}>
                           {data.notifications.data.inApp.delivered}
                         </span>
-                        <span className={styles.statLabel}>Đã gửi In-app</span>
+                        <span className={styles.statLabel}>
+                          Đã gửi trong ứng dụng
+                        </span>
                       </div>
                       <div className={styles.statBox}>
                         <span className={styles.statValue}>
@@ -988,7 +945,7 @@ export function AdminOperationsDashboard({
                     <div className={styles.metricList}>
                       <div className={styles.metricItem}>
                         <span className={styles.metricName}>
-                          In-app chưa đọc:
+                          Chưa đọc trong ứng dụng:
                         </span>
                         <span className={styles.metricValue}>
                           {data.notifications.data.inApp.unread}
@@ -996,7 +953,7 @@ export function AdminOperationsDashboard({
                       </div>
                       <div className={styles.metricItem}>
                         <span className={styles.metricName}>
-                          In-app gửi thất bại:
+                          Gửi thất bại trong ứng dụng:
                         </span>
                         <span className={styles.metricValue}>
                           {data.notifications.data.inApp.failed}
@@ -1028,12 +985,12 @@ export function AdminOperationsDashboard({
                         Giao nhận thông báo &amp; Nhắc hẹn
                       </h3>
                       <span className={styles.badgeUnavailable}>
-                        UNAVAILABLE
+                        Không khả dụng
                       </span>
                     </div>
                     <p className={styles.unintegratedRationale}>
                       {data.notifications.error ||
-                        'Nguồn dữ liệu Notification Service hiện không khả dụng.'}
+                        'Nguồn dữ liệu Dịch vụ thông báo hiện không khả dụng.'}
                     </p>
                   </div>
                 )}
@@ -1057,8 +1014,8 @@ export function AdminOperationsDashboard({
                           }
                         >
                           {isStale || data.community.status === 'STALE'
-                            ? 'STALE'
-                            : 'AVAILABLE'}
+                            ? 'Dữ liệu cũ'
+                            : 'Khả dụng'}
                         </span>
                       </div>
                     </div>
@@ -1101,12 +1058,12 @@ export function AdminOperationsDashboard({
                     <div className={styles.cardHeader}>
                       <h3 className={styles.cardTitle}>Kiểm duyệt cộng đồng</h3>
                       <span className={styles.badgeUnavailable}>
-                        UNAVAILABLE
+                        Không khả dụng
                       </span>
                     </div>
                     <p className={styles.unintegratedRationale}>
                       {data.community.error ||
-                        'Nguồn dữ liệu Community Service hiện không khả dụng.'}
+                        'Nguồn dữ liệu Dịch vụ cộng đồng hiện không khả dụng.'}
                     </p>
                   </div>
                 )}
@@ -1128,7 +1085,7 @@ export function AdminOperationsDashboard({
                         {metric.title}
                       </h3>
                       <span className={styles.badgeUnavailable}>
-                        UNAVAILABLE
+                        Không khả dụng
                       </span>
                     </div>
                     <p className={styles.unintegratedRationale}>
