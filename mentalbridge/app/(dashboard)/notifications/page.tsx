@@ -234,12 +234,16 @@ export default function NotificationsPage() {
   const [digestPreview, setDigestPreview] = useState<WellbeingDigestPreview>()
   const [digestPreviewError, setDigestPreviewError] = useState('')
 
+  // A reload (e.g. after Đọc tất cả) outdates any older page still in flight.
+  const inboxRequest = useRef(0)
   const loadInbox = useCallback(async (cursor?: string, append = false) => {
+    const request = append ? inboxRequest.current : ++inboxRequest.current
     if (append) setInboxLoadingMore(true)
     else setInboxLoading(true)
     setInboxError('')
     try {
       const page = await getNotifications(cursor)
+      if (request !== inboxRequest.current) return
       setItems((current) => {
         if (!append) return page.items
         const known = new Set(current.map((item) => item.id))
@@ -248,10 +252,13 @@ export default function NotificationsPage() {
       setUnreadCount(page.unreadCount)
       setNextCursor(page.nextCursor)
     } catch {
-      setInboxError('Hộp thư thông báo tạm thời chưa tải được.')
+      if (request === inboxRequest.current)
+        setInboxError('Hộp thư thông báo tạm thời chưa tải được.')
     } finally {
-      setInboxLoading(false)
-      setInboxLoadingMore(false)
+      if (request === inboxRequest.current) {
+        setInboxLoading(false)
+        setInboxLoadingMore(false)
+      }
     }
   }, [])
 

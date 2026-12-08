@@ -498,6 +498,7 @@ export default function CommunityPostDetail({
         )}
       </article>
       <CommunityComments
+        key={post.postId}
         postId={post.postId}
         focusComposer={presentation === 'dialog'}
         onCountChange={(difference) =>
