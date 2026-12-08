@@ -375,6 +375,20 @@ export function SmallStepsResourceDetail({
     seekAudio(Math.round(percent * audioDuration))
   }
 
+  // Keyboard scrub for the role="slider" track: arrows move 5 s, Home/End jump to the ends.
+  const handleTimelineKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const step = { ArrowLeft: -5, ArrowDown: -5, ArrowRight: 5, ArrowUp: 5 }[
+      e.key
+    ]
+    // Media time, not the floored state that only moves on timeupdate.
+    const now = audioRef.current?.currentTime ?? currentTime
+    if (step !== undefined) seekAudio(Math.round(now) + step)
+    else if (e.key === 'Home') seekAudio(0)
+    else if (e.key === 'End') seekAudio(audioDuration)
+    else return
+    e.preventDefault()
+  }
+
   const ActionIcon = currentAction.icon
 
   return (
@@ -540,12 +554,14 @@ export function SmallStepsResourceDetail({
                 <div
                   className={styles.timelineTrack}
                   onClick={handleTimelineClick}
+                  onKeyDown={handleTimelineKey}
                   role="slider"
                   tabIndex={0}
                   aria-label="Thanh thời gian âm thanh"
                   aria-valuemin={0}
                   aria-valuemax={audioDuration}
                   aria-valuenow={currentTime}
+                  aria-valuetext={`${formatTime(currentTime)} / ${formatTime(audioDuration)}`}
                 >
                   <div
                     className={styles.timelineFill}

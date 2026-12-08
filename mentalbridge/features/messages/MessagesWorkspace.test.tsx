@@ -264,4 +264,19 @@ describe('MessagesWorkspace (USER)', () => {
       'Chưa tải được lịch sử trò chuyện',
     )
   })
+
+  it('reloads a past session history from Thử lại', async () => {
+    api.eligibility.mockRejectedValueOnce(new Error('down'))
+    nav.search = 'appointmentId=a-old'
+    render(<MessagesWorkspace />)
+    await screen.findByTestId('chat-error-state')
+    const calls = api.eligibility.mock.calls.length
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Thử tải lại lịch sử trò chuyện' }),
+    )
+    await waitFor(() =>
+      expect(screen.queryByTestId('chat-error-state')).not.toBeInTheDocument(),
+    )
+    expect(api.eligibility.mock.calls.length).toBeGreaterThan(calls)
+  })
 })
