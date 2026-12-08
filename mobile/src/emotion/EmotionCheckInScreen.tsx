@@ -571,6 +571,7 @@ export function EmotionCheckInScreen({
       saveMutation.isPending || (!selected && draft.factors.length >= 3)
     return (
       <Pressable
+        hitSlop={{ top: 2, bottom: 2 }}
         key={factor.value}
         accessibilityLabel={factor.label}
         accessibilityRole="checkbox"
@@ -693,6 +694,7 @@ export function EmotionCheckInScreen({
               )}
               {inline ? (
                 <Pressable
+                  hitSlop={{ top: 2, bottom: 2 }}
                   accessibilityRole="button"
                   accessibilityLabel="Quay lại hoạt động"
                   accessibilityState={{
@@ -913,6 +915,7 @@ export function EmotionCheckInScreen({
                         )
                         .map(quickFactor)}
                     <Pressable
+                      hitSlop={{ top: 2, bottom: 2 }}
                       accessibilityLabel="Thêm bối cảnh riêng tư (không bắt buộc)"
                       accessibilityRole="button"
                       accessibilityState={{ expanded: contextExpanded }}
@@ -960,6 +963,7 @@ export function EmotionCheckInScreen({
                             (!selected && draft.factors.length >= 3)
                           return (
                             <Pressable
+                              hitSlop={{ top: 2, bottom: 2 }}
                               key={factor.value}
                               accessibilityRole="checkbox"
                               accessibilityState={{
@@ -1108,6 +1112,7 @@ export function EmotionCheckInScreen({
                 <View style={styles.periodRow}>
                   {periods.map((days) => (
                     <Pressable
+                      hitSlop={{ top: 4, bottom: 4 }}
                       key={days}
                       accessibilityRole="button"
                       accessibilityState={{ selected: period === days }}
