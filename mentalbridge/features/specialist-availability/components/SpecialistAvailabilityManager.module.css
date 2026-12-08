@@ -1593,3 +1593,10 @@ a.withdrawButton:hover {
     transform: none;
   }
 }
+
+/* Touch: the slot summary filters were 40px tall. */
+@media (pointer: coarse) {
+  .summary button {
+    min-height: 44px;
+  }
+}
