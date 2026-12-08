@@ -433,6 +433,28 @@ describe('SessionSummaryPanel in-call notes draft', () => {
     return user
   }
 
+  it('says the resource list failed to load next to the picker and retries it', async () => {
+    resources.catalogue
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce({
+        items: [{ id: 'r-1', title: 'Thở hộp 4 nhịp' }],
+        hasMore: false,
+      })
+    const user = await openForm([], 'Tạo bản tóm tắt')
+    await user.selectOptions(
+      screen.getAllByLabelText(/^Loại bước/)[0],
+      'PLATFORM_RESOURCE',
+    )
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Chưa tải được danh sách tài nguyên.',
+    )
+    await user.click(screen.getByRole('button', { name: 'Thử lại' }))
+    expect(
+      await screen.findByRole('option', { name: 'Thở hộp 4 nhịp' }),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
   it('prefills a first summary from the draft and deletes it after publishing', async () => {
     window.localStorage.setItem(key, JSON.stringify(draft))
     api.publish.mockResolvedValue(summary)
