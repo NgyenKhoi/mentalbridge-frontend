@@ -1,6 +1,7 @@
 'use client'
 
 import React from 'react'
+import { AlertCircle } from 'lucide-react'
 import type { JournalSummary } from '@/lib/journal/journal-contract'
 import type { JournalDateGroup } from '../types'
 import { JournalEntryCard } from './JournalEntryCard'
@@ -18,6 +19,7 @@ interface JournalTimelineProps {
   onOpenDetail: (entry: JournalSummary, target: HTMLElement) => void
   hasMore?: boolean
   loadingMore?: boolean
+  loadMoreError?: string
   onLoadMore?: () => void
 }
 
@@ -34,6 +36,7 @@ export function JournalTimeline({
   onOpenDetail,
   hasMore,
   loadingMore,
+  loadMoreError,
   onLoadMore,
 }: JournalTimelineProps) {
   if (loading) {
@@ -112,13 +115,25 @@ export function JournalTimeline({
 
       {hasMore && (
         <div className="load-more-row">
+          {loadMoreError && (
+            <p className="journal-load-more-error" role="alert">
+              <AlertCircle size={16} aria-hidden="true" />
+              {loadMoreError}
+            </p>
+          )}
           <button
             type="button"
             className="journal-load-more"
-            onClick={onLoadMore}
-            disabled={loadingMore}
+            // aria-disabled keeps focus on the button while a retry runs.
+            onClick={loadingMore ? undefined : onLoadMore}
+            aria-disabled={loadingMore}
+            aria-busy={loadingMore}
           >
-            {loadingMore ? 'Đang tải…' : 'Xem thêm nhật ký cũ hơn'}
+            {loadingMore
+              ? 'Đang tải…'
+              : loadMoreError
+                ? 'Thử tải lại'
+                : 'Xem thêm nhật ký cũ hơn'}
           </button>
         </div>
       )}
