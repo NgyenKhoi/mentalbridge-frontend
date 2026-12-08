@@ -124,6 +124,20 @@ describe('SpecialistAppointmentDecisionPanel', () => {
     },
   )
 
+  it('shows no counts and no calm "nothing waiting" when the first read fails', async () => {
+    api.assigned.mockRejectedValueOnce(new Error('offline'))
+    render(<SpecialistAppointmentDecisionPanel />)
+
+    expect(await screen.findByText(/Chưa thể tải lịch hẹn/)).toBeInTheDocument()
+    expect(screen.queryByText('Không có yêu cầu chờ')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Tất cả' })).toBeInTheDocument()
+    expect(screen.queryByText(/Tất cả (0)/)).not.toBeInTheDocument()
+    expect(
+      screen.queryByText('Chưa có phiên tư vấn sắp tới.'),
+    ).not.toBeInTheDocument()
+    expect(screen.getByText('Chưa tải được lịch hẹn.')).toBeInTheDocument()
+  })
+
   it('shows the amber alert dot only while requests are waiting', async () => {
     const { unmount } = render(<SpecialistAppointmentDecisionPanel />)
     // The tab renders while the list loads; wait for the data before reading the dot.
