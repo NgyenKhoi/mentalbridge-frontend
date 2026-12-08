@@ -439,6 +439,15 @@ function SpecialistForm({
               <Plus size={16} aria-hidden="true" /> Thêm bước
             </button>
           </div>
+          {resourcesFailed &&
+            steps.some((step) => step.type === 'PLATFORM_RESOURCE') && (
+              <p className={styles.error} role="alert">
+                Chưa tải được danh sách tài nguyên.
+                <button type="button" onClick={onRetryResources}>
+                  Thử lại
+                </button>
+              </p>
+            )}
           {steps.map((step, index) => (
             <div className={styles.stepEditor} key={step.id}>
               <select
@@ -479,14 +488,6 @@ function SpecialistForm({
                       </option>
                     ))}
                   </select>
-                  {resourcesFailed && (
-                    <p className={styles.error} role="alert">
-                      Chưa tải được danh sách tài nguyên.
-                      <button type="button" onClick={onRetryResources}>
-                        Thử lại
-                      </button>
-                    </p>
-                  )}
                   <select
                     aria-label={`Lý do đề xuất ${index + 1}`}
                     value={step.resourceProposalReasonCode}
