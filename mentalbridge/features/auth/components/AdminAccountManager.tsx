@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { BadgeCheck, CircleAlert } from 'lucide-react'
 import { ApiError } from '@/lib/api/api-error'
 import { useFeedback } from '@/components/ui/FeedbackProvider'
@@ -90,6 +90,9 @@ export default function AdminAccountManager() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [conflict, setConflict] = useState(false)
+  // Only the latest detail read may fill the panel: a late answer for an earlier row must not
+  // replace the account the admin opened last (its "Tạm ngưng" would act on the wrong account).
+  const inspectRequest = useRef(0)
 
   const load = useCallback(
     async (cursor?: string) => {
@@ -144,19 +147,22 @@ export default function AdminAccountManager() {
   }, [])
 
   async function inspect(accountId: string) {
+    const request = ++inspectRequest.current
     setError('')
     setConflict(false)
     try {
       const result = await browserAdminAccounts.detail(accountId)
+      if (request !== inspectRequest.current) return
       setSelected(result.data)
       setEtag(result.etag)
     } catch (cause) {
-      setError(errorMessage(cause))
+      if (request === inspectRequest.current) setError(errorMessage(cause))
     }
   }
 
   function submitSearch(event: FormEvent) {
     event.preventDefault()
+    inspectRequest.current += 1
     setCursorHistory([])
     setSelected(null)
     setEtag(null)
@@ -166,6 +172,7 @@ export default function AdminAccountManager() {
   function nextPage() {
     if (!nextCursor) return
     setCursorHistory((history) => [...history, currentCursor ?? ''])
+    inspectRequest.current += 1
     setSelected(null)
     void load(nextCursor)
   }
