@@ -2174,6 +2174,15 @@
   text-decoration: underline;
   text-underline-offset: 4px;
 }
+
+/* Touch: the "Quay lại bảng tin" link was 21px tall. */
+@media (pointer: coarse) {
+  .community-private-context a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
 .community-topic-dock {
   grid-column: 2;
   grid-row: 1 / 3;
