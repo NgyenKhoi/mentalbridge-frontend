@@ -15,6 +15,7 @@ import {
   Check,
   PanelRight,
   RotateCw,
+  UserRound,
   X,
 } from 'lucide-react'
 
@@ -33,6 +34,7 @@ import {
   sessionTimeRange,
 } from './messages-format'
 import { isUpcoming, type ExpertGroup } from './messages-model'
+import { VIEWER_COPY, type MessagesViewer } from './messages-viewer'
 import styles from './messages.module.css'
 
 // Below 768px the info column is a sheet over the chat, so it starts closed there.
@@ -50,7 +52,7 @@ type SummaryState =
   | { status: 'failed'; summary: null; retrying?: boolean }
   | { status: 'ready'; summary: SessionSummary | null }
 
-function useSessionSummary(appointmentId: string) {
+function useSessionSummary(appointmentId: string, viewer: MessagesViewer) {
   const [attempt, setAttempt] = useState(0)
   const [loaded, setLoaded] = useState<
     { id: string; attempt: number } & SummaryState
@@ -58,7 +60,7 @@ function useSessionSummary(appointmentId: string) {
   useEffect(() => {
     let cancelled = false
     sessionSummaryBrowserClient
-      .list(appointmentId, 'USER')
+      .list(appointmentId, viewer)
       .then(
         (r): SummaryState => ({
           status: 'ready',
@@ -72,7 +74,7 @@ function useSessionSummary(appointmentId: string) {
     return () => {
       cancelled = true
     }
-  }, [appointmentId, attempt])
+  }, [appointmentId, attempt, viewer])
   // Fail closed: never show one session's summary next to another session.
   const current = loaded?.id === appointmentId ? loaded : undefined
   const state: SummaryState =
@@ -90,8 +92,10 @@ export default function ExpertConversation({
   urlAppointmentId,
   now,
   onSelect,
+  viewer = 'USER',
 }: Readonly<{
   group: ExpertGroup
+  viewer?: MessagesViewer
   initialSelectedId: string
   /** `?appointmentId=` as the URL has it now; a change from outside re-selects. */
   urlAppointmentId: string | null
@@ -121,7 +125,8 @@ export default function ExpertConversation({
 
   const selected =
     group.sessions.find((s) => s.id === selectedId) ?? group.latest
-  const summaryState = useSessionSummary(selected.id)
+  const copy = VIEWER_COPY[viewer]
+  const summaryState = useSessionSummary(selected.id, viewer)
   const summary = summaryState.summary
   const focusAfterSummaryRetry = useRef(false)
   const retrySummary = () => {
@@ -227,9 +232,7 @@ export default function ExpertConversation({
         ) : note ? (
           <div className={styles.infoText}>{note}</div>
         ) : (
-          <div className={styles.infoMuted}>
-            Chuyên gia chưa gửi tóm tắt cho buổi này.
-          </div>
+          <div className={styles.infoMuted}>{copy.noSummary}</div>
         )}
       </section>
       {summaryState.status === 'ready' && (
@@ -274,9 +277,9 @@ export default function ExpertConversation({
       data-info-open={infoOpen || undefined}
     >
       <header className={`${styles.convHeader} ${styles.rise}`}>
-        <Link href="/messages" className={styles.btnSecondary}>
+        <Link href={copy.base} className={styles.btnSecondary}>
           <ArrowLeft size={15} aria-hidden="true" />
-          <span>Tất cả chuyên gia</span>
+          <span>{copy.back}</span>
         </Link>
         <div className={styles.convIdentity}>
           <div className={styles.avatarMd} aria-hidden="true">
@@ -298,10 +301,20 @@ export default function ExpertConversation({
             <PanelRight size={15} aria-hidden="true" />
             <span>{infoOpen ? 'Ẩn thông tin' : 'Thông tin buổi hẹn'}</span>
           </button>
-          <Link href={nextSessionHref} className={styles.btnPrimary}>
-            <CalendarDays size={15} aria-hidden="true" />
-            <span>Đặt buổi tiếp theo</span>
-          </Link>
+          {viewer === 'SPECIALIST' ? (
+            <Link
+              href={`/specialist/clients?appointmentId=${encodeURIComponent(selected.id)}`}
+              className={styles.btnPrimary}
+            >
+              <UserRound size={15} aria-hidden="true" />
+              <span>Hồ sơ khách hàng</span>
+            </Link>
+          ) : (
+            <Link href={nextSessionHref} className={styles.btnPrimary}>
+              <CalendarDays size={15} aria-hidden="true" />
+              <span>Đặt buổi tiếp theo</span>
+            </Link>
+          )}
         </div>
       </header>
 
@@ -361,7 +374,7 @@ export default function ExpertConversation({
                     className={styles.railStatus}
                     data-tone={isUpcoming(session, now) ? 'upcoming' : 'done'}
                   >
-                    {appointmentStatusLabel(session, 'USER')}
+                    {appointmentStatusLabel(session, viewer)}
                   </div>
                 </button>
               </li>
@@ -379,7 +392,7 @@ export default function ExpertConversation({
               className={styles.railStatus}
               data-tone={isUpcoming(selected, now) ? 'upcoming' : 'done'}
             >
-              {appointmentStatusLabel(selected, 'USER')}
+              {appointmentStatusLabel(selected, viewer)}
             </div>
           </div>
           <motion.div
@@ -389,7 +402,11 @@ export default function ExpertConversation({
             animate={{ opacity: 1 }}
             transition={{ duration: reduce ? 0 : 0.18 }}
           >
-            <SessionThread appointment={selected} />
+            <SessionThread
+              appointment={selected}
+              viewer={viewer}
+              counterpartName={group.name}
+            />
           </motion.div>
         </div>
 

@@ -218,6 +218,50 @@ describe('SpecialistAppointmentDecisionPanel', () => {
     ).not.toBeInTheDocument()
   })
 
+  it('shows ten appointments per page and starts again on page one after a filter change', async () => {
+    const user = userEvent.setup()
+    const items = Array.from({ length: 23 }, (_, index) => ({
+      ...requested,
+      id: `10a7e5d8-7960-42fb-9706-${String(index).padStart(12, '0')}`,
+      status: 'COMPLETED',
+      sessionOutcome: 'COMPLETED',
+      creditState: 'CONSUMED',
+      scheduledStartAt: `2099-08-${String(index + 1).padStart(2, '0')}T02:00:00Z`,
+      scheduledEndAt: `2099-08-${String(index + 1).padStart(2, '0')}T03:00:00Z`,
+      decidedAt: '2099-07-25T03:00:00Z',
+      version: 1,
+    }))
+    api.assigned.mockResolvedValue({
+      items,
+      count: items.length,
+      generatedAt: '2099-09-25T03:00:01Z',
+    })
+    const { container } = render(<SpecialistAppointmentDecisionPanel />)
+    const pager = await screen.findByRole('navigation', {
+      name: 'Phân trang lịch hẹn',
+    })
+    const cards = () =>
+      container.querySelectorAll('li[id^="appointment-card-"]')
+    expect(pager).toHaveTextContent('Trang 1/3')
+    expect(cards()).toHaveLength(10)
+    expect(
+      within(pager).getByRole('button', { name: 'Trang trước' }),
+    ).toBeDisabled()
+
+    await user.click(within(pager).getByRole('button', { name: 'Trang sau' }))
+    await user.click(within(pager).getByRole('button', { name: 'Trang sau' }))
+    expect(pager).toHaveTextContent('Trang 3/3')
+    expect(cards()).toHaveLength(3)
+    expect(
+      within(pager).getByRole('button', { name: 'Trang sau' }),
+    ).toBeDisabled()
+
+    await user.click(screen.getByRole('button', { name: /^Lịch sử & Đã hủy/ }))
+    expect(
+      screen.getByRole('navigation', { name: 'Phân trang lịch hẹn' }),
+    ).toHaveTextContent('Trang 1/3')
+  })
+
   it('routes a confirmed appointment to the specialist chat workspace', async () => {
     api.assigned.mockResolvedValue({
       items: [
