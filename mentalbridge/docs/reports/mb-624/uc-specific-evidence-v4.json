@@ -1313,9 +1313,9 @@
       "sourceTitle": "View Conversation List",
       "web": {
         "state": "CODE_READY",
-        "source": "mentalbridge/features/appointments/components/AppointmentMessagesWorkspace.test.tsx",
+        "source": "mentalbridge/features/messages/MessagesWorkspace.test.tsx",
         "scenario": "loads only appointment conversations assigned to the specialist",
-        "assertions": ["id: '55555555-5555-4555-8555-555555555555',"]
+        "assertions": ["expect(api.list).not.toHaveBeenCalled()"]
       },
       "mobile": {
         "state": "E2E_AUTHORED_NOT_RUN",
@@ -1332,9 +1332,9 @@
       "sourceTitle": "View Conversation Details",
       "web": {
         "state": "CODE_READY",
-        "source": "mentalbridge/features/appointments/components/AppointmentMessagesWorkspace.test.tsx",
-        "scenario": "shows specialist names to the user and keeps selection in the URL",
-        "assertions": ["id: '77777777-7777-4777-8777-777777777777',"]
+        "source": "mentalbridge/features/messages/MessagesWorkspace.test.tsx",
+        "scenario": "shows client names to the specialist and keeps selection in the URL",
+        "assertions": ["nav.search = 'client=client-linh'"]
       },
       "mobile": {
         "state": "E2E_AUTHORED_NOT_RUN",
