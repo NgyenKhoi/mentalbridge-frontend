@@ -12,11 +12,17 @@ import { AlertCircle, RefreshCw } from 'lucide-react'
 
 import { appointmentBrowserClient } from '@/features/appointments/api/browser-client'
 import { canOpenChat } from '@/features/appointments/model/appointment-view'
+import { useClients } from '@/features/appointments/use-client-names'
 import ExpertConversation from './ExpertConversation'
 import MessagesDirectory, {
   MessagesDirectorySkeleton,
 } from './MessagesDirectory'
-import { groupByExpert, resolveConversation } from './messages-model'
+import {
+  groupByClient,
+  groupByExpert,
+  resolveConversation,
+} from './messages-model'
+import { VIEWER_COPY, type MessagesViewer } from './messages-viewer'
 import type { Appointment } from '@/lib/consultation/consultation-validation'
 import styles from './messages.module.css'
 
@@ -25,10 +31,14 @@ type Loaded = { items: Appointment[]; now: number }
 /**
  * USER messages: `/messages` lists experts; `?specialist=` or a deep link
  * `?appointmentId=` opens one expert's conversation on a session.
+ * SPECIALIST messages mirror it per client: `/specialist/messages?client=`.
  */
-export default function MessagesWorkspace() {
+export default function MessagesWorkspace({
+  viewer = 'USER',
+}: Readonly<{ viewer?: MessagesViewer }>) {
+  const copy = VIEWER_COPY[viewer]
   const params = useSearchParams()
-  const specialist = params.get('specialist')
+  const specialist = params.get(copy.groupParam)
   const appointmentId = params.get('appointmentId')
 
   const [state, setState] = useState<
@@ -38,7 +48,10 @@ export default function MessagesWorkspace() {
   const load = useCallback(async () => {
     setState({ kind: 'loading' })
     try {
-      const response = await appointmentBrowserClient.list()
+      const response =
+        viewer === 'SPECIALIST'
+          ? await appointmentBrowserClient.assigned()
+          : await appointmentBrowserClient.list()
       // Only conversations that can be opened are listed.
       setState({
         kind: 'ready',
@@ -48,17 +61,23 @@ export default function MessagesWorkspace() {
     } catch {
       setState({ kind: 'error' })
     }
-  }, [])
+  }, [viewer])
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- initial fetch
     void load()
   }, [load])
 
+  const clients = useClients(viewer === 'SPECIALIST')
   const ready = state.kind === 'ready' ? state : null
   const groups = useMemo(
-    () => (ready ? groupByExpert(ready.items, ready.now) : []),
-    [ready],
+    () =>
+      !ready
+        ? []
+        : viewer === 'SPECIALIST'
+          ? groupByClient(ready.items, ready.now, clients)
+          : groupByExpert(ready.items, ready.now),
+    [ready, viewer, clients],
   )
   const resolved = useMemo(
     () =>
@@ -69,12 +88,15 @@ export default function MessagesWorkspace() {
   )
 
   // The URL follows the selected session without a navigation (replace, not push).
-  const syncUrl = useCallback((id: string, expertId: string) => {
-    const url = new URL(window.location.href)
-    url.searchParams.set('specialist', expertId)
-    url.searchParams.set('appointmentId', id)
-    window.history.replaceState(null, '', url)
-  }, [])
+  const syncUrl = useCallback(
+    (id: string, expertId: string) => {
+      const url = new URL(window.location.href)
+      url.searchParams.set(copy.groupParam, expertId)
+      url.searchParams.set('appointmentId', id)
+      window.history.replaceState(null, '', url)
+    },
+    [copy.groupParam],
+  )
 
   let view: ReactNode
   if (state.kind === 'loading') {
@@ -83,7 +105,7 @@ export default function MessagesWorkspace() {
     view = (
       <div className={styles.directory}>
         <header className={styles.directoryHeader}>
-          <h1>Tin nhắn với chuyên gia</h1>
+          <h1>{copy.title}</h1>
         </header>
         <div className={styles.emptyBlock} role="alert">
           <AlertCircle size={28} aria-hidden="true" />
@@ -111,11 +133,12 @@ export default function MessagesWorkspace() {
         initialSelectedId={resolved.selected.id}
         urlAppointmentId={appointmentId}
         now={state.now}
+        viewer={viewer}
         onSelect={(id) => syncUrl(id, resolved.group.id)}
       />
     )
   } else {
-    view = <MessagesDirectory groups={groups} now={state.now} />
+    view = <MessagesDirectory groups={groups} now={state.now} viewer={viewer} />
   }
 
   return (

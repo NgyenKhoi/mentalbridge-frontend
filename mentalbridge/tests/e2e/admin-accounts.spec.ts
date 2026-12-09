@@ -42,7 +42,10 @@ test.describe('admin account state journey', () => {
     expect(secondAccount!.y).toBeGreaterThanOrEqual(
       firstAccount!.y + firstAccount!.height,
     )
-    await page.getByLabel('Vai trò').selectOption('USER')
+    await page
+      .getByRole('group', { name: 'Lọc theo vai trò' })
+      .getByRole('button', { name: 'Người dùng' })
+      .click()
     await page.getByLabel('Email chính xác').fill('user@example.com')
     await page.getByRole('button', { name: 'Tìm tài khoản' }).click()
     await page.getByRole('button', { name: /user@example.com/ }).click()

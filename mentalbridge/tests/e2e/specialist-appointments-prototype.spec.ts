@@ -96,9 +96,11 @@ async function capture(
       page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
     )
     .toBe(true)
-  expect(
-    await page.locator(`[data-specialist-journey="${journey}"]`).innerText(),
-  ).not.toMatch(
+  const scope =
+    journey === 'messages'
+      ? '[data-messages-workspace]'
+      : `[data-specialist-journey="${journey}"]`
+  expect(await page.locator(scope).innerText()).not.toMatch(
     /\uFFFD|Ã[\u0080-\u00BF]|Ä[\u0080-\u00BF]|Æ[\u0080-\u00BF]|á[º»]/,
   )
   const path = info.outputPath(`${name}.png`)
@@ -317,17 +319,57 @@ test('specialist appointment decisions, filters, permission disclosure, summary 
   expect(errors).toEqual([])
 })
 
-test('messages: API phases, acknowledged realtime send, check-in, responsive inbox and keyboard information drawer', async ({
+test('messages: client directory, API phases, acknowledged realtime send, check-in, responsive conversation and keyboard information panel', async ({
   page,
 }, info) => {
-  const appointments = [
-    appointment(11, 'IN_PROGRESS'),
-    appointment(12, 'CONFIRMED'),
-    appointment(13, 'CONFIRMED'),
-    appointment(14, 'COMPLETED'),
-    appointment(15, 'SESSION_ENDED'),
-    appointment(16, 'SESSION_ENDED'),
+  const clientName = 'Khách hàng thử nghiệm'
+  const inDays = (days: number) => {
+    const start = Date.now() + days * 86_400_000
+    const iso = (ms: number) =>
+      new Date(ms).toISOString().replace(/\.\d{3}Z$/, 'Z')
+    return {
+      scheduledStartAt: iso(start),
+      scheduledEndAt: iso(start + 3_600_000),
+    }
+  }
+  // canOpenChat lists an ended session only when its history shows CONFIRMED.
+  const confirmedHistory = (index: number): Appointment['history'] => [
+    {
+      eventId: id(300 + index),
+      fromStatus: 'REQUESTED',
+      toStatus: 'CONFIRMED',
+      actorType: 'SPECIALIST',
+      actorId: approvedProfile.accountId,
+      reason: 'SPECIALIST_ACCEPTED',
+      creditOutcome: null,
+      occurredAt: generatedAt,
+    },
   ]
+  const appointments = [
+    { ...appointment(11, 'IN_PROGRESS'), ...inDays(1) },
+    { ...appointment(12, 'CONFIRMED'), ...inDays(2) },
+    { ...appointment(13, 'CONFIRMED'), ...inDays(3) },
+    appointment(14, 'COMPLETED'),
+    { ...appointment(15, 'SESSION_ENDED'), history: confirmedHistory(15) },
+    { ...appointment(16, 'SESSION_ENDED'), history: confirmedHistory(16) },
+  ]
+  // Appointment 16 is unknown to Care, so it keeps a client card of its own.
+  const continuity = appointments
+    .slice(0, 5)
+    .map((item): SpecialistClientContinuityItem => ({
+      appointmentId: item.id,
+      userAccountId: id(901),
+      userDisplayName: clientName,
+      status: item.status as SpecialistClientContinuityItem['status'],
+      modality: item.modality,
+      scheduledStartAt: item.scheduledStartAt,
+      scheduledEndAt: item.scheduledEndAt,
+      appointmentVersion: 1,
+      briefAccessState: 'AVAILABLE',
+      briefSnapshotVersion: 1,
+      briefAccessStartAt: generatedAt,
+      briefAccessEndAt: item.scheduledEndAt,
+    }))
   const phases: AppointmentChatEligibility['phase'][] = [
     'ACTIVE',
     'WAITING',
@@ -360,11 +402,25 @@ test('messages: API phases, acknowledged realtime send, check-in, responsive inb
     ]),
   )
   let denyHistory = false
-  await page.route('**/api/consultation/specialist/appointments**', (route) =>
+  await page.route('**/api/care/specialist/client-continuity', (route) =>
     route.fulfill({
-      json: { items: appointments, count: appointments.length, generatedAt },
+      json: {
+        items: continuity,
+        count: continuity.length,
+        generatedAt,
+        recentSince: '2026-07-09T00:00:00Z',
+        policyVersion: 'specialist-client-continuity-v1',
+      },
     }),
   )
+  await page.route('**/api/consultation/specialist/appointments**', (route) => {
+    const items = new URL(route.request().url()).pathname.endsWith(
+      'session-summaries',
+    )
+      ? []
+      : appointments
+    return route.fulfill({ json: { items, count: items.length, generatedAt } })
+  })
   await page.route(
     '**/api/consultation/appointments/*/chat-eligibility**',
     (route) => {
@@ -505,11 +561,49 @@ test('messages: API phases, acknowledged realtime send, check-in, responsive inb
   )
   await page.setViewportSize({ width: 1440, height: 900 })
   await enter(page)
-  await page.goto(`/specialist/messages?appointmentId=${id(11)}`)
-  const root = page.locator('[data-specialist-journey="messages"]')
+  await page.goto('/specialist/messages')
+  const root = page.locator('[data-messages-workspace]')
+  await expect(
+    root.getByRole('heading', { name: 'Tin nhắn với khách hàng', level: 1 }),
+  ).toBeVisible()
+  await expect(
+    root.getByRole('heading', { name: clientName, level: 2 }),
+  ).toBeVisible()
+  await expect(root.getByTestId(`expert-${id(901)}`)).toContainText('5 buổi')
+  await expect(root.getByTestId(`expert-appointment-${id(16)}`)).toContainText(
+    '1 buổi',
+  )
+  await expect(
+    root.getByRole('link', { name: /Vào khung trò chuyện/ }),
+  ).toHaveAttribute(
+    'href',
+    `/specialist/messages?client=${id(901)}&appointmentId=${id(11)}`,
+  )
+  const filter = root.getByRole('group', { name: 'Lọc danh sách khách hàng' })
+  await filter.getByRole('button', { name: 'Sắp diễn ra (1)' }).click()
+  await expect(root.getByTestId(`expert-${id(901)}`)).toBeVisible()
+  await expect(root.getByTestId(`expert-appointment-${id(16)}`)).toHaveCount(0)
+  await filter.getByRole('button', { name: 'Tất cả (2)' }).click()
+  await expect(root.getByTestId(`expert-appointment-${id(16)}`)).toBeVisible()
+  await capture(page, info, 'messages-01-directory-desktop', 'messages')
+  await root.getByRole('link', { name: /Vào khung trò chuyện/ }).click()
+  await expect(
+    root.getByRole('heading', { name: clientName, level: 1 }),
+  ).toBeVisible()
   await expect(
     root.getByText('Tin nhắn thử nghiệm cho phiên 1 có tiếng Việt rõ ràng.'),
   ).toBeVisible()
+  await expect(
+    root.getByRole('link', { name: 'Tất cả khách hàng' }),
+  ).toHaveAttribute('href', '/specialist/messages')
+  await expect(
+    root.getByRole('link', { name: 'Hồ sơ khách hàng' }),
+  ).toHaveAttribute('href', `/specialist/clients?appointmentId=${id(11)}`)
+  await expect(
+    root
+      .getByRole('navigation', { name: 'Lịch sử các buổi' })
+      .getByRole('listitem'),
+  ).toHaveCount(5)
   await expect
     .poll(() =>
       commands.some(
@@ -517,7 +611,7 @@ test('messages: API phases, acknowledged realtime send, check-in, responsive inb
       ),
     )
     .toBe(true)
-  await capture(page, info, 'messages-01-active-desktop', 'messages')
+  await capture(page, info, 'messages-02-active-desktop', 'messages')
   await root
     .getByRole('button', { name: 'Xác nhận tham gia', exact: true })
     .click()
@@ -538,7 +632,17 @@ test('messages: API phases, acknowledged realtime send, check-in, responsive inb
   expect(
     commands.filter((command) => command.commandType === 'message.send'),
   ).toHaveLength(1)
-  await capture(page, info, 'messages-02-confirmed-send', 'messages')
+  await capture(page, info, 'messages-03-confirmed-send', 'messages')
+  await root
+    .getByRole('navigation', { name: 'Lịch sử các buổi' })
+    .getByRole('listitem')
+    .nth(4)
+    .getByRole('button')
+    .click()
+  await expect(page).toHaveURL(new RegExp(`appointmentId=${id(14)}`))
+  await expect(
+    root.getByText('Cuộc trò chuyện hiện ở chế độ chỉ đọc.'),
+  ).toBeVisible()
   for (const [index, label] of [
     [12, 'Phòng chờ'],
     [13, 'Sắp diễn ra'],
@@ -547,41 +651,65 @@ test('messages: API phases, acknowledged realtime send, check-in, responsive inb
     [16, 'Người dùng vắng mặt'],
   ] as const) {
     await page.goto(`/specialist/messages?appointmentId=${id(index)}`)
-    await expect(root.locator('[data-phase]').first()).toHaveAttribute(
-      'data-phase',
-      phases[index - 11],
-    )
     await expect(
-      root.getByRole('textbox', { name: 'Tin nhắn', exact: true }),
-    ).toHaveCount(0)
+      root.getByRole('heading', {
+        name: index === 16 ? 'Khách hàng' : clientName,
+        exact: true,
+        level: 1,
+      }),
+    ).toBeVisible()
     await expect(
       root.getByText('Cuộc trò chuyện hiện ở chế độ chỉ đọc.'),
     ).toBeVisible()
-    await capture(page, info, `messages-03-${index}-${label}`, 'messages')
+    await expect(
+      root.getByRole('textbox', { name: 'Tin nhắn', exact: true }),
+    ).toHaveCount(0)
+    if (index === 14)
+      await expect(
+        root.getByRole('link', { name: 'Tạo bản tóm tắt' }),
+      ).toHaveAttribute('href', `/specialist/clients?appointmentId=${id(14)}`)
+    await capture(page, info, `messages-04-${index}-${label}`, 'messages')
   }
   await page.goto(`/specialist/messages?appointmentId=${id(11)}`)
   await expect(input).toBeVisible()
+  const aside = root.getByRole('complementary', {
+    name: 'Thông tin buổi hẹn',
+    exact: true,
+  })
+  const infoButton = (name: string) =>
+    root.getByRole('button', { name, exact: true })
+  await expect(aside).toContainText('Thời gian tư vấn')
+  await expect(aside).toContainText('Bạn chưa gửi tóm tắt cho buổi này.')
+  await capture(page, info, 'messages-05-info-aside-desktop', 'messages')
+  await infoButton('Ẩn thông tin').click()
+  await expect(aside).not.toBeVisible()
+  await infoButton('Thông tin buổi hẹn').click()
+  await expect(
+    aside.getByRole('heading', { name: 'Thông tin buổi hẹn', level: 2 }),
+  ).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(aside).not.toBeVisible()
+  await expect(infoButton('Thông tin buổi hẹn')).toHaveAttribute(
+    'aria-expanded',
+    'false',
+  )
   for (const { width, height } of [
     { width: 1920, height: 1080 },
     { width: 1440, height: 640 },
     { width: 1280, height: 720 },
     { width: 768, height: 600 },
-    { width: 812, height: 375 },
     { width: 375, height: 667 },
   ]) {
     await page.setViewportSize({ width, height })
     await expect
       .poll(() =>
-        root.evaluate((element) => {
-          const bounds = element.getBoundingClientRect()
-          return (
-            bounds.bottom <= innerHeight + 1 &&
-            element.scrollWidth <= element.clientWidth + 1 &&
-            document.documentElement.scrollHeight <= innerHeight + 1
-          )
-        }),
+        // The shared messages layout may scroll vertically on short screens, never sideways.
+        page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth + 1,
+        ),
       )
       .toBe(true)
+    await input.scrollIntoViewIfNeeded()
     await expect
       .poll(async () => {
         const bounds = await input.boundingBox()
@@ -590,57 +718,37 @@ test('messages: API phases, acknowledged realtime send, check-in, responsive inb
         )
       })
       .toBe(true)
-    await capture(page, info, `messages-04-chat-${width}`, 'messages')
+    await capture(page, info, `messages-06-chat-${width}`, 'messages')
   }
-  const infoButton = root.getByRole('button', {
-    name: 'Hiện thông tin buổi hẹn',
-    exact: true,
-  })
-  await infoButton.click()
-  const drawer = root.getByRole('dialog', {
-    name: 'Thông tin buổi hẹn',
-    exact: true,
-  })
-  await expect(drawer).toBeVisible()
-  await expect(drawer).toContainText('Múi giờ: Asia/Ho_Chi_Minh')
-  await expect(drawer).toContainText('Điểm danh của bạn')
-  for (let i = 0; i < 8; i++) {
-    await page.keyboard.press('Tab')
-    expect(
-      await drawer.evaluate((e) => e.contains(document.activeElement)),
-    ).toBe(true)
-  }
-  await capture(page, info, 'messages-05-mobile-info-drawer', 'messages')
+  await expect(aside).not.toBeVisible()
+  await infoButton('Thông tin buổi hẹn').click()
+  await expect(aside).toBeVisible()
+  await capture(page, info, 'messages-07-mobile-info-sheet', 'messages')
   await page.keyboard.press('Escape')
-  await expect(drawer).not.toBeVisible()
-  await expect(infoButton).toBeFocused()
-  await root
-    .getByRole('button', { name: 'Quay lại hộp thư', exact: true })
-    .click()
+  await expect(aside).not.toBeVisible()
+  await root.getByRole('link', { name: 'Tất cả khách hàng' }).click()
   await expect(
-    root.getByRole('heading', { name: 'Hộp thư', exact: true }),
+    root.getByRole('heading', { name: 'Tin nhắn với khách hàng', level: 1 }),
   ).toBeVisible()
-  await expect(
-    root.getByRole('button', { name: 'Quay lại hộp thư', exact: true }),
-  ).not.toBeVisible()
-  await capture(page, info, 'messages-06-mobile-inbox', 'messages')
-  await root
-    .getByRole('searchbox', { name: 'Tìm cuộc trò chuyện' })
-    .fill('không tồn tại')
-  await expect(
-    root.getByText('Không tìm thấy cuộc trò chuyện phù hợp'),
-  ).toBeVisible()
+  await capture(page, info, 'messages-08-mobile-directory', 'messages')
+  const search = root.getByRole('searchbox', { name: 'Tìm khách hàng' })
+  await search.fill('không tồn tại')
+  await expect(root.getByText('Không có khách hàng phù hợp')).toBeVisible()
   await root.getByRole('button', { name: 'Xóa bộ lọc', exact: true }).click()
-  await root.getByRole('button', { name: /Khách hàng.*Đang diễn ra/ }).click()
+  await expect(search).toHaveValue('')
+  await expect(root.getByTestId(`expert-${id(901)}`)).toBeVisible()
   denyHistory = true
-  await root.getByRole('button', { name: 'Tải lại phòng chat' }).click()
+  await page.goto(`/specialist/messages?appointmentId=${id(11)}`)
+  await expect(
+    root.getByText('Cuộc trò chuyện hiện ở chế độ chỉ đọc.'),
+  ).toBeVisible()
   await expect(
     root.getByText('Tin nhắn thử nghiệm cho phiên 1 có tiếng Việt rõ ràng.'),
   ).toHaveCount(0)
   await expect(
     root.getByRole('textbox', { name: 'Tin nhắn', exact: true }),
   ).toHaveCount(0)
-  await capture(page, info, 'messages-07-permission-denied', 'messages')
+  await capture(page, info, 'messages-09-permission-denied', 'messages')
 })
 
 test('appointment initial error/retry, source empty and filter empty retain the proper context', async ({

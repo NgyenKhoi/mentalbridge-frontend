@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/lib/api/api-error'
@@ -88,8 +88,23 @@ describe('AdminAccountManager', () => {
     const user = userEvent.setup()
     render(<AdminAccountManager />)
     await screen.findByText('member@example.com')
-    await user.selectOptions(screen.getByLabelText('Trạng thái'), 'ACTIVE')
-    await user.selectOptions(screen.getByLabelText('Vai trò'), 'USER')
+    await user.click(screen.getByRole('button', { name: 'Đang hoạt động' }))
+    await waitFor(() =>
+      expect(api.search).toHaveBeenLastCalledWith({
+        status: 'ACTIVE',
+        limit: 20,
+      }),
+    )
+    await screen.findByText('member@example.com')
+    await user.click(screen.getByRole('button', { name: 'Người dùng' }))
+    await waitFor(() =>
+      expect(api.search).toHaveBeenLastCalledWith({
+        status: 'ACTIVE',
+        role: 'USER',
+        limit: 20,
+      }),
+    )
+    await screen.findByText('member@example.com')
     await user.type(
       screen.getByLabelText('Email chính xác'),
       'exact@example.com',
@@ -323,14 +338,17 @@ describe('AdminAccountManager', () => {
     )
   })
 
-  it('excludes DELETED accounts from the status filter options', async () => {
+  it('excludes DELETED accounts from the status filter', async () => {
     render(<AdminAccountManager />)
     await screen.findByText('member@example.com')
+    const statuses = screen.getByRole('group', {
+      name: 'Lọc theo trạng thái tài khoản',
+    })
     expect(
-      screen.queryByRole('option', { name: 'Đã xóa' }),
+      within(statuses).queryByRole('button', { name: 'Đã xóa' }),
     ).not.toBeInTheDocument()
     expect(
-      screen.getByRole('option', { name: 'Đã tạm ngưng' }),
+      within(statuses).getByRole('button', { name: 'Đã tạm ngưng' }),
     ).toBeInTheDocument()
   })
 })

@@ -1303,6 +1303,63 @@ button.compactAction:focus-visible {
   outline-offset: 2px;
 }
 
+/* A new page of cards rises in, so the page change reads as movement, not a jump. */
+.group {
+  animation: page-rise var(--motion-medium, 300ms) var(--ease-standard, ease)
+    both;
+}
+
+@keyframes page-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 22px;
+  color: #31424e;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.pager button {
+  min-height: 40px;
+  padding: 0 18px;
+  border: 1px solid #dfe5e1;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--color-primary, #1f5c3f);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast, 150ms) var(--ease-standard, ease),
+    transform var(--motion-fast, 150ms) var(--ease-standard, ease);
+}
+
+.pager button:hover:not(:disabled) {
+  background: #eef5f0;
+}
+
+.pager button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.pager button:disabled {
+  color: #8a969e;
+  cursor: not-allowed;
+}
+
+.pager button:focus-visible {
+  outline: 3px solid var(--color-primary, #1f5c3f);
+  outline-offset: 2px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   dialog.drawer > div {
     animation: none;
@@ -1330,7 +1387,8 @@ button.compactAction:focus-visible {
 
 /* Touch: the status tabs were 40px tall. */
 @media (pointer: coarse) {
-  .filters button {
+  .filters button,
+  .pager button {
     min-height: 44px;
   }
 }

@@ -872,3 +872,10 @@
     min-height: 44px;
   }
 }
+
+/* On a phone the session date wraps instead of losing its time. */
+@media (max-width: 767px) {
+  .threadDate {
+    white-space: normal;
+  }
+}

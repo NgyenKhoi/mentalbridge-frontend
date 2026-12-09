@@ -12,7 +12,7 @@ import SpecialistProfileWorkspace from '@/features/specialist-profile/components
 import SpecialistAvailabilityManager from '@/features/specialist-availability/components/SpecialistAvailabilityManager'
 import SpecialistAppointmentDecisionPanel from '@/features/appointments/components/SpecialistAppointmentDecisionPanel'
 import { VideoConsultationWorkspace } from '@/features/appointments/components/VideoConsultationWorkspace'
-import AppointmentMessagesWorkspace from '@/features/appointments/components/AppointmentMessagesWorkspace'
+import MessagesWorkspace from '@/features/messages/MessagesWorkspace'
 import SpecialistContinuityManager from '@/features/appointments/components/SpecialistContinuityManager'
 import SpecialistDashboardManager from './SpecialistDashboardManager'
 import SpecialistClientsManager from './SpecialistClientsManager'
@@ -374,10 +374,7 @@ export default function RoleWorkspace({
             />
           )}
           {sectionKey === 'messages' && (
-            <AppointmentMessagesWorkspace
-              viewerRole="SPECIALIST"
-              initialAppointmentId={selectedAppointmentId}
-            />
+            <MessagesWorkspace viewer="SPECIALIST" />
           )}
           {sectionKey === 'follow-up' && (
             <SpecialistContinuityManager
