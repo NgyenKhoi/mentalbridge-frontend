@@ -34,16 +34,54 @@ export function groupByExpert(
   appointments: readonly Appointment[],
   now: number,
 ): ExpertGroup[] {
-  const byExpert = new Map<string, Appointment[]>()
+  return groupBy(
+    appointments,
+    now,
+    (a) => a.specialistAccountId,
+    (a) => a.specialistDisplayName,
+    'Chuyên gia',
+  )
+}
+
+/**
+ * The specialist's side: one group per client. Consultation has no client
+ * account, so Care's continuity list supplies it; an appointment Care does not
+ * know stays a group of its own rather than joining a stranger's.
+ */
+export function groupByClient(
+  appointments: readonly Appointment[],
+  now: number,
+  clients: Readonly<
+    Record<string, Readonly<{ accountId: string; name: string }>>
+  >,
+): ExpertGroup[] {
+  return groupBy(
+    appointments,
+    now,
+    (a) => clients[a.id]?.accountId ?? `appointment-${a.id}`,
+    (a) => clients[a.id]?.name,
+    'Khách hàng',
+  )
+}
+
+function groupBy(
+  appointments: readonly Appointment[],
+  now: number,
+  keyOf: (appointment: Appointment) => string,
+  nameOf: (appointment: Appointment) => string | undefined,
+  fallbackName: string,
+): ExpertGroup[] {
+  const byKey = new Map<string, Appointment[]>()
   for (const appointment of appointments) {
-    const list = byExpert.get(appointment.specialistAccountId) ?? []
+    const list = byKey.get(keyOf(appointment)) ?? []
     list.push(appointment)
-    byExpert.set(appointment.specialistAccountId, list)
+    byKey.set(keyOf(appointment), list)
   }
-  return [...byExpert.entries()]
+  return [...byKey.entries()]
     .map(([id, list]) => {
       const sessions = [...list].sort(byStartDesc)
-      const name = sessions[0].specialistDisplayName || 'Chuyên gia'
+      const name =
+        sessions.map(nameOf).find((value) => value?.trim()) ?? fallbackName
       return {
         id,
         name,

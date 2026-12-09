@@ -19,12 +19,12 @@ import {
   type ExpertFilter,
   type ExpertGroup,
 } from './messages-model'
+import {
+  VIEWER_COPY,
+  conversationHref,
+  type MessagesViewer,
+} from './messages-viewer'
 import styles from './messages.module.css'
-
-export const expertHref = (group: ExpertGroup, appointmentId?: string) =>
-  `/messages?specialist=${encodeURIComponent(group.id)}${
-    appointmentId ? `&appointmentId=${encodeURIComponent(appointmentId)}` : ''
-  }`
 
 const rise = (index: number) => ({ '--i': Math.min(index, 8) }) as CSSProperties
 
@@ -48,7 +48,13 @@ export function MessagesDirectorySkeleton() {
 export default function MessagesDirectory({
   groups,
   now,
-}: Readonly<{ groups: readonly ExpertGroup[]; now: number }>) {
+  viewer = 'USER',
+}: Readonly<{
+  groups: readonly ExpertGroup[]
+  now: number
+  viewer?: MessagesViewer
+}>) {
+  const copy = VIEWER_COPY[viewer]
   const [filter, setFilter] = useState<ExpertFilter>('all')
   const [query, setQuery] = useState('')
 
@@ -70,17 +76,17 @@ export default function MessagesDirectory({
   return (
     <div className={styles.directory} data-testid="messages-directory">
       <header className={`${styles.directoryHeader} ${styles.rise}`}>
-        <h1>Tin nhắn với chuyên gia</h1>
-        <p>Xem lại tin nhắn, tóm tắt và bước tiếp theo sau mỗi buổi tư vấn.</p>
+        <h1>{copy.title}</h1>
+        <p>{copy.intro}</p>
       </header>
 
       {groups.length === 0 ? (
         <div className={`${styles.emptyBlock} ${styles.rise}`} role="status">
           <MessageSquare size={28} aria-hidden="true" />
           <strong>Chưa có cuộc trò chuyện nào</strong>
-          <p>Cuộc trò chuyện mở khi bạn có lịch hẹn với chuyên gia.</p>
-          <Link href="/specialists" className={styles.btnPrimary}>
-            Tìm chuyên gia
+          <p>{copy.emptyText}</p>
+          <Link href={copy.emptyAction.href} className={styles.btnPrimary}>
+            {copy.emptyAction.label}
           </Link>
         </div>
       ) : (
@@ -104,7 +110,11 @@ export default function MessagesDirectory({
                 </div>
               </div>
               <Link
-                href={expertHref(spotlight.group, spotlight.appointment.id)}
+                href={conversationHref(
+                  viewer,
+                  spotlight.group,
+                  spotlight.appointment.id,
+                )}
                 className={styles.btnPrimary}
               >
                 Vào khung trò chuyện
@@ -116,7 +126,7 @@ export default function MessagesDirectory({
           <div className={`${styles.toolbar} ${styles.rise}`} style={rise(2)}>
             <div
               role="group"
-              aria-label="Lọc danh sách chuyên gia"
+              aria-label={copy.filterLabel}
               className={styles.segmented}
             >
               {tabs.map((tab) => (
@@ -145,16 +155,16 @@ export default function MessagesDirectory({
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Tìm chuyên gia..."
-                aria-label="Tìm chuyên gia"
+                placeholder={`${copy.searchLabel}...`}
+                aria-label={copy.searchLabel}
               />
             </label>
           </div>
 
           {visible.length === 0 ? (
             <div className={styles.emptyBlock} role="status">
-              <strong>Không có chuyên gia phù hợp</strong>
-              <p>Thử đổi từ khóa hoặc xem tất cả chuyên gia.</p>
+              <strong>{copy.noMatch}</strong>
+              <p>{copy.noMatchHint}</p>
               <button
                 type="button"
                 className={styles.btnSecondary}
@@ -196,11 +206,11 @@ export default function MessagesDirectory({
                         isUpcoming(group.latest, now) ? 'upcoming' : 'done'
                       }
                     >
-                      {appointmentStatusLabel(group.latest, 'USER')}
+                      {appointmentStatusLabel(group.latest, viewer)}
                     </div>
                   </div>
                   <Link
-                    href={expertHref(group)}
+                    href={conversationHref(viewer, group)}
                     className={styles.openLink}
                     aria-label={`Mở trò chuyện với ${group.name}`}
                   >
