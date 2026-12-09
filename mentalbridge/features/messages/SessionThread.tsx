@@ -18,6 +18,7 @@ import {
   sessionTimeRange,
 } from './messages-format'
 import { initialsOf } from './messages-model'
+import type { MessagesViewer } from './messages-viewer'
 import styles from './messages.module.css'
 
 type HistoryState =
@@ -94,8 +95,16 @@ const ENDED = ['COMPLETED', 'SESSION_ENDED', 'CANCELLED']
 
 export default function SessionThread({
   appointment,
-}: Readonly<{ appointment: Appointment }>) {
-  const live = LIVE.includes(appointment.status)
+  viewer = 'USER',
+  counterpartName,
+}: Readonly<{
+  appointment: Appointment
+  viewer?: MessagesViewer
+  /** The client's name on the specialist side; the user side reads the specialist's from the appointment. */
+  counterpartName?: string
+}>) {
+  // The specialist keeps the live panel after the session: it carries check-in and the summary link.
+  const live = viewer === 'SPECIALIST' || LIVE.includes(appointment.status)
   const ended = ENDED.includes(appointment.status)
   const { history, retry } = useSessionHistory(appointment, !live)
   const name = appointment.specialistDisplayName || 'Chuyên gia'
@@ -107,9 +116,10 @@ export default function SessionThread({
         <AppointmentChatPanel
           key={appointment.id}
           appointmentId={appointment.id}
-          viewerRole="USER"
+          viewerRole={viewer}
           timezone={appointment.timezone}
-          specialistName={name}
+          specialistName={viewer === 'SPECIALIST' ? 'Bạn' : name}
+          clientName={counterpartName}
           timelineLabel={timeline}
           embedded
           bare

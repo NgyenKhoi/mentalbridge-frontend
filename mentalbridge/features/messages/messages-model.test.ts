@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { appointment } from './fixtures'
 import {
   filterExperts,
+  groupByClient,
   groupByExpert,
   initialsOf,
   nextUpcoming,
@@ -130,5 +131,21 @@ describe('resolveConversation', () => {
       NOW,
     )
     expect(resolved?.group.id).toBe('spec-3')
+  })
+})
+
+describe('groupByClient', () => {
+  it('groups by the Care client account and keeps unknown appointments apart', () => {
+    const groups = groupByClient([past1, past2, soon, other], NOW, {
+      p1: { accountId: 'client-a', name: 'Lê Quang Huy' },
+      soon: { accountId: 'client-a', name: 'Lê Quang Huy' },
+      p2: { accountId: 'client-b', name: 'Phạm Thu Hà' },
+    })
+    expect(groups.map((g) => [g.name, g.sessions.map((s) => s.id)])).toEqual([
+      ['Lê Quang Huy', ['soon', 'p1']],
+      ['Phạm Thu Hà', ['p2']],
+      ['Khách hàng', ['o1']],
+    ])
+    expect(groups[0].upcomingCount).toBe(1)
   })
 })

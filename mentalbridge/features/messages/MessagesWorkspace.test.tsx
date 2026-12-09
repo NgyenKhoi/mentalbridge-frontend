@@ -13,6 +13,8 @@ import MessagesWorkspace from './MessagesWorkspace'
 const nav = vi.hoisted(() => ({ search: '' }))
 const api = vi.hoisted(() => ({
   list: vi.fn(),
+  assigned: vi.fn(),
+  continuity: vi.fn(),
   summaries: vi.fn(),
   eligibility: vi.fn(),
   history: vi.fn(),
@@ -22,8 +24,14 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(nav.search),
 }))
 vi.mock('@/features/appointments/api/browser-client', () => ({
-  appointmentBrowserClient: { list: api.list },
+  appointmentBrowserClient: { list: api.list, assigned: api.assigned },
 }))
+vi.mock(
+  '@/features/appointments/api/consultation-brief-browser-client',
+  () => ({
+    consultationBriefBrowserClient: { specialistContinuity: api.continuity },
+  }),
+)
 vi.mock('@/features/appointments/api/session-summary-browser-client', () => ({
   sessionSummaryBrowserClient: { list: api.summaries },
 }))
@@ -278,5 +286,88 @@ describe('MessagesWorkspace (USER)', () => {
       expect(screen.queryByTestId('chat-error-state')).not.toBeInTheDocument(),
     )
     expect(api.eligibility.mock.calls.length).toBeGreaterThan(calls)
+  })
+})
+
+describe('MessagesWorkspace (SPECIALIST)', () => {
+  const linh = (id: string, start: string) =>
+    appointment({ id, scheduledStartAt: start })
+  beforeEach(() => {
+    vi.clearAllMocks()
+    nav.search = ''
+    window.history.replaceState(null, '', '/specialist/messages')
+    api.assigned.mockResolvedValue({
+      items: [
+        linh('c-1', '2026-10-01T15:00:00Z'),
+        linh('c-2', '2026-11-01T15:00:00Z'),
+        appointment({
+          id: 'c-unknown',
+          scheduledStartAt: '2026-09-01T15:00:00Z',
+        }),
+        unopenable,
+      ],
+      count: 4,
+    })
+    api.continuity.mockResolvedValue({
+      items: [
+        {
+          appointmentId: 'c-1',
+          userAccountId: 'client-linh',
+          userDisplayName: 'Nguyễn Khánh Linh',
+        },
+        {
+          appointmentId: 'c-2',
+          userAccountId: 'client-linh',
+          userDisplayName: 'Nguyễn Khánh Linh',
+        },
+      ],
+    })
+    api.summaries.mockResolvedValue({ items: [], count: 0 })
+  })
+
+  it('loads only appointment conversations assigned to the specialist', async () => {
+    render(<MessagesWorkspace viewer="SPECIALIST" />)
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Tin nhắn với khách hàng',
+        level: 1,
+      }),
+    ).toBeInTheDocument()
+    expect(
+      await screen.findByRole('link', {
+        name: 'Mở trò chuyện với Nguyễn Khánh Linh',
+      }),
+    ).toHaveAttribute('href', '/specialist/messages?client=client-linh')
+    expect(api.assigned).toHaveBeenCalled()
+    expect(api.list).not.toHaveBeenCalled()
+    expect(screen.getByText('2 buổi')).toBeInTheDocument()
+    expect(screen.queryByText('Chưa duyệt')).toBeNull()
+  })
+
+  it('shows client names to the specialist and keeps selection in the URL', async () => {
+    nav.search = 'client=client-linh'
+    const replace = vi.spyOn(window.history, 'replaceState')
+    render(<MessagesWorkspace viewer="SPECIALIST" />)
+    expect(
+      await screen.findByRole('heading', { name: 'Nguyễn Khánh Linh' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: /Tất cả khách hàng/ }),
+    ).toHaveAttribute('href', '/specialist/messages')
+    expect(
+      screen.getByRole('link', { name: /Hồ sơ khách hàng/ }),
+    ).toHaveAttribute(
+      'href',
+      expect.stringContaining('/specialist/clients?appointmentId='),
+    )
+    const rail = screen.getByRole('navigation', { name: 'Lịch sử các buổi' })
+    const other = within(rail)
+      .getAllByRole('button')
+      .filter((b) => !b.hasAttribute('aria-pressed'))
+      .find((b) => b.getAttribute('aria-current') !== 'true')!
+    fireEvent.click(other)
+    const url = String(replace.mock.calls.at(-1)?.[2])
+    expect(url).toContain('client=client-linh')
+    expect(url).toContain('appointmentId=')
   })
 })

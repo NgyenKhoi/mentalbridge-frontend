@@ -58,6 +58,23 @@ const CANCELLATION_LABELS = {
 } as const
 
 const FALLBACK_CLIENT = 'Khách hàng'
+const PAGE_SIZE = 10
+
+// Filtering keeps specialist order, so each group (and each page) keeps it.
+// A settled outcome (no-show, insufficient evidence) stays SESSION_ENDED for good: it is history.
+const GROUPS: [string, string, (item: Appointment) => boolean][] = [
+  ['in-progress', 'ĐANG DIỄN RA', (item) => item.status === 'IN_PROGRESS'],
+  ['confirmed', 'ĐÃ XÁC NHẬN, SẮP TỚI', (item) => item.status === 'CONFIRMED'],
+  ['requested', 'CHỜ BẠN PHẢN HỒI', (item) => item.status === 'REQUESTED'],
+  ['ended', 'ĐÃ KẾT THÚC, CHỜ KẾT QUẢ', awaitingSessionResult],
+  [
+    'history',
+    'LỊCH SỬ & ĐÃ HỦY',
+    (item) =>
+      ['COMPLETED', 'REJECTED', 'EXPIRED', 'CANCELLED'].includes(item.status) ||
+      (item.status === 'SESSION_ENDED' && !awaitingSessionResult(item)),
+  ],
+]
 
 function displayMoment(value: string, timezone: string) {
   return new Intl.DateTimeFormat('vi-VN', {
@@ -329,6 +346,7 @@ export default function SpecialistAppointmentDecisionPanel({
   const [appointments, setAppointments] = useState<Appointment[]>([])
   const [generatedAt, setGeneratedAt] = useState('')
   const [filter, setFilter] = useState<AppointmentFilter>('all')
+  const [page, setPage] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [pendingCommand, setPendingCommand] = useState<string | null>(null)
@@ -445,6 +463,46 @@ export default function SpecialistAppointmentDecisionPanel({
       ),
     [appointments, filter, now],
   )
+  // Pages cut the grouped order, so a group can continue on the next page.
+  const groupedAppointments = useMemo(
+    () =>
+      GROUPS.flatMap(([group, , belongs]) =>
+        visibleAppointments
+          .filter(belongs)
+          .map((appointment) => ({ group, appointment })),
+      ),
+    [visibleAppointments],
+  )
+  const pageCount = Math.max(
+    1,
+    Math.ceil(groupedAppointments.length / PAGE_SIZE),
+  )
+  // A deep link opens on the page that holds its appointment, once per id.
+  const [pagedLink, setPagedLink] = useState<string>()
+  const linkIndex = initialAppointmentId
+    ? groupedAppointments.findIndex(
+        (entry) => entry.appointment.id === initialAppointmentId,
+      )
+    : -1
+  if (linkIndex >= 0 && pagedLink !== initialAppointmentId) {
+    setPagedLink(initialAppointmentId)
+    setPage(Math.floor(linkIndex / PAGE_SIZE))
+  }
+  const currentPage = Math.min(page, pageCount - 1)
+  const pageAppointments = groupedAppointments.slice(
+    currentPage * PAGE_SIZE,
+    (currentPage + 1) * PAGE_SIZE,
+  )
+  const chooseFilter = (value: AppointmentFilter) => {
+    setFilter(value)
+    setPage(0)
+  }
+  const goToPage = (next: number) => {
+    setPage(next)
+    const title = document.getElementById('appointment-list-title')
+    title?.focus({ preventScroll: true })
+    title?.scrollIntoView?.({ block: 'start', behavior: 'auto' })
+  }
 
   useEffect(() => {
     if (
@@ -468,29 +526,13 @@ export default function SpecialistAppointmentDecisionPanel({
       })
     })
     return () => cancelAnimationFrame(timer)
-  }, [initialAppointmentId, visibleAppointments])
+  }, [
+    initialAppointmentId,
+    visibleAppointments,
+    groupedAppointments,
+    currentPage,
+  ])
 
-  // visibleAppointments is already in specialist order, so each group keeps it.
-  // A settled outcome (no-show, insufficient evidence) stays SESSION_ENDED for good: it is history.
-  const groups: [string, string, (item: Appointment) => boolean][] = [
-    ['in-progress', 'ĐANG DIỄN RA', (item) => item.status === 'IN_PROGRESS'],
-    [
-      'confirmed',
-      'ĐÃ XÁC NHẬN, SẮP TỚI',
-      (item) => item.status === 'CONFIRMED',
-    ],
-    ['requested', 'CHỜ BẠN PHẢN HỒI', (item) => item.status === 'REQUESTED'],
-    ['ended', 'ĐÃ KẾT THÚC, CHỜ KẾT QUẢ', awaitingSessionResult],
-    [
-      'history',
-      'LỊCH SỬ & ĐÃ HỦY',
-      (item) =>
-        ['COMPLETED', 'REJECTED', 'EXPIRED', 'CANCELLED'].includes(
-          item.status,
-        ) ||
-        (item.status === 'SESSION_ENDED' && !awaitingSessionResult(item)),
-    ],
-  ]
   const detail =
     appointments.find((item) => item.id === detailSnapshot?.id) ??
     detailSnapshot ??
@@ -846,7 +888,7 @@ export default function SpecialistAppointmentDecisionPanel({
               key={value}
               type="button"
               aria-pressed={filter === value}
-              onClick={() => setFilter(value)}
+              onClick={() => chooseFilter(value)}
             >
               {label}
               {value === 'requested' && (
@@ -939,18 +981,20 @@ export default function SpecialistAppointmentDecisionPanel({
               <button
                 type="button"
                 data-appointment-ui
-                onClick={() => setFilter('all')}
+                onClick={() => chooseFilter('all')}
               >
                 Xem tất cả lịch hẹn
               </button>
             </div>
           ) : (
             <>
-              {groups.map(([id, title, belongs]) => {
-                const items = visibleAppointments.filter(belongs)
+              {GROUPS.map(([id, title]) => {
+                const items = pageAppointments
+                  .filter((entry) => entry.group === id)
+                  .map((entry) => entry.appointment)
                 return items.length === 0 ? null : (
                   <section
-                    key={id}
+                    key={`${id}-${currentPage}`}
                     className={styles.group}
                     aria-labelledby={`group-${id}-title`}
                   >
@@ -961,6 +1005,32 @@ export default function SpecialistAppointmentDecisionPanel({
                   </section>
                 )
               })}
+              {pageCount > 1 && (
+                <nav className={styles.pager} aria-label="Phân trang lịch hẹn">
+                  <button
+                    type="button"
+                    data-appointment-ui
+                    disabled={currentPage === 0}
+                    onClick={() => goToPage(currentPage - 1)}
+                  >
+                    Trang trước
+                  </button>
+                  <span>
+                    Trang {currentPage + 1}/{pageCount}
+                    <span className={styles.srOnly}>
+                      , {groupedAppointments.length} lịch hẹn
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    data-appointment-ui
+                    disabled={currentPage >= pageCount - 1}
+                    onClick={() => goToPage(currentPage + 1)}
+                  >
+                    Trang sau
+                  </button>
+                </nav>
+              )}
             </>
           )}
         </div>
