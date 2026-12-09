@@ -1032,7 +1032,8 @@ export default function AppointmentChatPanel({
                 message.state === 'DELETED'
                   ? 'Tin nhắn này đã được xóa.'
                   : message.content
-              return fromSpecialist ? (
+              // The viewer's own messages sit on the right on both sides of the conversation.
+              return !own ? (
                 <article
                   key={message.messageId}
                   className={thread.messageRowDoctor}

@@ -146,9 +146,8 @@ test('MB-620 keeps the specialist portal on authoritative or explicitly deferred
     navigation.getByRole('link', { name: 'Phân tích vận hành' }),
   ).toHaveAttribute('href', '/specialist/analytics')
   await expect(navigation.getByText(/Earnings|Notifications/)).toHaveCount(0)
-  await expect(
-    page.getByRole('link', { name: 'Thông báo', exact: true }),
-  ).toHaveAttribute('href', '/specialist/notifications')
+  // Since MB-891 the header bell is a popover button, not a link.
+  await expect(page.getByRole('button', { name: /^Thông báo/ })).toBeVisible()
   await page.screenshot({
     path: testInfo.outputPath('specialist-portal-desktop.png'),
     fullPage: true,
@@ -173,8 +172,10 @@ test('MB-620 keeps the specialist portal on authoritative or explicitly deferred
   ).toBeVisible()
 
   await navigation.getByRole('link', { name: 'Tin nhắn' }).click()
-  await expect(page.getByRole('heading', { name: 'Hộp thư' })).toBeVisible()
-  await expect(page.getByText('Chưa có cuộc trò chuyện')).toBeVisible()
+  await expect(
+    page.getByRole('heading', { name: 'Tin nhắn với khách hàng' }),
+  ).toBeVisible()
+  await expect(page.getByText('Chưa có cuộc trò chuyện nào')).toBeVisible()
 
   await navigation.getByRole('link', { name: 'Theo dõi sau phiên' }).click()
   await expect(

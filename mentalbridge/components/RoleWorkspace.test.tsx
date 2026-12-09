@@ -72,10 +72,9 @@ vi.mock(
 vi.mock('./SpecialistClientsManager', () => ({
   default: () => <h1>Khách hàng thật</h1>,
 }))
-vi.mock(
-  '@/features/appointments/components/AppointmentMessagesWorkspace',
-  () => ({ default: () => <h1>Tin nhắn thật</h1> }),
-)
+vi.mock('@/features/messages/MessagesWorkspace', () => ({
+  default: () => <h1>Tin nhắn thật</h1>,
+}))
 vi.mock(
   '@/features/appointments/components/SpecialistContinuityManager',
   () => ({ default: () => <h1>Tiếp nối thật</h1> }),
