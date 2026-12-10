@@ -1,6 +1,7 @@
 import { isLocalDate } from '@/lib/emotion-check-in/validation'
 import type {
   CompanionChapter,
+  CompanionChapterChange,
   CompanionChapterConnected,
   CompanionChapterInput,
   CompanionChapterKind,
@@ -37,6 +38,23 @@ const goals = set(
     'NOT_SURE',
   ] satisfies CompanionFocusGoal[]),
 )
+const changes = set(
+  ...([
+    'UNDERSTAND_SELF',
+    'CALM_FASTER',
+    'DAILY_EASIER',
+    'LESS_SELF_BLAME',
+    'KNOW_NEXT_STEP',
+    'NOTHING_YET',
+  ] satisfies CompanionChapterChange[]),
+)
+/** At most two distinct changes; "nothing yet" stands alone. */
+const isChanges = (value: unknown) =>
+  Array.isArray(value) &&
+  value.length <= 2 &&
+  value.every((item) => typeof item === 'string' && changes.has(item)) &&
+  new Set(value).size === value.length &&
+  (!value.includes('NOTHING_YET') || value.length === 1)
 const ratings = set(
   ...([
     'LIGHTER',
@@ -177,6 +195,7 @@ function parseChapterInput(value: unknown): CompanionChapterInput | null {
       'rating',
       'obstacle',
       'connected',
+      'changes',
       'kind',
       'who5Start',
       'who5End',
@@ -186,6 +205,7 @@ function parseChapterInput(value: unknown): CompanionChapterInput | null {
     optional(ratings, value.rating) &&
     optional(obstacles, value.obstacle) &&
     optional(connections, value.connected) &&
+    (value.changes === undefined || isChanges(value.changes)) &&
     optional(chapterKinds, value.kind) &&
     (value.who5Start === undefined || isWho5(value.who5Start)) &&
     (value.who5End === undefined || isWho5(value.who5End))
@@ -275,6 +295,7 @@ const isChapter = (value: unknown): value is CompanionChapter =>
   optional(ratings, value.rating) &&
   optional(obstacles, value.obstacle) &&
   optional(connections, value.connected) &&
+  (value.changes === undefined || isChanges(value.changes)) &&
   optional(chapterKinds, value.kind) &&
   (value.who5Start === undefined || isWho5(value.who5Start)) &&
   (value.who5End === undefined || isWho5(value.who5End)) &&

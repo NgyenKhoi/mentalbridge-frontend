@@ -60,14 +60,16 @@ beforeEach(() => {
 })
 
 describe('PlanChapterOutcome', () => {
-  it('answers better with the mood of both weeks and the recovery of the low days', () => {
+  it('shows the mood of both weeks without judging the chặng', () => {
     render(<PlanChapterOutcome chapter={chapter(BETTER)} />)
     expect(
-      screen.getByRole('heading', { name: 'Bạn có khá hơn không?' }),
+      screen.getByRole('heading', { name: 'Chặng này qua ghi nhận của bạn' }),
     ).toBeInTheDocument()
-    expect(screen.getByText('Có, nhẹ hơn tuần đầu.')).toBeInTheDocument()
     expect(
-      screen.getByText('Cảm xúc tuần 1 → tuần 2: 2,8 → 4,0 / 5'),
+      screen.queryByText(/nhẹ hơn tuần đầu|nặng hơn|Chưa đổi nhiều/),
+    ).toBeNull()
+    expect(
+      screen.getByText('Cảm xúc tuần 1: 2,8 / 5, tuần 2: 4,0 / 5'),
     ).toBeInTheDocument()
   })
 
@@ -81,19 +83,33 @@ describe('PlanChapterOutcome', () => {
     ).toBeInTheDocument()
   })
 
-  it('names a worse chặng plainly when a band went up', () => {
+  it('never turns a band that went up into a verdict on the chặng', () => {
     render(<PlanChapterOutcome chapter={chapter(BETTER, 'INCREASED')} />)
-    expect(
-      screen.getByText(
-        'Chặng này nặng hơn. Nói chuyện với chuyên gia có thể giúp.',
-      ),
-    ).toBeInTheDocument()
+    expect(screen.queryByText(/nặng hơn/)).toBeNull()
   })
 
-  it('says unchanged when nothing moved', () => {
-    render(<PlanChapterOutcome chapter={chapter(null, 'UNCHANGED')} />)
-    expect(screen.getByText('Chưa đổi nhiều.')).toBeInTheDocument()
-    expect(screen.queryByText(/Cảm xúc tuần/)).toBeNull()
+  it('is hidden when only an unchanged band is known', () => {
+    const { container } = render(
+      <PlanChapterOutcome chapter={chapter(null, 'UNCHANGED')} />,
+    )
+    expect(container).toBeEmptyDOMElement()
+  })
+
+  it('shows the self-report frozen in the summary before an older companion rating', () => {
+    hook.state = { chapters: [{ startedOn: '2026-12-01', rating: 'HEAVIER' }] }
+    const own = {
+      ...chapter(null, 'INSUFFICIENT_DATA'),
+      selfReport: {
+        experience: 'BETTER',
+        helpfulContext: null,
+        difficultContext: null,
+      },
+    } as LookBackChapter
+    render(<PlanChapterOutcome chapter={own} />)
+    expect(
+      screen.getByText('Bạn tự thấy: Dễ chịu hơn trước'),
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Bạn tự thấy: Nặng hơn')).toBeNull()
   })
 
   it('says how many of the completed activities helped, counted past the three examples', () => {
@@ -155,7 +171,6 @@ describe('PlanChapterOutcome', () => {
     } as LookBackChapter
     render(<PlanChapterOutcome chapter={plan} />)
     expect(screen.getByText('Việc giúp được bạn: 7/10')).toBeInTheDocument()
-    expect(screen.queryByText('Chưa đổi nhiều.')).toBeNull()
   })
 
   it('is hidden with nothing to compare', () => {
@@ -208,7 +223,7 @@ describe('ChapterDetail', () => {
       .getAllByRole('heading', { level: 3 })
       .map((item) => item.textContent)
     expect(headings.slice(0, 2)).toEqual([
-      'Bạn có khá hơn không?',
+      'Chặng này qua ghi nhận của bạn',
       'Kết quả tự đánh giá',
     ])
   })

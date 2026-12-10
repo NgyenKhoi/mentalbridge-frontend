@@ -1,0 +1,259 @@
+.card {
+  background: color-mix(in srgb, var(--ink) 2%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--amber) 38%, var(--surface));
+  border-radius: 26px;
+  padding: 28px 30px;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 22px;
+}
+
+.sectionTitle {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.editButton {
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--amber) 45%, var(--surface));
+  background-color: color-mix(in srgb, var(--surface) 85%, transparent);
+  color: var(--color-primary-hover);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: background-color 150ms ease, border-color 150ms ease, transform 150ms ease;
+}
+
+.editButton:hover {
+  background-color: var(--surface);
+  border-color: color-mix(in srgb, var(--color-primary) 38%, var(--surface));
+  transform: translateY(-1px);
+}
+
+.editButton:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--color-primary-hover); /* taste-skill-ignore: focus or selection ring */
+}
+
+.timeline {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.timelineItem {
+  position: relative;
+  padding-left: 28px;
+}
+
+.timelineItem::before {
+  content: '';
+  position: absolute;
+  left: 6px;
+  top: 20px;
+  bottom: -26px;
+  width: 1px;
+  background: color-mix(in srgb, var(--color-primary) 70%, var(--surface));
+  transform-origin: top center;
+  animation: threadGrow 520ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.timelineItem:last-child::before {
+  display: none;
+}
+
+.timelineDot {
+  position: absolute;
+  left: 0;
+  top: 6px;
+  width: 13px;
+  height: 13px;
+  border-radius: 9999px;
+  background-color: var(--color-primary-hover);
+  border: 3px solid color-mix(in srgb, var(--ink) 4%, var(--surface));
+  box-shadow: 0 0 0 1.5px var(--color-primary-hover); /* taste-skill-ignore: focus or selection ring */
+}
+
+.timelineDotMuted {
+  background-color: color-mix(in srgb, var(--ink) 26%, var(--surface));
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--ink) 43%, var(--surface)); /* taste-skill-ignore: focus or selection ring */
+}
+
+.entryFlow {
+  padding-bottom: 22px;
+}
+
+.timelineItem:last-child .entryFlow {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.entryCardMuted {
+  border: 1px dashed color-mix(in srgb, var(--amber) 60%, var(--surface));
+  border-radius: 16px;
+  padding: 16px 18px;
+  background-color: color-mix(in srgb, var(--surface) 65%, transparent);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.chapterMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.chapterName {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: color-mix(in srgb, var(--ink) 72%, var(--surface));
+  font-variant-numeric: tabular-nums;
+}
+
+.feelingHeadline,
+.feelingHeading {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.375rem, 2.2vw, 1.625rem);
+  font-weight: 600;
+  line-height: 1.28;
+  color: var(--ink);
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+.aspectRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin-top: 12px;
+}
+
+.aspectMark {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background-color: color-mix(in srgb, var(--surface) 72%, transparent);
+  border: 1px solid color-mix(in srgb, var(--amber) 42%, var(--surface));
+  color: var(--color-primary-hover);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.contextBlocks {
+  margin-top: 20px;
+  padding-top: 18px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px 24px;
+}
+
+.contextItem {
+  margin: 0;
+}
+
+.contextLabel {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: color-mix(in srgb, var(--ink) 71%, var(--surface));
+  margin-bottom: 4px;
+}
+
+.contextText {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 0.96875rem;
+  line-height: 1.6;
+  color: var(--ink);
+}
+
+.singleQuote {
+  margin: 14px 0 0;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 1.03125rem;
+  line-height: 1.62;
+  color: var(--color-primary-hover);
+}
+
+.mutedText {
+  margin: 4px 0 0;
+  font-size: 0.9375rem;
+  color: color-mix(in srgb, var(--ink) 74%, var(--surface));
+}
+
+.closeActionButton {
+  min-height: 44px;
+  padding: 10px 18px;
+  border-radius: 12px;
+  border: 1px solid var(--color-primary-hover);
+  background-color: var(--color-primary-hover);
+  color: var(--color-on-primary);
+  font-size: 0.875rem;
+  font-weight: 600;
+  transition: background-color 150ms ease, transform 150ms ease;
+}
+
+.closeActionButton:hover {
+  background-color: var(--color-primary-hover);
+  transform: translateY(-1px);
+}
+
+.closeActionButton:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary-hover) 30%, transparent); /* taste-skill-ignore: focus or selection ring */
+}
+
+@keyframes threadGrow {
+  from {
+    transform: scaleY(0);
+    opacity: 0;
+  }
+  to {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+@media (max-width: 640px) {
+  .card {
+    padding: 20px 16px;
+    border-radius: 20px;
+  }
+
+  .entryCardMuted {
+    padding: 14px 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .timelineItem::before {
+    animation: none;
+  }
+}
