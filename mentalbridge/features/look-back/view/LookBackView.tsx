@@ -145,12 +145,12 @@ export function LookBackView({
     if (nextId === activeTab?.id) return
     setActiveTabId(nextId)
     // A tab half hidden in the scrolling row on a phone slides fully into view.
-    tabRefs.current[tabs.findIndex((tab) => tab.id === nextId)]?.scrollIntoView(
-      {
-        block: 'nearest',
-        inline: 'nearest',
-      },
-    )
+    tabRefs.current[
+      tabs.findIndex((tab) => tab.id === nextId)
+    ]?.scrollIntoView?.({
+      block: 'nearest',
+      inline: 'nearest',
+    })
     const next = tabs.find((tab) => tab.id === nextId)
     if (next && 'chapterNumber' in next) onOpenChapter?.(next.chapterNumber)
   }
