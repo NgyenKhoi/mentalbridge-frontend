@@ -1,0 +1,601 @@
+.card {
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--ink) 16%, var(--surface));
+  border-radius: 26px;
+  padding: 26px;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  margin-bottom: 18px;
+}
+
+.headerLead {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.titleRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: var(--ink);
+  letter-spacing: -0.015em;
+}
+
+.chapterScopeTag {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-primary-hover);
+  letter-spacing: 0.01em;
+}
+
+.subtitle {
+  margin: 0;
+  font-size: 0.84375rem;
+  color: color-mix(in srgb, var(--ink) 74%, var(--surface));
+  max-width: 62ch;
+}
+
+.inspector {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 14px 6px 8px;
+  border-radius: 14px;
+  background-color: color-mix(in srgb, var(--ink) 5%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--ink) 14%, var(--surface));
+  transition: border-color 180ms ease, background-color 180ms ease;
+}
+
+.inspectorIcon {
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.inspectorText {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.inspectorMeta {
+  font-size: 0.71875rem;
+  font-weight: 500;
+  color: color-mix(in srgb, var(--ink) 71%, var(--surface));
+  font-variant-numeric: tabular-nums;
+}
+
+.inspectorMood {
+  font-family: var(--font-display);
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.2;
+}
+
+.skyCanvas {
+  position: relative;
+  border-radius: 20px;
+  background-color: color-mix(in srgb, var(--ink) 7%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--ink) 17%, var(--surface));
+  padding: 18px 0 14px;
+  overflow: hidden;
+  min-height: 244px;
+}
+
+.scrollRegion {
+  position: relative;
+  z-index: 1;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  scrollbar-width: none;
+  cursor: grab;
+  padding-top: 8px;
+}
+
+.scrollRegion::-webkit-scrollbar {
+  display: none;
+}
+
+.scrollRegionDragging {
+  cursor: grabbing;
+  scroll-snap-type: none;
+  scroll-behavior: auto;
+  user-select: none;
+}
+
+.track {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+}
+
+.horizonCurveSvg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 124px;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.curvePathAnimated {
+  stroke-dasharray: 220;
+  stroke-dashoffset: 0;
+  animation: contourDraw 700ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: var(--path-delay, 0ms);
+}
+
+.curvePathBridged {
+  animation: fadeSoft 500ms ease both;
+  animation-delay: var(--path-delay, 0ms);
+}
+
+.segment {
+  position: relative;
+  flex: 0 0 100%;
+  width: 100%;
+  min-width: 100%;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  padding: 0 20px;
+  box-sizing: border-box;
+  z-index: 1;
+}
+
+.segmentWithDivider {
+  border-left: 1px dashed color-mix(in srgb, color-mix(in srgb, var(--ink) 54%, var(--surface)) 52%, transparent); /* taste-skill-ignore: boundary between two chặng on the timeline */
+}
+
+.daysGrid {
+  display: grid;
+  grid-template-columns: repeat(14, minmax(0, 1fr));
+  align-items: end;
+  gap: 4px;
+}
+
+.dayColumn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+
+.dayCell {
+  position: relative;
+  width: 100%;
+  height: 124px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 24px;
+}
+
+.elev1 {
+  align-items: flex-end;
+  padding-bottom: 4px;
+}
+
+.elev2 {
+  align-items: flex-end;
+  padding-bottom: 24px;
+}
+
+.elev3 {
+  align-items: center;
+}
+
+.elev4 {
+  align-items: flex-start;
+  padding-top: 20px;
+}
+
+.elev5 {
+  align-items: flex-start;
+  padding-top: 2px;
+}
+
+.elevEmpty {
+  align-items: flex-end;
+  padding-bottom: 10px;
+}
+
+.dayButton {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.dayButton:focus-visible {
+  outline: none;
+}
+
+/* Generous hit box without shifting layout */
+.dayButton::after {
+  content: '';
+  position: absolute;
+  inset: -8px -4px;
+}
+
+.dayButtonActive {
+  z-index: 5;
+}
+
+.dayMedallion {
+  width: 36px;
+  height: 36px;
+  border-radius: 9999px;
+  border: 1px solid transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 220ms ease,
+    border-color 180ms ease;
+  animation: weatherRise 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: var(--reveal-delay, 0ms);
+}
+
+.dayMedallionRecorded {
+  animation: weatherRise 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: var(--reveal-delay, 0ms);
+}
+
+.dayButton:hover .dayMedallion,
+.dayButton:focus-visible .dayMedallion,
+.dayMedallionActive {
+  transform: translateY(-4px) scale(1.16);
+  box-shadow: 0 0 0 2.5px var(--color-primary); /* taste-skill-ignore: focus or selection ring */
+}
+
+.toneStorm {
+  background: color-mix(in srgb, var(--ink) 6%, var(--surface));
+  color: color-mix(in srgb, var(--lavender) 45%, var(--ink));
+  border-color: color-mix(in srgb, var(--lavender) 54%, var(--surface));
+}
+
+.toneRain {
+  background: color-mix(in srgb, var(--ink) 5%, var(--surface));
+  color: color-mix(in srgb, var(--lavender) 45%, var(--ink));
+  border-color: color-mix(in srgb, var(--lavender) 48%, var(--surface));
+}
+
+.toneCloud {
+  background: var(--surface);
+  color: color-mix(in srgb, var(--ink) 80%, var(--surface));
+  border-color: color-mix(in srgb, var(--color-primary) 24%, var(--surface));
+}
+
+.tonePartlySun {
+  background: color-mix(in srgb, var(--ink) 4%, var(--surface));
+  color: var(--color-primary-hover);
+  border-color: color-mix(in srgb, var(--color-primary) 33%, var(--surface));
+}
+
+.toneSun {
+  background: color-mix(in srgb, var(--amber) 7%, var(--surface));
+  color: var(--amber-deep);
+  border-color: color-mix(in srgb, var(--amber) 69%, var(--surface));
+}
+
+.toneEmpty {
+  background-color: transparent;
+  color: color-mix(in srgb, var(--ink) 48%, var(--surface));
+  border-color: transparent;
+}
+
+.dayButton:hover .toneEmpty,
+.dayButton:focus-visible .toneEmpty,
+.toneEmpty.dayMedallionActive {
+  background-color: color-mix(in srgb, var(--surface) 85%, transparent);
+}
+
+.emptyDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background-color: color-mix(in srgb, var(--ink) 43%, var(--surface));
+  box-shadow: 0 0 0 3px color-mix(in srgb, color-mix(in srgb, var(--ink) 43%, var(--surface)) 22%, transparent); /* taste-skill-ignore: focus or selection ring */
+}
+
+.futureBeacon {
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  border: 1.5px dashed color-mix(in srgb, color-mix(in srgb, var(--ink) 50%, var(--surface)) 45%, transparent);
+  background-color: color-mix(in srgb, var(--surface) 30%, transparent);
+}
+
+.dayDateTick {
+  width: 100%;
+  text-align: center;
+  padding-top: 8px;
+  font-size: 0.71875rem;
+  font-weight: 500;
+  color: color-mix(in srgb, var(--ink) 78%, var(--surface));
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transition: color 160ms ease, font-weight 160ms ease;
+}
+
+.dayDateTickActive {
+  color: var(--color-primary-hover);
+  font-weight: 700;
+}
+
+.pagerRow {
+  margin-top: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+}
+
+.pagerNav {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+}
+
+.pagerArrow {
+  width: 34px;
+  height: 34px;
+  border-radius: 9999px;
+  border: 1px solid color-mix(in srgb, var(--ink) 19%, var(--surface));
+  background-color: var(--surface);
+  color: var(--color-primary-hover);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease, opacity 160ms ease;
+}
+
+.pagerArrow:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--ink) 5%, var(--surface));
+  border-color: var(--color-primary-hover);
+  color: var(--color-primary-hover);
+}
+
+.pagerArrow:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.pagerArrow:disabled {
+  opacity: 0.36;
+  cursor: default;
+}
+
+.pagerChapters {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 12px;
+  background-color: color-mix(in srgb, var(--ink) 6%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--ink) 14%, var(--surface));
+  overflow-x: auto;
+  scrollbar-width: none;
+  max-width: 100%;
+}
+
+.pagerChapters::-webkit-scrollbar {
+  display: none;
+}
+
+.pagerChapterBtn {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 6px 12px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: color-mix(in srgb, var(--ink) 76%, var(--surface));
+  font-size: 0.8125rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 180ms ease, color 180ms ease, box-shadow 180ms ease;
+}
+
+.pagerChapterBtn:hover {
+  color: var(--ink);
+}
+
+.pagerChapterBtnActive {
+  background-color: var(--surface);
+  color: var(--color-primary-hover);
+  font-weight: 600;
+}
+
+.pagerChapterName {
+  font-weight: inherit;
+}
+
+.pagerChapterRange {
+  font-size: 0.71875rem;
+  color: color-mix(in srgb, var(--ink) 62%, var(--surface));
+  font-weight: 400;
+}
+
+.pagerChapterBtnActive .pagerChapterRange {
+  color: color-mix(in srgb, var(--color-primary) 93%, var(--surface));
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  font-size: 0.75rem;
+  color: color-mix(in srgb, var(--ink) 74%, var(--surface));
+}
+
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.legendDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background-color: color-mix(in srgb, var(--ink) 43%, var(--surface));
+  display: inline-block;
+}
+
+@keyframes weatherRise {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.86);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes contourDraw {
+  from {
+    stroke-dashoffset: 220;
+    opacity: 0.1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes fadeSoft {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 0.62;
+  }
+}
+
+@media (max-width: 679px) {
+  .card {
+    padding: 18px 16px;
+    border-radius: 20px;
+  }
+
+  .skyCanvas {
+    padding: 14px 0 12px;
+    border-radius: 16px;
+    min-height: 220px;
+  }
+
+  .segment {
+    padding: 0 10px;
+  }
+
+  .daysGrid {
+    gap: 2px;
+  }
+
+  .dayCell {
+    height: 112px;
+    margin-bottom: 18px;
+  }
+
+  .dayButton,
+  .dayMedallion {
+    width: 24px;
+    height: 24px;
+  }
+
+  .dayButton::after {
+    inset: -8px -2px;
+  }
+
+  .futureBeacon {
+    width: 10px;
+    height: 10px;
+  }
+
+  .dayDateTick {
+    color: transparent;
+    padding-top: 6px;
+    font-size: 0.6875rem;
+  }
+
+  /* Edge labels hug the strip edge instead of spilling past it. */
+  .dayColumn:first-child .dayDateTick {
+    width: auto;
+    align-self: flex-start;
+  }
+
+  .dayColumn:last-child .dayDateTick {
+    width: auto;
+    align-self: flex-end;
+  }
+
+  .dayDateTickMobileVisible {
+    color: color-mix(in srgb, var(--ink) 78%, var(--surface));
+  }
+
+  .pagerRow {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .pagerNav {
+    justify-content: space-between;
+  }
+
+  .pagerChapterRange {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scrollRegion {
+    scroll-behavior: auto;
+  }
+
+  .dayMedallion,
+  .dayMedallionRecorded,
+  .curvePathAnimated,
+  .curvePathBridged {
+    animation: none;
+    transition: none;
+  }
+}

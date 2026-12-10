@@ -1,0 +1,406 @@
+.card {
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--ink) 16%, var(--surface));
+  border-radius: 26px;
+  padding: 26px;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  margin-bottom: 20px;
+}
+
+.titleGroup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 14px;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: var(--ink);
+  letter-spacing: -0.015em;
+}
+
+.meta {
+  margin: 0;
+  font-size: 0.84375rem;
+  color: color-mix(in srgb, var(--ink) 74%, var(--surface));
+  font-variant-numeric: tabular-nums;
+}
+
+.viewModeSwitch {
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  padding: 4px;
+  border-radius: 14px;
+  background-color: color-mix(in srgb, var(--ink) 7%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--ink) 16%, var(--surface));
+}
+
+.switchThumb {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc(50% - 4px);
+  border-radius: 10px;
+  background-color: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--color-primary) 21%, var(--surface));
+  transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: none;
+}
+
+.switchThumbRight {
+  transform: translateX(100%);
+}
+
+.modeButton {
+  position: relative;
+  z-index: 1;
+  min-height: 44px;
+  padding: 6px 14px;
+  border-radius: 10px;
+  border: none;
+  background-color: transparent;
+  color: color-mix(in srgb, var(--ink) 79%, var(--surface));
+  font-size: 0.8125rem;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+  transition: color 180ms ease;
+}
+
+.modeButton:hover {
+  color: var(--ink);
+}
+
+.modeButtonActive {
+  color: var(--color-primary-hover);
+  font-weight: 600;
+}
+
+.modeButton:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--color-primary-hover); /* taste-skill-ignore: focus or selection ring */
+}
+
+.modeStage {
+  animation: modeSwap 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.weeksStack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.weekBand {
+  border-radius: 20px;
+  border: 1px solid color-mix(in srgb, var(--ink) 14%, var(--surface));
+  padding: 18px 22px;
+  display: grid;
+  grid-template-columns: minmax(150px, 195px) minmax(0, 1fr);
+  align-items: center;
+  gap: 16px 24px;
+  transition: border-color 180ms ease;
+}
+
+.weekBandCool {
+  background: color-mix(in srgb, var(--ink) 6%, var(--surface));
+}
+
+.weekBandWarm {
+  background: color-mix(in srgb, var(--ink) 6%, var(--surface));
+}
+
+.weekHeaderCol {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.weekLabel {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--color-primary-hover);
+  letter-spacing: 0.01em;
+}
+
+.weekMoodLabel {
+  margin: 0;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 0.9375rem;
+  color: var(--color-primary);
+  line-height: 1.35;
+}
+
+.skyTrack {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(44px, 1fr));
+  gap: 8px;
+  align-items: start;
+}
+
+.windStreamSvg {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  width: 100%;
+  height: 46px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.dayCell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  z-index: 1;
+}
+
+.dayButton {
+  width: 44px;
+  height: 44px;
+  border-radius: 9999px;
+  border: 1px solid transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 200ms ease,
+    border-color 180ms ease;
+  animation: skyReveal 360ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: var(--reveal-delay, 0ms);
+}
+
+.dayButton:hover,
+.dayButton:focus-visible,
+.dayButtonActive {
+  transform: translateY(-3px) scale(1.1);
+  outline: none;
+  box-shadow: 0 0 0 2px var(--color-primary); /* taste-skill-ignore: focus or selection ring */
+}
+
+.dayButtonToday {
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px color-mix(in srgb, var(--color-primary-hover) 45%, transparent); /* taste-skill-ignore: focus or selection ring */
+}
+
+.dayMiniDate {
+  font-size: 0.71875rem;
+  color: color-mix(in srgb, var(--ink) 68%, var(--surface));
+  font-variant-numeric: tabular-nums;
+}
+
+.futureSlot {
+  width: 44px;
+  height: 44px;
+  border-radius: 9999px;
+  border: 1.5px dashed color-mix(in srgb, var(--color-primary) 29%, var(--surface));
+  background-color: color-mix(in srgb, var(--surface) 52%, transparent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.futureDayNum {
+  font-size: 0.71875rem;
+  font-weight: 600;
+  color: color-mix(in srgb, var(--ink) 55%, var(--surface));
+  font-variant-numeric: tabular-nums;
+}
+
+.toneStorm {
+  background: color-mix(in srgb, var(--ink) 6%, var(--surface));
+  color: color-mix(in srgb, var(--lavender) 45%, var(--ink));
+  border-color: color-mix(in srgb, var(--lavender) 54%, var(--surface));
+}
+
+.toneRain {
+  background: color-mix(in srgb, var(--ink) 5%, var(--surface));
+  color: color-mix(in srgb, var(--lavender) 45%, var(--ink));
+  border-color: color-mix(in srgb, var(--lavender) 48%, var(--surface));
+}
+
+.toneCloud {
+  background: var(--surface);
+  color: color-mix(in srgb, var(--ink) 80%, var(--surface));
+  border-color: color-mix(in srgb, var(--color-primary) 24%, var(--surface));
+}
+
+.tonePartlySun {
+  background: color-mix(in srgb, var(--ink) 4%, var(--surface));
+  color: var(--color-primary-hover);
+  border-color: color-mix(in srgb, var(--color-primary) 33%, var(--surface));
+}
+
+.toneSun {
+  background: color-mix(in srgb, var(--amber) 7%, var(--surface));
+  color: var(--amber-deep);
+  border-color: color-mix(in srgb, var(--amber) 69%, var(--surface));
+}
+
+.toneEmpty {
+  background-color: color-mix(in srgb, var(--surface) 70%, transparent);
+  color: color-mix(in srgb, var(--ink) 43%, var(--surface));
+  border-color: color-mix(in srgb, var(--ink) 14%, var(--surface));
+}
+
+.emptyDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background-color: color-mix(in srgb, var(--ink) 36%, var(--surface));
+}
+
+.tooltip {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%) translateY(4px);
+  opacity: 0;
+  pointer-events: none;
+  white-space: nowrap;
+  background-color: var(--ink);
+  color: var(--color-on-primary);
+  font-size: 0.75rem;
+  font-weight: 500;
+  padding: 6px 10px;
+  border-radius: 8px;
+  z-index: 20;
+  font-variant-numeric: tabular-nums;
+  transition: opacity 150ms ease, transform 150ms ease;
+}
+
+.dayCell:hover .tooltip,
+.dayButton:focus-visible + .dayMiniDate + .tooltip {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+.sparseBox {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 20px 22px;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--ink) 5%, var(--surface));
+  border: 1px dashed color-mix(in srgb, var(--color-primary) 25%, var(--surface));
+}
+
+.sparseText {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  color: var(--color-primary);
+}
+
+.checkInButton {
+  min-height: 44px;
+  padding: 10px 18px;
+  border-radius: 12px;
+  border: 1px solid var(--color-primary-hover);
+  background-color: var(--color-primary-hover);
+  color: var(--color-on-primary);
+  font-size: 0.875rem;
+  font-weight: 600;
+  transition: background-color 150ms ease, transform 150ms ease;
+}
+
+.checkInButton:hover {
+  background-color: var(--color-primary-hover);
+  transform: translateY(-1px);
+}
+
+.checkInButton:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary-hover) 30%, transparent); /* taste-skill-ignore: focus or selection ring */
+}
+
+.runningStats {
+  margin-top: 16px;
+  padding-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  font-size: 0.875rem;
+  color: color-mix(in srgb, var(--ink) 79%, var(--surface));
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes skyReveal {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes modeSwap {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 780px) {
+  .weekBand {
+    grid-template-columns: 1fr;
+    gap: 14px;
+    padding: 16px;
+  }
+
+  .skyTrack {
+    gap: 6px;
+  }
+
+  .dayButton,
+  .futureSlot {
+    width: 40px;
+    height: 40px;
+  }
+}
+
+@media (max-width: 640px) {
+  .card {
+    padding: 18px 16px;
+    border-radius: 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dayButton,
+  .modeStage,
+  .switchThumb,
+  .tooltip {
+    animation: none;
+    transition: none;
+  }
+}
