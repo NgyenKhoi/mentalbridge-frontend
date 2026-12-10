@@ -1,8 +1,5 @@
 // Phiếu kết chặng: what a finished chặng says about "bạn có khá hơn không?". Pure: levels, enums and dates only.
-import type {
-  ChapterDay,
-  LookBackChapter,
-} from '@/features/look-back/look-back-chapters'
+import type { ChapterDay } from '@/features/look-back/look-back-chapters'
 import { daysBetween } from '@/features/mam/mam-trajectory'
 import type {
   CompanionChapter,
@@ -256,30 +253,6 @@ export function recovery(days: readonly ChapterDay[] | null) {
   }
   const result = { first: of(0), second: of(1) }
   return result.first === null && result.second === null ? null : result
-}
-
-export type PlanVerdict = 'BETTER' | 'SAME' | 'WORSE' | 'UNKNOWN'
-export function planVerdict(chapter: LookBackChapter): PlanVerdict {
-  const mood = moodHalves(chapter.days)
-  const up = chapter.screening.some((item) => item.direction === 'INCREASED')
-  const down = chapter.screening.some((item) => item.direction === 'DECREASED')
-  const compared =
-    mood !== null ||
-    chapter.screening.some((item) => item.direction !== 'INSUFFICIENT_DATA')
-  const moodUp = !!mood && mood.second >= mood.first + 0.5
-  const moodDown = !!mood && mood.second <= mood.first - 0.5
-  // Any sign of getting worse wins, even against a band going down: a missed decline costs more than a missed gain.
-  if (up || moodDown) return 'WORSE'
-  if (moodUp || down) return 'BETTER'
-  return compared ? 'SAME' : 'UNKNOWN'
-}
-export const PLAN_VERDICT_SENTENCE: Record<
-  Exclude<PlanVerdict, 'UNKNOWN'>,
-  string
-> = {
-  BETTER: 'Có, nhẹ hơn tuần đầu.',
-  SAME: 'Chưa đổi nhiều.',
-  WORSE: 'Chặng này nặng hơn. Nói chuyện với chuyên gia có thể giúp.',
 }
 
 /** The user's own rating and the WHO-5 change point opposite ways: both are shown, neither is corrected. */

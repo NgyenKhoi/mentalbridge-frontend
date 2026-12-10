@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type {
-  ChapterDay,
-  LookBackChapter,
-} from '@/features/look-back/look-back-chapters'
+import type { ChapterDay } from '@/features/look-back/look-back-chapters'
 import type {
   CompanionChapter,
   CompanionStressSession,
@@ -19,8 +16,7 @@ import {
   decimal,
   isWorse,
   lowWellbeing,
-  moodHalves,
-  planVerdict,
+  moodHalves,
   ratingDisagrees,
   recovery,
   sessionAverages,
@@ -364,67 +360,6 @@ describe('mood halves and recovery', () => {
       first: 1,
       second: null,
     })
-  })
-})
-
-describe('plan verdict', () => {
-  const chapter = (
-    levels: (number | null)[] | null,
-    directions: (
-      'INCREASED' | 'DECREASED' | 'UNCHANGED' | 'INSUFFICIENT_DATA'
-    )[],
-  ) =>
-    ({
-      screening: directions.map((direction) => ({ direction })),
-      days: levels && days(levels),
-    }) as unknown as LookBackChapter
-  const better = [2, 2, 2, 2, 2, 2, 2, 4, 4, 4, 4, 4, 4, 4]
-  it('is worse when any band went up, even when mood is better', () => {
-    expect(planVerdict(chapter(better, ['INCREASED', 'DECREASED']))).toBe(
-      'WORSE',
-    )
-  })
-  it('is better when mood rose by half a level and no band went up', () => {
-    expect(planVerdict(chapter(better, ['UNCHANGED']))).toBe('BETTER')
-    expect(
-      planVerdict(chapter([3, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 3, 3], [])),
-    ).toBe('BETTER')
-    // A rise of less than half a level is not a change.
-    expect(
-      planVerdict(
-        chapter([3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 4], ['UNCHANGED']),
-      ),
-    ).toBe('SAME')
-  })
-  it('is better on a falling band alone, with or without mood data', () => {
-    expect(planVerdict(chapter(null, ['DECREASED']))).toBe('BETTER')
-    expect(
-      planVerdict(
-        chapter([3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 4], ['DECREASED']),
-      ),
-    ).toBe('BETTER')
-  })
-  it('is worse when the mood fell by half a level, with the bands unchanged', () => {
-    const fell = [5, 5, 5, 5, 5, 5, 5, 1, 1, 1, 1, 1, 1, 1]
-    expect(planVerdict(chapter(fell, ['UNCHANGED']))).toBe('WORSE')
-    expect(planVerdict(chapter(fell, []))).toBe('WORSE')
-    expect(
-      planVerdict(chapter([3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 2], [])),
-    ).toBe('SAME')
-  })
-  it('is worse when the mood fell, even if a band went down', () => {
-    const fell = [5, 5, 5, 5, 5, 5, 5, 1, 1, 1, 1, 1, 1, 1]
-    expect(planVerdict(chapter(fell, ['DECREASED']))).toBe('WORSE')
-  })
-  it('is same when something was compared and nothing moved', () => {
-    expect(planVerdict(chapter(null, ['UNCHANGED']))).toBe('SAME')
-    expect(
-      planVerdict(chapter([3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3], [])),
-    ).toBe('SAME')
-  })
-  it('is unknown with nothing to compare', () => {
-    expect(planVerdict(chapter(null, ['INSUFFICIENT_DATA']))).toBe('UNKNOWN')
-    expect(planVerdict(chapter(null, []))).toBe('UNKNOWN')
   })
 })
 

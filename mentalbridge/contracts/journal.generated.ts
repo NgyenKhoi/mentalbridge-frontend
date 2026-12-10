@@ -2030,6 +2030,13 @@ export interface components {
         CompanionChapterObstacle: "BUSY" | "FORGOT" | "LOW_ENERGY" | "NOT_A_FIT" | "OTHER";
         /** @enum {string} */
         CompanionChapterConnected: "YES" | "NOT_YET" | "PREFER_NOT_SAY";
+        /**
+         * @description One thing the user says changed over the chặng ("Điều gì đã khác đi?"); self-reported, never summed into a score.
+         * @enum {string}
+         */
+        CompanionChapterChange: "UNDERSTAND_SELF" | "CALM_FASTER" | "DAILY_EASIER" | "LESS_SELF_BLAME" | "KNOW_NEXT_STEP" | "NOTHING_YET";
+        /** @description At most two distinct changes; NOTHING_YET stands alone (400 VALIDATION_FAILED otherwise). Sending it replaces the stored list; an empty list clears it. */
+        CompanionChapterChanges: components["schemas"]["CompanionChapterChange"][];
         CompanionChapterInput: {
             /**
              * Format: date
@@ -2040,6 +2047,7 @@ export interface components {
             rating?: components["schemas"]["CompanionChapterRating"];
             obstacle?: components["schemas"]["CompanionChapterObstacle"];
             connected?: components["schemas"]["CompanionChapterConnected"];
+            changes?: components["schemas"]["CompanionChapterChanges"];
             kind?: components["schemas"]["CompanionChapterKind"];
             who5Start?: components["schemas"]["CompanionWho5"];
             who5End?: components["schemas"]["CompanionWho5"];
@@ -2087,6 +2095,7 @@ export interface components {
             rating?: components["schemas"]["CompanionChapterRating"];
             obstacle?: components["schemas"]["CompanionChapterObstacle"];
             connected?: components["schemas"]["CompanionChapterConnected"];
+            changes?: components["schemas"]["CompanionChapterChanges"];
             kind?: components["schemas"]["CompanionChapterKind"];
             who5Start?: components["schemas"]["CompanionWho5"];
             who5End?: components["schemas"]["CompanionWho5"];
