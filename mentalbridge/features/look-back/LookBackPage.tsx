@@ -24,22 +24,25 @@ import { getLookBack } from './browser-look-back'
 import { hasHardNews } from './look-back-chapters'
 import type { LookBack } from './look-back-model'
 import { useResourceTitles } from './use-resource-titles'
-import { companionChapterFor, toLookBackView } from './view/look-back-view-adapter'
+import {
+  companionChapterFor,
+  toLookBackView,
+} from './view/look-back-view-adapter'
 import type { ConnectionChoice } from './view/look-back-view-model'
 import type { ChapterCloseDraft } from './view/ChapterCloseStep'
 import { LookBackView, type CloseIntent } from './view/LookBackView'
 
 const SCREENING_HREF = '/initial-check?purpose=reassessment'
-const timezone = () =>
-  Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+const timezone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
 
 // Mầm's look-back reaction still speaks the companion rating words.
-const RATING_OF: Record<ReassessmentCurrentExperience, CompanionChapterRating> = {
-  BETTER: 'LIGHTER',
-  ABOUT_THE_SAME: 'SAME',
-  MORE_DIFFICULT: 'HEAVIER',
-  UNSURE: 'UNSURE',
-}
+const RATING_OF: Record<ReassessmentCurrentExperience, CompanionChapterRating> =
+  {
+    BETTER: 'LIGHTER',
+    ABOUT_THE_SAME: 'SAME',
+    MORE_DIFFICULT: 'HEAVIER',
+    UNSURE: 'UNSURE',
+  }
 
 type State =
   | Readonly<{ phase: 'loading' }>
@@ -94,8 +97,7 @@ export function LookBackPage() {
     return () => controller.abort()
   }, [attempt])
 
-  const due =
-    journey?.running?.state === 'REVIEW_DUE' ? journey.running : null
+  const due = journey?.running?.state === 'REVIEW_DUE' ? journey.running : null
   useEffect(() => {
     if (!due) return
     let active = true

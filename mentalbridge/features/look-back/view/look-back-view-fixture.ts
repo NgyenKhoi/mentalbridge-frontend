@@ -5,28 +5,28 @@ import type {
 } from './look-back-view-model'
 
 function buildDateRange(startIso: string, length: number): string[] {
-  const [y, m, d] = startIso.split('-').map(Number);
-  const start = new Date(Date.UTC(y, m - 1, d));
-  const out: string[] = [];
+  const [y, m, d] = startIso.split('-').map(Number)
+  const start = new Date(Date.UTC(y, m - 1, d))
+  const out: string[] = []
   for (let i = 0; i < length; i += 1) {
-    const dt = new Date(start.getTime() + i * 86400000);
-    const yyyy = dt.getUTCFullYear();
-    const mm = String(dt.getUTCMonth() + 1).padStart(2, '0');
-    const dd = String(dt.getUTCDate()).padStart(2, '0');
-    out.push(`${yyyy}-${mm}-${dd}`);
+    const dt = new Date(start.getTime() + i * 86400000)
+    const yyyy = dt.getUTCFullYear()
+    const mm = String(dt.getUTCMonth() + 1).padStart(2, '0')
+    const dd = String(dt.getUTCDate()).padStart(2, '0')
+    out.push(`${yyyy}-${mm}-${dd}`)
   }
-  return out;
+  return out
 }
 
 function buildChapterDays(
   startIso: string,
   levels: Array<EmotionLevel | null>,
 ): ChapterDayEntry[] {
-  const dates = buildDateRange(startIso, levels.length);
+  const dates = buildDateRange(startIso, levels.length)
   return dates.map((localDate, idx) => ({
     localDate,
     emotionLevel: levels[idx] ?? null,
-  }));
+  }))
 }
 
 // 14 ngày đầy đủ cho Chặng 1 (11 ngày ghi, tuần 1 hơi buồn, tuần 2 ổn)
@@ -45,7 +45,7 @@ const CHAPTER_1_DAYS: ChapterDayEntry[] = buildChapterDays('2026-11-10', [
   5,
   null,
   4,
-]);
+])
 
 // 14 ngày đầy đủ cho Chặng 2 (chưa khép, dữ liệu ghi thưa < 5 ngày để minh họa trạng thái thưa sạch sẽ)
 const CHAPTER_2_DAYS: ChapterDayEntry[] = buildChapterDays('2026-11-24', [
@@ -63,13 +63,13 @@ const CHAPTER_2_DAYS: ChapterDayEntry[] = buildChapterDays('2026-11-24', [
   null,
   null,
   null,
-]);
+])
 
 // Chặng 3 đang diễn ra (Ngày 2/14)
-const CHAPTER_3_RUNNING_DAYS: ChapterDayEntry[] = buildChapterDays('2026-12-08', [
-  4,
-  3,
-]);
+const CHAPTER_3_RUNNING_DAYS: ChapterDayEntry[] = buildChapterDays(
+  '2026-12-08',
+  [4, 3],
+)
 
 export const LOOK_BACK_MOCK_DATA: LookBackPayload = {
   reviewDue: {
@@ -161,7 +161,7 @@ export const LOOK_BACK_MOCK_DATA: LookBackPayload = {
   nextStep: 'PLAN',
   professionalPointer: false,
   partial: false,
-};
+}
 
 export const LOOK_BACK_NO_CLOSED_MOCK: LookBackPayload = {
   reviewDue: null,
@@ -182,4 +182,4 @@ export const LOOK_BACK_NO_CLOSED_MOCK: LookBackPayload = {
   nextStep: 'CHECK_IN',
   professionalPointer: false,
   partial: false,
-};
+}

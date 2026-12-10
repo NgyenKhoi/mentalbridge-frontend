@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const api = vi.hoisted(() => ({ getLookBack: vi.fn() }))
@@ -25,7 +31,9 @@ vi.mock('@/features/mam/mam-events', () => events)
 const router = vi.hoisted(() => ({ push: vi.fn() }))
 vi.mock('next/navigation', () => ({ useRouter: () => router }))
 vi.mock('@/features/resources/api/browser-resources', () => ({
-  getResourceCatalogue: vi.fn().mockResolvedValue({ items: [], hasMore: false }),
+  getResourceCatalogue: vi
+    .fn()
+    .mockResolvedValue({ items: [], hasMore: false }),
 }))
 // WebGL is not part of the DOM under test; the scenes have their own fallbacks.
 vi.mock('./view/HorizonScene3D', () => ({ HorizonScene3D: () => null }))
@@ -124,7 +132,9 @@ beforeEach(() => {
 
 describe('LookBackPage', () => {
   it('opens on "Từ lúc bắt đầu" in one tab row with the chặng after it', async () => {
-    api.getLookBack.mockResolvedValue(lookBack([summary(ownWords)], 'IN_PROGRESS'))
+    api.getLookBack.mockResolvedValue(
+      lookBack([summary(ownWords)], 'IN_PROGRESS'),
+    )
     render(<LookBackPage />)
     const tabs = await screen.findAllByRole('tab')
     expect(screen.getAllByRole('tablist')).toHaveLength(1)
@@ -147,15 +157,16 @@ describe('LookBackPage', () => {
   it('closes a due chặng with the feeling and changes, then goes to the screening', async () => {
     api.getLookBack.mockResolvedValue(lookBack([summary()], 'REVIEW_DUE'))
     render(<LookBackPage />)
-    fireEvent.click((await screen.findAllByRole('button', { name: 'Khép chặng' }))[0])
+    fireEvent.click(
+      (await screen.findAllByRole('button', { name: 'Khép chặng' }))[0],
+    )
 
     const next = screen.getByRole('button', { name: /Tiếp: bài sàng lọc/ })
     expect(next).toBeDisabled()
     fireEvent.click(screen.getByRole('radio', { name: /Khó khăn hơn trước/ }))
-    expect(screen.getByRole('link', { name: /Xem chuyên gia/ })).toHaveAttribute(
-      'href',
-      '/specialists',
-    )
+    expect(
+      screen.getByRole('link', { name: /Xem chuyên gia/ }),
+    ).toHaveAttribute('href', '/specialists')
     fireEvent.click(screen.getByRole('button', { name: 'Bớt tự trách mình' }))
     fireEvent.click(next)
 
@@ -185,13 +196,17 @@ describe('LookBackPage', () => {
     care.createReassessmentSelfReport.mockRejectedValue(new Error('down'))
     api.getLookBack.mockResolvedValue(lookBack([summary()], 'REVIEW_DUE'))
     render(<LookBackPage />)
-    fireEvent.click((await screen.findAllByRole('button', { name: 'Khép chặng' }))[0])
+    fireEvent.click(
+      (await screen.findAllByRole('button', { name: 'Khép chặng' }))[0],
+    )
     fireEvent.click(screen.getByRole('radio', { name: /Dễ chịu hơn trước/ }))
     fireEvent.click(screen.getByRole('button', { name: /Tiếp: bài sàng lọc/ }))
     expect(
       await screen.findByText('Chưa lưu được cảm nhận. Bạn thử lại nhé.'),
     ).toBeInTheDocument()
-    expect(screen.getByRole('radio', { name: /Dễ chịu hơn trước/ })).toBeChecked()
+    expect(
+      screen.getByRole('radio', { name: /Dễ chịu hơn trước/ }),
+    ).toBeChecked()
     expect(router.push).not.toHaveBeenCalled()
     expect(companion.patch).not.toHaveBeenCalled()
   })
@@ -209,7 +224,9 @@ describe('LookBackPage', () => {
       await screen.findByRole('link', { name: 'Làm bài sàng lọc' }),
     ).toHaveAttribute('href', '/initial-check?purpose=reassessment')
     fireEvent.click(screen.getByRole('button', { name: 'Sửa cảm nhận' }))
-    expect(screen.getByRole('radio', { name: /Dễ chịu hơn trước/ })).toBeChecked()
+    expect(
+      screen.getByRole('radio', { name: /Dễ chịu hơn trước/ }),
+    ).toBeChecked()
     fireEvent.click(screen.getByRole('button', { name: 'Lưu và để sau' }))
     await waitFor(() =>
       expect(care.replaceReassessmentSelfReport).toHaveBeenCalled(),
@@ -259,13 +276,18 @@ describe('LookBackPage', () => {
 
   it('keeps the specialist card on screen whenever the screening points there', async () => {
     api.getLookBack.mockResolvedValue(
-      lookBack([summary(ownWords)], 'IN_PROGRESS', { professionalPointer: true }),
+      lookBack([summary(ownWords)], 'IN_PROGRESS', {
+        professionalPointer: true,
+      }),
     )
     render(<LookBackPage />)
     const card = await screen.findByRole('region', {
       name: 'Gợi ý kết nối chuyên gia',
     })
-    expect(within(card).getByRole('link')).toHaveAttribute('href', '/specialists')
+    expect(within(card).getByRole('link')).toHaveAttribute(
+      'href',
+      '/specialists',
+    )
   })
 
   it('offers a retry after a failed load', async () => {
