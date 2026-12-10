@@ -65,7 +65,9 @@ describe('PlanChapterOutcome', () => {
     expect(
       screen.getByRole('heading', { name: 'Chặng này qua ghi nhận của bạn' }),
     ).toBeInTheDocument()
-    expect(screen.queryByText(/nhẹ hơn tuần đầu|nặng hơn|Chưa đổi nhiều/)).toBeNull()
+    expect(
+      screen.queryByText(/nhẹ hơn tuần đầu|nặng hơn|Chưa đổi nhiều/),
+    ).toBeNull()
     expect(
       screen.getByText('Cảm xúc tuần 1: 2,8 / 5, tuần 2: 4,0 / 5'),
     ).toBeInTheDocument()
@@ -104,7 +106,9 @@ describe('PlanChapterOutcome', () => {
       },
     } as LookBackChapter
     render(<PlanChapterOutcome chapter={own} />)
-    expect(screen.getByText('Bạn tự thấy: Dễ chịu hơn trước')).toBeInTheDocument()
+    expect(
+      screen.getByText('Bạn tự thấy: Dễ chịu hơn trước'),
+    ).toBeInTheDocument()
     expect(screen.queryByText('Bạn tự thấy: Nặng hơn')).toBeNull()
   })
 

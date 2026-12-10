@@ -85,7 +85,11 @@ export function LookBackView({
   const [activeTabId, setActiveTabId] = useState<string | null>(null)
   const tabListRef = useRef<HTMLDivElement | null>(null)
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([])
-  const [indicator, setIndicator] = useState({ left: 0, width: 0, ready: false })
+  const [indicator, setIndicator] = useState({
+    left: 0,
+    width: 0,
+    ready: false,
+  })
 
   const tabs = useMemo<TabDescriptor[]>(() => {
     if (!data) return []
@@ -141,15 +145,20 @@ export function LookBackView({
     if (nextId === activeTab?.id) return
     setActiveTabId(nextId)
     // A tab half hidden in the scrolling row on a phone slides fully into view.
-    tabRefs.current[tabs.findIndex((tab) => tab.id === nextId)]?.scrollIntoView({
-      block: 'nearest',
-      inline: 'nearest',
-    })
+    tabRefs.current[tabs.findIndex((tab) => tab.id === nextId)]?.scrollIntoView(
+      {
+        block: 'nearest',
+        inline: 'nearest',
+      },
+    )
     const next = tabs.find((tab) => tab.id === nextId)
     if (next && 'chapterNumber' in next) onOpenChapter?.(next.chapterNumber)
   }
 
-  const onTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, idx: number) => {
+  const onTabKeyDown = (
+    event: KeyboardEvent<HTMLButtonElement>,
+    idx: number,
+  ) => {
     if (tabs.length <= 1) return
     const target =
       event.key === 'ArrowRight'
@@ -267,7 +276,10 @@ export function LookBackView({
   }
 
   const expertCard = (
-    <section aria-label="Gợi ý kết nối chuyên gia" className={styles.expertCard}>
+    <section
+      aria-label="Gợi ý kết nối chuyên gia"
+      className={styles.expertCard}
+    >
       <div className={styles.expertCardText}>
         <h2 className={styles.expertCardTitle}>Trò chuyện với chuyên gia</h2>
         <p className={styles.expertCardSubtitle}>
@@ -276,7 +288,11 @@ export function LookBackView({
       </div>
       <Link href={EXPERT_HREF} className={styles.outlineActionButton}>
         <span>Xem chuyên gia</span>
-        <ArrowRight size={15} className={styles.actionArrow} aria-hidden="true" />
+        <ArrowRight
+          size={15}
+          className={styles.actionArrow}
+          aria-hidden="true"
+        />
       </Link>
     </section>
   )
@@ -292,7 +308,11 @@ export function LookBackView({
         className={styles.outlineActionButton}
       >
         <span>{nextStepSpec.buttonLabel}</span>
-        <ArrowRight size={15} className={styles.actionArrow} aria-hidden="true" />
+        <ArrowRight
+          size={15}
+          className={styles.actionArrow}
+          aria-hidden="true"
+        />
       </Link>
     </section>
   )
@@ -331,7 +351,9 @@ export function LookBackView({
             </div>
             <div className={styles.secondaryColumn}>
               {data.partial && partialNotice}
-              <HelpfulList activities={getTopHelpfulActivities(data.chapters, 3)} />
+              <HelpfulList
+                activities={getTopHelpfulActivities(data.chapters, 3)}
+              />
               {nextStepCard}
             </div>
           </div>
@@ -401,8 +423,12 @@ export function LookBackView({
                     </svg>
                   </span>
                   <div className={styles.comparisonBody}>
-                    <h3 className={styles.comparisonLabel}>Hai nguồn cạnh nhau</h3>
-                    <div className={styles.comparisonText}>{comparison.text}</div>
+                    <h3 className={styles.comparisonLabel}>
+                      Hai nguồn cạnh nhau
+                    </h3>
+                    <div className={styles.comparisonText}>
+                      {comparison.text}
+                    </div>
                   </div>
                 </section>
               )}
@@ -419,7 +445,10 @@ export function LookBackView({
                   aria-labelledby="connection-heading"
                   className={styles.connectionCard}
                 >
-                  <h2 id="connection-heading" className={styles.connectionTitle}>
+                  <h2
+                    id="connection-heading"
+                    className={styles.connectionTitle}
+                  >
                     Kết nối
                   </h2>
                   <p className={styles.connectionQuestion}>
@@ -539,13 +568,17 @@ export function LookBackView({
       )}
 
       {data.pendingChoice && (
-        <section aria-labelledby="look-back-choice" className={styles.dueBanner}>
+        <section
+          aria-labelledby="look-back-choice"
+          className={styles.dueBanner}
+        >
           <div className={styles.dueTextGroup}>
             <h2 id="look-back-choice" className={styles.dueTitle}>
               Chặng {data.pendingChoice.chapterNumber} đã khép lại
             </h2>
             <p className={styles.dueSubtitle}>
-              Bạn chọn giữ nguyên kế hoạch, điều chỉnh hay lập kế hoạch mới cho chặng tiếp theo.
+              Bạn chọn giữ nguyên kế hoạch, điều chỉnh hay lập kế hoạch mới cho
+              chặng tiếp theo.
             </p>
           </div>
           <div className={styles.dueActions}>
@@ -619,7 +652,8 @@ export function LookBackView({
         <section className={styles.errorCard}>
           <h2 className={styles.errorTitle}>Chưa có chặng nào để nhìn lại</h2>
           <p className={styles.errorMessage}>
-            Khi bạn bắt đầu kế hoạch 14 ngày, từng ngày bạn ghi cảm xúc sẽ hiện ở đây.
+            Khi bạn bắt đầu kế hoạch 14 ngày, từng ngày bạn ghi cảm xúc sẽ hiện
+            ở đây.
           </p>
           <Link href="/support-plan" className={styles.duePrimaryButton}>
             Xem kế hoạch

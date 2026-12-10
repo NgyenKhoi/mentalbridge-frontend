@@ -7,7 +7,12 @@ import styles from '@/features/look-back/LookBack.module.css'
 import { useMamAccountId } from '@/features/mam/MamDockSlot'
 import { useCompanionState } from '@/features/mam/use-companion-state'
 
-import { RATING_LABEL, decimal, moodHalves, recovery } from './chapter-report-model'
+import {
+  RATING_LABEL,
+  decimal,
+  moodHalves,
+  recovery,
+} from './chapter-report-model'
 
 // The Care self-report words, as the user picked them in the close step.
 const EXPERIENCE_LABEL = {

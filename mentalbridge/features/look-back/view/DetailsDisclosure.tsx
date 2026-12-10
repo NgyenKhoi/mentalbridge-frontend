@@ -1,32 +1,32 @@
-import { useState } from 'react';
-import { ArrowRight, ChevronDown } from 'lucide-react';
-import { formatPaddedDate, type ScreeningProgressionRow } from './lookBackLogic';
+import { useState } from 'react'
+import { ArrowRight, ChevronDown } from 'lucide-react'
+import { formatPaddedDate, type ScreeningProgressionRow } from './lookBackLogic'
 import {
   INSTRUMENT_LABELS,
   LEVEL_LABELS,
   type ChapterConversationEntry,
   type ChapterScreeningEntry,
-} from './look-back-view-model';
-import styles from './DetailsDisclosure.module.css';
+} from './look-back-view-model'
+import styles from './DetailsDisclosure.module.css'
 
 interface OverviewDetailsProps {
-  mode: 'overview';
-  rows: ScreeningProgressionRow[];
+  mode: 'overview'
+  rows: ScreeningProgressionRow[]
 }
 
 interface ChapterDetailsProps {
-  mode: 'chapter';
-  screening: ChapterScreeningEntry[];
-  checkInDays: number;
-  totalDays?: number;
-  support?: { completed: number; skipped: number };
-  conversations?: ChapterConversationEntry[];
+  mode: 'chapter'
+  screening: ChapterScreeningEntry[]
+  checkInDays: number
+  totalDays?: number
+  support?: { completed: number; skipped: number }
+  conversations?: ChapterConversationEntry[]
 }
 
-type DetailsDisclosureProps = OverviewDetailsProps | ChapterDetailsProps;
+type DetailsDisclosureProps = OverviewDetailsProps | ChapterDetailsProps
 
 export function DetailsDisclosure(props: DetailsDisclosureProps) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(false)
 
   return (
     <section aria-label="Chi tiết số liệu" className={styles.card}>
@@ -55,7 +55,9 @@ export function DetailsDisclosure(props: DetailsDisclosureProps) {
                 <div className={styles.rows}>
                   {props.rows.map((row) => (
                     <div key={row.instrument} className={styles.row}>
-                      <span className={styles.scaleName}>{row.instrumentLabel}</span>
+                      <span className={styles.scaleName}>
+                        {row.instrumentLabel}
+                      </span>
                       <div className={styles.progression}>
                         <span className={styles.stageLabel}>Lúc bắt đầu</span>
                         <span className={styles.readingBadge}>
@@ -81,7 +83,8 @@ export function DetailsDisclosure(props: DetailsDisclosureProps) {
                         <div className={styles.progression}>
                           <span className={styles.stageLabel}>Trước</span>
                           <span className={styles.readingBadge}>
-                            {LEVEL_LABELS[s.previous.level]} · {s.previous.score}
+                            {LEVEL_LABELS[s.previous.level]} ·{' '}
+                            {s.previous.score}
                           </span>
                           <ArrowRight size={14} aria-hidden="true" />
                           <span className={styles.stageLabel}>Sau</span>
@@ -93,7 +96,9 @@ export function DetailsDisclosure(props: DetailsDisclosureProps) {
                     ))}
 
                     <div className={styles.row}>
-                      <span className={styles.scaleName}>Số ngày ghi cảm xúc</span>
+                      <span className={styles.scaleName}>
+                        Số ngày ghi cảm xúc
+                      </span>
                       <span className={styles.readingBadge}>
                         {props.checkInDays}/{props.totalDays ?? 14} ngày
                       </span>
@@ -101,9 +106,12 @@ export function DetailsDisclosure(props: DetailsDisclosureProps) {
 
                     {props.support && (
                       <div className={styles.row}>
-                        <span className={styles.scaleName}>Hoạt động trong kế hoạch</span>
+                        <span className={styles.scaleName}>
+                          Hoạt động trong kế hoạch
+                        </span>
                         <span className={styles.readingBadge}>
-                          {props.support.completed} hoàn thành · {props.support.skipped} bỏ qua
+                          {props.support.completed} hoàn thành ·{' '}
+                          {props.support.skipped} bỏ qua
                         </span>
                       </div>
                     )}
@@ -111,7 +119,9 @@ export function DetailsDisclosure(props: DetailsDisclosureProps) {
 
                   {props.conversations && props.conversations.length > 0 && (
                     <div>
-                      <p className={styles.subSectionTitle}>Cuộc trò chuyện với Mầm</p>
+                      <p className={styles.subSectionTitle}>
+                        Cuộc trò chuyện với Mầm
+                      </p>
                       <ul className={styles.conversationList}>
                         {props.conversations.map((conv) => (
                           <li
@@ -134,5 +144,5 @@ export function DetailsDisclosure(props: DetailsDisclosureProps) {
         </div>
       </div>
     </section>
-  );
+  )
 }

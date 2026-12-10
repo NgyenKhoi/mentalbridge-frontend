@@ -16,7 +16,7 @@ import {
   decimal,
   isWorse,
   lowWellbeing,
-  moodHalves,
+  moodHalves,
   ratingDisagrees,
   recovery,
   sessionAverages,

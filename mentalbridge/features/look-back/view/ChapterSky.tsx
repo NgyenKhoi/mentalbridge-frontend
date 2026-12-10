@@ -1,22 +1,26 @@
-import Link from 'next/link';
-import { useMemo, useState, type CSSProperties } from 'react';
-import { Sparkles, Wind } from 'lucide-react';
-import { ChapterConstellationMap } from './ChapterConstellationMap';
-import type { SkyViewMode } from './constellationLogic';
-import { formatPaddedDate, getEmotionAriaLabel, isSparseChapter } from './lookBackLogic';
-import { EMOTION_LABELS, type ChapterDayEntry } from './look-back-view-model';
-import { getWeatherToneClass, WeatherGlyph } from './WeatherGlyph';
-import styles from './ChapterSky.module.css';
+import Link from 'next/link'
+import { useMemo, useState, type CSSProperties } from 'react'
+import { Sparkles, Wind } from 'lucide-react'
+import { ChapterConstellationMap } from './ChapterConstellationMap'
+import type { SkyViewMode } from './constellationLogic'
+import {
+  formatPaddedDate,
+  getEmotionAriaLabel,
+  isSparseChapter,
+} from './lookBackLogic'
+import { EMOTION_LABELS, type ChapterDayEntry } from './look-back-view-model'
+import { getWeatherToneClass, WeatherGlyph } from './WeatherGlyph'
+import styles from './ChapterSky.module.css'
 
 interface ChapterSkyProps {
-  title?: string;
-  days: ChapterDayEntry[];
-  weekMood?: { first: string; second: string };
-  isRunning?: boolean;
-  currentDay?: number;
-  lengthDays?: number;
-  supportCompleted?: number;
-  checkInHref?: string;
+  title?: string
+  days: ChapterDayEntry[]
+  weekMood?: { first: string; second: string }
+  isRunning?: boolean
+  currentDay?: number
+  lengthDays?: number
+  supportCompleted?: number
+  checkInHref?: string
 }
 
 export function ChapterSky({
@@ -29,21 +33,23 @@ export function ChapterSky({
   supportCompleted = 0,
   checkInHref,
 }: ChapterSkyProps) {
-  const [viewMode, setViewMode] = useState<SkyViewMode>('bands');
+  const [viewMode, setViewMode] = useState<SkyViewMode>('bands')
 
   const defaultSelectedDate = useMemo(() => {
-    const rev = [...days].reverse().find((d) => d.emotionLevel !== null);
-    return rev?.localDate ?? days[0]?.localDate ?? null;
-  }, [days]);
+    const rev = [...days].reverse().find((d) => d.emotionLevel !== null)
+    return rev?.localDate ?? days[0]?.localDate ?? null
+  }, [days])
 
-  const [selectedDate, setSelectedDate] = useState<string | null>(defaultSelectedDate);
-  const [hoveredDate, setHoveredDate] = useState<string | null>(null);
+  const [selectedDate, setSelectedDate] = useState<string | null>(
+    defaultSelectedDate,
+  )
+  const [hoveredDate, setHoveredDate] = useState<string | null>(null)
 
   // Another chặng: start again from its last recorded day.
-  const [shownDefault, setShownDefault] = useState(defaultSelectedDate);
+  const [shownDefault, setShownDefault] = useState(defaultSelectedDate)
   if (shownDefault !== defaultSelectedDate) {
-    setShownDefault(defaultSelectedDate);
-    setSelectedDate(defaultSelectedDate);
+    setShownDefault(defaultSelectedDate)
+    setSelectedDate(defaultSelectedDate)
   }
 
   if (!isRunning && isSparseChapter(days)) {
@@ -63,26 +69,31 @@ export function ChapterSky({
           )}
         </div>
       </section>
-    );
+    )
   }
 
-  const totalSlots = isRunning ? lengthDays : 14;
-  const slots: Array<{ kind: 'past'; day: ChapterDayEntry; slotIdx: number } | { kind: 'future'; index: number }> = [];
+  const totalSlots = isRunning ? lengthDays : 14
+  const slots: Array<
+    | { kind: 'past'; day: ChapterDayEntry; slotIdx: number }
+    | { kind: 'future'; index: number }
+  > = []
 
   for (let i = 0; i < totalSlots; i += 1) {
     if (isRunning && i >= currentDay) {
-      slots.push({ kind: 'future', index: i });
+      slots.push({ kind: 'future', index: i })
     } else if (days[i]) {
-      slots.push({ kind: 'past', day: days[i], slotIdx: i });
+      slots.push({ kind: 'past', day: days[i], slotIdx: i })
     } else {
-      slots.push({ kind: 'future', index: i });
+      slots.push({ kind: 'future', index: i })
     }
   }
 
-  const weekOne = slots.slice(0, 7);
-  const weekTwo = slots.slice(7, 14);
-  const activeDate = hoveredDate ?? selectedDate;
-  const activeEntry = activeDate ? days.find((d) => d.localDate === activeDate) ?? null : null;
+  const weekOne = slots.slice(0, 7)
+  const weekTwo = slots.slice(7, 14)
+  const activeDate = hoveredDate ?? selectedDate
+  const activeEntry = activeDate
+    ? (days.find((d) => d.localDate === activeDate) ?? null)
+    : null
 
   const renderWeekBand = (
     weekLabel: string,
@@ -97,7 +108,9 @@ export function ChapterSky({
     >
       <div className={styles.weekHeaderCol}>
         <span className={styles.weekLabel}>{weekLabel}</span>
-        {moodText && <p className={styles.weekMoodLabel}>thường ở mức {moodText}</p>}
+        {moodText && (
+          <p className={styles.weekMoodLabel}>thường ở mức {moodText}</p>
+        )}
       </div>
 
       <div className={styles.skyTrack}>
@@ -115,14 +128,18 @@ export function ChapterSky({
                 : 'M 14 22 C 85 38, 150 12, 215 28 C 280 42, 345 16, 406 26'
             }
             fill="none"
-            stroke={isWarmWeek ? 'rgba(130, 166, 140, 0.42)' : 'rgba(122, 156, 173, 0.42)'}
+            stroke={
+              isWarmWeek
+                ? 'rgba(130, 166, 140, 0.42)'
+                : 'rgba(122, 156, 173, 0.42)'
+            }
             strokeWidth="1.5"
             strokeDasharray="4 6"
           />
         </svg>
 
         {rowSlots.map((slot, i) => {
-          const delayMs = Math.min((offset + i) * 32, 420);
+          const delayMs = Math.min((offset + i) * 32, 420)
           if (slot.kind === 'future') {
             return (
               <div key={`future-${slot.index}`} className={styles.dayCell}>
@@ -134,13 +151,19 @@ export function ChapterSky({
                   <span className={styles.futureDayNum}>N{slot.index + 1}</span>
                 </div>
               </div>
-            );
+            )
           }
 
-          const ariaLabel = getEmotionAriaLabel(slot.day.localDate, slot.day.emotionLevel);
-          const toneKey = getWeatherToneClass(slot.day.emotionLevel) as keyof typeof styles;
-          const isCurrentRunningDay = isRunning && slot.slotIdx === currentDay - 1;
-          const isActive = activeDate === slot.day.localDate;
+          const ariaLabel = getEmotionAriaLabel(
+            slot.day.localDate,
+            slot.day.emotionLevel,
+          )
+          const toneKey = getWeatherToneClass(
+            slot.day.emotionLevel,
+          ) as keyof typeof styles
+          const isCurrentRunningDay =
+            isRunning && slot.slotIdx === currentDay - 1
+          const isActive = activeDate === slot.day.localDate
 
           return (
             <div key={slot.day.localDate} className={styles.dayCell}>
@@ -150,7 +173,9 @@ export function ChapterSky({
                 aria-pressed={selectedDate === slot.day.localDate}
                 onMouseEnter={() => setHoveredDate(slot.day.localDate)}
                 onMouseLeave={() =>
-                  setHoveredDate((cur) => (cur === slot.day.localDate ? null : cur))
+                  setHoveredDate((cur) =>
+                    cur === slot.day.localDate ? null : cur,
+                  )
                 }
                 onClick={() => setSelectedDate(slot.day.localDate)}
                 onFocus={() => setSelectedDate(slot.day.localDate)}
@@ -172,11 +197,11 @@ export function ChapterSky({
                 {ariaLabel}
               </span>
             </div>
-          );
+          )
         })}
       </div>
     </div>
-  );
+  )
 
   return (
     <section aria-labelledby="sky-heading" className={styles.card}>
@@ -186,7 +211,9 @@ export function ChapterSky({
             {title}
           </h2>
           {isRunning ? (
-            <p className={styles.meta}>Ngày {currentDay}/{lengthDays}</p>
+            <p className={styles.meta}>
+              Ngày {currentDay}/{lengthDays}
+            </p>
           ) : (
             activeEntry && (
               <p className={styles.meta} aria-live="polite">
@@ -254,11 +281,13 @@ export function ChapterSky({
 
       {isRunning && (
         <div className={styles.runningStats}>
-          <span>Ngày {currentDay}/{lengthDays} đang diễn ra</span>
+          <span>
+            Ngày {currentDay}/{lengthDays} đang diễn ra
+          </span>
           <span aria-hidden="true">·</span>
           <span>Đã làm {supportCompleted} việc trong kế hoạch</span>
         </div>
       )}
     </section>
-  );
+  )
 }

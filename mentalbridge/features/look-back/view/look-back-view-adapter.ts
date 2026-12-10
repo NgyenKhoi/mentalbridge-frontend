@@ -25,7 +25,10 @@ const toDays = (days: readonly ChapterDay[] | null): ChapterDayEntry[] =>
     emotionLevel:
       day.emotionLevel === null
         ? null
-        : (Math.min(5, Math.max(1, Math.round(day.emotionLevel))) as EmotionLevel),
+        : (Math.min(
+            5,
+            Math.max(1, Math.round(day.emotionLevel)),
+          ) as EmotionLevel),
   }))
 
 const plain = (level: number) => moodLabel(level).label.toLowerCase()
@@ -44,7 +47,9 @@ export function companionChapterFor(
   return chapters
     .filter(
       (item) =>
-        item.kind !== 'STRESS' && item.startedOn >= from && item.startedOn <= end,
+        item.kind !== 'STRESS' &&
+        item.startedOn >= from &&
+        item.startedOn <= end,
     )
     .sort((a, b) => b.startedOn.localeCompare(a.startedOn))[0]
 }
@@ -73,7 +78,10 @@ function chapterView(
         ? [
             {
               instrument: item.instrument,
-              previous: { level: item.previous.level, score: item.previous.score },
+              previous: {
+                level: item.previous.level,
+                score: item.previous.score,
+              },
               current: { level: item.current.level, score: item.current.score },
               direction: item.direction,
             },
@@ -144,7 +152,8 @@ export function toLookBackView({
   const due = running?.state === 'REVIEW_DUE' ? running : null
   const dueCompanion = due
     ? companionChapters.find(
-        (item) => item.kind !== 'STRESS' && item.startedOn === due.startLocalDate,
+        (item) =>
+          item.kind !== 'STRESS' && item.startedOn === due.startLocalDate,
       )
     : undefined
   const dueReport =

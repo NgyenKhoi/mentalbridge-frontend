@@ -1,5 +1,5 @@
-import Link from 'next/link';
-import { useState } from 'react';
+import Link from 'next/link'
+import { useState } from 'react'
 import {
   ArrowRight,
   Check,
@@ -9,8 +9,8 @@ import {
   Sun,
   Waves,
   Wind,
-} from 'lucide-react';
-import { isAspectDimmed, toggleChangedAspect } from './lookBackLogic';
+} from 'lucide-react'
+import { isAspectDimmed, toggleChangedAspect } from './lookBackLogic'
 import {
   CHANGED_ASPECT_LABELS,
   CHANGED_ASPECT_ORDER,
@@ -18,60 +18,60 @@ import {
   FEELING_ORDER,
   type ChangedAspect,
   type FeelingOption,
-} from './look-back-view-model';
-import styles from './ChapterCloseStep.module.css';
+} from './look-back-view-model'
+import styles from './ChapterCloseStep.module.css'
 
 export interface ChapterCloseDraft {
-  feeling: FeelingOption;
-  changedAspects: ChangedAspect[];
-  helpfulContext: string;
-  difficultContext: string;
+  feeling: FeelingOption
+  changedAspects: ChangedAspect[]
+  helpfulContext: string
+  difficultContext: string
 }
 
 interface ChapterCloseStepProps {
-  chapterNumber: number;
-  dateRangeLabel: string;
+  chapterNumber: number
+  dateRangeLabel: string
   initialValues?: {
-    feeling: FeelingOption | null;
-    changedAspects: ChangedAspect[];
-    helpfulContext?: string;
-    difficultContext?: string;
-  };
-  isSaving?: boolean;
-  saveError?: string | null;
-  onDismissLater: () => void;
-  onSaveAndLater: (draft: ChapterCloseDraft) => void;
-  onContinueScreening: (draft: ChapterCloseDraft) => void;
-  expertHref: string;
+    feeling: FeelingOption | null
+    changedAspects: ChangedAspect[]
+    helpfulContext?: string
+    difficultContext?: string
+  }
+  isSaving?: boolean
+  saveError?: string | null
+  onDismissLater: () => void
+  onSaveAndLater: (draft: ChapterCloseDraft) => void
+  onContinueScreening: (draft: ChapterCloseDraft) => void
+  expertHref: string
 }
 
-const MAX_CONTEXT_CHARS = 500;
+const MAX_CONTEXT_CHARS = 500
 
 function renderFeelingMetaphor(option: FeelingOption) {
   switch (option) {
     case 'BETTER':
-      return <Sun size={18} strokeWidth={1.75} aria-hidden="true" />;
+      return <Sun size={18} strokeWidth={1.75} aria-hidden="true" />
     case 'ABOUT_THE_SAME':
-      return <Waves size={18} strokeWidth={1.75} aria-hidden="true" />;
+      return <Waves size={18} strokeWidth={1.75} aria-hidden="true" />
     case 'MORE_DIFFICULT':
-      return <CloudRain size={18} strokeWidth={1.75} aria-hidden="true" />;
+      return <CloudRain size={18} strokeWidth={1.75} aria-hidden="true" />
     case 'UNSURE':
-      return <Wind size={18} strokeWidth={1.75} aria-hidden="true" />;
+      return <Wind size={18} strokeWidth={1.75} aria-hidden="true" />
   }
 }
 
 function getBackdropToneClass(feeling: FeelingOption | null): string {
   switch (feeling) {
     case 'BETTER':
-      return styles.toneBetter;
+      return styles.toneBetter
     case 'ABOUT_THE_SAME':
-      return styles.toneSame;
+      return styles.toneSame
     case 'MORE_DIFFICULT':
-      return styles.toneDifficult;
+      return styles.toneDifficult
     case 'UNSURE':
-      return styles.toneUnsure;
+      return styles.toneUnsure
     case null:
-      return '';
+      return ''
   }
 }
 
@@ -88,37 +88,39 @@ export function ChapterCloseStep({
 }: ChapterCloseStepProps) {
   const [feeling, setFeeling] = useState<FeelingOption | null>(
     initialValues?.feeling ?? null,
-  );
+  )
   const [changedAspects, setChangedAspects] = useState<ChangedAspect[]>(
     initialValues?.changedAspects ?? [],
-  );
+  )
   const [helpfulContext, setHelpfulContext] = useState(
     initialValues?.helpfulContext ?? '',
-  );
+  )
   const [difficultContext, setDifficultContext] = useState(
     initialValues?.difficultContext ?? '',
-  );
+  )
   const [notesOpen, setNotesOpen] = useState(
     Boolean(initialValues?.helpfulContext || initialValues?.difficultContext),
-  );
-  const [savingTarget, setSavingTarget] = useState<'next' | 'later' | null>(null);
+  )
+  const [savingTarget, setSavingTarget] = useState<'next' | 'later' | null>(
+    null,
+  )
 
   const nonNothingSelectedCount = changedAspects.filter(
     (item) => item !== 'NOTHING_YET',
-  ).length;
-  const reachedAspectLimit = nonNothingSelectedCount >= 2;
+  ).length
+  const reachedAspectLimit = nonNothingSelectedCount >= 2
 
-  const canContinue = feeling !== null && !isSaving;
+  const canContinue = feeling !== null && !isSaving
 
   const buildDraft = (): ChapterCloseDraft | null => {
-    if (!feeling) return null;
+    if (!feeling) return null
     return {
       feeling,
       changedAspects,
       helpfulContext,
       difficultContext,
-    };
-  };
+    }
+  }
 
   return (
     <div className={`${styles.backdrop} ${getBackdropToneClass(feeling)}`}>
@@ -159,7 +161,10 @@ export function ChapterCloseStep({
 
         {/* Single Quiet Washi Clearing Sheet */}
         <div className={styles.clearingSheet}>
-          <section aria-labelledby="q1-heading" className={styles.questionBlock}>
+          <section
+            aria-labelledby="q1-heading"
+            className={styles.questionBlock}
+          >
             <div>
               <h2 id="q1-heading" className={styles.questionTitle}>
                 Chặng vừa rồi, bạn cảm thấy thế nào so với lúc bắt đầu?
@@ -176,9 +181,9 @@ export function ChapterCloseStep({
               className={styles.radioList}
             >
               {FEELING_ORDER.map((option, index) => {
-                const selected = feeling === option;
+                const selected = feeling === option
                 // Radio pattern: one tab stop (the checked option, else the first); arrows move and select.
-                const tabStop = feeling === null ? index === 0 : selected;
+                const tabStop = feeling === null ? index === 0 : selected
                 return (
                   <button
                     key={option}
@@ -193,14 +198,17 @@ export function ChapterCloseStep({
                           ? 1
                           : event.key === 'ArrowUp' || event.key === 'ArrowLeft'
                             ? -1
-                            : 0;
-                      if (!step) return;
-                      event.preventDefault();
+                            : 0
+                      if (!step) return
+                      event.preventDefault()
                       const next =
-                        (index + step + FEELING_ORDER.length) % FEELING_ORDER.length;
-                      setFeeling(FEELING_ORDER[next]);
-                      const group = event.currentTarget.parentElement;
-                      (group?.children[next] as HTMLElement | undefined)?.focus();
+                        (index + step + FEELING_ORDER.length) %
+                        FEELING_ORDER.length
+                      setFeeling(FEELING_ORDER[next])
+                      const group = event.currentTarget.parentElement
+                      ;(
+                        group?.children[next] as HTMLElement | undefined
+                      )?.focus()
                     }}
                     className={`${styles.radioCard} ${
                       selected ? styles.radioCardSelected : ''
@@ -216,7 +224,7 @@ export function ChapterCloseStep({
                       {selected && <Check size={13} strokeWidth={2.5} />}
                     </span>
                   </button>
-                );
+                )
               })}
             </div>
           </section>
@@ -232,10 +240,14 @@ export function ChapterCloseStep({
               <p className={styles.questionHint}>Không bắt buộc.</p>
             </div>
 
-            <div role="group" aria-labelledby="q2-heading" className={styles.chipsWrap}>
+            <div
+              role="group"
+              aria-labelledby="q2-heading"
+              className={styles.chipsWrap}
+            >
               {CHANGED_ASPECT_ORDER.map((aspect) => {
-                const selected = changedAspects.includes(aspect);
-                const dimmed = isAspectDimmed(changedAspects, aspect);
+                const selected = changedAspects.includes(aspect)
+                const dimmed = isAspectDimmed(changedAspects, aspect)
                 return (
                   <button
                     key={aspect}
@@ -246,7 +258,9 @@ export function ChapterCloseStep({
                     aria-describedby={dimmed ? 'aspect-limit' : undefined}
                     onClick={() => {
                       if (!dimmed)
-                        setChangedAspects((prev) => toggleChangedAspect(prev, aspect));
+                        setChangedAspects((prev) =>
+                          toggleChangedAspect(prev, aspect),
+                        )
                     }}
                     className={`${styles.chipButton} ${
                       selected ? styles.chipSelected : ''
@@ -254,7 +268,7 @@ export function ChapterCloseStep({
                   >
                     {CHANGED_ASPECT_LABELS[aspect]}
                   </button>
-                );
+                )
               })}
             </div>
 
@@ -266,7 +280,10 @@ export function ChapterCloseStep({
         </div>
 
         {/* Collapsible Additional Lines with Smooth Drawer Reveal */}
-        <section aria-label="Thêm vài dòng không bắt buộc" className={styles.disclosureCard}>
+        <section
+          aria-label="Thêm vài dòng không bắt buộc"
+          className={styles.disclosureCard}
+        >
           <button
             type="button"
             aria-expanded={notesOpen}
@@ -281,13 +298,18 @@ export function ChapterCloseStep({
             />
           </button>
 
-          <div className={`${styles.drawerWrap} ${notesOpen ? styles.drawerOpen : ''}`}>
+          <div
+            className={`${styles.drawerWrap} ${notesOpen ? styles.drawerOpen : ''}`}
+          >
             <div className={styles.drawerInner}>
               {notesOpen && (
                 <div className={styles.disclosureBody}>
                   <div className={styles.fieldGroup}>
                     <div className={styles.fieldHeader}>
-                      <label htmlFor="helpful-context-input" className={styles.fieldLabel}>
+                      <label
+                        htmlFor="helpful-context-input"
+                        className={styles.fieldLabel}
+                      >
                         Điều gì giúp bạn?
                       </label>
                       <span className={styles.charCounter}>
@@ -306,7 +328,10 @@ export function ChapterCloseStep({
 
                   <div className={styles.fieldGroup}>
                     <div className={styles.fieldHeader}>
-                      <label htmlFor="difficult-context-input" className={styles.fieldLabel}>
+                      <label
+                        htmlFor="difficult-context-input"
+                        className={styles.fieldLabel}
+                      >
                         Điều gì khó?
                       </label>
                       <span className={styles.charCounter}>
@@ -335,16 +360,20 @@ export function ChapterCloseStep({
               type="button"
               disabled={!canContinue}
               onClick={() => {
-                const draft = buildDraft();
-                if (!draft) return;
-                setSavingTarget('next');
-                onContinueScreening(draft);
+                const draft = buildDraft()
+                if (!draft) return
+                setSavingTarget('next')
+                onContinueScreening(draft)
               }}
               className={styles.primaryButton}
             >
               {isSaving && savingTarget === 'next' ? (
                 <>
-                  <Loader2 size={17} className={styles.spinner} aria-hidden="true" />
+                  <Loader2
+                    size={17}
+                    className={styles.spinner}
+                    aria-hidden="true"
+                  />
                   <span>Đang lưu...</span>
                 </>
               ) : (
@@ -359,23 +388,27 @@ export function ChapterCloseStep({
               type="button"
               disabled={isSaving}
               onClick={() => {
-                setSavingTarget('later');
+                setSavingTarget('later')
                 if (feeling) {
                   onSaveAndLater({
                     feeling,
                     changedAspects,
                     helpfulContext,
                     difficultContext,
-                  });
+                  })
                 } else {
-                  onDismissLater();
+                  onDismissLater()
                 }
               }}
               className={styles.secondaryButton}
             >
               {isSaving && savingTarget === 'later' ? (
                 <>
-                  <Loader2 size={16} className={styles.spinner} aria-hidden="true" />
+                  <Loader2
+                    size={16}
+                    className={styles.spinner}
+                    aria-hidden="true"
+                  />
                   <span>Đang lưu...</span>
                 </>
               ) : (
@@ -404,5 +437,5 @@ export function ChapterCloseStep({
         </div>
       </div>
     </div>
-  );
+  )
 }

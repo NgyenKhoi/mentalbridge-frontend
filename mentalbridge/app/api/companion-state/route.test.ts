@@ -106,13 +106,26 @@ describe('/api/companion-state Route Handler', () => {
     ],
     [
       'nothing yet beside a change',
-      { chapter: { startedOn: '2026-11-27', changes: ['NOTHING_YET', 'CALM_FASTER'] } },
+      {
+        chapter: {
+          startedOn: '2026-11-27',
+          changes: ['NOTHING_YET', 'CALM_FASTER'],
+        },
+      },
     ],
     [
       'repeated change',
-      { chapter: { startedOn: '2026-11-27', changes: ['CALM_FASTER', 'CALM_FASTER'] } },
+      {
+        chapter: {
+          startedOn: '2026-11-27',
+          changes: ['CALM_FASTER', 'CALM_FASTER'],
+        },
+      },
     ],
-    ['unknown change', { chapter: { startedOn: '2026-11-27', changes: ['CURED'] } }],
+    [
+      'unknown change',
+      { chapter: { startedOn: '2026-11-27', changes: ['CURED'] } },
+    ],
     ['guide too long', { guide: 'x'.repeat(6145) }],
     ['bad seen key', { seenAdd: ['Has Space'] }],
     ['no seen keys', { seenAdd: [] }],

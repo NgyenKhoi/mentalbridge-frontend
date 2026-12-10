@@ -125,7 +125,9 @@ export function ToldCard(props: ToldCardProps) {
                     <div className={styles.chapterName}>
                       Chặng {chapter.number} · {dateRange}
                     </div>
-                    <p className={styles.mutedText}>Chưa có cảm nhận bạn ghi.</p>
+                    <p className={styles.mutedText}>
+                      Chưa có cảm nhận bạn ghi.
+                    </p>
                   </div>
                 </div>
               )}
