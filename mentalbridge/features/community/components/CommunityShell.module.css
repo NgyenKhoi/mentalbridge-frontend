@@ -817,20 +817,41 @@
   padding: var(--space-5);
   border-radius: var(--radius-control);
 }
-.shell :global(.community-card > header) {
+.shell :global(:is(.community-card, .community-detail) > header) {
+  flex-wrap: wrap;
   align-items: center;
 }
-.shell :global(.community-card > header > .community-safety-actions) {
-  margin: 0 0 0 auto;
+.shell
+  :global(:is(.community-card, .community-detail) > header)
+  > :nth-child(2) {
+  flex: 1 1 0;
+  min-width: 0;
 }
-.shell :global(.community-card > header .community-safety-trigger) {
+/* The menu sits at the end of the byline; its report form takes the next full line. */
+.shell
+  :global(
+    :is(.community-card, .community-detail) > header > .community-safety-actions
+  ) {
+  display: contents;
+}
+.shell
+  :global(
+    :is(.community-card, .community-detail)
+      > header
+      > .community-safety-actions
+      > :not(.community-safety-menu-wrap)
+  ) {
+  flex: 1 0 100%;
+  margin: 0;
+}
+.shell
+  :global(
+    :is(.community-card, .community-detail) > header .community-safety-trigger
+  ) {
   min-width: 44px;
   min-height: 44px;
   justify-content: center;
   padding: 0;
-}
-.shell :global(.community-card > header .community-safety-trigger > span) {
-  display: none;
 }
 .shell :global(.community-card header strong) {
   font-size: 0.875rem;

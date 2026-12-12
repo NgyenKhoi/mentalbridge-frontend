@@ -101,11 +101,13 @@ function ReelSlide({
       </div>
       <footer className={styles.videoFooter}>
         <div className={styles.videoAuthorInfo}>
-          <CommunityAvatar
-            displayName={item.post.author.displayName}
-            avatarPreset={item.post.author.avatarPreset}
-            avatarImage={item.post.author.avatarImage}
-          />
+          <CommunityAuthorLink author={item.post.author}>
+            <CommunityAvatar
+              displayName={item.post.author.displayName}
+              avatarPreset={item.post.author.avatarPreset}
+              avatarImage={item.post.author.avatarImage}
+            />
+          </CommunityAuthorLink>
           <strong>
             <CommunityAuthorLink author={item.post.author} />
           </strong>

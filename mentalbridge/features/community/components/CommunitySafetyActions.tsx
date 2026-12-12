@@ -1,7 +1,6 @@
 'use client'
 
-import { useId, useRef, useState } from 'react'
-import Link from 'next/link'
+import { useEffect, useId, useRef, useState } from 'react'
 import LightSelect from '@/components/LightSelect'
 import {
   blockCommunityProfile,
@@ -48,6 +47,26 @@ export default function CommunitySafetyActions({
   const [message, setMessage] = useState('')
   const [blocked, setBlocked] = useState(false)
   const command = useRef<{ signature: string; key: string } | null>(null)
+  const menu = useRef<HTMLDivElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const form = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    form.current?.scrollIntoView?.({ block: 'nearest' })
+    form.current?.querySelector('button')?.focus({ preventScroll: true })
+  }, [open])
+
+  useEffect(() => {
+    if (!menuOpen) return
+    // Bring the whole menu out from under a scroll edge.
+    menu.current?.lastElementChild?.scrollIntoView?.({ block: 'nearest' })
+    const dismiss = (event: PointerEvent) => {
+      if (!menu.current?.contains(event.target as Node)) setMenuOpen(false)
+    }
+    document.addEventListener('pointerdown', dismiss)
+    return () => document.removeEventListener('pointerdown', dismiss)
+  }, [menuOpen])
 
   async function submitReport() {
     const normalized = details.trim()
@@ -72,6 +91,8 @@ export default function CommunitySafetyActions({
       )
       command.current = null
       setOpen(false)
+      // The trigger is disabled until this request settles.
+      requestAnimationFrame(() => trigger.current?.focus())
       setDetails('')
       setMessage('Báo cáo đã được gửi để đội ngũ kiểm duyệt xem xét.')
     } catch {
@@ -120,8 +141,27 @@ export default function CommunitySafetyActions({
 
   return (
     <div className="community-safety-actions">
-      <div className="community-safety-menu-wrap">
+      <div
+        ref={menu}
+        className="community-safety-menu-wrap"
+        onBlur={(event) => {
+          if (
+            event.relatedTarget &&
+            !event.currentTarget.contains(event.relatedTarget)
+          )
+            setMenuOpen(false)
+        }}
+        onKeyDown={(event) => {
+          if (event.key !== 'Escape' || !menuOpen) return
+          // Escape closes the menu, not the dialog around it.
+          event.preventDefault()
+          event.stopPropagation()
+          setMenuOpen(false)
+          trigger.current?.focus()
+        }}
+      >
         <button
+          ref={trigger}
           className="community-safety-trigger"
           type="button"
           disabled={busy}
@@ -134,17 +174,9 @@ export default function CommunitySafetyActions({
             <circle cx="12" cy="12" r="1.4" />
             <circle cx="19" cy="12" r="1.4" />
           </svg>
-          <span>Tùy chọn</span>
         </button>
         {menuOpen && (
           <div className="community-safety-menu">
-            {communityProfileId && (
-              <Link
-                href={`/community/messages?to=${encodeURIComponent(communityProfileId)}`}
-              >
-                Nhắn tin riêng
-              </Link>
-            )}
             <button type="button" disabled={busy} onClick={() => void hide()}>
               Ẩn nội dung này
             </button>
@@ -172,7 +204,7 @@ export default function CommunitySafetyActions({
         )}
       </div>
       {open && (
-        <div className="community-report-form">
+        <div ref={form} className="community-report-form">
           <div className="community-report-reason">
             <label htmlFor={reasonId} id={`${reasonId}-label`}>
               Lý do
@@ -212,7 +244,10 @@ export default function CommunitySafetyActions({
             <button
               type="button"
               disabled={busy}
-              onClick={() => setOpen(false)}
+              onClick={() => {
+                setOpen(false)
+                trigger.current?.focus()
+              }}
             >
               Hủy
             </button>

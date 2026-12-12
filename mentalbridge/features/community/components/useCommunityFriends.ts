@@ -2,7 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { getFriends } from '../api/browser-community-social'
-import type { Friendship } from '../api/community-social'
+import {
+  COMMUNITY_FRIENDSHIP_CHANGED,
+  type Friendship,
+} from '../api/community-social'
 
 export function useCommunityFriends(view = 'accepted') {
   const [items, setItems] = useState<Friendship[]>([])
@@ -49,9 +52,12 @@ export function useCommunityFriends(view = 'accepted') {
   )
 
   useEffect(() => {
-    const timer = window.setTimeout(() => void load(), 0)
+    const refresh = () => void load()
+    const timer = window.setTimeout(refresh, 0)
+    window.addEventListener(COMMUNITY_FRIENDSHIP_CHANGED, refresh)
     return () => {
       window.clearTimeout(timer)
+      window.removeEventListener(COMMUNITY_FRIENDSHIP_CHANGED, refresh)
       generation.current += 1
     }
   }, [load])
