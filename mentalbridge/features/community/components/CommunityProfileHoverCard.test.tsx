@@ -45,7 +45,9 @@ async function hover() {
   const user = userEvent.setup()
   render(<CommunityAuthorLink author={author} />)
   await user.hover(screen.getByRole('link', { name: 'Mộc Miên' }))
-  await screen.findByRole('group')
+  // The card fades in: on a slow runner it is in the DOM before it is visible.
+  const card = await screen.findByRole('group')
+  await waitFor(() => expect(card).toBeVisible())
   return user
 }
 
