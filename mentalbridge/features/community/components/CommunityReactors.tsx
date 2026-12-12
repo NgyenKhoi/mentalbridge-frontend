@@ -14,24 +14,10 @@ import {
   type CommunityPostReactionList,
 } from '@/features/community/api/browser-community'
 import { REACTIONS } from './community-reactions'
+import CommunityAuthorLink from './CommunityAuthorLink'
 import CommunityAvatar from './CommunityAvatar'
+import { timeAgo } from './community-time'
 import styles from './CommunityReactors.module.css'
-
-const UNITS: ReadonlyArray<[Intl.RelativeTimeFormatUnit, number]> = [
-  ['day', 86_400],
-  ['hour', 3_600],
-  ['minute', 60],
-]
-
-function reactedAgo(value: string) {
-  const seconds = Math.round((Date.parse(value) - Date.now()) / 1000)
-  if (Math.abs(seconds) < 60) return 'Vừa xong'
-  const [unit, size] = UNITS.find(([, size]) => Math.abs(seconds) >= size)!
-  return new Intl.RelativeTimeFormat('vi', { numeric: 'auto' }).format(
-    Math.trunc(seconds / size),
-    unit,
-  )
-}
 
 type Props = Readonly<{ postId: string; onClose: () => void }>
 
@@ -116,17 +102,23 @@ export default function CommunityReactors({ postId, onClose }: Props) {
             const reaction = REACTIONS.find((r) => r.value === item.reaction)
             return (
               <li key={item.communityProfileId} className={styles.row}>
-                <CommunityAvatar
-                  displayName={item.displayName}
-                  avatarPreset={item.avatarPreset}
-                />
+                <CommunityAuthorLink author={{ ...item, state: 'ACTIVE' }}>
+                  <CommunityAvatar
+                    displayName={item.displayName}
+                    avatarPreset={item.avatarPreset}
+                  />
+                </CommunityAuthorLink>
                 <div className={styles.who}>
                   <div className={styles.name}>
-                    {item.self ? 'Bạn' : item.displayName}
+                    {item.self ? (
+                      'Bạn'
+                    ) : (
+                      <CommunityAuthorLink
+                        author={{ ...item, state: 'ACTIVE' }}
+                      />
+                    )}
                   </div>
-                  <div className={styles.meta}>
-                    {reactedAgo(item.reactedAt)}
-                  </div>
+                  <div className={styles.meta}>{timeAgo(item.reactedAt)}</div>
                 </div>
                 <div className={styles.kind}>
                   <span aria-hidden="true">{reaction?.emoji ?? '•'}</span>{' '}

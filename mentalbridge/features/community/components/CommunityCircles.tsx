@@ -29,6 +29,8 @@ import type {
   EntryPage,
 } from '../api/community-circles'
 import { getCommunityProfile } from '../api/browser-community'
+import type { CommunityAuthor } from '@/lib/community/community-validation'
+import CommunityAuthorLink from './CommunityAuthorLink'
 import CommunityAvatar from './CommunityAvatar'
 import { useCommunityFriends } from './useCommunityFriends'
 import styles from './CommunityCircles.module.css'
@@ -49,6 +51,21 @@ function timestamp(value: string) {
   }).format(new Date(value))
 }
 const emptyEntries: EntryPage = { items: [], nextCursor: null }
+
+function MemberAvatar({ member }: { member: CommunityAuthor | null }) {
+  const avatar = (
+    <CommunityAvatar
+      displayName={member?.displayName ?? 'Thành viên'}
+      avatarPreset={member?.avatarPreset ?? null}
+      avatarImage={member?.avatarImage}
+    />
+  )
+  return member ? (
+    <CommunityAuthorLink author={member}>{avatar}</CommunityAuthorLink>
+  ) : (
+    avatar
+  )
+}
 
 function EntryComposer({
   groupId,
@@ -212,17 +229,11 @@ function EntryCard({
   return (
     <article className={styles.post}>
       <header>
-        <CommunityAvatar
-          displayName={author?.displayName ?? 'Thành viên'}
-          avatarPreset={author?.avatarPreset ?? null}
-          avatarImage={author?.avatarImage}
-        />
+        <MemberAvatar member={author} />
         <div>
           <strong>
             {author?.communityProfileId ? (
-              <Link href={`/community/members/${author.communityProfileId}`}>
-                {author.displayName}
-              </Link>
+              <CommunityAuthorLink author={author} />
             ) : (
               'Thành viên'
             )}
@@ -266,13 +277,15 @@ function EntryCard({
           )}
           {comments.items.map((comment) => (
             <div className={styles.comment} key={comment.id}>
-              <CommunityAvatar
-                displayName={comment.author?.displayName ?? 'Thành viên'}
-                avatarPreset={comment.author?.avatarPreset ?? null}
-                avatarImage={comment.author?.avatarImage}
-              />
+              <MemberAvatar member={comment.author} />
               <div>
-                <strong>{comment.author?.displayName ?? 'Thành viên'}</strong>
+                <strong>
+                  {comment.author ? (
+                    <CommunityAuthorLink author={comment.author} />
+                  ) : (
+                    'Thành viên'
+                  )}
+                </strong>
                 <p>{comment.text}</p>
                 <small>{timestamp(comment.createdAt)}</small>
               </div>
@@ -1059,13 +1072,11 @@ export default function CommunityCircles({
                   member.profile.displayName
                 }
               >
-                <CommunityAvatar
-                  displayName={member.profile.displayName}
-                  avatarPreset={member.profile.avatarPreset}
-                  avatarImage={member.profile.avatarImage}
-                />
+                <MemberAvatar member={member.profile} />
                 <div>
-                  <strong>{member.profile.displayName}</strong>
+                  <strong>
+                    <CommunityAuthorLink author={member.profile} />
+                  </strong>
                   <small>
                     {member.role === 'OWNER' ? 'Chủ nhóm' : 'Thành viên'}
                   </small>

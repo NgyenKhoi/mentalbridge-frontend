@@ -18,6 +18,7 @@ import { searchMembers } from '../api/browser-community-social'
 import type { MemberPage } from '../api/community-social'
 import { useCommunityPresenceContext } from '@/features/community-chat/components/CommunityPresenceProvider'
 import { useCommunityFriends } from './useCommunityFriends'
+import CommunityAuthorLink from './CommunityAuthorLink'
 import CommunityAvatar from './CommunityAvatar'
 import CommunityFriendshipActions from './CommunityFriendshipActions'
 import styles from './CommunityFriends.module.css'
@@ -110,10 +111,9 @@ function FriendsList({
               presence.states[friend.peer.communityProfileId] === 'ONLINE'
             return (
               <article className={styles.person} key={friend.friendshipId}>
-                <Link
+                <CommunityAuthorLink
                   className={styles.avatarFrame}
-                  href={`/community/members/${friend.peer.communityProfileId}`}
-                  aria-label={`Trang cá nhân của ${friend.peer.displayName}`}
+                  author={friend.peer}
                 >
                   <CommunityAvatar
                     displayName={friend.peer.displayName}
@@ -123,14 +123,10 @@ function FriendsList({
                   {online && (
                     <i className={styles.onlineDot} aria-hidden="true" />
                   )}
-                </Link>
+                </CommunityAuthorLink>
                 <div className={styles.personInfo}>
                   <div className={styles.personName}>
-                    <Link
-                      href={`/community/members/${friend.peer.communityProfileId}`}
-                    >
-                      {friend.peer.displayName}
-                    </Link>
+                    <CommunityAuthorLink author={friend.peer} />
                     <span className={styles.relationship}>
                       {friend.state === 'FRIENDS'
                         ? 'Bạn bè cộng đồng'

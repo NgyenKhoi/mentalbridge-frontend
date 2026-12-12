@@ -4,6 +4,7 @@ import type {
 } from '@/features/analytics/api/activity-dashboard-contract'
 import type {
   Instrument,
+  ReassessmentCurrentExperience,
   ReassessmentSummary,
   ScreeningLevel,
 } from '@/features/assessment/api/care-contract'
@@ -63,6 +64,13 @@ export type LookBackChapter = Readonly<{
   checkInDays: number | null
   /** Check-in days of the 14 days before this chapter; null when those days are not available either. */
   previousCheckInDays: number | null
+  /** The user's own words about the chặng, frozen in the summary; null when none was attached. */
+  selfReport: ChapterSelfReport | null
+}>
+export type ChapterSelfReport = Readonly<{
+  experience: ReassessmentCurrentExperience
+  helpfulContext: string | null
+  difficultContext: string | null
 }>
 export type RunningChapter = Readonly<{
   number: number
@@ -72,6 +80,8 @@ export type RunningChapter = Readonly<{
   state: 'IN_PROGRESS' | 'PAUSED' | 'REVIEW_DUE'
   goodDays: number | null
   supportCompleted: number | null
+  /** The days so far; null when the mood source could not be read. */
+  days: readonly ChapterDay[] | null
 }>
 export type LookBackJourney = Readonly<{
   /** Chapter 1's `previous` bands ("Lúc bắt đầu"); empty when it has none. */
@@ -113,6 +123,17 @@ const band = (
   level: point.screeningLevel,
   score: point.totalScore,
 })
+
+function selfReportOf(summary: ReassessmentSummary): ChapterSelfReport | null {
+  const source = summary.selfReportedExperience?.source
+  return source
+    ? {
+        experience: source.currentExperience,
+        helpfulContext: source.helpfulContext,
+        difficultContext: source.difficultContext,
+      }
+    : null
+}
 
 function chapterOf(
   summary: ReassessmentSummary,
@@ -186,6 +207,7 @@ function chapterOf(
       : null,
     checkInDays: checkIns(days),
     previousCheckInDays: checkIns(previousDays),
+    selfReport: selfReportOf(summary),
   }
 }
 
@@ -252,6 +274,11 @@ export function buildJourney({
         dashboard && days && dashboard.sources.supportPlans !== 'unavailable'
           ? days.reduce((sum, day) => sum + day.supportCompleted, 0)
           : null,
+      days:
+        days?.map(({ localDate, emotionLevel }) => ({
+          localDate,
+          emotionLevel,
+        })) ?? null,
     }
   }
   return {

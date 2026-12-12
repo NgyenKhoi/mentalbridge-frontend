@@ -89,6 +89,8 @@ const samePair = (summary: ReassessmentSummary, context: ReassessmentContext) =>
         : context.gad7AssessmentId),
   )
 
+const PREFILL_WITHIN_MS = 14 * 86_400_000
+
 const samePeriod = (
   report: ReassessmentSelfReport,
   context: Pick<ReassessmentContext, 'currentPeriod'>,
@@ -205,6 +207,7 @@ function SelfReportBlock({
   summary,
   editable,
   report,
+  prefill,
   working,
   notice,
   onSave,
@@ -213,6 +216,8 @@ function SelfReportBlock({
   summary: ReassessmentSummary
   editable: boolean
   report: ReassessmentSelfReport | undefined
+  /** Answers from the chặng close step written on another day: offered again, saved only when the user saves. */
+  prefill?: ReassessmentSelfReport
   working: boolean
   notice: string | undefined
   onSave: (payload: {
@@ -225,9 +230,13 @@ function SelfReportBlock({
   const saved = summary.selfReportedExperience?.source
   const [experience, setExperience] = useState<
     ReassessmentCurrentExperience | undefined
-  >(report?.currentExperience)
-  const [helpful, setHelpful] = useState(report?.helpfulContext ?? '')
-  const [difficult, setDifficult] = useState(report?.difficultContext ?? '')
+  >((report ?? prefill)?.currentExperience)
+  const [helpful, setHelpful] = useState(
+    (report ?? prefill)?.helpfulContext ?? '',
+  )
+  const [difficult, setDifficult] = useState(
+    (report ?? prefill)?.difficultContext ?? '',
+  )
   if (!saved && !editable) return null
   return (
     <Block index={8} title="Cảm nhận của bạn" wide>
@@ -347,6 +356,7 @@ export function ReassessmentReview({
   // undefined while loading; null when the daily mood could not be read.
   const [activity, setActivity] = useState<ActivityDashboard | null>()
   const [report, setReport] = useState<ReassessmentSelfReport>()
+  const [prefill, setPrefill] = useState<ReassessmentSelfReport>()
   const [reportKnown, setReportKnown] = useState(false)
   const [working, setWorking] = useState(false)
   const [notice, setNotice] = useState<string>()
@@ -474,6 +484,14 @@ export function ReassessmentReview({
         const matching =
           savedReport && samePeriod(savedReport, ctx) ? savedReport : undefined
         setReport(matching)
+        // The close step on /nhin-lai saves the answers before the screening; a later day has another window.
+        setPrefill(
+          savedReport &&
+            !matching &&
+            Date.parse(savedReport.authoredAt) > Date.now() - PREFILL_WITHIN_MS
+            ? savedReport
+            : undefined,
+        )
         setEarlier(page?.items ?? [])
         // The summary for this reassessment may already exist (a reload); otherwise compose it.
         const existing = ready
@@ -700,6 +718,7 @@ export function ReassessmentReview({
             summary={summary}
             editable={reportKnown && !!context && samePair(summary, context)}
             report={report}
+            prefill={prefill}
             working={working}
             notice={notice}
             onSave={(payload) => void saveReport(payload)}

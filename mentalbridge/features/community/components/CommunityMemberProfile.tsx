@@ -41,6 +41,7 @@ import {
   type PublicResourceSummary,
 } from '@/features/resources/api/browser-resources'
 import { localDate } from '@/features/resources/model/resource-experience'
+import CommunityAuthorLink from './CommunityAuthorLink'
 import CommunityAvatar from './CommunityAvatar'
 import CommunityCommentsDialog from './CommunityCommentsDialog'
 import CommunityPostCard, { type CommunityFeedPost } from './CommunityPostCard'
@@ -995,21 +996,17 @@ export default function CommunityMemberProfile({
                         className={styles.companionUserRow}
                       >
                         <div className={styles.companionUserLeft}>
-                          <CommunityAvatar
-                            displayName={friend.peer.displayName}
-                            avatarPreset={friend.peer.avatarPreset}
-                            avatarImage={friend.peer.avatarImage}
-                          />
+                          <CommunityAuthorLink author={friend.peer}>
+                            <CommunityAvatar
+                              displayName={friend.peer.displayName}
+                              avatarPreset={friend.peer.avatarPreset}
+                              avatarImage={friend.peer.avatarImage}
+                            />
+                          </CommunityAuthorLink>
                           <div className={styles.companionUserMeta}>
-                            <Link
-                              href={`/community/members/${friend.peer.communityProfileId}`}
-                              style={{
-                                color: 'inherit',
-                                textDecoration: 'none',
-                              }}
-                            >
-                              <strong>{friend.peer.displayName}</strong>
-                            </Link>
+                            <strong>
+                              <CommunityAuthorLink author={friend.peer} />
+                            </strong>
                             <span>Bạn đồng hành</span>
                           </div>
                         </div>

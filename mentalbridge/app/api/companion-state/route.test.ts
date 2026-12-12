@@ -70,7 +70,11 @@ describe('/api/companion-state Route Handler', () => {
     client.update.mockResolvedValue(empty)
     const body = {
       focus: { goal: 'SLEEP', chosenOn: '2026-11-27' },
-      chapter: { startedOn: '2026-11-27', rating: 'LIGHTER' },
+      chapter: {
+        startedOn: '2026-11-27',
+        rating: 'LIGHTER',
+        changes: ['CALM_FASTER', 'LESS_SELF_BLAME'],
+      },
       guide: 'x'.repeat(6144),
       seenAdd: ['declined:abc', 'reminder:2026-11-27'],
     }
@@ -91,6 +95,37 @@ describe('/api/companion-state Route Handler', () => {
     ['unknown goal', { focus: { goal: 'MONEY', chosenOn: '2026-11-27' } }],
     ['impossible date', { focus: { goal: 'SLEEP', chosenOn: '2026-02-31' } }],
     ['bad rating', { chapter: { startedOn: '2026-11-27', rating: 'BEST' } }],
+    [
+      'three changes',
+      {
+        chapter: {
+          startedOn: '2026-11-27',
+          changes: ['CALM_FASTER', 'DAILY_EASIER', 'UNDERSTAND_SELF'],
+        },
+      },
+    ],
+    [
+      'nothing yet beside a change',
+      {
+        chapter: {
+          startedOn: '2026-11-27',
+          changes: ['NOTHING_YET', 'CALM_FASTER'],
+        },
+      },
+    ],
+    [
+      'repeated change',
+      {
+        chapter: {
+          startedOn: '2026-11-27',
+          changes: ['CALM_FASTER', 'CALM_FASTER'],
+        },
+      },
+    ],
+    [
+      'unknown change',
+      { chapter: { startedOn: '2026-11-27', changes: ['CURED'] } },
+    ],
     ['guide too long', { guide: 'x'.repeat(6145) }],
     ['bad seen key', { seenAdd: ['Has Space'] }],
     ['no seen keys', { seenAdd: [] }],
