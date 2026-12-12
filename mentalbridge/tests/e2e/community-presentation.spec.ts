@@ -207,7 +207,7 @@ test.describe('Community presentation', () => {
         page.getByRole('button', { name: 'Thử lại', exact: true }),
       ).toHaveCount(0)
       await expect(
-        page.getByRole('button', { name: /Tạo nhóm riêng/ }),
+        page.getByRole('button', { name: 'Tin nhắn mới hoặc tạo nhóm' }),
       ).toBeDisabled()
       await expect(page.locator('html')).toHaveJSProperty('scrollWidth', width)
       const title = page.getByRole('heading', { name: 'Tin nhắn', exact: true })

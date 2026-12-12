@@ -268,7 +268,8 @@ test.describe('Community feed journey', () => {
       expect(feed!.x + feed!.width).toBeLessThanOrEqual(
         main!.x + main!.width + 1,
       )
-      expect(feed!.width).toBeLessThanOrEqual(720)
+      // The frame fills the window up to 1648px (owner 2026-12-12), so the feed column tops out at 960px.
+      expect(feed!.width).toBeLessThanOrEqual(960)
       expect(topics!.x + topics!.width).toBeLessThanOrEqual(
         main!.x + main!.width + 1,
       )
@@ -327,7 +328,7 @@ test.describe('Community feed journey', () => {
       .locator('.community-feed-content')
       .boundingBox()
     expect(empty!.x).toBeCloseTo(emptyFeed!.x, 0)
-    expect(emptyTopics!.x - (empty!.x + empty!.width)).toBeCloseTo(24, 0)
+    expect(emptyTopics!.x - (empty!.x + empty!.width)).toBeCloseTo(20, 0)
     await page.screenshot({
       path: 'docs/evidence/community-overview-empty-1920.png',
       fullPage: true,
@@ -446,10 +447,13 @@ test.describe('Community feed journey', () => {
         ),
       )
       .toBe(false)
+    // Once created, /community/profile becomes the member page (no fixture); the shell card reads the saved identity.
     await page.reload()
-    await expect(page.getByLabel('Tên hiển thị hoặc biệt danh')).toHaveValue(
-      'Lá Nhỏ',
-    )
+    await expect(
+      page
+        .getByRole('complementary', { name: 'Không gian cộng đồng' })
+        .getByRole('link', { name: /^Lá Nhỏ Trang cá nhân cộng đồng/ }),
+    ).toBeVisible()
   })
 
   test('adds, replaces and removes one reaction and persists a private bookmark', async ({
@@ -461,23 +465,31 @@ test.describe('Community feed journey', () => {
     await login(page)
     await page.goto('/community/50000000-0000-4000-8000-000000000002')
 
-    const reactionButtons = page.locator('button[aria-pressed]')
-    const support = reactionButtons.nth(0)
-    const relate = reactionButtons.nth(1)
-    const bookmark = reactionButtons.nth(3)
+    // One reaction button: a tap sets or clears it, ArrowUp opens the tray to replace it.
+    const reaction = page
+      .locator('button[aria-pressed][aria-describedby]')
+      .first()
+    const bookmark = page.getByRole('button', { name: /^(Lưu bài|Đã lưu)$/ })
 
     await expect(page.getByText(/^12 /)).toBeVisible()
-    await support.click()
-    await expect(support).toHaveAttribute('aria-pressed', 'true')
+    await reaction.click()
+    await expect(reaction).toHaveAttribute('aria-pressed', 'true')
+    await expect(reaction).toHaveAccessibleName('Thương')
     await expect(page.getByText(/^13 /)).toBeVisible()
 
-    await relate.click()
-    await expect(relate).toHaveAttribute('aria-pressed', 'true')
-    await expect(support).toHaveAttribute('aria-pressed', 'false')
+    await reaction.press('ArrowUp')
+    const tray = page.getByRole('group', { name: 'Chọn cảm xúc' })
+    await expect(tray.getByRole('button', { name: 'Thương' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    await tray.getByRole('button', { name: 'Ôm' }).click()
+    await expect(reaction).toHaveAccessibleName('Ôm')
+    await expect(reaction).toHaveAttribute('aria-pressed', 'true')
     await expect(page.getByText(/^13 /)).toBeVisible()
 
-    await relate.click()
-    await expect(relate).toHaveAttribute('aria-pressed', 'false')
+    await reaction.click()
+    await expect(reaction).toHaveAttribute('aria-pressed', 'false')
     await expect(page.getByText(/^12 /)).toBeVisible()
 
     await bookmark.click()
@@ -489,6 +501,12 @@ test.describe('Community feed journey', () => {
     ).toBeVisible()
     await expect(page.getByText(/dành mười phút để đi bộ/)).toBeVisible()
     await page.reload()
+    // The saved card keeps the bookmark toggle inside its "Lưu & tương tác" disclosure.
+    await page
+      .getByRole('button', {
+        name: 'Lưu và tương tác với bài viết của Minh An',
+      })
+      .click()
     await expect(page.getByRole('button', { name: 'Đã lưu' })).toHaveAttribute(
       'aria-pressed',
       'true',
