@@ -83,6 +83,24 @@ vi.mock('@/features/assessment/api/browser-care', () => ({
 
 vi.mock('@/features/mam/mam-suppression', () => ({ useMamSuppress: vi.fn() }))
 
+// jsdom has no 2D canvas: the river scene falls back to its plain gradient.
+HTMLCanvasElement.prototype.getContext = (() =>
+  null) as unknown as HTMLCanvasElement['getContext']
+
+// The boat Mầm of the river scene: record what the step asks of her.
+const boatMam = vi.hoisted(() => ({
+  props: [] as Array<{
+    behavior?: string
+    oneShot?: { kind: string; key: string | number } | null
+  }>,
+}))
+vi.mock('@/features/mam/MamCharacter', () => ({
+  MamCharacter: (props: (typeof boatMam.props)[number]) => {
+    boatMam.props.push(props)
+    return <div data-testid="boat-mam" />
+  },
+}))
+
 vi.mock('@/features/assessment/components/ReassessmentReview', () => ({
   ReassessmentReview: ({ footer }: { footer?: React.ReactNode }) => (
     <div>
@@ -797,5 +815,67 @@ describe('OnboardingAssessmentJourney with Mầm (mam-v3)', () => {
     expect(
       screen.getByRole('button', { name: 'Xem gợi ý hỗ trợ' }),
     ).toBeInTheDocument()
+  })
+})
+
+describe('OnboardingAssessmentJourney river step', () => {
+  const lastBoat = () => boatMam.props.at(-1)
+
+  async function startScreening() {
+    render(<OnboardingAssessmentJourney purpose="REASSESSMENT" />)
+    await screen.findByText('PHQ-9 — Sàng lọc triệu chứng')
+  }
+
+  const answerAndAdvance = (label: string, last = false) => {
+    fireEvent.click(screen.getByText(label))
+    if (!last) fireEvent.click(screen.getByText('Câu tiếp theo →'))
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    window.scrollTo = vi.fn()
+    boatMam.props.length = 0
+  })
+
+  it('shows the river stage with the progress bar and no separate phase banner', async () => {
+    await startScreening()
+
+    expect(screen.getByText('Bài 1/2 · PHQ-9 · Câu 1 / 9')).toBeInTheDocument()
+    const bar = screen.getByRole('progressbar', {
+      name: 'Tiến độ bài sàng lọc',
+    })
+    expect(bar).toHaveAttribute('aria-valuenow', '1')
+    expect(bar).toHaveAttribute('aria-valuemax', '9')
+    expect(screen.queryByText(/Đang thực hiện: Bài/)).toBeNull()
+    expect(screen.getByRole('radio', { name: 'Vài ngày' })).toBeInTheDocument()
+    expect(vi.mocked(useMamSuppress).mock.calls.at(-1)).toEqual([true, 'hide'])
+  })
+
+  it('nods when an option is picked, whatever the value', async () => {
+    await startScreening()
+    expect(lastBoat()?.behavior).toBe('idle')
+
+    fireEvent.click(screen.getByText('Gần như mỗi ngày'))
+
+    expect(lastBoat()?.oneShot?.kind).toBe('nod')
+    expect(lastBoat()?.behavior).toBe('idle')
+  })
+
+  it('stays calm (gentle) for the rest of the screening once item 9 is above zero', async () => {
+    await startScreening()
+    for (let i = 0; i < 8; i++) answerAndAdvance('Không có gì')
+    expect(lastBoat()?.behavior).toBe('idle')
+
+    // One gesture reaches label and radio and counts once, so a second pick needs a moment.
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    answerAndAdvance('Vài ngày', true)
+
+    expect(lastBoat()?.behavior).toBe('gentle')
+    expect(lastBoat()?.oneShot?.kind).toBe('nod')
+
+    // The calm lasts while that answer stands and ends if it goes back to zero.
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    fireEvent.click(screen.getByText('Không có gì'))
+    expect(lastBoat()?.behavior).toBe('idle')
   })
 })

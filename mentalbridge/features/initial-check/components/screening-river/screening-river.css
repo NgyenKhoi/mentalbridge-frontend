@@ -1,0 +1,316 @@
+/* Step 2 of the initial check: the river scene above a solid, high-contrast question dock.
+   Class names avoid the -card / -panel / -summary endings the shell theme restyles with !important. */
+
+.sr-flow {
+  padding-top: 12px;
+}
+
+/* Staggered entrance in reading order (UI rule 15); CSS so it runs before hydration. */
+.sr-rise {
+  animation: sr-rise var(--motion-medium) var(--ease-standard) both;
+  animation-delay: calc(var(--sr-i, 0) * 70ms);
+}
+
+@keyframes sr-rise {
+  from {
+    opacity: 0;
+    transform: translateY(var(--motion-distance-md));
+  }
+}
+
+.sr-stage {
+  position: relative;
+  height: clamp(200px, 34svh, 340px);
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 22px;
+  /* What shows when the canvas cannot draw: the same sky and bank, never a blocker. */
+  background: linear-gradient(180deg, #69c6ef 0%, #e4f7ee 55%, #c9e37e 100%);
+  box-shadow: var(--elevation-2);
+}
+
+.sr-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Mầm on the boat: RiverScene writes the transform every frame. */
+.sr-mam {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  visibility: hidden;
+  pointer-events: none;
+  transform-origin: 50% 90%;
+  will-change: transform;
+}
+
+.sr-mam[data-placed='true'] {
+  visibility: visible;
+}
+
+.sr-stage[data-scene='plain'] .sr-mam {
+  visibility: visible;
+  top: 52%;
+  left: 40%;
+  transform: translate(-50%, -50%);
+}
+
+.sr-hud {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 3;
+  display: grid;
+  gap: 8px;
+  width: min(260px, calc(100% - 24px));
+}
+
+.sr-hud-pill {
+  justify-self: start;
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.3;
+  box-shadow: 0 6px 16px -10px rgba(14, 50, 44, 0.5);
+}
+
+.sr-progress {
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.72);
+}
+
+.sr-progress i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--primary-strong);
+  transform-origin: left center;
+  transition: transform var(--motion-medium) var(--ease-standard);
+}
+
+/* The dock: solid white, overlapping the scene. */
+.sr-dock {
+  position: relative;
+  z-index: 4;
+  width: min(100% - 32px, 1040px);
+  margin: -14px auto 0;
+  padding: clamp(16px, 2.4vw, 22px) clamp(18px, 3vw, 32px);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: #ffffff;
+  box-shadow: var(--elevation-2);
+}
+
+.sr-dock-head h1 {
+  margin: 0 0 2px;
+  color: var(--primary-strong);
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  line-height: 1.4;
+}
+
+.sr-dock-head p {
+  max-width: 78ch;
+  margin: 0 0 12px;
+  color: var(--ink-soft);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.sr-question {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  animation: sr-enter var(--motion-base) var(--ease-standard) both;
+}
+
+@keyframes sr-enter {
+  from {
+    opacity: 0;
+    transform: translateY(var(--motion-distance-md));
+  }
+}
+
+.sr-question legend {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  margin-bottom: 14px;
+  padding: 0;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: clamp(21px, 2.1vw, 27px);
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.sr-question legend small {
+  color: var(--primary-strong);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.sr-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.sr-option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 56px;
+  padding: 12px 18px;
+  border: 1.5px solid rgba(27, 42, 34, 0.2);
+  border-radius: 14px;
+  background: #fbfdfc;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.35;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    transform var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard),
+    background-color var(--motion-fast) var(--ease-standard),
+    box-shadow var(--motion-fast) var(--ease-standard);
+}
+
+.sr-option:hover {
+  transform: translateY(-1px);
+  border-color: var(--primary);
+}
+
+.sr-option:active {
+  transform: scale(var(--motion-scale-enter));
+}
+
+.sr-option.selected {
+  border-color: var(--primary);
+  background: rgba(50, 104, 93, 0.1);
+  box-shadow: 0 0 0 1px var(--primary);
+}
+
+.sr-option:has(input:focus-visible) {
+  outline: 2px solid var(--primary-strong);
+  outline-offset: 2px;
+  box-shadow: var(--focus-ring);
+}
+
+.sr-option input {
+  /* Covers the whole option, so a tap anywhere lands on the native radio. */
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.sr-option > i {
+  position: relative;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border: 2px solid #5f7a6d;
+  border-radius: 50%;
+  transition: border-color var(--motion-fast) var(--ease-standard);
+}
+
+.sr-option > i::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  background: var(--primary);
+  transform: scale(0);
+  transition: transform var(--motion-base) var(--ease-emphasis);
+}
+
+.sr-option.selected > i {
+  border-color: var(--primary);
+}
+
+.sr-option.selected > i::after {
+  transform: scale(1);
+}
+
+.sr-actions {
+  margin-top: 16px;
+  padding-top: 0;
+  border-top: 0;
+}
+
+@media (max-width: 640px) {
+  .sr-stage {
+    height: 200px;
+  }
+
+  .sr-dock {
+    width: calc(100% - 16px);
+    padding: 16px 14px;
+  }
+
+  .sr-question legend {
+    font-size: 21px;
+  }
+
+  .sr-options {
+    grid-template-columns: 1fr;
+  }
+
+  .sr-actions {
+    flex-wrap: wrap;
+  }
+
+  .sr-actions .btn-primary {
+    flex: 1 1 100%;
+    order: -1;
+  }
+
+  .sr-actions .btn-ghost {
+    flex: 1 1 100%;
+  }
+}
+
+/* The scene itself freezes in RiverScene; here only the entrances and the small feedback stop moving. */
+@media (prefers-reduced-motion: reduce) {
+  .sr-rise,
+  .sr-question {
+    animation: none;
+  }
+
+  .sr-progress i,
+  .sr-option,
+  .sr-option > i,
+  .sr-option > i::after {
+    transition: none;
+  }
+
+  .sr-option:hover,
+  .sr-option:active {
+    transform: none;
+  }
+}
