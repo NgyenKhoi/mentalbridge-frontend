@@ -1436,6 +1436,12 @@
   border-top-color: color-mix(in srgb, var(--line) 70%, transparent);
   gap: 5px 10px;
 }
+/* The shared help button floats 24px from the bottom-right corner; until the chat frame stops short of it, keep Send clear. */
+@media (min-width: 761px) and (max-width: 1799px) {
+  .composer {
+    padding-right: 88px;
+  }
+}
 .composer textarea {
   min-height: 44px;
   padding: 10px 16px;
