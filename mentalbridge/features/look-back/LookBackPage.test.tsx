@@ -1,0 +1,302 @@
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const api = vi.hoisted(() => ({ getLookBack: vi.fn() }))
+vi.mock('./browser-look-back', () => api)
+const care = vi.hoisted(() => ({
+  getCurrentReassessmentSelfReport: vi.fn(),
+  getReassessmentContext: vi.fn(),
+  createReassessmentSelfReport: vi.fn(),
+  replaceReassessmentSelfReport: vi.fn(),
+}))
+vi.mock('@/features/assessment/api/browser-care', () => care)
+const companion = vi.hoisted(() => ({
+  state: null as unknown,
+  patch: vi.fn(),
+}))
+vi.mock('@/features/mam/use-companion-state', () => ({
+  useCompanionState: () => ({ state: companion.state, patch: companion.patch }),
+}))
+vi.mock('@/features/mam/MamDockSlot', () => ({
+  useMamAccountId: () => 'acct-1',
+}))
+const events = vi.hoisted(() => ({ dispatchMamEvent: vi.fn() }))
+vi.mock('@/features/mam/mam-events', () => events)
+const router = vi.hoisted(() => ({ push: vi.fn() }))
+vi.mock('next/navigation', () => ({ useRouter: () => router }))
+vi.mock('@/features/resources/api/browser-resources', () => ({
+  getResourceCatalogue: vi
+    .fn()
+    .mockResolvedValue({ items: [], hasMore: false }),
+}))
+// WebGL is not part of the DOM under test; the scenes have their own fallbacks.
+vi.mock('./view/HorizonScene3D', () => ({ HorizonScene3D: () => null }))
+vi.mock('./view/ChapterConstellationMap', () => ({
+  ChapterConstellationMap: () => null,
+}))
+
+import type { ReassessmentSummary } from '@/features/assessment/api/care-contract'
+import { makeDashboard } from '@/tests/fixtures/look-back'
+import {
+  context,
+  makeSummary,
+  report,
+} from '@/tests/fixtures/reassessment-review'
+
+import { buildJourney } from './look-back-chapters'
+import { composeLookBack, type LookBack } from './look-back-model'
+import { LookBackPage } from './LookBackPage'
+
+const summary = (patch: Record<string, unknown> = {}) =>
+  makeSummary({
+    summaryId: 's1',
+    composedAt: '2026-11-08T20:00:00+07:00',
+    currentPeriod: {
+      startAt: '2026-10-26T00:00:00+07:00',
+      endAt: '2026-11-09T00:00:00+07:00',
+    },
+    previousPeriod: {
+      startAt: '2026-10-12T00:00:00+07:00',
+      endAt: '2026-10-26T00:00:00+07:00',
+    },
+    ...patch,
+  }) as unknown as ReassessmentSummary
+
+const cycle = (state: string) =>
+  ({
+    policyVersion: 'support-plan-cycle-v1',
+    lengthDays: 14,
+    timezone: 'Asia/Ho_Chi_Minh',
+    cycleNumber: 2,
+    startedOn: '2026-11-09',
+    reviewDueOn: '2026-11-22',
+    currentDay: 14,
+    pausedDays: 0,
+    state,
+  }) as never
+
+const lookBack = (
+  summaries: ReassessmentSummary[],
+  state: string | null,
+  patch: Partial<LookBack> = {},
+): LookBack => {
+  const dashboard = makeDashboard(Array(14).fill(4))
+  return {
+    ...composeLookBack({
+      dashboard,
+      conversations: null,
+      progress: [],
+      degraded: false,
+    }),
+    journey: buildJourney({
+      summaries,
+      dashboard,
+      cycle: state ? cycle(state) : null,
+      timeZone: 'Asia/Ho_Chi_Minh',
+    }),
+    ...patch,
+  }
+}
+
+const ownWords = {
+  selfReportedExperience: {
+    state: 'AVAILABLE',
+    unavailableReason: null,
+    source: { ...report, currentExperience: 'BETTER' },
+  },
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  // jsdom has no ResizeObserver; the horizon strip measures itself with one.
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  )
+  companion.state = { chapters: [] }
+  companion.patch.mockResolvedValue({ chapters: [] })
+  care.getCurrentReassessmentSelfReport.mockRejectedValue(new Error('none'))
+  care.getReassessmentContext.mockResolvedValue(context)
+  care.createReassessmentSelfReport.mockResolvedValue(report)
+})
+
+describe('LookBackPage', () => {
+  it('opens on "Từ lúc bắt đầu" in one tab row with the chặng after it', async () => {
+    api.getLookBack.mockResolvedValue(
+      lookBack([summary(ownWords)], 'IN_PROGRESS'),
+    )
+    render(<LookBackPage />)
+    const tabs = await screen.findAllByRole('tab')
+    expect(screen.getAllByRole('tablist')).toHaveLength(1)
+    expect(tabs.map((tab) => tab.textContent)).toEqual([
+      'Từ lúc bắt đầu',
+      'Chặng 1 · 26/10–8/11',
+      'Chặng 2 · đang diễn ra',
+    ])
+    expect(tabs[0]).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByText('Dễ chịu hơn trước')).toBeInTheDocument()
+  })
+
+  it('shows no overview tab before any chặng has closed', async () => {
+    api.getLookBack.mockResolvedValue(lookBack([], 'IN_PROGRESS'))
+    render(<LookBackPage />)
+    await screen.findByRole('heading', { name: 'Bầu trời Chặng 1' })
+    expect(screen.queryByRole('tab', { name: 'Từ lúc bắt đầu' })).toBeNull()
+  })
+
+  it('closes a due chặng with the feeling and changes, then goes to the screening', async () => {
+    api.getLookBack.mockResolvedValue(lookBack([summary()], 'REVIEW_DUE'))
+    render(<LookBackPage />)
+    fireEvent.click(
+      (await screen.findAllByRole('button', { name: 'Khép chặng' }))[0],
+    )
+
+    const next = screen.getByRole('button', { name: /Tiếp: bài sàng lọc/ })
+    expect(next).toBeDisabled()
+    fireEvent.click(screen.getByRole('radio', { name: /Khó khăn hơn trước/ }))
+    expect(
+      screen.getByRole('link', { name: /Xem chuyên gia/ }),
+    ).toHaveAttribute('href', '/specialists')
+    fireEvent.click(screen.getByRole('button', { name: 'Bớt tự trách mình' }))
+    fireEvent.click(next)
+
+    await waitFor(() =>
+      expect(router.push).toHaveBeenCalledWith(
+        '/initial-check?purpose=reassessment',
+      ),
+    )
+    expect(care.createReassessmentSelfReport).toHaveBeenCalledWith(
+      {
+        currentPeriod: context.currentPeriod,
+        currentExperience: 'MORE_DIFFICULT',
+        helpfulContext: null,
+        difficultContext: null,
+      },
+      expect.any(String),
+    )
+    expect(companion.patch).toHaveBeenCalledWith({
+      chapter: { startedOn: '2026-11-09', changes: ['LESS_SELF_BLAME'] },
+    })
+    expect(events.dispatchMamEvent).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'rating', value: 'HEAVIER' }),
+    )
+  })
+
+  it('keeps the answers and says so when the feeling could not be saved', async () => {
+    care.createReassessmentSelfReport.mockRejectedValue(new Error('down'))
+    api.getLookBack.mockResolvedValue(lookBack([summary()], 'REVIEW_DUE'))
+    render(<LookBackPage />)
+    fireEvent.click(
+      (await screen.findAllByRole('button', { name: 'Khép chặng' }))[0],
+    )
+    fireEvent.click(screen.getByRole('radio', { name: /Dễ chịu hơn trước/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Tiếp: bài sàng lọc/ }))
+    expect(
+      await screen.findByText('Chưa lưu được cảm nhận. Bạn thử lại nhé.'),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('radio', { name: /Dễ chịu hơn trước/ }),
+    ).toBeChecked()
+    expect(router.push).not.toHaveBeenCalled()
+    expect(companion.patch).not.toHaveBeenCalled()
+  })
+
+  it('replaces the answer saved earlier today instead of adding a second one', async () => {
+    care.getCurrentReassessmentSelfReport.mockResolvedValue({
+      ...report,
+      authoredAt: '2026-11-22T03:00:00Z',
+    })
+    care.replaceReassessmentSelfReport.mockResolvedValue(report)
+    api.getLookBack.mockResolvedValue(lookBack([summary()], 'REVIEW_DUE'))
+    render(<LookBackPage />)
+    // Saved answers turn the banner into the next step.
+    expect(
+      await screen.findByRole('link', { name: 'Làm bài sàng lọc' }),
+    ).toHaveAttribute('href', '/initial-check?purpose=reassessment')
+    fireEvent.click(screen.getByRole('button', { name: 'Sửa cảm nhận' }))
+    expect(
+      screen.getByRole('radio', { name: /Dễ chịu hơn trước/ }),
+    ).toBeChecked()
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu và để sau' }))
+    await waitFor(() =>
+      expect(care.replaceReassessmentSelfReport).toHaveBeenCalled(),
+    )
+    expect(care.createReassessmentSelfReport).not.toHaveBeenCalled()
+    expect(router.push).not.toHaveBeenCalled()
+  })
+
+  it('puts the two sources side by side on a chặng tab, without a verdict or an edit', async () => {
+    const opposite = summary({
+      ...ownWords,
+      screening: {
+        state: 'AVAILABLE',
+        trends: [
+          {
+            instrument: 'GAD7',
+            state: 'AVAILABLE',
+            scoringVersion: 'v1',
+            previous: {
+              assessmentId: 'a1',
+              questionnaireVersion: 'v1',
+              submittedAt: '2026-10-25T00:00:00Z',
+              totalScore: 6,
+              screeningLevel: 'MILD',
+            },
+            current: {
+              assessmentId: 'a2',
+              questionnaireVersion: 'v1',
+              submittedAt: '2026-11-08T00:00:00Z',
+              totalScore: 9,
+              screeningLevel: 'MILD',
+            },
+            rawDelta: 3,
+            direction: 'INCREASED',
+          },
+        ],
+      },
+    })
+    api.getLookBack.mockResolvedValue(lookBack([opposite], 'IN_PROGRESS'))
+    render(<LookBackPage />)
+    fireEvent.click(await screen.findByRole('tab', { name: /Chặng 1/ }))
+    const both = screen.getByRole('region', { name: 'Đối chiếu góc nhìn' })
+    expect(both).toHaveTextContent('mức GAD-7 thì nhích lên')
+    expect(screen.queryByRole('button', { name: /Sửa/ })).toBeNull()
+    expect(screen.queryByText(/Chặng này nặng hơn/)).toBeNull()
+  })
+
+  it('keeps the specialist card on screen whenever the screening points there', async () => {
+    api.getLookBack.mockResolvedValue(
+      lookBack([summary(ownWords)], 'IN_PROGRESS', {
+        professionalPointer: true,
+      }),
+    )
+    render(<LookBackPage />)
+    const card = await screen.findByRole('region', {
+      name: 'Gợi ý kết nối chuyên gia',
+    })
+    expect(within(card).getByRole('link')).toHaveAttribute(
+      'href',
+      '/specialists',
+    )
+  })
+
+  it('offers a retry after a failed load', async () => {
+    api.getLookBack.mockRejectedValueOnce(new Error('down'))
+    api.getLookBack.mockResolvedValue(lookBack([], 'IN_PROGRESS'))
+    render(<LookBackPage />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Thử lại' }))
+    expect(
+      await screen.findByRole('heading', { name: 'Bầu trời Chặng 1' }),
+    ).toBeInTheDocument()
+  })
+})

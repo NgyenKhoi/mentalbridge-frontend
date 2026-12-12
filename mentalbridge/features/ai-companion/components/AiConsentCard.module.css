@@ -1,0 +1,73 @@
+/* Missing-consent card in the chat column: says why the send stopped and links to the /profile switch. */
+.card {
+  display: grid;
+  gap: 10px;
+  width: min(560px, calc(100% - 36px));
+  margin: 14px auto 0;
+  padding: 16px 18px;
+  border: 1px solid var(--line); /* taste-skill-ignore: a form container, like the chat composer */
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  animation: mb-data-enter var(--motion-base) var(--ease-standard) both;
+}
+
+.card:focus-visible {
+  outline: 2px solid var(--teal-deep);
+  outline-offset: 2px;
+}
+
+.title {
+  margin: 0;
+  color: var(--ink);
+  font: 600 1.0625rem/1.3 var(--font-fraunces);
+}
+
+.lead {
+  margin: 0;
+  color: var(--ink);
+  font-size: 0.9375rem;
+  line-height: 1.55;
+}
+
+.primary {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--teal);
+  color: #fff;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    transform var(--motion-fast) var(--ease-standard);
+}
+
+.primary:hover {
+  background: var(--teal-deep);
+}
+
+.primary:active {
+  transform: scale(var(--motion-scale-enter));
+}
+
+.primary:focus-visible {
+  outline: 2px solid var(--teal-deep);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    animation: none;
+  }
+
+  .primary {
+    transition: none;
+  }
+}

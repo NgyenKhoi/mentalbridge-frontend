@@ -1,0 +1,290 @@
+.root {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-4);
+}
+
+.filters {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--radius-control);
+  background: var(--teal-pale);
+}
+
+.filters button {
+  min-height: 40px;
+  border: 0;
+  border-radius: 10px;
+  padding-inline: var(--space-4);
+  background: transparent;
+  color: var(--ink-soft);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    color var(--motion-fast) var(--ease-standard),
+    transform var(--motion-fast) var(--ease-standard);
+}
+
+.filters button:hover {
+  color: var(--ink);
+}
+
+.filters button[aria-pressed='true'] {
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  color: var(--teal-deep);
+}
+
+.hint {
+  flex: 1 1 18rem;
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.94rem;
+}
+
+.reload,
+.decision button,
+.decision select {
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  padding-inline: var(--space-4);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+
+.reload {
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    transform var(--motion-fast) var(--ease-standard);
+}
+
+.reload:hover:not(:disabled) {
+  background: var(--teal-pale);
+}
+
+.decision button {
+  border-color: var(--teal-deep);
+  background: var(--teal-deep);
+  color: var(--primary-foreground);
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform var(--motion-fast) var(--ease-standard);
+}
+
+.filters button:active,
+.reload:active:not(:disabled),
+.decision button:active:not(:disabled) {
+  transform: scale(var(--motion-scale-enter));
+}
+
+.filters button:focus-visible,
+.reload:focus-visible,
+.decision button:focus-visible,
+.decision select:focus-visible {
+  outline: 3px solid var(--teal-pale);
+  outline-offset: 2px;
+}
+
+.message,
+.empty {
+  margin: 0;
+  border-radius: var(--radius-panel);
+  padding: var(--space-4);
+  background: var(--teal-pale);
+  color: var(--teal-deep);
+}
+
+.list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  align-items: end;
+  gap: var(--space-4) var(--space-6);
+  padding: var(--space-5);
+  animation: dispute-row-in var(--motion-base) var(--ease-standard) backwards;
+}
+
+.row + .row {
+  border-top: 1px solid var(--line);
+}
+
+.facts {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.rowHead {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+}
+
+.rowHead h3 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 1.06rem;
+  font-weight: 700;
+}
+
+.state {
+  border-radius: var(--radius-pill);
+  padding: 2px var(--space-3);
+  background: var(--teal-pale);
+  color: var(--teal-deep);
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+.state[data-state='OPEN'] {
+  background: var(--amber-soft);
+  color: var(--amber-deep);
+}
+
+.facts dl {
+  display: grid;
+  margin: 0;
+  grid-template-columns: repeat(3, minmax(0, auto));
+  justify-content: start;
+  gap: var(--space-2) var(--space-6);
+}
+
+.facts dt {
+  color: var(--ink-soft);
+  font-size: 0.86rem;
+}
+
+.facts dd {
+  margin: 2px 0 0;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.decision {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.decision label {
+  display: grid;
+  flex: 1 1 14rem;
+  gap: var(--space-1);
+  color: var(--ink-soft);
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.decision select {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 500;
+}
+
+.decision button:disabled,
+.decision select:disabled,
+.reload:disabled {
+  cursor: wait;
+  opacity: 0.64;
+}
+
+.outcome {
+  display: grid;
+  justify-items: end;
+  gap: var(--space-1);
+  color: var(--ink-soft);
+  text-align: right;
+}
+
+.outcome strong {
+  color: var(--ink);
+}
+
+@keyframes dispute-row-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--motion-distance-sm));
+  }
+}
+
+@media (max-width: 1023px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+  }
+
+  .outcome {
+    justify-items: start;
+    text-align: left;
+  }
+}
+
+@media (max-width: 640px) {
+  .facts dl {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .decision,
+  .decision button,
+  .reload {
+    width: 100%;
+  }
+
+  .row {
+    padding: var(--space-4);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .row {
+    animation: none;
+  }
+
+  .filters button:active,
+  .reload:active:not(:disabled),
+  .decision button:active:not(:disabled) {
+    transform: none;
+  }
+}
+
+/* Keep the last decision button clear of the floating assistant button. */
+@media (max-width: 560px) {
+  .list {
+    margin-bottom: 72px;
+  }
+}
+
+/* Touch: the status filters were 40px tall. */
+@media (pointer: coarse) {
+  .filters button {
+    min-height: 44px;
+  }
+}

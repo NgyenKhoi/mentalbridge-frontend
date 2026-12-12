@@ -1,0 +1,662 @@
+.comments.comments {
+  padding: var(--space-6) var(--space-6) 0;
+  color: var(--ink);
+  font-family: var(--font-be-vietnam-variable), system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.comments :is(h2, p, strong, span, time, label, button, textarea) {
+  font-family: inherit;
+}
+
+.comments :global(.community-comments-state) {
+  margin-block: var(--space-4);
+  padding: var(--space-5) var(--space-4);
+  border: 0;
+  background: var(--surface-soft);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.comments :global(.community-comments-state) strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.comments :global(.community-comments-state) p {
+  margin: var(--space-1) 0 0;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.comments :global(.community-comment-message) {
+  margin: var(--space-3) 0;
+  padding: var(--space-3) var(--space-4);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.loadError,
+.profileNotice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface-soft);
+  color: var(--ink-soft);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.loadError strong {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.loadError p {
+  margin: var(--space-1) 0 0;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.loadError button,
+.profileNotice button {
+  min-height: 36px;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--teal-deep);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.comments > header {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-2);
+  padding-bottom: var(--space-4);
+  border-bottom: 0;
+}
+
+.comments > header h2 {
+  margin: 0;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.comments > header p {
+  max-width: 65ch;
+  margin: 0;
+  color: var(--community-muted);
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.skeleton {
+  display: grid;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+}
+
+.skeleton i {
+  width: 70%;
+  height: 58px;
+  margin-left: 48px;
+  border-radius: var(--radius-panel);
+  background: color-mix(in srgb, var(--surface-soft) 65%, var(--surface));
+}
+
+.skeleton i:last-child {
+  width: 45%;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* --avatar drives both the avatar size and where the reply rail runs. */
+.threads {
+  --avatar: 36px;
+  --indent: calc(var(--avatar) + var(--space-3));
+  --rail: color-mix(in srgb, var(--teal-pale) 80%, var(--line));
+  display: grid;
+  gap: var(--space-4);
+  margin: var(--space-2) 0 var(--space-4);
+  padding: 0;
+  list-style: none;
+}
+
+.thread,
+.replies > li {
+  min-width: 0;
+  animation: arrive var(--motion-medium) var(--ease-standard) backwards;
+}
+
+.thread {
+  animation-delay: calc(var(--i, 0) * 40ms);
+}
+
+.comment {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.comments .comment :global(.community-avatar),
+.comments .composerRow :global(.community-avatar),
+.composerMark {
+  width: var(--avatar, 36px);
+  height: var(--avatar, 36px);
+  flex: 0 0 var(--avatar, 36px);
+}
+
+.replies .comment,
+.replies .composerRow {
+  --avatar: 28px;
+}
+
+.replies .comment :global(.community-avatar) svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* Rail: from the root avatar down, then an elbow into each reply. */
+.comment:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  top: calc(var(--avatar) + 6px);
+  bottom: 0;
+  left: calc(var(--avatar) / 2 - 1px);
+  width: 2px;
+  background: var(--rail);
+}
+
+.replies {
+  margin: 0;
+  padding: 0 0 0 var(--indent);
+  list-style: none;
+}
+
+.replies > li {
+  position: relative;
+  padding-top: var(--space-3);
+}
+
+.replies > li::before,
+.replies > li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: calc(var(--avatar) / 2 - 1px - var(--indent));
+}
+
+.replies > li::before {
+  width: calc(var(--indent) - var(--avatar) / 2 - 3px);
+  height: calc(var(--space-3) + 15px);
+  border-bottom: 2px solid var(--rail);
+  border-left: 2px solid var(--rail);
+  border-bottom-left-radius: 12px;
+}
+
+.replies > li:not(:last-child)::after {
+  bottom: 0;
+  width: 2px;
+  background: var(--rail);
+}
+
+.body {
+  flex: 1;
+  min-width: 0;
+}
+
+.bubble {
+  width: fit-content;
+  max-width: 100%;
+  padding: 10px 14px;
+  border-radius: var(--radius-panel);
+  background: color-mix(in srgb, var(--surface-soft) 65%, var(--surface));
+  transition: background-color var(--motion-medium) var(--ease-standard);
+}
+
+/* Focus lands here after sending a reply: tint the new bubble instead of boxing the row. */
+.comment:focus {
+  outline: 0;
+}
+
+.comment:focus .bubble {
+  background: var(--teal-pale);
+}
+
+.bubble:has(.edit) {
+  width: 100%;
+}
+
+.byline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-2);
+}
+
+.byline strong {
+  font-size: 13px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.byline time {
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+
+.badge {
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--teal-pale);
+  color: var(--teal-deep);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.text,
+.deleted {
+  margin-top: 2px;
+  font-size: 14px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.deleted {
+  color: var(--ink-soft);
+  font-style: italic;
+}
+
+/* The safety control joins this row; its report form takes the next full line. */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding-left: 6px;
+}
+
+.actions > :global(.community-safety-actions) {
+  display: contents;
+}
+
+.actions > button,
+.actions :global(.community-safety-trigger),
+.toggle,
+.replyingTo button {
+  min-height: 32px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    color var(--motion-fast) var(--ease-standard),
+    opacity var(--motion-fast) var(--ease-standard),
+    transform var(--motion-instant) var(--ease-standard);
+}
+
+.actions > button:hover:not(:disabled),
+.actions :global(.community-safety-trigger):hover,
+.actions :global(.community-safety-trigger[aria-expanded='true']),
+.toggle:hover,
+.replyingTo button:hover:not(:disabled) {
+  background: var(--surface-soft);
+  color: var(--teal-deep);
+}
+
+.actions > button:active:not(:disabled),
+.toggle:active,
+.replyingTo button:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.actions > button:disabled {
+  opacity: 0.5;
+}
+
+.comments .actions :global(.community-safety-trigger) {
+  justify-content: center;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0;
+}
+
+/* Opens upward: the composer is pinned under the last comment. */
+.actions :global(.community-safety-menu) {
+  bottom: calc(100% + 4px);
+  left: 0;
+  right: auto;
+}
+
+.actions :global(.community-report-form),
+.actions > :global(.community-safety-actions) > p {
+  flex: 1 0 100%;
+  margin: var(--space-2) 0 0;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .actions :global(.community-safety-trigger) {
+    opacity: 0;
+  }
+
+  .comment:hover .actions :global(.community-safety-trigger),
+  .actions :global(.community-safety-trigger):focus-visible,
+  .actions :global(.community-safety-trigger[aria-expanded='true']) {
+    opacity: 1;
+  }
+}
+
+@media (pointer: coarse) {
+  .actions > button,
+  .comments .actions :global(.community-safety-trigger),
+  .toggle,
+  .replyingTo button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--teal-deep);
+}
+
+.edit {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.edit textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  resize: vertical;
+}
+
+.edit > div {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.edit button {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--teal-deep);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.edit button:last-child {
+  border-color: transparent;
+  background: var(--teal-deep);
+  color: var(--surface);
+}
+
+.replyingTo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-left: var(--space-2);
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+
+.replyingTo strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* Pinned in the dialog and on wide pages; on narrow pages the support button and tab bar own that edge. */
+.composer {
+  position: var(--composer-position, static);
+  bottom: 0;
+  z-index: 2;
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.composerRow {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.composer .composerRow > :first-child {
+  margin-top: 4px;
+}
+
+.replies .composerRow > :first-child {
+  margin-top: 8px;
+}
+
+.composerMark {
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-pill);
+  background: var(--teal-pale);
+  color: var(--teal-deep);
+}
+
+.composerMain {
+  flex: 1;
+  min-width: 0;
+}
+
+.field {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-1);
+  padding: 3px;
+  border: 1px solid transparent;
+  border-radius: 22px;
+  background: var(--surface-soft);
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard);
+}
+
+.field:hover {
+  border-color: var(--line);
+}
+
+.field:focus-within {
+  border-color: var(--teal);
+  background: var(--surface);
+  outline: 1px solid var(--teal);
+}
+
+.field textarea {
+  flex: 1;
+  min-width: 0;
+  max-height: 140px;
+  padding: 8px 4px 8px 14px;
+  overflow-y: auto;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  resize: none;
+  scrollbar-width: thin;
+}
+
+/* Scrolling to a reply or report form stops clear of the pinned composer. */
+.answer,
+.actions :global(.community-report-form) {
+  scroll-margin-block: 24px 96px;
+}
+
+.comments .field textarea:focus-visible {
+  outline: 0;
+  box-shadow: none;
+}
+
+.field textarea::placeholder {
+  color: var(--ink-soft);
+}
+
+.field .send {
+  display: grid;
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--teal-deep);
+  color: var(--surface);
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    color var(--motion-fast) var(--ease-standard),
+    transform var(--motion-instant) var(--ease-standard);
+}
+
+.field .send:hover:not(:disabled) {
+  background: var(--teal);
+}
+
+.send:active:not(:disabled) {
+  transform: scale(0.92);
+}
+
+.field .send:disabled {
+  background: transparent;
+  color: var(--ink-soft);
+  cursor: default;
+}
+
+.fieldError {
+  margin-top: 6px;
+  padding-left: 14px;
+  color: var(--color-danger);
+  font-size: 13px;
+}
+
+.count {
+  margin-top: 4px;
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.comments button:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+
+@media (min-width: 1100px) {
+  .composer {
+    position: sticky;
+  }
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(var(--motion-distance-md));
+  }
+}
+
+@media (max-width: 600px) {
+  .comments.comments {
+    padding: var(--space-4) var(--space-4) 0;
+  }
+
+  .threads {
+    --avatar: 32px;
+    --indent: calc(var(--avatar) + var(--space-2));
+  }
+
+  .comment,
+  .composerRow {
+    gap: var(--space-2);
+  }
+
+  /* 16px keeps iOS from zooming into the field. */
+  .field textarea,
+  .edit textarea {
+    font-size: 16px;
+  }
+}
+
+@media (pointer: coarse) {
+  .field .send {
+    flex-basis: 44px;
+    width: 44px;
+    height: 44px;
+  }
+
+  .field textarea {
+    padding-block: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .thread,
+  .replies > li {
+    animation: none;
+  }
+
+  .actions > button,
+  .toggle,
+  .replyingTo button,
+  .field,
+  .send {
+    transition: none;
+  }
+
+  .actions > button:active:not(:disabled),
+  .toggle:active,
+  .replyingTo button:active:not(:disabled),
+  .send:active:not(:disabled) {
+    transform: none;
+  }
+}
