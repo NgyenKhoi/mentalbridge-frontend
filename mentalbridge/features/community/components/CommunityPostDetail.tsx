@@ -297,6 +297,17 @@ export default function CommunityPostDetail({
               {communityTime(post.publishedAt)}
             </time>
           </div>
+          {version === null && (
+            <CommunitySafetyActions
+              targetType="POST"
+              targetId={post.postId}
+              communityProfileId={post.author.communityProfileId}
+              onHidden={() => {
+                if (presentation === 'dialog') onUnavailable?.()
+                else router.push('/community')
+              }}
+            />
+          )}
           {version !== null && !editing && presentation === 'page' && (
             <div className="community-owner-actions">
               <button type="button" onClick={() => setEditing(true)}>
@@ -483,17 +494,6 @@ export default function CommunityPostDetail({
                 {post.counts.comments} bình luận
               </span>
             </footer>
-            {version === null && (
-              <CommunitySafetyActions
-                targetType="POST"
-                targetId={post.postId}
-                communityProfileId={post.author.communityProfileId}
-                onHidden={() => {
-                  if (presentation === 'dialog') onUnavailable?.()
-                  else router.push('/community')
-                }}
-              />
-            )}
           </>
         )}
       </article>

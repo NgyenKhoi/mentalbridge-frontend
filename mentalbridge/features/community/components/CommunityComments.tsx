@@ -1,7 +1,13 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { Send, Sprout } from 'lucide-react'
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+} from 'react'
+import { CornerDownRight, Sprout } from 'lucide-react'
 
 import { useFeedback } from '@/components/ui/FeedbackProvider'
 import { ApiError } from '@/lib/api/api-error'
@@ -13,12 +19,17 @@ import {
   updateCommunityComment,
   type CommunityComment,
 } from '@/features/community/api/browser-community'
+import type { AccountAvatarSource } from './AccountAvatar'
 import CommunityAvatar from './CommunityAvatar'
 import CommunityAuthorLink from './CommunityAuthorLink'
+import CommunityCommentComposer, {
+  MAX_COMMENT_CONTENT,
+} from './CommunityCommentComposer'
 import CommunitySafetyActions from './CommunitySafetyActions'
+import { timeAgo } from './community-time'
 import styles from './CommunityComments.module.css'
 
-const MAX_COMMENT_CONTENT = 2000
+const VISIBLE_REPLIES = 2
 
 type Props = Readonly<{
   postId: string
@@ -33,6 +44,25 @@ function commentTime(value: string) {
   }).format(new Date(value))
 }
 
+type Thread = Readonly<{ root: CommunityComment; replies: CommunityComment[] }>
+
+/** Groups the flat, oldest-first list under each root; a reply whose root is not shown stands alone. */
+export function toThreads(comments: readonly CommunityComment[]): Thread[] {
+  const threads = new Map<string, Thread>()
+  for (const comment of comments) {
+    const parent =
+      comment.parentCommentId && threads.get(comment.parentCommentId)
+    if (parent) parent.replies.push(comment)
+    else threads.set(comment.commentId, { root: comment, replies: [] })
+  }
+  return [...threads.values()]
+}
+
+// Replies to a reply attach to the root (one nesting level); mention who is answered.
+function mentionOf(comment: CommunityComment | null) {
+  return comment?.parentCommentId ? `@${comment.author.displayName} ` : ''
+}
+
 export default function CommunityComments({
   postId,
   onCountChange,
@@ -42,6 +72,7 @@ export default function CommunityComments({
   const composer = useRef<HTMLTextAreaElement>(null)
   const [comments, setComments] = useState<CommunityComment[]>([])
   const [ownProfileId, setOwnProfileId] = useState<string | null>(null)
+  const [ownAvatar, setOwnAvatar] = useState<AccountAvatarSource | null>(null)
   const [cursor, setCursor] = useState<string | null>(null)
   const [hasMore, setHasMore] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -51,13 +82,17 @@ export default function CommunityComments({
   const [retryAttempt, setRetryAttempt] = useState(0)
   const [content, setContent] = useState('')
   const [replyingTo, setReplyingTo] = useState<CommunityComment | null>(null)
+  const [replyContent, setReplyContent] = useState('')
+  const [replyError, setReplyError] = useState('')
+  const [contentError, setContentError] = useState('')
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set())
   const [submitting, setSubmitting] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editContent, setEditContent] = useState('')
   const [message, setMessage] = useState('')
-  const createCommand = useRef<{ signature: string; key: string } | undefined>(
-    undefined,
-  )
+  const replyComposer = useRef<HTMLTextAreaElement>(null)
+  // One idempotency key per unsent text, so a retry after a lost response does not post twice.
+  const createKeys = useRef(new Map<string, string>())
 
   useEffect(() => {
     if (!focusComposer || loading) return
@@ -96,6 +131,7 @@ export default function CommunityComments({
         }
         if (profileResult.status === 'fulfilled') {
           setOwnProfileId(profileResult.value?.data.communityProfileId ?? null)
+          setOwnAvatar(profileResult.value?.data ?? null)
           setProfileLoadError(false)
         } else {
           setProfileLoadError(true)
@@ -117,61 +153,84 @@ export default function CommunityComments({
   }
 
   function beginReply(comment: CommunityComment) {
+    // Keep what the user typed; swap only a mention they have not written after.
+    setReplyContent((draft) =>
+      draft.trim() && draft !== mentionOf(replyingTo)
+        ? draft
+        : mentionOf(comment),
+    )
     setReplyingTo(comment)
-    // Replies to a reply attach to the root (one nesting level); mention who is answered.
-    if (comment.parentCommentId)
-      setContent((draft) =>
-        draft.trim() ? draft : `@${comment.author.displayName} `,
-      )
+    setReplyError('')
     setEditingId(null)
-    requestAnimationFrame(() => composer.current?.focus())
+    requestAnimationFrame(() => {
+      const field = replyComposer.current
+      field?.focus({ preventScroll: true })
+      field?.closest('li')?.scrollIntoView?.({ block: 'nearest' })
+      field?.setSelectionRange(field.value.length, field.value.length)
+    })
   }
 
-  async function submit() {
-    const normalized = content.trim()
+  function cancelReply() {
+    if (replyContent === mentionOf(replyingTo)) setReplyContent('')
+    setReplyingTo(null)
+    setReplyError('')
+  }
+
+  async function submit(target: CommunityComment | null) {
+    const setError = target ? setReplyError : setContentError
+    const normalized = (target ? replyContent : content).trim()
     if (!normalized || [...normalized].length > MAX_COMMENT_CONTENT) {
-      setMessage('Hãy viết bình luận từ 1 đến 2.000 ký tự.')
+      setError('Hãy viết bình luận từ 1 đến 2.000 ký tự.')
       return
     }
-    const input = {
-      content: normalized,
-      parentCommentId: replyingTo
-        ? (replyingTo.parentCommentId ?? replyingTo.commentId)
-        : null,
-    }
-    const signature = JSON.stringify({ postId, ...input })
-    if (
-      !createCommand.current ||
-      createCommand.current.signature !== signature
-    ) {
-      createCommand.current = { signature, key: crypto.randomUUID() }
-    }
+    const parentCommentId = target
+      ? (target.parentCommentId ?? target.commentId)
+      : null
+    const input = { content: normalized, parentCommentId }
+    const signature = JSON.stringify(input)
+    const key = createKeys.current.get(signature) ?? crypto.randomUUID()
+    createKeys.current.set(signature, key)
     setSubmitting(true)
     setMessage('')
+    setError('')
     try {
-      const result = await createCommunityComment(
-        postId,
-        input,
-        createCommand.current.key,
-      )
-      createCommand.current = undefined
+      const result = await createCommunityComment(postId, input, key)
+      createKeys.current.delete(signature)
       setComments((current) => [...current, result.comment])
       setOwnProfileId(
         (current) =>
           current ?? result.comment.author.communityProfileId ?? null,
       )
-      setContent('')
-      setReplyingTo(null)
+      if (target) {
+        setReplyContent('')
+        setReplyingTo(null)
+        setExpanded((current) => new Set(current).add(parentCommentId!))
+        // The reply field is gone: carry focus to the comment it became.
+        requestAnimationFrame(() =>
+          document
+            .getElementById(`comment-${result.comment.commentId}`)
+            ?.focus({ preventScroll: true }),
+        )
+      } else {
+        setContent('')
+        requestAnimationFrame(() =>
+          composer.current?.focus({ preventScroll: true }),
+        )
+      }
       onCountChange(1)
       showActionToast({
-        title: replyingTo ? 'Đã gửi phản hồi' : 'Đã gửi bình luận',
+        title: target ? 'Đã gửi phản hồi' : 'Đã gửi bình luận',
         tone: 'success',
       })
     } catch (error) {
-      setMessage(
+      setError(
         error instanceof ApiError && error.status === 404
           ? 'Nội dung bạn muốn phản hồi không còn khả dụng.'
           : 'Bình luận chưa gửi được. Nội dung vẫn còn ở đây để bạn thử lại.',
+      )
+      // Disabling the field while sending dropped its focus.
+      requestAnimationFrame(() =>
+        (target ? replyComposer : composer).current?.focus(),
       )
     } finally {
       setSubmitting(false)
@@ -285,16 +344,158 @@ export default function CommunityComments({
     }
   }
 
+  const own = (comment: CommunityComment) =>
+    comment.state === 'ACTIVE' &&
+    // An anonymous post author's comment carries no profile id, so the server says who wrote it.
+    (comment.viewerIsAuthor ??
+      (ownProfileId !== null &&
+        comment.author.communityProfileId === ownProfileId))
+
+  const ownMark = ownAvatar?.displayName ? (
+    <CommunityAvatar
+      displayName={ownAvatar.displayName}
+      avatarPreset={ownAvatar.avatarPreset}
+      avatarImage={ownAvatar.avatarImage}
+    />
+  ) : (
+    <div className={styles.composerMark} aria-hidden="true">
+      <Sprout size={18} />
+    </div>
+  )
+
+  function renderComment(comment: CommunityComment) {
+    const { author } = comment
+    const mine = own(comment)
+    return (
+      <div
+        id={`comment-${comment.commentId}`}
+        className={styles.comment}
+        tabIndex={-1}
+      >
+        <CommunityAuthorLink author={author}>
+          <CommunityAvatar
+            displayName={author.displayName}
+            avatarPreset={author.avatarPreset}
+            avatarImage={author.avatarImage}
+            deleted={author.state === 'DELETED'}
+            anonymous={author.state === 'ANONYMOUS'}
+          />
+        </CommunityAuthorLink>
+        <div className={styles.body}>
+          <div className={styles.bubble}>
+            <div className={styles.byline}>
+              <strong>
+                <CommunityAuthorLink author={author} />
+              </strong>
+              {comment.postAuthor && (
+                <div className={styles.badge}>Tác giả</div>
+              )}
+              <time
+                dateTime={comment.createdAt}
+                title={commentTime(comment.createdAt)}
+              >
+                {timeAgo(comment.createdAt)}
+              </time>
+            </div>
+            {editingId === comment.commentId ? (
+              <div className={styles.edit}>
+                <textarea
+                  rows={3}
+                  disabled={submitting}
+                  maxLength={MAX_COMMENT_CONTENT * 2}
+                  value={editContent}
+                  aria-label="Chỉnh sửa bình luận"
+                  onChange={(event) => setEditContent(event.target.value)}
+                />
+                <div>
+                  <button
+                    type="button"
+                    disabled={submitting}
+                    onClick={() => setEditingId(null)}
+                  >
+                    Hủy
+                  </button>
+                  <button
+                    type="button"
+                    disabled={submitting}
+                    onClick={() => void saveEdit(comment)}
+                  >
+                    Lưu thay đổi
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div
+                className={
+                  comment.state === 'OWNER_DELETED'
+                    ? styles.deleted
+                    : styles.text
+                }
+              >
+                {comment.content}
+              </div>
+            )}
+          </div>
+          {editingId !== comment.commentId && comment.state === 'ACTIVE' && (
+            <div className={styles.actions}>
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => beginReply(comment)}
+              >
+                Phản hồi
+              </button>
+              {mine ? (
+                <>
+                  <button
+                    type="button"
+                    disabled={submitting}
+                    onClick={() => {
+                      setEditingId(comment.commentId)
+                      setEditContent(comment.content)
+                      setReplyingTo(null)
+                      setContentError('')
+                    }}
+                  >
+                    Chỉnh sửa
+                  </button>
+                  <button
+                    type="button"
+                    disabled={submitting}
+                    onClick={() => void remove(comment)}
+                  >
+                    Xóa
+                  </button>
+                </>
+              ) : (
+                <CommunitySafetyActions
+                  targetType="COMMENT"
+                  targetId={comment.commentId}
+                  communityProfileId={author.communityProfileId}
+                  onHidden={() => {
+                    setComments((current) =>
+                      current.filter(
+                        (item) => item.commentId !== comment.commentId,
+                      ),
+                    )
+                    onCountChange(-1)
+                  }}
+                />
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    )
+  }
+
   return (
     <section
       className={`community-comments ${styles.comments}`}
       aria-labelledby="comments-title"
     >
       <header>
-        <div>
-          <span>Cùng lắng nghe</span>
-          <h2 id="comments-title">Bình luận</h2>
-        </div>
+        <h2 id="comments-title">Bình luận</h2>
         <p>
           Chia sẻ trải nghiệm của bạn, điều đã giúp bạn, hoặc một lời động viên.
           Tránh chẩn đoán hay khẳng định thay cho người khác.
@@ -321,145 +522,99 @@ export default function CommunityComments({
         </div>
       )}
       {loading && comments.length === 0 ? (
-        <p className="community-comments-state" role="status">
-          Đang tải bình luận…
-        </p>
+        <div className={styles.skeleton} role="status">
+          <div className={styles.srOnly}>Đang tải bình luận…</div>
+          <i />
+          <i />
+          <i />
+        </div>
       ) : comments.length === 0 && !loadError ? (
         <div className="community-comments-state">
           <strong>Chưa có bình luận</strong>
           <p>Bạn có thể là người đầu tiên gửi một lời đồng hành.</p>
         </div>
       ) : comments.length > 0 ? (
-        <ol className="community-comment-list">
-          {comments.map((comment) => {
-            // An anonymous post author's comment carries no profile id, so the server says who wrote it.
-            const own =
-              comment.state === 'ACTIVE' &&
-              (comment.viewerIsAuthor ??
-                (ownProfileId !== null &&
-                  comment.author.communityProfileId === ownProfileId))
-            const editing = editingId === comment.commentId
+        <ol className={styles.threads}>
+          {toThreads(comments).map(({ root, replies }, index) => {
+            const open = expanded.has(root.commentId)
+            const shown = open ? replies : replies.slice(0, VISIBLE_REPLIES)
+            const hidden = replies.length - VISIBLE_REPLIES
+            const answering =
+              replyingTo &&
+              [root, ...replies].some(
+                (item) => item.commentId === replyingTo.commentId,
+              )
             return (
               <li
-                key={comment.commentId}
-                className={comment.parentCommentId ? 'is-reply' : undefined}
+                key={root.commentId}
+                className={styles.thread}
+                style={{ '--i': Math.min(index, 6) } as CSSProperties}
               >
-                <CommunityAuthorLink author={comment.author}>
-                  <CommunityAvatar
-                    displayName={comment.author.displayName}
-                    avatarPreset={comment.author.avatarPreset}
-                    avatarImage={comment.author.avatarImage}
-                    deleted={comment.author.state === 'DELETED'}
-                    anonymous={comment.author.state === 'ANONYMOUS'}
-                  />
-                </CommunityAuthorLink>
-                <div className="community-comment-body">
-                  <div className="community-comment-bubble">
-                    <header>
-                      <span className="community-comment-author-line">
-                        <strong>
-                          <CommunityAuthorLink author={comment.author} />
-                        </strong>
-                        {comment.postAuthor && (
-                          <span className="community-comment-author-badge">
-                            Tác giả
-                          </span>
-                        )}
-                      </span>
-                      <time dateTime={comment.createdAt}>
-                        {commentTime(comment.createdAt)}
-                      </time>
-                    </header>
-                    {editing ? (
-                      <div className="community-comment-edit">
-                        <textarea
-                          rows={4}
-                          disabled={submitting}
-                          maxLength={MAX_COMMENT_CONTENT * 2}
-                          value={editContent}
-                          aria-label="Chỉnh sửa bình luận"
-                          onChange={(event) =>
-                            setEditContent(event.target.value)
+                {renderComment(root)}
+                {(replies.length > 0 || answering) && (
+                  <ol className={styles.replies}>
+                    {shown.map((reply) => (
+                      <li key={reply.commentId}>{renderComment(reply)}</li>
+                    ))}
+                    {hidden > 0 && (
+                      <li>
+                        <button
+                          type="button"
+                          className={styles.toggle}
+                          aria-expanded={open}
+                          onClick={() =>
+                            setExpanded((current) => {
+                              const next = new Set(current)
+                              if (!next.delete(root.commentId))
+                                next.add(root.commentId)
+                              return next
+                            })
                           }
-                        />
-                        <div>
+                        >
+                          {!open && (
+                            <CornerDownRight size={14} aria-hidden="true" />
+                          )}
+                          {open
+                            ? 'Thu gọn phản hồi'
+                            : `Xem thêm ${hidden} phản hồi`}
+                        </button>
+                      </li>
+                    )}
+                    {answering && (
+                      <li className={styles.answer}>
+                        <div className={styles.replyingTo}>
+                          <div>
+                            Đang phản hồi{' '}
+                            <strong>{replyingTo.author.displayName}</strong>
+                          </div>
                           <button
                             type="button"
                             disabled={submitting}
-                            onClick={() => setEditingId(null)}
+                            onClick={cancelReply}
                           >
-                            Hủy
-                          </button>
-                          <button
-                            type="button"
-                            disabled={submitting}
-                            onClick={() => void saveEdit(comment)}
-                          >
-                            Lưu thay đổi
+                            Hủy phản hồi
                           </button>
                         </div>
-                      </div>
-                    ) : (
-                      <p
-                        className={
-                          comment.state === 'OWNER_DELETED'
-                            ? 'is-deleted'
-                            : undefined
-                        }
-                      >
-                        {comment.content}
-                      </p>
+                        <CommunityCommentComposer
+                          ref={replyComposer}
+                          avatar={ownMark}
+                          label="Lời phản hồi của bạn"
+                          placeholder={`Phản hồi ${replyingTo.author.displayName}…`}
+                          sendLabel="Gửi phản hồi"
+                          value={replyContent}
+                          error={replyError}
+                          submitting={submitting}
+                          onChange={(value) => {
+                            setReplyContent(value)
+                            setReplyError('')
+                          }}
+                          onSubmit={() => void submit(replyingTo)}
+                          onCancel={cancelReply}
+                        />
+                      </li>
                     )}
-                  </div>
-                  {!editing && comment.state === 'ACTIVE' && (
-                    <div className="community-comment-actions">
-                      <button
-                        type="button"
-                        disabled={submitting}
-                        onClick={() => beginReply(comment)}
-                      >
-                        Phản hồi
-                      </button>
-                      {own && (
-                        <>
-                          <button
-                            type="button"
-                            disabled={submitting}
-                            onClick={() => {
-                              setEditingId(comment.commentId)
-                              setEditContent(comment.content)
-                              setReplyingTo(null)
-                            }}
-                          >
-                            Chỉnh sửa
-                          </button>
-                          <button
-                            type="button"
-                            disabled={submitting}
-                            onClick={() => void remove(comment)}
-                          >
-                            Xóa
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  )}
-                  {!editing && comment.state === 'ACTIVE' && !own && (
-                    <CommunitySafetyActions
-                      targetType="COMMENT"
-                      targetId={comment.commentId}
-                      communityProfileId={comment.author.communityProfileId}
-                      onHidden={() => {
-                        setComments((current) =>
-                          current.filter(
-                            (item) => item.commentId !== comment.commentId,
-                          ),
-                        )
-                        onCountChange(-1)
-                      }}
-                    />
-                  )}
-                </div>
+                  </ol>
+                )}
               </li>
             )
           })}
@@ -477,72 +632,26 @@ export default function CommunityComments({
         </button>
       )}
       {message && (
-        <p
-          id="community-comment-message"
-          className="community-comment-message"
-          role="alert"
-        >
+        <p className="community-comment-message" role="alert">
           {message}
         </p>
       )}
-      <div className={`community-comment-composer ${styles.composer}`}>
-        {replyingTo && (
-          <div className="community-replying-to">
-            <span>
-              Đang phản hồi <strong>{replyingTo.author.displayName}</strong>
-            </span>
-            <button
-              type="button"
-              disabled={submitting}
-              onClick={() => setReplyingTo(null)}
-            >
-              Hủy phản hồi
-            </button>
-          </div>
-        )}
-        <label
-          className={styles.composerLabel}
-          htmlFor="community-comment-content"
-        >
-          {replyingTo ? 'Lời phản hồi của bạn' : 'Bạn muốn chia sẻ điều gì?'}
-        </label>
-        <div className={styles.inputRow}>
-          <span className={styles.composerMark} aria-hidden="true">
-            <Sprout size={21} />
-          </span>
-          <textarea
-            ref={composer}
-            id="community-comment-content"
-            rows={2}
-            disabled={submitting}
-            maxLength={MAX_COMMENT_CONTENT * 2}
-            value={content}
-            aria-describedby={message ? 'community-comment-message' : undefined}
-            placeholder="Viết bằng sự tôn trọng và đồng cảm…"
-            onChange={(event) => setContent(event.target.value)}
-          />
-          <button
-            type="button"
-            className={styles.send}
-            disabled={submitting || !content.trim()}
-            aria-label={
-              submitting
-                ? 'Đang gửi…'
-                : replyingTo
-                  ? 'Gửi phản hồi'
-                  : 'Gửi bình luận'
-            }
-            onClick={() => void submit()}
-          >
-            <Send size={18} aria-hidden="true" />
-          </button>
-        </div>
-        <div className={styles.composerMeta}>
-          <span>Lắng nghe bằng sự tôn trọng và đồng cảm.</span>
-          <span>
-            {[...content].length}/{MAX_COMMENT_CONTENT}
-          </span>
-        </div>
+      <div className={styles.composer}>
+        <CommunityCommentComposer
+          ref={composer}
+          avatar={ownMark}
+          label="Bạn muốn chia sẻ điều gì?"
+          placeholder="Viết bình luận…"
+          sendLabel="Gửi bình luận"
+          value={content}
+          error={contentError}
+          submitting={submitting}
+          onChange={(value) => {
+            setContent(value)
+            setContentError('')
+          }}
+          onSubmit={() => void submit(null)}
+        />
       </div>
     </section>
   )

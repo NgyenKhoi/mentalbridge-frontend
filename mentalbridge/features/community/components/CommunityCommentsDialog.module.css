@@ -103,6 +103,7 @@
 }
 
 .content {
+  --composer-position: sticky;
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;

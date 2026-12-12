@@ -25,7 +25,7 @@ vi.mock('@/features/community/api/browser-community', () => ({
   deleteCommunityComment: api.remove,
 }))
 
-import CommunityComments from './CommunityComments'
+import CommunityComments, { toThreads } from './CommunityComments'
 
 const postId = '20000000-0000-4000-8000-000000000009'
 const profileId = '10000000-0000-4000-8000-000000000002'
@@ -45,6 +45,28 @@ const root = {
   createdAt: '2026-10-01T05:00:00Z',
   updatedAt: '2026-10-01T05:00:00Z',
 }
+
+describe('toThreads', () => {
+  const comment = (
+    commentId: string,
+    parentCommentId: string | null = null,
+  ) => ({ ...root, commentId, parentCommentId })
+
+  it('keeps a late reply under its root and one whose root is gone on its own', () => {
+    const threads = toThreads([
+      comment('a'),
+      comment('b'),
+      comment('a1', 'a'),
+      comment('x1', 'hidden'),
+    ])
+    expect(
+      threads.map(({ root, replies }) => [
+        root.commentId,
+        ...replies.map((reply) => reply.commentId),
+      ]),
+    ).toEqual([['a', 'a1'], ['b'], ['x1']])
+  })
+})
 
 describe('CommunityComments', () => {
   beforeEach(() => {
@@ -148,6 +170,43 @@ describe('CommunityComments', () => {
     expect(api.create).toHaveBeenCalledWith(
       postId,
       { content: '@Lá Nhỏ Mình hiểu.', parentCommentId: root.commentId },
+      expect.any(String),
+    )
+  })
+
+  it('folds replies after the second and sends with Enter, not Shift+Enter', async () => {
+    const user = userEvent.setup()
+    const replies = [1, 2, 3].map((n) => ({
+      ...root,
+      commentId: `40000000-0000-4000-8000-00000000001${n}`,
+      parentCommentId: root.commentId,
+      content: `Phản hồi số ${n}`,
+    }))
+    api.list.mockResolvedValue({
+      items: [root, ...replies],
+      nextCursor: null,
+      hasMore: false,
+    })
+    api.create.mockResolvedValue({
+      comment: { ...root, commentId: '40000000-0000-4000-8000-000000000020' },
+      version: 0,
+    })
+    render(<CommunityComments postId={postId} onCountChange={vi.fn()} />)
+
+    expect(await screen.findByText('Phản hồi số 2')).toBeVisible()
+    expect(screen.queryByText('Phản hồi số 3')).not.toBeInTheDocument()
+    await user.click(
+      screen.getByRole('button', { name: 'Xem thêm 1 phản hồi' }),
+    )
+    expect(screen.getByText('Phản hồi số 3')).toBeVisible()
+
+    await user.type(
+      screen.getByLabelText('Bạn muốn chia sẻ điều gì?'),
+      'Dòng một{Shift>}{Enter}{/Shift}dòng hai{Enter}',
+    )
+    expect(api.create).toHaveBeenCalledExactlyOnceWith(
+      postId,
+      { content: 'Dòng một\ndòng hai', parentCommentId: null },
       expect.any(String),
     )
   })

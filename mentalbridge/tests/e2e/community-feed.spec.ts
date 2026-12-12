@@ -543,7 +543,8 @@ test.describe('Community feed journey', () => {
     await page.getByRole('button', { name: 'Gửi phản hồi' }).click()
     await expect(page.getByText('Cảm ơn bạn đã mở lòng.')).toBeVisible()
 
-    await ownComment.getByRole('button', { name: 'Xóa' }).click()
+    // The reply is nested in this thread, so the root's own control comes first.
+    await ownComment.getByRole('button', { name: 'Xóa' }).first().click()
     await page.getByRole('button', { name: 'Xóa bình luận' }).click()
     await expect(
       page.getByText('Bình luận đã được người viết xóa.'),
