@@ -41,6 +41,9 @@ import {
   getGuidedJourney,
 } from '@/features/support-guide/api/browser-support-guide'
 
+import { isCalmMode } from './screening-river/river-mam-cues'
+import { ScreeningRiverStage } from './screening-river/ScreeningRiverStage'
+
 import './onboarding-assessment.css'
 
 export type OnboardingStep = 1 | 2 | 3 | 4
@@ -207,8 +210,10 @@ export default function OnboardingAssessmentJourney({
   const [showSafetyModal, setShowSafetyModal] = useState(false)
   // Safety never shares the screen with Mầm: the crisis panel, a SAFETY result, or one whose tier is unknown
   // hides her.
+  // On step 2 the boat Mầm of the river scene is the only one, so the page dock Mầm hides.
   useMamSuppress(
     showSafetyModal ||
+      currentStep === 2 ||
       (currentStep >= 3 &&
         (resultTier === null || resultTier === 'SAFETY_FOLLOW_UP_RECOMMENDED')),
     'hide',
@@ -234,6 +239,8 @@ export default function OnboardingAssessmentJourney({
     'PHQ9',
   )
   const [questionIndex, setQuestionIndex] = useState(0)
+  // Counts every pick or change of an option so the river Mầm can nod; it never carries the value.
+  const [pickTick, setPickTick] = useState(0)
   const [phq9Answers, setPhq9Answers] = useState<Record<string, number>>({})
   const [gad7Answers, setGad7Answers] = useState<Record<string, number>>({})
   const [privacyPolicyVersion, setPrivacyPolicyVersion] =
@@ -369,6 +376,7 @@ export default function OnboardingAssessmentJourney({
     // Changed answers are a new submission: a key reused for a different payload would be rejected or replay the old one.
     delete submissionKeys.current[assessmentPhase]
     setSubmitFailed(false)
+    setPickTick((tick) => tick + 1)
     if (assessmentPhase === 'PHQ9') {
       const q = PHQ9_QUESTIONS[questionIndex]
       if (q) {
@@ -531,6 +539,17 @@ export default function OnboardingAssessmentJourney({
   const gad7Score = useMemo(() => {
     return Object.values(gad7Answers).reduce((acc, curr) => acc + curr, 0)
   }, [gad7Answers])
+
+  // Stations that have any answer (the river never shows which value).
+  const answeredStations = useMemo(
+    () => [
+      ...PHQ9_QUESTIONS.flatMap((q, i) => (q.id in phq9Answers ? [i] : [])),
+      ...GAD7_QUESTIONS.flatMap((q, i) =>
+        q.id in gad7Answers ? [PHQ9_QUESTIONS.length + i] : [],
+      ),
+    ],
+    [phq9Answers, gad7Answers],
+  )
 
   const phq9LevelInfo = useMemo(() => {
     if (phq9Score <= 4) {
@@ -735,7 +754,6 @@ export default function OnboardingAssessmentJourney({
   const activeAnswer = activeQuestion
     ? activeAnswers[activeQuestion.id]
     : undefined
-  const activeAnsweredCount = Object.keys(activeAnswers).length
   const isLastQuestionOfCurrent = questionIndex === activeQuestions.length - 1
 
   return (
@@ -981,88 +999,36 @@ export default function OnboardingAssessmentJourney({
         {/* STEP 2: BÀI SÀNG LỌC CHUẨN HÓA (PHQ-9 & GAD-7 GIAO DIỆN GỐC)      */}
         {/* ================================================================= */}
         {currentStep === 2 && activeQuestion && (
-          <div className="oj-container-narrow">
-            <div className="oj-top-indicator">
-              <span className="oj-badge-dot">
-                •{' '}
-                {assessmentPhase === 'PHQ9'
-                  ? 'BÀI SÀNG LỌC 1/2'
-                  : 'BÀI SÀNG LỌC 2/2'}
-              </span>
-              <div className="oj-step-info-right">
-                <span className="oj-step-counter">
-                  Bước 2/4:{' '}
-                  {assessmentPhase === 'PHQ9'
-                    ? 'PHQ-9 (Trầm cảm & Tâm trạng)'
-                    : 'GAD-7 (Lo âu & Căng thẳng)'}
-                </span>
-                <div className="oj-progress-pill">
-                  <div
-                    className="oj-progress-fill"
-                    style={{
-                      width:
-                        assessmentPhase === 'PHQ9'
-                          ? `${25 + ((questionIndex + 1) / PHQ9_QUESTIONS.length) * 20}%`
-                          : `${45 + ((questionIndex + 1) / GAD7_QUESTIONS.length) * 20}%`,
-                    }}
-                  />
-                </div>
-                <span className="oj-percent-text">
-                  {assessmentPhase === 'PHQ9'
-                    ? `${Math.round(25 + ((questionIndex + 1) / PHQ9_QUESTIONS.length) * 20)}%`
-                    : `${Math.round(45 + ((questionIndex + 1) / GAD7_QUESTIONS.length) * 20)}%`}
-                </span>
-              </div>
+          <div className="oj-container-narrow sr-flow">
+            {/* River scene: the boat sails one station per question; Mầm rides along. Its HUD carries the progress. */}
+            <div
+              className="sr-rise"
+              style={{ '--sr-i': 0 } as React.CSSProperties}
+            >
+              <ScreeningRiverStage
+                phase={assessmentPhase}
+                questionIndex={questionIndex}
+                totalInPhase={activeQuestions.length}
+                stepIndex={
+                  assessmentPhase === 'PHQ9'
+                    ? questionIndex
+                    : PHQ9_QUESTIONS.length + questionIndex
+                }
+                answered={answeredStations}
+                calm={isCalmMode(phq9Answers.phq9_9)}
+                submitting={submitting}
+                submitFailed={submitFailed}
+                pickTick={pickTick}
+                mamVisible={!showSafetyModal}
+              />
             </div>
 
-            {/* Assessment Phase Switcher Bar */}
-            <div className="assessment-phase-banner">
-              {assessmentPhase === 'PHQ9' ? (
-                <>
-                  <span style={{ fontWeight: 600 }}>
-                    Đang thực hiện: Bài 1/2 — PHQ-9 (9 câu hỏi)
-                  </span>
-                  <span style={{ color: '#63776e', fontSize: 12 }}>
-                    Tiếp theo: GAD-7 (7 câu hỏi)
-                  </span>
-                </>
-              ) : (
-                <>
-                  <span style={{ fontWeight: 600, color: '#1e5646' }}>
-                    ✓ Đã hoàn tất PHQ-9 (9/9 câu) • Đang làm Bài 2/2 — GAD-7
-                  </span>
-                  <button
-                    type="button"
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      color: '#1e5646',
-                      fontSize: 12,
-                      cursor: 'pointer',
-                      textDecoration: 'underline',
-                    }}
-                    onClick={() => {
-                      setAssessmentPhase('PHQ9')
-                      setQuestionIndex(PHQ9_QUESTIONS.length - 1)
-                    }}
-                  >
-                    Xem lại PHQ-9
-                  </button>
-                </>
-              )}
-            </div>
-
-            {/* Care Questionnaire Card - Original UI */}
             <section
-              className="care-questionnaire"
+              className="sr-dock sr-rise"
+              style={{ '--sr-i': 1 } as React.CSSProperties}
               aria-labelledby="care-questionnaire-title"
             >
-              <header>
-                <span className="eyebrow">
-                  {assessmentPhase === 'PHQ9'
-                    ? 'Sàng lọc cá nhân • PHQ-9'
-                    : 'Sàng lọc cá nhân • GAD-7'}
-                </span>
+              <header className="sr-dock-head">
                 <h1 id="care-questionnaire-title">
                   {assessmentPhase === 'PHQ9'
                     ? 'PHQ-9 — Sàng lọc triệu chứng'
@@ -1075,40 +1041,18 @@ export default function OnboardingAssessmentJourney({
                 </p>
               </header>
 
-              <div className="care-progress-copy">
-                <span>
-                  Câu {questionIndex + 1} / {activeQuestions.length}
-                </span>
-                <span>{activeAnsweredCount} câu đã trả lời</span>
-              </div>
-
-              <div
-                className="care-progress"
-                role="progressbar"
-                aria-label="Tiến độ bài sàng lọc"
-                aria-valuemin={1}
-                aria-valuemax={activeQuestions.length}
-                aria-valuenow={questionIndex + 1}
-              >
-                <i
-                  style={{
-                    width: `${((questionIndex + 1) / activeQuestions.length) * 100}%`,
-                  }}
-                />
-              </div>
-
-              <fieldset className="care-question">
+              <fieldset className="sr-question" key={activeQuestion.id}>
                 <legend>
                   <small>Câu {activeQuestion.itemNumber}</small>
                   {activeQuestion.prompt}
                 </legend>
-                <div className="care-options">
+                <div className="sr-options">
                   {activeOptions.map((option) => {
                     const isSelected = activeAnswer === option.value
                     return (
                       <label
                         key={option.value}
-                        className={isSelected ? 'selected' : ''}
+                        className={`sr-option${isSelected ? ' selected' : ''}`}
                         onClick={() => handleSelectCurrentAnswer(option.value)}
                       >
                         <input
@@ -1134,7 +1078,7 @@ export default function OnboardingAssessmentJourney({
                   hãy bấm lại để thử.
                 </div>
               )}
-              <footer className="care-question-actions">
+              <footer className="care-question-actions sr-actions">
                 <button
                   className="btn btn-ghost"
                   type="button"

@@ -627,19 +627,6 @@
 /* ========================================================== */
 /* Step 2: PHQ-9 & GAD-7 Original Questionnaire UI            */
 /* ========================================================== */
-.assessment-phase-banner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 20px;
-  padding: 12px 18px;
-  border-radius: 12px;
-  background: #edf6f2;
-  border: 1px solid #cce3d8;
-  font-size: 13px;
-  color: #1e5646;
-}
-
 .care-questionnaire {
   position: relative;
   z-index: 1;
