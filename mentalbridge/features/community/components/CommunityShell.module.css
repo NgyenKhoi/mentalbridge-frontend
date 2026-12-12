@@ -1077,22 +1077,22 @@
   }
 }
 
-/* ── Social layout (owner 2026-11-26): header and three columns share one 1200px frame, 20px apart. ── */
+/* ── Social layout: header and three columns share one frame, 20px apart. Owner 2026-12-12: the frame fills the window (1600px cap) instead of leaving empty margins. ── */
 .header {
-  padding-inline: max(16px, calc((100% - 1200px) / 2));
+  padding-inline: max(24px, calc((100% - 1600px) / 2));
   gap: 20px;
 }
 .frame {
-  grid-template-columns: 240px minmax(0, 1fr);
+  grid-template-columns: 280px minmax(0, 1fr);
   gap: 20px;
-  width: min(1232px, 100%);
-  padding: 20px 16px;
+  width: min(1648px, 100%);
+  padding: 20px 24px;
 }
 .leftRail {
   top: 88px;
 }
 .shell :global(.community-page:has(.community-topic-dock)) {
-  grid-template-columns: minmax(0, 1fr) 280px;
+  grid-template-columns: minmax(0, 1fr) 320px;
   max-width: none;
   gap: 16px 20px;
 }

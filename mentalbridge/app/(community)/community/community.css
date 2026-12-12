@@ -2559,10 +2559,7 @@
   }
 }
 @media (max-width: 760px) {
-  /* Reserve room above the Community bottom navigation for the shared help trigger. */
-  body:has(.community-shell) button[aria-controls='crisis-support-panel'] {
-    bottom: calc(76px + env(safe-area-inset-bottom));
-  }
+  /* The shared help trigger docks into the bottom navigation's last slot (CommunityShell.module.css). */
   .community-shell {
     padding-bottom: 76px;
     --light-select-popup-inset: 148px;

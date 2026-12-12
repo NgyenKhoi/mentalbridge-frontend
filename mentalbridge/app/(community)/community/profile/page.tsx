@@ -6,6 +6,7 @@ import {
   type CommunityProfile,
 } from '@/features/community/api/browser-community'
 import CommunityMemberProfile from '@/features/community/components/CommunityMemberProfile'
+import CommunityProfileSettings from '@/features/community/components/CommunityProfileSettings'
 import '../community.css'
 
 function CommunityProfileContent() {
@@ -41,19 +42,8 @@ function CommunityProfileContent() {
     )
   }
 
-  if (!profile?.communityProfileId) {
-    return (
-      <div
-        style={{
-          padding: '3rem 1rem',
-          textAlign: 'center',
-          color: 'var(--ink-soft, #556b64)',
-        }}
-      >
-        Không tìm thấy thông tin trang cá nhân cộng đồng.
-      </div>
-    )
-  }
+  // No community identity yet (or it could not load): the settings form creates it and owns its retry state.
+  if (!profile?.communityProfileId) return <CommunityProfileSettings />
 
   return (
     <div>
