@@ -717,6 +717,10 @@
   .layout {
     grid-template-columns: minmax(0, 1fr);
   }
+  /* One column: the group list above already is the way in. */
+  .welcome[data-has-groups] {
+    display: none;
+  }
   .sidebar {
     position: static;
   }

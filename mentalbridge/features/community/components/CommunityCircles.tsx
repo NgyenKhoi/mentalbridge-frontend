@@ -930,15 +930,30 @@ export default function CommunityCircles({
               </div>
             )
           ) : (
-            <div className={styles.welcome}>
+            <div
+              className={styles.welcome}
+              data-has-groups={list.items.length > 0 || undefined}
+            >
               <span>
                 <Users size={38} />
               </span>
-              <h2>Một nơi để cùng chia sẻ</h2>
-              <p>
-                Tạo bảng tin riêng cho bạn bè. Bài viết, bình luận và danh sách
-                thành viên chỉ hiện trong nhóm đã tham gia.
-              </p>
+              {list.items.length > 0 ? (
+                <>
+                  <h2>Chọn một nhóm để mở bảng tin</h2>
+                  <p>
+                    Bài viết, bình luận và danh sách thành viên của nhóm hiện ở
+                    đây. Bạn cũng có thể tạo thêm một nhóm mới.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <h2>Một nơi để cùng chia sẻ</h2>
+                  <p>
+                    Tạo bảng tin riêng cho bạn bè. Bài viết, bình luận và danh
+                    sách thành viên chỉ hiện trong nhóm đã tham gia.
+                  </p>
+                </>
+              )}
               <button
                 className={styles.primary}
                 onClick={() => setCreate(true)}
