@@ -942,7 +942,7 @@ export default function CommunityCircles({
                   <h2>Chọn một nhóm để mở bảng tin</h2>
                   <p>
                     Bài viết, bình luận và danh sách thành viên của nhóm hiện ở
-                    đây. Bạn cũng có thể tạo thêm một nhóm mới.
+                    đây.
                   </p>
                 </>
               ) : (
@@ -952,15 +952,15 @@ export default function CommunityCircles({
                     Tạo bảng tin riêng cho bạn bè. Bài viết, bình luận và danh
                     sách thành viên chỉ hiện trong nhóm đã tham gia.
                   </p>
+                  <button
+                    className={styles.primary}
+                    onClick={() => setCreate(true)}
+                  >
+                    <Plus size={16} />
+                    Tạo nhóm cộng đồng
+                  </button>
                 </>
               )}
-              <button
-                className={styles.primary}
-                onClick={() => setCreate(true)}
-              >
-                <Plus size={16} />
-                Tạo nhóm cộng đồng
-              </button>
               <small>
                 <LockKeyhole size={13} />
                 Tham gia qua lời mời, theo lựa chọn của mỗi người.

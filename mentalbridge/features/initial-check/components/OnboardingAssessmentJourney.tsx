@@ -1148,6 +1148,35 @@ export default function OnboardingAssessmentJourney({
               </div>
             </div>
 
+            {/* Item 9 answered above zero: the safety pathway comes first (phq9 safety policy). */}
+            {((phq9Answers.phq9_9 ?? 0) > 0 ||
+              resultTier === 'SAFETY_FOLLOW_UP_RECOMMENDED') && (
+              <section
+                className="oj-callout oj-safety-result"
+                aria-labelledby="oj-safety-result-title"
+              >
+                <div className="oj-callout-icon">
+                  <Shield size={20} />
+                </div>
+                <div className="oj-callout-content">
+                  <h2 id="oj-safety-result-title" className="oj-callout-title">
+                    Có câu trả lời cần bạn lưu ý
+                  </h2>
+                  <p className="oj-callout-text">
+                    Ở câu 9, bạn cho biết có lúc nghĩ đến cái chết hoặc tự làm
+                    tổn thương bản thân. Bạn có thể xem các nơi hỗ trợ phù hợp
+                    ngay bây giờ.
+                  </p>
+                  <Link
+                    href="/safety-directory?trigger=positive-item-9"
+                    className="oj-btn-primary oj-safety-result-link"
+                  >
+                    Xem hỗ trợ trong khu vực đã chọn
+                  </Link>
+                </div>
+              </section>
+            )}
+
             {/* DUAL SCORE CARDS: PHQ-9 AND GAD-7 */}
             <div className="oj-score-grid">
               {/* PHQ-9 Result Card */}

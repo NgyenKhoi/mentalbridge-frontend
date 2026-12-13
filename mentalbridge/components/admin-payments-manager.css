@@ -84,9 +84,10 @@
 
 .role-admin .admin-payments-manager .apm-heading h1 {
   margin-block: 0.35rem 0.28rem;
+  font-family: var(--clinical-font-serif);
   font-size: clamp(1.65rem, 2.4vw, 2.35rem);
-  font-weight: 800;
-  letter-spacing: -0.045em;
+  font-weight: 600;
+  letter-spacing: -0.01em;
   line-height: 1.12;
 }
 

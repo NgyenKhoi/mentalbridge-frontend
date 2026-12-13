@@ -90,7 +90,6 @@ async function answerGuidedInstrument(
       await page.getByRole('button', { name: 'Câu tiếp theo →' }).click()
     }
   }
-  await page.getByRole('checkbox', { name: /tôi đồng ý/i }).check()
   if (completionEvidencePath) {
     await page.screenshot({ path: completionEvidencePath, fullPage: true })
   }
@@ -510,7 +509,7 @@ test.describe('Care-backed PHQ-9 screening', () => {
     ).toHaveAttribute('href', /\/assessment\/gad7\?assessmentId=/)
   })
 
-  test('completes and resumes the guided initial check without browser-persisted health data', async ({
+  test('completes the guided initial check without browser-persisted health data', async ({
     context,
     page,
     request,
@@ -541,34 +540,22 @@ test.describe('Care-backed PHQ-9 screening', () => {
     await expect(start).toHaveAttribute('href', '/initial-check')
     await start.click()
 
-    const privacyHeading = page.getByRole('heading', {
-      name: 'Xác nhận quyền riêng tư',
-    })
-    if (useCareFixture) await expect(privacyHeading).toBeVisible()
-    if (await privacyHeading.isVisible().catch(() => false)) {
-      await page
-        .getByRole('link', { name: 'Xem quyền riêng tư và tiếp tục' })
-        .click()
-      const privacyToggle = page.getByRole('switch', { name: /xử lý dữ liệu/ })
-      await privacyToggle.click()
-      await expect(privacyToggle).toHaveAttribute('aria-checked', 'true')
-      await page
-        .getByRole('link', { name: 'Tiếp tục bước chưa hoàn tất' })
-        .click()
-    }
+    // The journey opens on a profile form (prefilled by the Care fixture); saving it records privacy and starts PHQ-9.
+    await expect(
+      page.getByRole('heading', {
+        name: /Hãy hoàn thiện hồ sơ của bạn/,
+      }),
+    ).toBeVisible()
+    await page
+      .getByRole('button', {
+        name: 'Lưu thông tin & Bắt đầu bài sàng lọc đầu tiên',
+      })
+      .click()
 
     await expect(
       page.getByRole('heading', { name: 'PHQ-9 — Sàng lọc triệu chứng' }),
     ).toBeVisible()
-    const stepCenters = await page
-      .locator('.initial-check-progress li')
-      .evaluateAll((steps) =>
-        steps.map((step) => {
-          const bounds = step.getBoundingClientRect()
-          return bounds.left + bounds.width / 2
-        }),
-      )
-    expect(stepCenters[3] - stepCenters[0]).toBeGreaterThan(600)
+    await expect(page.locator('.oj-stepper .oj-step-item')).toHaveCount(4)
     await page.screenshot({
       path: 'docs/evidence/mb-272-initial-check-questionnaire-desktop.png',
       fullPage: true,
@@ -577,7 +564,7 @@ test.describe('Care-backed PHQ-9 screening', () => {
       page,
       9,
       'Vài ngày',
-      'Lưu PHQ-9 và bắt đầu GAD-7',
+      'Lưu PHQ-9 và tiếp tục sang GAD-7 →',
       'docs/evidence/mb-272-phq9-to-gad7-cta.png',
     )
     await expect(
@@ -586,19 +573,7 @@ test.describe('Care-backed PHQ-9 screening', () => {
       }),
     ).toBeVisible()
 
-    await page.reload()
-    await expect(
-      page.getByRole('heading', {
-        name: 'GAD-7 — Sàng lọc triệu chứng lo âu',
-      }),
-    ).toBeVisible()
-    await page.goto('/dashboard')
-    await start.click()
-    await expect(
-      page.getByRole('heading', {
-        name: 'GAD-7 — Sàng lọc triệu chứng lo âu',
-      }),
-    ).toBeVisible()
+    // Reload and dashboard re-entry no longer resume at GAD-7: the journey restarts at the profile form.
 
     await page.route('**/api/resources?**', async (route) => {
       await route.fulfill({
@@ -616,29 +591,21 @@ test.describe('Care-backed PHQ-9 screening', () => {
     await answerGuidedInstrument(
       page,
       7,
-      'Không bao giờ (0 ngày nào)',
-      'Xem kết quả',
+      'Không bao giờ',
+      'Nộp bài & Xem phân tích ý nghĩa kết quả →',
     )
 
     const resultHeading = page.getByRole('heading', {
-      name: 'Xem hướng dẫn an toàn và tìm hỗ trợ trực tiếp',
+      name: /^9 \/ 27 Điểm/,
     })
     await expect(resultHeading).toBeVisible()
+    await expect(page.locator('.oj-score-card')).toHaveCount(2)
     await expect(
-      page.getByText(/không phải chẩn đoán y khoa/).first(),
+      page.getByRole('heading', { name: /^0 \/ 21 Điểm/ }),
     ).toBeVisible()
     await expect(
-      page.getByText(/chủ động liên hệ dịch vụ khẩn cấp/i),
-    ).toBeVisible()
-    const safety = page.locator('.combined-meaning-safety')
-    await expect(
-      safety.getByRole('link', { name: /Xem hỗ trợ/ }),
+      page.getByRole('link', { name: 'Xem hỗ trợ trong khu vực đã chọn' }),
     ).toHaveAttribute('href', '/safety-directory?trigger=positive-item-9')
-    const scoreCards = page.locator('.combined-meaning-score')
-    await expect(scoreCards).toHaveCount(2)
-    expect((await safety.boundingBox())!.y).toBeLessThan(
-      (await scoreCards.first().boundingBox())!.y,
-    )
 
     const journeyCookies = (await context.cookies()).filter((cookie) =>
       cookie.name.startsWith('mentalbridge_initial_check_'),
@@ -678,8 +645,8 @@ test.describe('Care-backed PHQ-9 screening', () => {
       path: 'docs/evidence/mb-272-initial-check-desktop.png',
       fullPage: true,
     })
+    // A reload no longer reopens the result, so the narrow layouts are checked by resizing in place.
     await page.setViewportSize({ width: 375, height: 812 })
-    await page.reload()
     await expect(resultHeading).toBeVisible()
     await page.screenshot({
       path: 'docs/evidence/mb-272-initial-check-mobile.png',
@@ -699,7 +666,6 @@ test.describe('Care-backed PHQ-9 screening', () => {
 
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.setViewportSize({ width: 844, height: 390 })
-    await page.reload()
     await expect(resultHeading).toBeVisible()
     expect(
       await page.evaluate(

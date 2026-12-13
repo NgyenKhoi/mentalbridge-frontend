@@ -84,11 +84,11 @@
 }
 .manager .heading h1 {
   margin: 8px 0;
-  font-family: var(--font-body), sans-serif;
+  font-family: var(--clinical-font-serif), serif;
   font-size: clamp(24px, 2.5vw, 32px);
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.3;
-  letter-spacing: -0.045em;
+  letter-spacing: -0.01em;
   color: var(--teal-deep);
 }
 .heading p {
