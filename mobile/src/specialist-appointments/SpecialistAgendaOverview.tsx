@@ -10,7 +10,10 @@ import type {
   SpecialistAppointment,
   SpecialistAppointmentList,
 } from './specialist-appointment-contract'
-import { formatAppointmentRange } from './specialist-appointment-ui'
+import {
+  formatAppointmentRange,
+  VIETNAM_TIME_ZONE,
+} from './specialist-appointment-ui'
 
 const dark = '#143831'
 const muted = '#52665D'
@@ -26,17 +29,11 @@ function openAvailability() {
 }
 
 function weekFor(data: SpecialistAppointmentList) {
-  let timezone = data.items[0]?.timezone ?? 'Asia/Ho_Chi_Minh'
-  try {
-    new Intl.DateTimeFormat('en-CA', { timeZone: timezone })
-  } catch {
-    timezone = 'Asia/Ho_Chi_Minh'
-  }
   const calendar = new Intl.DateTimeFormat('en-CA', {
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
-    timeZone: timezone,
+    timeZone: VIETNAM_TIME_ZONE,
   })
   function localDay(timestamp: string) {
     const parts = calendar.formatToParts(new Date(timestamp))

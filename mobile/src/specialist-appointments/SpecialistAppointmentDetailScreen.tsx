@@ -26,6 +26,7 @@ import {
   APPOINTMENT_CREDIT_LABELS,
   appointmentErrorMessage,
   formatAppointmentRange,
+  VIETNAM_TIME_ZONE,
 } from './specialist-appointment-ui'
 import type { SpecialistChatHandoff } from './specialist-chat-handoff'
 
@@ -207,7 +208,7 @@ export function SpecialistAppointmentDetailScreen({
               appointmentAuthorityConfirmed={authorityConfirmed}
               appointmentId={appointment.id}
               refreshAppointmentAuthority={refreshAuthority}
-              timezone={appointment.timezone}
+              timezone={VIETNAM_TIME_ZONE}
             />
           ) : authorityConfirmed ? (
             <View style={styles.readOnlyPanel}>
@@ -248,7 +249,7 @@ export function SpecialistAppointmentDetailScreen({
                     {new Intl.DateTimeFormat('vi-VN', {
                       dateStyle: 'short',
                       timeStyle: 'short',
-                      timeZone: appointment.timezone,
+                      timeZone: VIETNAM_TIME_ZONE,
                     }).format(new Date(event.occurredAt))}
                   </Text>
                 </View>

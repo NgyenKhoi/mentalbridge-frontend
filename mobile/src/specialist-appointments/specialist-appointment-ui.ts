@@ -2,6 +2,8 @@ import { ApiError } from '@/api/api-error'
 
 import type { SpecialistAppointment } from './specialist-appointment-contract'
 
+export const VIETNAM_TIME_ZONE = 'Asia/Ho_Chi_Minh'
+
 const APPOINTMENT_STATUS_LABELS: Record<
   SpecialistAppointment['status'],
   string
@@ -47,7 +49,7 @@ export const APPOINTMENT_CREDIT_LABELS: Record<
 
 export function formatAppointmentRange(appointment: SpecialistAppointment) {
   const start = new Intl.DateTimeFormat('vi-VN', {
-    timeZone: appointment.timezone,
+    timeZone: VIETNAM_TIME_ZONE,
     weekday: 'short',
     day: '2-digit',
     month: '2-digit',
@@ -57,7 +59,7 @@ export function formatAppointmentRange(appointment: SpecialistAppointment) {
     hourCycle: 'h23',
   }).format(new Date(appointment.scheduledStartAt))
   const end = new Intl.DateTimeFormat('vi-VN', {
-    timeZone: appointment.timezone,
+    timeZone: VIETNAM_TIME_ZONE,
     hour: '2-digit',
     minute: '2-digit',
     hourCycle: 'h23',

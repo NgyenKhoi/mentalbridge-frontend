@@ -33,6 +33,7 @@ import {
   appointmentErrorMessage,
   appointmentStatusLabel,
   formatAppointmentRange,
+  VIETNAM_TIME_ZONE,
 } from './specialist-appointment-ui'
 import {
   SpecialistAppointmentContent,
@@ -137,13 +138,14 @@ export function SpecialistAppointmentsScreen({
     () => groupAppointments(loadedSchedule?.items ?? [], generatedAt),
     [loadedSchedule, generatedAt],
   )
-  const all = [
-    ...groups.upcoming,
-    ...groups.pending,
-    ...groups.awaitingResult,
-    ...groups.history,
-  ]
-  const collection = filter === 'all' ? all : groups[filter]
+  const history = [...groups.awaitingResult, ...groups.history]
+  const collections = {
+    upcoming: groups.upcoming,
+    pending: groups.pending,
+    history,
+    all: [...groups.upcoming, ...groups.pending, ...history],
+  }
+  const collection = collections[filter]
   const term = search.trim().toLocaleLowerCase('vi-VN')
   const visible = term
     ? collection.filter((item) =>
@@ -300,9 +302,7 @@ export function SpecialistAppointmentsScreen({
               ]}
             >
               {item.label}
-              {agenda
-                ? ` · ${item.key === 'all' ? all.length : groups[item.key].length}`
-                : ''}
+              {agenda ? ` · ${collections[item.key].length}` : ''}
             </Text>
           </PressableScale>
         ))}
@@ -413,7 +413,7 @@ export function SpecialistAppointmentsScreen({
                   {new Intl.DateTimeFormat('vi-VN', {
                     dateStyle: 'short',
                     timeStyle: 'short',
-                    timeZone: appointment.timezone,
+                    timeZone: VIETNAM_TIME_ZONE,
                   }).format(new Date(appointment.decisionDeadlineAt))}
                 </Text>
               ) : null}

@@ -144,6 +144,63 @@ describe('SPECIALIST appointment workbench', () => {
     expect(screen.getByText('Đã hoàn thành')).toBeOnTheScreen()
   })
 
+  it('includes pending results and settled sessions once in the history count and list', async () => {
+    const items = [
+      makeAppointment({ status: 'SESSION_ENDED' }),
+      makeAppointment({
+        id: '11111111-1111-4111-8111-111111111112',
+        status: 'SESSION_ENDED',
+        sessionOutcome: 'EVIDENCE_REVIEW',
+      }),
+      makeAppointment({
+        id: '11111111-1111-4111-8111-111111111113',
+        status: 'SESSION_ENDED',
+        sessionOutcome: 'USER_NO_SHOW',
+        sessionSettledAt: '2030-10-15T03:00:00.000Z',
+      }),
+      makeAppointment({ id: '11111111-1111-4111-8111-111111111114' }),
+    ]
+    const api = makeApi({
+      listAssigned: jest
+        .fn()
+        .mockResolvedValue(
+          makeAppointmentList(items, '2030-10-15T04:00:00.000Z'),
+        ),
+    })
+    await renderScreen(<SpecialistAppointmentsScreen api={api} />)
+
+    expect(
+      await screen.findByRole('tab', { name: 'Tất cả · 4' }),
+    ).toBeOnTheScreen()
+    await fireEvent.press(screen.getByRole('tab', { name: 'Lịch sử · 3' }))
+    expect(screen.getByText('Đang tổng hợp kết quả')).toBeOnTheScreen()
+    expect(screen.getByText('Đang xem xét')).toBeOnTheScreen()
+    expect(screen.getByText('Thân chủ vắng mặt')).toBeOnTheScreen()
+    expect(screen.queryByText('Chờ phản hồi')).toBeNull()
+  })
+
+  it('uses Vietnam time across the Monday boundary even when the first appointment uses UTC', async () => {
+    const appointment = makeAppointment({
+      timezone: 'UTC',
+      status: 'CONFIRMED',
+      scheduledStartAt: '2030-10-13T17:30:00.000Z',
+      scheduledEndAt: '2030-10-13T18:30:00.000Z',
+    })
+    const api = makeApi({
+      listAssigned: jest
+        .fn()
+        .mockResolvedValue(
+          makeAppointmentList([appointment], '2030-10-13T17:05:00.000Z'),
+        ),
+    })
+    await renderScreen(<SpecialistAppointmentsScreen api={api} />)
+
+    expect(
+      await screen.findByLabelText('T2, 14/10, hôm nay, có lịch đã xác nhận'),
+    ).toBeOnTheScreen()
+    expect(screen.getAllByText(/00:30.*01:30/)).toHaveLength(2)
+  })
+
   it('paginates after filtering and resets to the first page when searching', async () => {
     const items = Array.from({ length: 11 }, (_, index) =>
       makeAppointment({
