@@ -3108,7 +3108,7 @@ html {
 }
 
 /* User profile card at bottom of specialist sidebar */
-.role-specialist .role-sidebar-foot :is(button, [class*='trigger']) {
+.role-specialist .role-sidebar-foot button {
   border-radius: 16px !important;
   background: var(--color-surface, #ffffff) !important;
   border: 1px solid var(--color-border, rgba(26, 28, 30, 0.06)) !important;
@@ -3116,7 +3116,7 @@ html {
   transition: all 0.2s ease !important;
 }
 
-.role-specialist .role-sidebar-foot :is(button, [class*='trigger']):hover {
+.role-specialist .role-sidebar-foot button:hover {
   background: #f8fafc !important;
   border-color: #cbd5e1 !important;
   box-shadow: 0 4px 18px rgba(20, 40, 60, 0.08) !important;
