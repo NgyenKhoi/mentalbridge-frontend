@@ -12,7 +12,6 @@ export const emotionPresentation: Readonly<
   Record<
     Emotion,
     Readonly<{
-      emoji: string
       label: string
       color: string
       background: string
@@ -20,31 +19,26 @@ export const emotionPresentation: Readonly<
   >
 > = {
   GREAT: {
-    emoji: '😄',
     label: 'Rất tốt',
     color: '#D99B2B',
     background: '#FDF3DC',
   },
   GOOD: {
-    emoji: '😊',
     label: 'Tốt',
     color: '#3D7A6E',
     background: '#DDF3F0',
   },
   OKAY: {
-    emoji: '😌',
     label: 'Bình thường',
     color: '#6C9BD2',
     background: '#E3EDF8',
   },
   LOW: {
-    emoji: '🥱',
     label: 'Không tốt',
     color: '#B96747',
     background: '#F5DED2',
   },
   VERY_LOW: {
-    emoji: '😟',
     label: 'Rất không tốt',
     color: '#68639A',
     background: '#E5E3F1',

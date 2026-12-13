@@ -137,7 +137,7 @@ test('MB-380 cancels an appointment and renders persisted audit evidence', async
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto('/appointments')
   await expect(
-    page.getByRole('button', {
+    page.getByRole('link', {
       name: /Xem chi tiết lịch hẹn với Chuyên gia Nguyễn An/,
     }),
   ).toBeVisible()
@@ -161,33 +161,23 @@ test('MB-380 cancels an appointment and renders persisted audit evidence', async
   }
   await page.setViewportSize({ width: 1280, height: 900 })
   await page
-    .getByRole('button', {
+    .getByRole('link', {
       name: /Xem chi tiết lịch hẹn với Chuyên gia Nguyễn An/,
     })
     .click()
-  await expect(
-    page.getByRole('dialog', { name: 'Chi tiết lịch hẹn' }),
-  ).toBeVisible()
-  await page
-    .getByRole('dialog', { name: 'Chi tiết lịch hẹn' })
-    .getByRole('button', { name: 'Hủy lịch' })
-    .click()
+  await expect(page).toHaveURL(new RegExp(`/appointments/${appointmentId}$`))
+  await page.getByRole('button', { name: 'Hủy lịch' }).click()
   const dialog = page.getByRole('dialog', { name: 'Hủy lịch hẹn này?' })
   await dialog.getByRole('button', { name: 'Hủy lịch hẹn' }).click()
 
-  await page
-    .getByRole('button', {
-      name: /Xem chi tiết lịch hẹn với Chuyên gia Nguyễn An/,
-    })
-    .click()
-  const detail = page.getByRole('dialog', { name: 'Chi tiết lịch hẹn' })
-  await expect(detail.getByText('Thông tin hủy lịch')).toBeVisible()
+  const info = page.getByRole('region', { name: 'Thông tin hủy lịch' })
+  await expect(info.getByText('Đã hoàn lại vào gói')).toBeVisible()
+  await expect(info.getByText('Bạn', { exact: true })).toBeVisible()
   await expect(
-    detail.getByText('Đã được hoàn lại', { exact: true }),
+    page
+      .getByRole('list', { name: /Các sự kiện của lịch hẹn/ })
+      .getByText('Đã hủy'),
   ).toBeVisible()
-  await expect(detail.getByText('Lý do: bạn yêu cầu hủy')).toBeVisible()
-  await detail.getByText('Lịch sử thay đổi').click()
-  await expect(detail.getByText('Đã hủy').last()).toBeVisible()
   await page.screenshot({
     path: 'docs/evidence/mb-380-appointment-changes.png',
     fullPage: true,
@@ -253,14 +243,12 @@ test('MB-380 reschedule carries the old appointment identity and version', async
   ).toBeVisible()
   await page.getByRole('button', { name: 'Đóng chọn khung giờ' }).click()
   await page
-    .getByRole('button', {
+    .getByRole('link', {
       name: /Xem chi tiết lịch hẹn với Chuyên gia Nguyễn An/,
     })
     .click()
-  await page
-    .getByRole('dialog', { name: 'Chi tiết lịch hẹn' })
-    .getByRole('button', { name: 'Đổi lịch' })
-    .click()
+  await expect(page).toHaveURL(new RegExp(`/appointments/${appointmentId}$`))
+  await page.getByRole('button', { name: 'Đổi lịch' }).click()
   await expect(page.getByText(/chỉ được hủy khi yêu cầu mới/)).toBeVisible()
   const booking = page.getByRole('dialog', { name: 'Chọn thời gian mới' })
   await booking.getByRole('button', { name: /Chuyên gia Trần Minh/ }).click()
@@ -312,11 +300,11 @@ test('MB-716 keeps the saved credit transfer and replacement link on a reschedul
 
   await page.goto(`/appointments/${appointmentId}`)
   const info = page.getByRole('region', { name: 'Thông tin hủy lịch' })
+  await expect(info.getByText('Chuyển sang lịch mới')).toBeVisible()
+  await expect(info.getByText('Bạn (đổi lịch)')).toBeVisible()
   await expect(
-    info.getByText('Buổi tư vấn đã chuyển sang lịch mới'),
-  ).toBeVisible()
-  await expect(info.getByText(/^Đã đổi sang /)).toBeVisible()
-  await expect(info.getByText('Lý do: bạn đã đổi lịch')).toBeVisible()
+    page.getByRole('link', { name: /Xem lịch thay thế/ }),
+  ).toHaveAttribute('href', `/appointments/${replacementId}`)
 })
 
 test('MB-716 blocks a second cancel while the authoritative reload is pending', async ({

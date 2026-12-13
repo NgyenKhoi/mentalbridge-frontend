@@ -263,7 +263,7 @@ export default function AdminPayoutDetailPanel({
 
         {failed && (
           <div className="apo-detail-error" role="alert">
-            <p>Chưa tải được thêm chi tiết lịch sử API.</p>
+            <p>Chưa tải được thêm lịch sử lệnh chi trả.</p>
             <button
               type="button"
               className="apo-link"
@@ -337,25 +337,23 @@ export default function AdminPayoutDetailPanel({
           </div>
         </section>
 
-        {/* Section 3: LỊCH SỬ TIẾN TRÌNH PAYOUT API */}
+        {/* Section 3: Lịch sử lệnh chi trả */}
         <section className="apo-history-section">
           {history ? (
             <>
-              <h3 className="apo-section-title">
-                LỊCH SỬ TIẾN TRÌNH PAYOUT API
-              </h3>
+              <h3 className="apo-section-title">Lịch sử lệnh chi trả</h3>
               {detail ? (
                 <PayoutHistory detail={detail} />
               ) : (
                 <p className="apo-detail-caption">
-                  Đang chuẩn bị bản ghi nhật ký Payout API...
+                  Đang chuẩn bị nhật ký lệnh chi trả...
                 </p>
               )}
             </>
           ) : (
             <Disclosure
               className="apo-history-disclosure"
-              summary="LỊCH SỬ TIẾN TRÌNH PAYOUT API"
+              summary="Lịch sử lệnh chi trả"
             >
               {detail ? (
                 <PayoutHistory detail={detail} />

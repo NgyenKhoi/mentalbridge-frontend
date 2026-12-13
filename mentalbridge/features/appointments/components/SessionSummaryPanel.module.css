@@ -26,6 +26,18 @@
   display: grid;
   gap: 0.15rem;
 }
+.chevron {
+  flex-shrink: 0;
+  transition: transform var(--motion-fast) var(--ease-standard);
+}
+.panel[open] > summary .chevron {
+  transform: rotate(180deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .chevron {
+    transition: none;
+  }
+}
 .panel > summary small {
   color: var(--ink-soft);
   font-weight: 500;

@@ -823,6 +823,12 @@
   overflow-y: auto;
   scrollbar-width: thin;
 }
+.noUpcoming {
+  margin: 0;
+  padding: 24px 20px;
+  color: var(--ink-soft);
+  font-size: 15px;
+}
 .pastSlots {
   border-top: 1px solid var(--line);
 }

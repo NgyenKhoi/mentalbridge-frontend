@@ -1,7 +1,13 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { FileCheck2, FilePenLine, Plus, Trash2 } from 'lucide-react'
+import {
+  ChevronDown,
+  FileCheck2,
+  FilePenLine,
+  Plus,
+  Trash2,
+} from 'lucide-react'
 import { useFeedback } from '@/components/ui/FeedbackProvider'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { ApiError } from '@/lib/api/api-error'
@@ -688,7 +694,7 @@ export function SessionSummaryPanel({
               : 'Xem lại và quản lý các bước của bạn'}
           </small>
         </span>
-        <span aria-hidden="true">⌄</span>
+        <ChevronDown className={styles.chevron} size={20} aria-hidden="true" />
       </summary>
       <div className={styles.body}>
         {loading && (

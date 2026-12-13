@@ -21,7 +21,6 @@ test('specialist publishes a current-minute slot without an advance wait', async
   await page.getByRole('button', { name: 'Thêm khung giờ' }).click()
   await page.getByLabel('Ngày', { exact: true }).fill('2099-01-03')
   await page.getByLabel('Giờ bắt đầu', { exact: true }).fill('09:30')
-  await page.getByLabel('Múi giờ hiển thị').fill('Asia/Ho_Chi_Minh')
   const publication = page.waitForResponse(
     (response) =>
       response.url().endsWith('/api/consultation/availability-slots') &&
@@ -60,7 +59,6 @@ test('specialist publishes and withdraws a mobile 60-minute chat slot', async ({
 
   await page.getByLabel('Ngày', { exact: true }).fill('2098-01-03')
   await page.getByLabel('Giờ bắt đầu', { exact: true }).fill('09:30')
-  await page.getByLabel('Múi giờ hiển thị').fill('Asia/Ho_Chi_Minh')
   const publishResponse = page.waitForResponse(
     (response) =>
       response.url().endsWith('/api/consultation/availability-slots') &&
