@@ -496,10 +496,7 @@ export default function CommunityComments({
     >
       <header>
         <h2 id="comments-title">Bình luận</h2>
-        <p>
-          Chia sẻ trải nghiệm của bạn, điều đã giúp bạn, hoặc một lời động viên.
-          Tránh chẩn đoán hay khẳng định thay cho người khác.
-        </p>
+        <p>Tránh chẩn đoán hay khẳng định thay cho người khác.</p>
       </header>
 
       {loadError && !loading && (
@@ -636,7 +633,7 @@ export default function CommunityComments({
           {message}
         </p>
       )}
-      <div className={styles.composer}>
+      <div className={styles.composer} id="comment-composer">
         <CommunityCommentComposer
           ref={composer}
           avatar={ownMark}

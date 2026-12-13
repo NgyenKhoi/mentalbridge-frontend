@@ -12,19 +12,20 @@ import {
 } from 'react'
 
 import { ChapterCloseStep, type ChapterCloseDraft } from './ChapterCloseStep'
-import { ChapterSky } from './ChapterSky'
 import { DetailsDisclosure } from './DetailsDisclosure'
 import { HelpfulList } from './HelpfulList'
-import { HorizonStrip } from './HorizonStrip'
+import { JourneyMap } from './JourneyMap'
 import { ToldCard } from './ToldCard'
 import {
-  buildHorizonSegments,
+  buildOverviewSections,
+  buildWeekSections,
   formatChapterDateRange,
   getChapterComparison,
   getNextStepSpec,
   getOverviewScreeningRows,
   getTopHelpfulActivities,
   hasClosedChapters,
+  isSparseChapter,
 } from './lookBackLogic'
 import type { ConnectionChoice, LookBackPayload } from './look-back-view-model'
 import styles from './LookBackView.module.css'
@@ -109,8 +110,8 @@ export function LookBackView({
       })
     return list
   }, [data])
-  const horizonSegments = useMemo(
-    () => (data ? buildHorizonSegments(data) : []),
+  const overviewSections = useMemo(
+    () => (data ? buildOverviewSections(data) : []),
     [data],
   )
 
@@ -328,7 +329,14 @@ export function LookBackView({
     if (activeTab.id === 'overview') {
       return (
         <div key="overview" className={styles.panelStage}>
-          <HorizonStrip segments={horizonSegments} />
+          {overviewSections.length > 0 && (
+            <JourneyMap
+              title="Bản đồ chòm sao từ lúc bắt đầu"
+              sections={overviewSections}
+              jump
+              onOpenDay={onOpenChapter}
+            />
+          )}
           {data.professionalPointer && expertCard}
           <div className={styles.editorialGrid}>
             <div className={styles.primaryColumn}>
@@ -367,14 +375,20 @@ export function LookBackView({
     if (activeTab.id === 'running' && data.running) {
       return (
         <div key="running" className={styles.panelStage}>
-          <ChapterSky
-            title={`Bầu trời Chặng ${data.running.number}`}
-            days={data.running.days ?? []}
-            isRunning
-            currentDay={data.running.currentDay}
-            lengthDays={data.running.lengthDays}
-            supportCompleted={data.running.supportCompleted ?? undefined}
-            checkInHref={NEXT_STEP_HREF.CHECK_IN}
+          <JourneyMap
+            title={`Bản đồ chòm sao Chặng ${data.running.number}`}
+            meta={[
+              `Ngày ${data.running.currentDay}/${data.running.lengthDays}`,
+              data.running.supportCompleted !== null &&
+                `đã làm ${data.running.supportCompleted} việc trong kế hoạch`,
+            ]
+              .filter(Boolean)
+              .join(', ')}
+            sections={buildWeekSections(
+              data.running.number,
+              (data.running.days ?? []).slice(0, data.running.currentDay),
+              { lengthDays: data.running.lengthDays },
+            )}
           />
           {data.professionalPointer && expertCard}
           {data.partial && partialNotice}
@@ -390,12 +404,28 @@ export function LookBackView({
       const comparison = getChapterComparison(chapter)
       return (
         <div key={`ch-${chapter.number}`} className={styles.panelStage}>
-          <ChapterSky
-            title="Bầu trời 14 ngày"
-            days={chapter.days}
-            weekMood={chapter.weekMood}
-            checkInHref={NEXT_STEP_HREF.CHECK_IN}
-          />
+          {chapter.days.length > 0 && (
+            <JourneyMap
+              title={`Bản đồ chòm sao Chặng ${chapter.number}`}
+              sections={buildWeekSections(chapter.number, chapter.days, {
+                weekMood: chapter.weekMood,
+              })}
+              onOpenDay={onOpenChapter}
+            />
+          )}
+          {isSparseChapter(chapter.days) && (
+            <section aria-label="Ghi cảm xúc" className={styles.nextStepCard}>
+              <p className={styles.nextStepDesc}>
+                Chặng này có ít ngày ghi cảm xúc.
+              </p>
+              <Link
+                href={NEXT_STEP_HREF.CHECK_IN}
+                className={styles.outlineActionButton}
+              >
+                Ghi cảm xúc hôm nay
+              </Link>
+            </section>
+          )}
           {data.professionalPointer && expertCard}
           <div className={styles.editorialGrid}>
             <div className={styles.primaryColumn}>

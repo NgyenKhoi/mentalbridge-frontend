@@ -30,16 +30,16 @@ const allEvents = (): RiverMamEvent[] => {
 }
 
 describe('river Mầm cues', () => {
-  it('nods on a pick and cycles point, wave, look_around, stretch going forward', () => {
+  it('nods on a pick and cycles quiet moves going forward, never a grin', () => {
     expect(riverMamOneShot({ type: 'pick' }, false)).toBe('nod')
     const forward = [0, 1, 2, 3, 4, 5, 6, 7].map((from) =>
       riverMamOneShot({ type: 'sail', from, to: from + 1 }, false),
     )
     expect(new Set(forward)).toEqual(
-      new Set(['point', 'wave', 'look_around', 'stretch', 'spin']),
+      new Set(['point', 'look_around', 'scratch', 'stretch', 'spin']),
     )
     expect(riverMamOneShot({ type: 'sail', from: 8, to: 9 }, false)).toBe(
-      'wave',
+      'look_around',
     )
   })
 

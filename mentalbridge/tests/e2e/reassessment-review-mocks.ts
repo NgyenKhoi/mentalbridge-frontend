@@ -25,7 +25,15 @@ export async function installMocks(page: Page) {
     ),
   )
   await page.route('**/api/care/questionnaires/**', (route) =>
-    route.fulfill(json({ title: 'x', status: 404, code: 'NOT_FOUND' }, 404)),
+    route.fulfill(
+      json({
+        definitionId: '50000000-0000-4000-8000-000000000001',
+        questions: Array.from(
+          { length: route.request().url().endsWith('phq9') ? 9 : 7 },
+          (_, i) => ({ questionId: `item-${i + 1}`, itemNumber: i + 1 }),
+        ),
+      }),
+    ),
   )
   await page.route('**/api/care/home-next-step**', (route) =>
     route.fulfill(
@@ -92,7 +100,8 @@ export async function walkToStep3(page: Page) {
     [7, 'Nộp bài & Xem phân tích ý nghĩa kết quả →'],
   ] as const) {
     for (let i = 0; i < count; i++) {
-      await page.getByText('Vài ngày', { exact: true }).click()
+      await page.getByText(`Câu ${i + 1} / ${count}`).waitFor()
+      await page.getByRole('radio', { name: 'Vài ngày' }).check()
       await page
         .getByRole('button', {
           name: i < count - 1 ? 'Câu tiếp theo →' : finish,

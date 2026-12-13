@@ -36,6 +36,10 @@ export interface BaselineReading {
 export interface ChapterDayEntry {
   localDate: string
   emotionLevel: EmotionLevel | null
+  /** From the chặng's own window: undefined while it loads, null when it could not be read. */
+  journalEntries?: number | null
+  supportCompleted?: number | null
+  talks?: ReadonlyArray<{ id: string; title: string | null }> | null
 }
 
 export interface ChapterScreeningEntry {

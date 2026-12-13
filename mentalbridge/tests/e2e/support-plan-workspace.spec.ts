@@ -1133,6 +1133,8 @@ test.describe('MB-644 + MB-669 unified plan workspace', () => {
     const history = page.locator('.mbw-hist')
     await expect(history).toContainText('Xong lúc 12:01')
     await expect(history).toContainText('Chưa tới giờ')
+    // Mầm offers the last việc over the calendar; put the offer away first.
+    await page.getByRole('button', { name: 'Để sau', exact: true }).click()
     await page.getByRole('button', { name: /^Thứ Tư, 14\/10/ }).click()
     await expect(history).toContainText('Không có việc nào trong ngày này.')
     await page.getByRole('button', { name: /, hôm nay:/ }).click()

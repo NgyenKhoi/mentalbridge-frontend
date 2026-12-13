@@ -168,11 +168,8 @@ export default function CommunityPostCard({
             reactionCount={post.counts.reactions}
             layout="bar"
             meta={commentsButton}
-            onComment={(trigger) => {
-              const input = document.getElementById(`reply-${post.postId}`)
-              if (input) input.focus()
-              else onOpenComments(trigger)
-            }}
+            onComment={onOpenComments}
+            commentOpensDialog
             onChange={onInteractionsChange}
           />
         ) : (
