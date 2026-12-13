@@ -183,16 +183,17 @@ test.describe('MB-618 Community closure journey', () => {
     await page.context().clearCookies()
     await login(page, 'admin-resource-e2e@example.com')
     await page.goto('/admin/moderation')
-    const moderation = page.locator(
-      'section[aria-labelledby="community-moderation-title"]',
-    )
+    const moderation = page.getByRole('region', {
+      name: 'Kiểm duyệt cộng đồng',
+    })
     await expect(
       moderation.getByText('Please review this synthetic closure case.'),
     ).toBeVisible()
-    await moderation.locator('article select').selectOption('HIDE')
-    await moderation.locator('article input').fill('CONFIRMED_UNSAFE_CONTENT')
-    await moderation.locator('article button').click()
-    await expect(moderation.locator('article')).toHaveCount(0)
+    await moderation.getByLabel('Hành động').selectOption('HIDE')
+    await moderation.getByRole('button', { name: 'Áp dụng' }).click()
+    await expect(
+      moderation.getByText('Không có báo cáo nào cần xử lý'),
+    ).toBeVisible()
 
     await page.context().clearCookies()
     await login(page)
