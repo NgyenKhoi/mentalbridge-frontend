@@ -278,7 +278,10 @@ export function AppointmentChatView({
               <Text style={[styles.link, bold]}>Xem tin nhắn cũ hơn</Text>
             </Pressable>
           ) : null}
-          {!state.messages.length && !starting ? (
+          {!state.messages.length &&
+          !starting &&
+          !props.issueMessage &&
+          state.phase !== 'reconnecting' ? (
             <View style={styles.empty}>
               <Text style={[styles.body, font]}>
                 {decision?.historyAllowed

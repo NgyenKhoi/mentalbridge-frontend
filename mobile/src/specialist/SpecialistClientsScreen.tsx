@@ -10,9 +10,12 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native'
+import Animated from 'react-native-reanimated'
 import { Pressable } from '@/mam/Pressable'
 
 import { Screen } from '@/components/Screen'
+import { useRevealProps } from '@/components/motion'
+import { PressableScale } from '@/components/PressableScale'
 import { SpecialistOverviewTabBar } from '@/navigation/SpecialistOverviewTabBar'
 import { sharedAppointmentChatHandoff } from '@/specialist-appointments/specialist-chat-handoff'
 import { SpecialistContinuityPanel } from '@/specialist-continuity/SpecialistContinuityPanel'
@@ -127,6 +130,8 @@ export function SpecialistClientsScreen({
   const fontsLoaded = useDashboardFonts()
   const { fontScale, width } = useWindowDimensions()
   const stackActions = fontScale > 1.3 || width < 360
+  const clientTileWidth = Math.min(280, width - 2 * spacing.lg)
+  const reveal = useRevealProps()
   const searchRef = useRef<TextInput>(null)
   const scrollRef = useRef<ScrollView>(null)
   const detailsOffset = useRef(0)
@@ -253,7 +258,7 @@ export function SpecialistClientsScreen({
         </View>
 
         {failed || !client || !visit ? (
-          <View style={s.detailPanel}>
+          <View style={[s.detailPanel, s.listState]}>
             {loading && !data ? (
               <ActivityIndicator
                 accessibilityLabel="Đang tải khách hàng"
@@ -281,7 +286,7 @@ export function SpecialistClientsScreen({
           </View>
         ) : (
           <>
-            <View style={s.group}>
+            <Animated.View style={s.group} {...reveal}>
               <View style={s.row}>
                 <Text accessibilityRole="header" style={s.kicker}>
                   CHUYỂN NHANH THÂN CHỦ
@@ -300,7 +305,7 @@ export function SpecialistClientsScreen({
                   const selected = item.id === client.id
                   const firstVisit = item.appointments[0]
                   return (
-                    <Pressable
+                    <PressableScale
                       key={item.id}
                       accessibilityRole="button"
                       accessibilityState={{ selected }}
@@ -308,31 +313,27 @@ export function SpecialistClientsScreen({
                         setSelection(firstVisit.appointmentId)
                         setTabChoice(undefined)
                       }}
-                      style={({ pressed }) => [
+                      style={[
                         s.clientTile,
+                        { width: clientTileWidth },
                         selected && s.dark,
-                        pressed && s.pressed,
                       ]}
                     >
                       <Avatar name={item.name} />
-                      <Text
-                        numberOfLines={2}
-                        style={[s.strong, selected && s.light]}
-                      >
-                        {item.name}
-                      </Text>
-                      <Text
-                        numberOfLines={1}
-                        style={[s.muted, selected && s.lightMuted]}
-                      >
-                        {SESSION_LABEL[firstVisit.status]} ·{' '}
-                        {item.appointments.length} phiên
-                      </Text>
-                    </Pressable>
+                      <View style={s.flex}>
+                        <Text style={[s.strong, selected && s.light]}>
+                          {item.name}
+                        </Text>
+                        <Text style={[s.muted, selected && s.lightMuted]}>
+                          {SESSION_LABEL[firstVisit.status]} ·{' '}
+                          {item.appointments.length} phiên
+                        </Text>
+                      </View>
+                    </PressableScale>
                   )
                 })}
               </ScrollView>
-            </View>
+            </Animated.View>
 
             <View style={s.card}>
               <View style={s.identity}>
@@ -653,13 +654,13 @@ const s = StyleSheet.create({
   muted: { color: palette.muted, fontSize: 12, lineHeight: 18 },
   group: { gap: spacing.sm },
   rail: { flexDirection: 'row', gap: spacing.sm },
+  listState: { minHeight: 112, justifyContent: 'center' },
   clientTile: {
-    width: 128,
-    minHeight: 108,
+    flexDirection: 'row',
+    minHeight: 76,
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.xs,
-    padding: spacing.sm,
+    gap: spacing.md,
+    padding: spacing.md,
     borderWidth: 1,
     borderColor: colors.line,
     backgroundColor: colors.surface,

@@ -216,3 +216,26 @@ it('binds selected appointment and specialist data and opens the same appointmen
   expect(screen.getByTestId('chat-send')).toBeDisabled()
   await value.view.unmount()
 })
+
+it('opens the specialist detail route from the shared read-only thread', async () => {
+  mockSession = { subject: specialist, role: 'SPECIALIST' }
+  jest.mocked(mockApi.eligibility).mockResolvedValue({
+    ...eligibility,
+    phase: 'COMPLETED',
+    sessionOutcome: 'COMPLETED',
+    subscribeAllowed: false,
+    sendAllowed: false,
+    checkInAllowed: false,
+  })
+  await route()
+
+  expect(await screen.findByText('Người tham gia')).toBeOnTheScreen()
+  await fireEvent.press(
+    await screen.findByRole('button', { name: /Xem lịch hẹn/ }),
+  )
+  expect(router.push).toHaveBeenCalledWith({
+    pathname: '/(specialist)/appointments/[appointmentId]',
+    params: { appointmentId },
+  })
+  expect(mockSpecialist).not.toHaveBeenCalled()
+})

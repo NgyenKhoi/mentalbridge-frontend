@@ -5,11 +5,15 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native'
+import Animated from 'react-native-reanimated'
 import { Pressable } from '@/mam/Pressable'
 import type { Appointment } from '@/appointments/appointment-contract'
 import { Screen } from '@/components/Screen'
+import { useRevealProps } from '@/components/motion'
+import { PressableScale } from '@/components/PressableScale'
 import { useResourceFonts } from '@/resources/useResourceFonts'
 import { colors, radii, spacing } from '@/theme/tokens'
 import {
@@ -52,16 +56,41 @@ export function ChatInbox({
   const loaded = useResourceFonts()
   const font = loaded ? { fontFamily: 'ResourceSans' } : undefined
   const heading = loaded ? { fontFamily: 'ResourceSerif' } : undefined
+  const { width } = useWindowDimensions()
+  const phoneTabs = role === 'SPECIALIST' && width <= 480
+  const reveal = useRevealProps()
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<ConversationFilter>('all')
   const conversations = useMemo(() => sortedConversations(items), [items])
   const visible = conversations.filter(
     (item) =>
       (filter === 'all' || conversationState(item) === filter) &&
-      `${item.specialistDisplayName} ${item.id}`
+      (role === 'SPECIALIST'
+        ? item.id
+        : `${item.specialistDisplayName} ${item.id}`
+      )
         .toLocaleLowerCase('vi-VN')
         .includes(query.trim().toLocaleLowerCase('vi-VN')),
   )
+  const filterTabs = filters.map((option) => (
+    <PressableScale
+      key={option.id}
+      accessibilityRole={role === 'SPECIALIST' ? 'tab' : 'button'}
+      accessibilityState={{ selected: filter === option.id }}
+      onPress={() => setFilter(option.id)}
+      style={[
+        styles.filter,
+        phoneTabs && styles.gridFilter,
+        filter === option.id && styles.selected,
+      ]}
+    >
+      <Text
+        style={[styles.filterText, font, filter === option.id && styles.white]}
+      >
+        {option.label}
+      </Text>
+    </PressableScale>
+  ))
   return (
     <Screen layout="dashboard" backgroundColor="#f5faf7">
       <View style={styles.page}>
@@ -106,38 +135,32 @@ export function ChatInbox({
           </Text>
           <TextInput
             accessibilityLabel="Tìm cuộc trò chuyện"
-            placeholder="Tìm chuyên gia hoặc mã lịch hẹn…"
+            placeholder={
+              role === 'SPECIALIST'
+                ? 'Tìm theo mã lịch hẹn…'
+                : 'Tìm chuyên gia hoặc mã lịch hẹn…'
+            }
             placeholderTextColor={colors.inkFaint}
             style={[styles.input, font]}
             value={query}
             onChangeText={setQuery}
           />
         </View>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.filters}
-        >
-          {filters.map((option) => (
-            <Pressable
-              key={option.id}
-              accessibilityRole="button"
-              accessibilityState={{ selected: filter === option.id }}
-              onPress={() => setFilter(option.id)}
-              style={[styles.filter, filter === option.id && styles.selected]}
-            >
-              <Text
-                style={[
-                  styles.filterText,
-                  font,
-                  filter === option.id && styles.white,
-                ]}
-              >
-                {option.label}
-              </Text>
-            </Pressable>
-          ))}
-        </ScrollView>
+        {phoneTabs ? (
+          <View accessibilityRole="tablist" style={styles.filters}>
+            <View style={styles.filterRow}>{filterTabs.slice(0, 2)}</View>
+            <View style={styles.filterRow}>{filterTabs.slice(2)}</View>
+          </View>
+        ) : (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            accessibilityRole={role === 'SPECIALIST' ? 'tablist' : undefined}
+            contentContainerStyle={styles.filters}
+          >
+            {filterTabs}
+          </ScrollView>
+        )}
         {loading ? (
           <View style={styles.empty}>
             <ActivityIndicator
@@ -154,71 +177,78 @@ export function ChatInbox({
             <Pressable
               accessibilityRole="button"
               onPress={onRetry}
-              style={styles.filter}
+              style={({ pressed }) => [
+                styles.filter,
+                pressed && styles.pressed,
+              ]}
             >
               <Text style={[styles.filterText, font]}>Thử tải lại</Text>
             </Pressable>
           </View>
-        ) : !visible.length ? (
-          <View style={styles.empty}>
-            <Text style={[styles.copy, font]}>
-              {!conversations.length
-                ? 'Chưa có lịch tư vấn qua trò chuyện.'
-                : 'Chưa có cuộc trò chuyện phù hợp với lựa chọn này.'}
-            </Text>
-          </View>
         ) : (
-          visible.map((item) => {
-            const state = conversationState(item)
-            const name =
-              role === 'USER' ? item.specialistDisplayName : 'Phiên tư vấn'
-            return (
-              <Pressable
-                key={item.id}
-                accessibilityRole="button"
-                accessibilityLabel={`Mở phiên trò chuyện với ${name}`}
-                onPress={() => onOpen(item.id)}
-                style={styles.conversation}
-              >
-                <View style={styles.avatar}>
-                  <Text style={[styles.initials, font]}>
-                    {role === 'USER' ? chatInitials(name) : 'TV'}
-                  </Text>
-                </View>
-                <View style={styles.flex}>
-                  <View style={styles.row}>
-                    <Text numberOfLines={1} style={[styles.name, font]}>
-                      {name}
-                    </Text>
-                    <Text style={[styles.time, font]}>
-                      {chatTime(item.scheduledStartAt, item.timezone)}
-                    </Text>
-                  </View>
-                  <Text numberOfLines={1} style={[styles.small, font]}>
-                    {new Intl.DateTimeFormat('vi-VN', {
-                      day: '2-digit',
-                      month: '2-digit',
-                      year: 'numeric',
-                      timeZone: item.timezone,
-                    }).format(new Date(item.scheduledStartAt))}{' '}
-                    · #{item.id.slice(0, 8)}
-                  </Text>
-                  <Text
-                    style={[
-                      styles.badge,
-                      state === 'active' && styles.activeBadge,
-                      font,
-                    ]}
-                  >
-                    {labels[state]}
-                  </Text>
-                </View>
-                <Text accessible={false} style={styles.arrow}>
-                  ›
+          <Animated.View style={styles.result} {...reveal}>
+            {!visible.length ? (
+              <View style={styles.empty}>
+                <Text style={[styles.copy, font]}>
+                  {!conversations.length
+                    ? 'Chưa có lịch tư vấn qua trò chuyện.'
+                    : 'Chưa có cuộc trò chuyện phù hợp với lựa chọn này.'}
                 </Text>
-              </Pressable>
-            )
-          })
+              </View>
+            ) : (
+              visible.map((item) => {
+                const state = conversationState(item)
+                const name =
+                  role === 'USER' ? item.specialistDisplayName : 'Phiên tư vấn'
+                return (
+                  <PressableScale
+                    key={item.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Mở phiên trò chuyện với ${name}`}
+                    onPress={() => onOpen(item.id)}
+                    style={styles.conversation}
+                  >
+                    <View style={styles.avatar}>
+                      <Text style={[styles.initials, font]}>
+                        {role === 'USER' ? chatInitials(name) : 'TV'}
+                      </Text>
+                    </View>
+                    <View style={styles.flex}>
+                      <View style={styles.row}>
+                        <Text numberOfLines={1} style={[styles.name, font]}>
+                          {name}
+                        </Text>
+                        <Text style={[styles.time, font]}>
+                          {chatTime(item.scheduledStartAt, item.timezone)}
+                        </Text>
+                      </View>
+                      <Text numberOfLines={1} style={[styles.small, font]}>
+                        {new Intl.DateTimeFormat('vi-VN', {
+                          day: '2-digit',
+                          month: '2-digit',
+                          year: 'numeric',
+                          timeZone: item.timezone,
+                        }).format(new Date(item.scheduledStartAt))}{' '}
+                        · #{item.id.slice(0, 8)}
+                      </Text>
+                      <Text
+                        style={[
+                          styles.badge,
+                          state === 'active' && styles.activeBadge,
+                          font,
+                        ]}
+                      >
+                        {labels[state]}
+                      </Text>
+                    </View>
+                    <Text accessible={false} style={styles.arrow}>
+                      ›
+                    </Text>
+                  </PressableScale>
+                )
+              })
+            )}
+          </Animated.View>
         )}
         <Text style={[styles.footer, font]}>
           Chỉ những người tham gia lịch hẹn mới có quyền xem cuộc trò chuyện.
@@ -256,6 +286,8 @@ const styles = StyleSheet.create({
   },
   input: { flex: 1, minHeight: 48, fontSize: 13, color: colors.ink },
   filters: { gap: spacing.sm },
+  filterRow: { flexDirection: 'row', gap: spacing.sm },
+  gridFilter: { flex: 1, minWidth: 44, alignItems: 'center' },
   filter: {
     minHeight: 44,
     paddingVertical: spacing.md,
@@ -268,11 +300,14 @@ const styles = StyleSheet.create({
   filterText: { color: colors.tealDeep, fontSize: 11, fontWeight: '600' },
   white: { color: colors.white },
   empty: {
+    minHeight: 108,
     padding: spacing.xl,
     backgroundColor: colors.white,
     borderRadius: 22,
     gap: spacing.lg,
   },
+  result: { gap: spacing.lg },
+  pressed: { opacity: 0.78 },
   conversation: {
     flexDirection: 'row',
     gap: spacing.md,

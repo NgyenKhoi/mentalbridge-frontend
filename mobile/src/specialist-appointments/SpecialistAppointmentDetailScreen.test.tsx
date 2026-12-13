@@ -9,6 +9,7 @@ import {
 import type { ReactElement } from 'react'
 
 import { ApiError } from '@/api/api-error'
+import { disputeFixture } from '@/appointment-dispute/appointment-dispute-fixtures'
 import type { SpecialistContinuityApi } from '@/specialist-continuity/specialist-continuity-api'
 import {
   makeConsultationBrief,
@@ -111,6 +112,7 @@ async function renderDetail(
       chatHandoff={props.chatHandoff ?? chatHandoff()}
       continuityApi={props.continuityApi ?? continuityApi()}
       summaryApi={props.summaryApi ?? summaryApi()}
+      {...(props.disputeApi ? { disputeApi: props.disputeApi } : {})}
     />
   )
   return {
@@ -122,6 +124,37 @@ async function renderDetail(
 }
 
 describe('SPECIALIST appointment detail and continuity', () => {
+  it('reads the dispute for the settled appointment opened by the specialist', async () => {
+    const otherAppointmentId = '11111111-1111-4111-8111-111111111112'
+    const settled = makeAppointment({
+      status: 'SESSION_ENDED',
+      sessionOutcome: 'USER_NO_SHOW',
+      sessionSettledAt: '2030-10-15T03:00:00.000Z',
+    })
+    const get = jest.fn().mockResolvedValue({
+      ...disputeFixture,
+      appointmentId: otherAppointmentId,
+    })
+    await renderDetail({
+      appointmentId: otherAppointmentId,
+      appointmentApi: appointmentApi({
+        listAssigned: jest
+          .fn()
+          .mockResolvedValue(
+            makeAppointmentList([
+              settled,
+              { ...settled, id: otherAppointmentId },
+            ]),
+          ),
+      }),
+      disputeApi: { get, open: jest.fn() },
+    })
+
+    expect(await screen.findByText('Thân chủ vắng mặt')).toBeOnTheScreen()
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(1))
+    expect(get).toHaveBeenCalledWith(otherAppointmentId)
+  })
+
   it('loads only the authorized ConsultationBrief snapshot', async () => {
     const api = continuityApi()
     await renderDetail({ continuityApi: api })

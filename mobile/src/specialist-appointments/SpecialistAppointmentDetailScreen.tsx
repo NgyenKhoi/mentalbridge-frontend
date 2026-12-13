@@ -22,7 +22,7 @@ import {
   canReadContinuity,
 } from './specialist-appointment-model'
 import {
-  APPOINTMENT_STATUS_LABELS,
+  appointmentStatusLabel,
   APPOINTMENT_CREDIT_LABELS,
   appointmentErrorMessage,
   formatAppointmentRange,
@@ -142,7 +142,7 @@ export function SpecialistAppointmentDetailScreen({
               {formatAppointmentRange(appointment)}
             </Text>
             <Text style={styles.badge}>
-              {APPOINTMENT_STATUS_LABELS[appointment.status]}
+              {appointmentStatusLabel(appointment)}
             </Text>
             <Text style={[styles.copy, { color: colors.white }]}>
               {appointment.modality === 'IN_APP_CHAT'

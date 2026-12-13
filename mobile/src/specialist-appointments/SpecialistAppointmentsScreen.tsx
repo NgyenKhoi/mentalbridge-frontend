@@ -3,10 +3,13 @@ import { router } from 'expo-router'
 import { useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+import Animated from 'react-native-reanimated'
 import { Pressable } from '@/mam/Pressable'
 
 import { ApiError } from '@/api/api-error'
 import { useSession } from '@/auth/session-context'
+import { useRevealProps } from '@/components/motion'
+import { PressableScale } from '@/components/PressableScale'
 import { Screen } from '@/components/Screen'
 import { SpecialistOverviewTabBar } from '@/navigation/SpecialistOverviewTabBar'
 import { TourTarget } from '@/onboarding/tour-target'
@@ -27,8 +30,8 @@ import {
 } from './specialist-appointment-model'
 import {
   APPOINTMENT_CREDIT_LABELS,
-  APPOINTMENT_STATUS_LABELS,
   appointmentErrorMessage,
+  appointmentStatusLabel,
   formatAppointmentRange,
 } from './specialist-appointment-ui'
 import {
@@ -44,7 +47,7 @@ import {
 type AuthorityRecovery = 'idle' | 'refreshing' | 'blocked'
 
 const FILTERS: readonly {
-  key: AppointmentCollection | 'all'
+  key: Exclude<AppointmentCollection, 'awaitingResult'> | 'all'
   label: string
 }[] = [
   { key: 'all', label: 'Tất cả' },
@@ -52,6 +55,7 @@ const FILTERS: readonly {
   { key: 'upcoming', label: 'Sắp tới' },
   { key: 'history', label: 'Lịch sử' },
 ]
+const PAGE_SIZE = 10
 
 const AUTHORITY_ERROR_CODES = new Set([
   'APPOINTMENT_VERSION_MISMATCH',
@@ -65,7 +69,6 @@ export function SpecialistAppointmentsScreen({
   api,
   continuityApi,
   summaryApi,
-  disputeApi,
 }: Readonly<
   { api: SpecialistAppointmentApi } & SpecialistAppointmentContentApis
 >) {
@@ -73,7 +76,8 @@ export function SpecialistAppointmentsScreen({
   const queryClient = useQueryClient()
   const subject = session?.subject ?? 'anonymous'
   const queryKey = ['specialist-appointments', subject] as const
-  const [filter, setFilter] = useState<AppointmentCollection | 'all'>('all')
+  const [filter, setFilter] = useState<(typeof FILTERS)[number]['key']>('all')
+  const [page, setPage] = useState(0)
   const [searchOpen, setSearchOpen] = useState(false)
   const [search, setSearch] = useState('')
   const [notice, setNotice] = useState('')
@@ -81,6 +85,9 @@ export function SpecialistAppointmentsScreen({
     useState<AuthorityRecovery>('idle')
   const authorityLockedRef = useRef(false)
   const commandKeys = useRef(new Map<string, string>())
+  const scrollRef = useRef<ScrollView>(null)
+  const listOffset = useRef(0)
+  const reveal = useRevealProps()
 
   const appointmentsQuery = useQuery({
     queryKey,
@@ -119,36 +126,56 @@ export function SpecialistAppointmentsScreen({
   const assignmentMismatch = Boolean(
     data?.items.some((item) => item.specialistAccountId !== subject),
   )
+  const loadFailed =
+    appointmentsQuery.isError ||
+    authorityRecovery === 'blocked' ||
+    assignmentMismatch
+  const loadedSchedule = assignmentMismatch ? undefined : data
+  const agenda = loadFailed ? undefined : loadedSchedule
+  const generatedAt = loadedSchedule?.generatedAt ?? ''
   const groups = useMemo(
-    () =>
-      data && !assignmentMismatch
-        ? groupAppointments(data.items, data.generatedAt)
-        : { pending: [], upcoming: [], history: [] },
-    [assignmentMismatch, data],
+    () => groupAppointments(loadedSchedule?.items ?? [], generatedAt),
+    [loadedSchedule, generatedAt],
   )
-  const all = [...groups.pending, ...groups.upcoming, ...groups.history]
+  const all = [
+    ...groups.upcoming,
+    ...groups.pending,
+    ...groups.awaitingResult,
+    ...groups.history,
+  ]
   const collection = filter === 'all' ? all : groups[filter]
   const term = search.trim().toLocaleLowerCase('vi-VN')
   const visible = term
     ? collection.filter((item) =>
         [
           formatAppointmentRange(item),
-          APPOINTMENT_STATUS_LABELS[item.status],
+          appointmentStatusLabel(item),
           item.id,
         ].some((field) => field.toLocaleLowerCase('vi-VN').includes(term)),
       )
     : collection
-  const loadFailed =
-    appointmentsQuery.isError ||
-    authorityRecovery === 'blocked' ||
-    assignmentMismatch
-  const agenda = !loadFailed ? data : undefined
+  const pageCount = Math.max(1, Math.ceil(visible.length / PAGE_SIZE))
+  const currentPage = Math.min(page, pageCount - 1)
+  const pageAppointments = visible.slice(
+    currentPage * PAGE_SIZE,
+    (currentPage + 1) * PAGE_SIZE,
+  )
+  const loading =
+    appointmentsQuery.isPending || authorityRecovery === 'refreshing'
   const authorityConfirmed =
     appointmentsQuery.isSuccess &&
     !appointmentsQuery.isFetching &&
     !assignmentMismatch &&
     authorityRecovery === 'idle'
   const governedBusy = !authorityConfirmed || decisionMutation.isPending
+  const updateSearch = (value: string) => {
+    setSearch(value)
+    setPage(0)
+  }
+  const goToPage = (value: number) => {
+    setPage(value)
+    scrollRef.current?.scrollTo({ y: listOffset.current, animated: false })
+  }
 
   const decide = async (
     appointment: SpecialistAppointment,
@@ -213,16 +240,18 @@ export function SpecialistAppointmentsScreen({
   return (
     <Screen
       layout="dashboard"
+      scrollRef={scrollRef}
       backgroundColor="#F8F8F2"
       bottomActions={<SpecialistOverviewTabBar onAppointments />}
     >
       <SpecialistAgendaHeader
         data={agenda}
         next={agenda ? groups.upcoming[0] : undefined}
+        loading={loading}
         refreshing={appointmentsQuery.isFetching}
         onRefresh={() => void reconcileAuthority()}
         onSearch={() => {
-          if (searchOpen) setSearch('')
+          if (searchOpen) updateSearch('')
           setSearchOpen(!searchOpen)
         }}
       />
@@ -231,7 +260,7 @@ export function SpecialistAppointmentsScreen({
           accessibilityLabel="Tìm theo ngày giờ, trạng thái hoặc mã lịch"
           placeholder="Tìm theo ngày, trạng thái hoặc mã lịch…"
           value={search}
-          onChangeText={setSearch}
+          onChangeText={updateSearch}
           autoFocus
           style={styles.search}
         />
@@ -244,30 +273,38 @@ export function SpecialistAppointmentsScreen({
         contentContainerStyle={styles.filters}
       >
         {FILTERS.map((item) => (
-          <Pressable
+          <PressableScale
             accessibilityRole="tab"
             accessibilityState={{ selected: filter === item.key }}
             key={item.key}
-            onPress={() => setFilter(item.key)}
+            onPress={() => {
+              setFilter(item.key)
+              setPage(0)
+            }}
             style={[
               styles.filter,
               filter === item.key && styles.filterSelected,
             ]}
           >
+            {item.key === 'pending' && agenda && groups.pending.length > 0 && (
+              <View
+                aria-hidden
+                testID="specialist-pending-alert"
+                style={styles.alertDot}
+              />
+            )}
             <Text
               style={[
                 styles.filterLabel,
                 filter === item.key && styles.filterLabelSelected,
               ]}
             >
-              {item.label} ·{' '}
+              {item.label}
               {agenda
-                ? item.key === 'all'
-                  ? all.length
-                  : groups[item.key].length
-                : '—'}
+                ? ` · ${item.key === 'all' ? all.length : groups[item.key].length}`
+                : ''}
             </Text>
-          </Pressable>
+          </PressableScale>
         ))}
       </ScrollView>
 
@@ -286,15 +323,13 @@ export function SpecialistAppointmentsScreen({
         )}
       </TourTarget>
 
-      {(appointmentsQuery.isLoading || authorityRecovery === 'refreshing') && (
+      {loading && (
         <Text accessibilityLiveRegion="polite" style={styles.state}>
           Đang xác nhận lịch hẹn mới nhất…
         </Text>
       )}
 
-      {(appointmentsQuery.isError ||
-        authorityRecovery === 'blocked' ||
-        assignmentMismatch) && (
+      {loadFailed && !loading && (
         <View style={styles.errorBox}>
           <Text style={styles.errorIcon} aria-hidden>
             ↻
@@ -311,9 +346,8 @@ export function SpecialistAppointmentsScreen({
           </Text>
           <Pressable
             accessibilityRole="button"
-            disabled={authorityRecovery === 'refreshing'}
             onPress={() => void reconcileAuthority()}
-            style={styles.retry}
+            style={({ pressed }) => [styles.retry, pressed && styles.pressed]}
           >
             <Text style={styles.retryLabel}>⟳ Thử lại</Text>
           </Pressable>
@@ -335,9 +369,16 @@ export function SpecialistAppointmentsScreen({
         </View>
       ) : null}
 
-      <View style={styles.list}>
-        {visible.map((appointment, appointmentIndex) => {
-          const decisionEligible = canDecide(appointment, data!.generatedAt)
+      <Animated.View
+        key={loadedSchedule ? 'list' : 'awaiting-list'}
+        style={styles.list}
+        {...reveal}
+        onLayout={({ nativeEvent }) => {
+          listOffset.current = nativeEvent.layout.y
+        }}
+      >
+        {pageAppointments.map((appointment, appointmentIndex) => {
+          const decisionEligible = canDecide(appointment, generatedAt)
           return (
             <View key={appointment.id} style={styles.card}>
               <View style={styles.cardHeader}>
@@ -354,7 +395,7 @@ export function SpecialistAppointmentsScreen({
                     ) && styles.closedBadge,
                   ]}
                 >
-                  {APPOINTMENT_STATUS_LABELS[appointment.status]}
+                  {appointmentStatusLabel(appointment)}
                 </Text>
               </View>
               <Text style={styles.cardCopy}>
@@ -476,18 +517,44 @@ export function SpecialistAppointmentsScreen({
               </TourTarget>
               <SpecialistAppointmentContent
                 appointment={appointment}
-                subject={subject}
-                serverNow={data!.generatedAt}
                 authorityConfirmed={authorityConfirmed}
                 refreshAuthority={reconcileAuthority}
                 continuityApi={continuityApi}
                 summaryApi={summaryApi}
-                disputeApi={disputeApi}
               />
             </View>
           )
         })}
-      </View>
+        {pageCount > 1 && (
+          <View style={styles.pager}>
+            <PressableScale
+              accessibilityRole="button"
+              disabled={currentPage === 0}
+              onPress={() => goToPage(currentPage - 1)}
+              style={[
+                styles.secondaryButton,
+                currentPage === 0 && styles.disabled,
+              ]}
+            >
+              <Text style={styles.secondaryLabel}>Trang trước</Text>
+            </PressableScale>
+            <Text accessibilityLiveRegion="polite" style={styles.toolbarText}>
+              Trang {currentPage + 1}/{pageCount}
+            </Text>
+            <PressableScale
+              accessibilityRole="button"
+              disabled={currentPage === pageCount - 1}
+              onPress={() => goToPage(currentPage + 1)}
+              style={[
+                styles.secondaryButton,
+                currentPage === pageCount - 1 && styles.disabled,
+              ]}
+            >
+              <Text style={styles.secondaryLabel}>Trang sau</Text>
+            </PressableScale>
+          </View>
+        )}
+      </Animated.View>
       <SpecialistAgendaFooter />
     </Screen>
   )
@@ -531,8 +598,17 @@ const styles = StyleSheet.create({
     backgroundColor: '#F0F2ED',
     borderRadius: radii.pill,
     minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
     justifyContent: 'center',
     paddingHorizontal: spacing.md,
+  },
+  alertDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: colors.amber,
   },
   filterSelected: {
     backgroundColor: colors.tealDeep,
@@ -579,6 +655,13 @@ const styles = StyleSheet.create({
     marginBottom: spacing.lg,
   },
   list: { gap: spacing.lg, marginBottom: spacing.lg },
+  pager: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
   empty: {
     backgroundColor: colors.surfaceSoft,
     borderRadius: radii.panel,
@@ -645,4 +728,5 @@ const styles = StyleSheet.create({
   },
   rejectLabel: { color: colors.terracotta, fontSize: 15, fontWeight: '700' },
   disabled: { opacity: 0.5 },
+  pressed: { opacity: 0.78 },
 })
