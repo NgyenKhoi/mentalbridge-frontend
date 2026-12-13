@@ -1067,3 +1067,45 @@ it('closes a pending sub-screen on hardware back, then leaves the inbox for the 
   expect(onBack).toHaveBeenCalledTimes(1)
   jest.restoreAllMocks()
 })
+
+it('keeps revoked community chat conversations hidden after follow-up network retry failure', async () => {
+  const api = chatFixtureApi()
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  })
+  await render(
+    <QueryClientProvider client={client}>
+      <CommunityChatInbox
+        api={api}
+        subject={subject}
+        ownId={ownId}
+        target={{}}
+        onOpen={jest.fn()}
+        onBack={jest.fn()}
+        onPrivacy={jest.fn()}
+        onTab={jest.fn()}
+      />
+    </QueryClientProvider>,
+  )
+  await screen.findByRole('button', { name: /^Mở Mây/ })
+  jest
+    .mocked(api.conversations)
+    .mockRejectedValueOnce(
+      new ApiError({ code: 'FORBIDDEN', status: 403, message: 'denied' }),
+    )
+    .mockRejectedValueOnce(new Error('offline'))
+  await act(async () => {
+    await client.invalidateQueries({
+      queryKey: ['community-chat', subject, 'conversations', ownId],
+    })
+  })
+  await waitFor(() =>
+    expect(screen.queryByRole('button', { name: /^Mở Mây/ })).toBeNull(),
+  )
+  await fireEvent.press(await screen.findByRole('button', { name: 'Thử lại' }))
+  await waitFor(() => expect(api.conversations).toHaveBeenCalledTimes(3))
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  })
+  expect(screen.queryByRole('button', { name: /^Mở Mây/ })).toBeNull()
+})

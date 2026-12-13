@@ -89,6 +89,57 @@ it('keeps a loaded journal during a failed refresh, retries, and hides it if acc
   })
   await waitFor(() => expect(screen.queryByTestId(entryId)).toBeNull())
   expect(screen.queryByText(/Chưa có bài viết\. Bắt đầu/)).toBeNull()
+  list.mockRejectedValueOnce(new Error('offline'))
+  await fireEvent.press(
+    await screen.findByRole('button', { name: 'Tải lại danh sách' }),
+  )
+  await waitFor(() => expect(list).toHaveBeenCalledTimes(6))
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  })
+  expect(screen.queryByTestId(entryId)).toBeNull()
+  expect(screen.queryByText(/Chưa có bài viết\. Bắt đầu/)).toBeNull()
+})
+
+it('keeps revoked or deleted journal detail hidden on follow-up network failure without losing draft on plain network failure', async () => {
+  const detail = jest
+    .fn()
+    .mockResolvedValueOnce(entry)
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockRejectedValueOnce(
+      new ApiError({ code: 'NOT_FOUND', status: 404, message: 'deleted' }),
+    )
+    .mockRejectedValueOnce(new Error('offline'))
+  const api = journalApi({ detail })
+  const { client } = await mount(<JournalScreen api={api} onBack={jest.fn()} />)
+  await fireEvent.press(await screen.findByTestId(`journal-entry-${entry.id}`))
+  const input = await screen.findByLabelText('Nội dung nhật ký')
+  await fireEvent.changeText(input, 'Bản nháp chưa lưu')
+  // Plain network failure keeps editor and unsaved draft
+  await act(async () => {
+    await client.invalidateQueries({
+      queryKey: ['journal', subject, 'detail', entry.id],
+    })
+  })
+  await screen.findByText(/Chưa làm mới được bài viết/)
+  expect(screen.getByLabelText('Nội dung nhật ký').props.value).toBe(
+    'Bản nháp chưa lưu',
+  )
+  // 404 (entry gone) hides entry and follow-up network error keeps it hidden
+  await fireEvent.press(
+    screen.getByRole('button', { name: 'Thử mở lại nhật ký' }),
+  )
+  await waitFor(() =>
+    expect(screen.queryByLabelText('Nội dung nhật ký')).toBeNull(),
+  )
+  await fireEvent.press(
+    await screen.findByRole('button', { name: 'Thử mở lại nhật ký' }),
+  )
+  await waitFor(() => expect(detail).toHaveBeenCalledTimes(4))
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  })
+  expect(screen.queryByLabelText('Nội dung nhật ký')).toBeNull()
 })
 
 it('reports a journal initial load failure without showing an empty timeline', async () => {

@@ -24,6 +24,10 @@ import {
 import { Pressable } from '@/mam/Pressable'
 
 import { ApiError, isAccessLost } from '@/api/api-error'
+import {
+  runWithAccessLossClear,
+  withAccessLossClear,
+} from '@/query/access-loss'
 import { useSession } from '@/auth/session-context'
 import { AppIcon } from '@/components/AppIcon'
 import { PrimaryButton } from '@/components/PrimaryButton'
@@ -201,37 +205,45 @@ export function ResourcesScreen({
     queryKey: ['resources', subject, category, 'vi-VN'] as const,
     enabled,
     initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam }) =>
-      api.listResources({
-        locale: 'vi-VN',
-        limit: 100,
-        ...(category === 'ALL' ? {} : { category }),
-        ...(pageParam ? { cursor: pageParam } : {}),
-      }),
+    queryFn: (context) =>
+      runWithAccessLossClear(context, () =>
+        api.listResources({
+          locale: 'vi-VN',
+          limit: 100,
+          ...(category === 'ALL' ? {} : { category }),
+          ...(context.pageParam ? { cursor: context.pageParam } : {}),
+        }),
+      ),
     getNextPageParam: (page) => page.nextCursor,
   })
   const progressQuery = useQuery({
     queryKey: ['resource-progress', subject, dates[0], today] as const,
     enabled,
-    queryFn: () => api.listProgress(dates[0]!, today),
+    queryFn: withAccessLossClear(() => api.listProgress(dates[0]!, today)),
   })
   const emotionQuery = useQuery({
     queryKey: ['emotion-check-in', subject, 'history', 30],
     enabled: enabled && Boolean(emotionApi),
-    queryFn: emotionApi ? () => emotionApi.listCheckIns(30) : skipToken,
+    queryFn: emotionApi
+      ? withAccessLossClear(() => emotionApi.listCheckIns(30))
+      : skipToken,
     retry: false,
   })
   const homeQuery = useQuery({
     queryKey: ['home-next-step', subject, timezone],
     enabled: enabled && Boolean(homeApi),
-    queryFn: homeApi ? () => homeApi.getNextStep(timezone) : skipToken,
+    queryFn: homeApi
+      ? withAccessLossClear(() => homeApi.getNextStep(timezone))
+      : skipToken,
     retry: false,
   })
   const bookmarkKey = ['resource-bookmarks', subject] as const
   const bookmarks = useQuery({
     queryKey: bookmarkKey,
     enabled: enabled && Boolean(rewardApi),
-    queryFn: rewardApi ? () => rewardApi.getBookmarks() : skipToken,
+    queryFn: rewardApi
+      ? withAccessLossClear(() => rewardApi.getBookmarks())
+      : skipToken,
     retry: false,
   })
   const bookmarkMutation = useMutation({

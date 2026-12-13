@@ -1,5 +1,9 @@
 import { useDashboardFonts } from '@/theme/useDashboardFonts'
 import { isAccessLost } from '@/api/api-error'
+import {
+  runWithAccessLossClear,
+  withAccessLossClear,
+} from '@/query/access-loss'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ActivityIndicator, Alert, BackHandler, Text, View } from 'react-native'
@@ -96,10 +100,11 @@ function JournalContent({
   const originContext = useQuery({
     queryKey: ['journal', subject, 'plan-origin', requestedOrigin],
     enabled: requestedOrigin.state === 'valid' && Boolean(planApi),
-    queryFn: () =>
+    queryFn: withAccessLossClear(async () =>
       requestedOrigin.state === 'valid' && planApi
         ? resolveJournalPlanOrigin(planApi, requestedOrigin.value, now())
         : null,
+    ),
     retry: false,
     refetchOnMount: 'always',
     gcTime: 0,
@@ -146,7 +151,8 @@ function JournalContent({
   const list = useInfiniteQuery({
     queryKey: ['journal', subject, 'list'],
     initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam }) => api.list(pageParam),
+    queryFn: (context) =>
+      runWithAccessLossClear(context, () => api.list(context.pageParam)),
     getNextPageParam: (page) =>
       page.page.hasMore ? page.page.nextCursor : undefined,
     refetchOnMount: 'always',
@@ -156,7 +162,7 @@ function JournalContent({
   const detail = useQuery({
     queryKey: ['journal', subject, 'detail', selected],
     enabled: Boolean(selected && selected !== 'new'),
-    queryFn: () => api.detail(selected!),
+    queryFn: withAccessLossClear(() => api.detail(selected!)),
     refetchOnMount: 'always',
     retry: false,
     gcTime: 0,

@@ -116,20 +116,16 @@ const emotion = {
     .mockResolvedValue({ windows: [{ days: 7, checkedInDays: 2 }] }),
 } as unknown as Pick<EmotionApi, 'getProgress'>
 async function mount(element: ReactElement) {
-  return render(
-    <QueryClientProvider
-      client={
-        new QueryClient({
-          defaultOptions: {
-            queries: { retry: false, gcTime: Infinity },
-            mutations: { retry: false, gcTime: Infinity },
-          },
-        })
-      }
-    >
-      {element}
-    </QueryClientProvider>,
+  const client = new QueryClient({
+    defaultOptions: {
+      queries: { retry: false, gcTime: Infinity },
+      mutations: { retry: false, gcTime: Infinity },
+    },
+  })
+  const view = await render(
+    <QueryClientProvider client={client}>{element}</QueryClientProvider>,
   )
+  return { ...view, client }
 }
 function native(owner = api(), emotionSource = emotion) {
   return (
@@ -1498,4 +1494,51 @@ it('loads further owner history pages without replacing already visible entries'
   expect(
     screen.queryByRole('button', { name: 'Xem thêm kế hoạch trước đây' }),
   ).toBeNull()
+})
+
+it('keeps a revoked native support plan hidden after follow-up network retry failure', async () => {
+  const owner = api()
+  owner.getCurrent
+    .mockResolvedValueOnce(nativePlan('ACTIVE'))
+    .mockRejectedValueOnce(
+      new ApiError({ code: 'FORBIDDEN', message: 'Denied', status: 403 }),
+    )
+    .mockRejectedValueOnce(new Error('offline'))
+  owner.getDraft
+    .mockRejectedValueOnce(
+      new ApiError({
+        status: 404,
+        code: 'SUPPORT_PLAN_DRAFT_NOT_FOUND',
+        message: 'missing',
+      }),
+    )
+    .mockRejectedValueOnce(
+      new ApiError({ code: 'FORBIDDEN', message: 'Denied', status: 403 }),
+    )
+    .mockRejectedValueOnce(new Error('offline'))
+  const { client } = await mount(
+    <SupportPlanActionWorkspace
+      api={owner}
+      legacyApi={legacy}
+      emotionApi={emotion}
+      origin={{ state: 'none' }}
+      now={now}
+    />,
+  )
+  await screen.findByText('Đang thực hiện')
+
+  await act(async () => {
+    await client.invalidateQueries({
+      queryKey: ['support-plan-v3'],
+    })
+  })
+  await screen.findByText(/Chưa thể tải kế hoạch hỗ trợ/)
+  expect(screen.queryByText('Đang thực hiện')).toBeNull()
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Thử tải lại' }))
+  await waitFor(() => expect(owner.getCurrent).toHaveBeenCalledTimes(3))
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  })
+  expect(screen.queryByText('Đang thực hiện')).toBeNull()
 })

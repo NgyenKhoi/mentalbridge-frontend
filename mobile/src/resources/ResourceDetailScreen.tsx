@@ -10,6 +10,7 @@ import {
 import { Pressable } from '@/mam/Pressable'
 
 import { ApiError } from '@/api/api-error'
+import { withAccessLossClear } from '@/query/access-loss'
 import { useSession } from '@/auth/session-context'
 import { PrimaryButton } from '@/components/PrimaryButton'
 import { Screen } from '@/components/Screen'
@@ -128,7 +129,7 @@ export function ResourceDetailScreen({
     localDate,
     localDate,
   ] as const
-  const [completedActionIds, setCompletedActionIds] = useState<string[]>([])
+  const [completedActionState, setCompletedActionIds] = useState<string[]>([])
   const [notice, setNotice] = useState<{
     message: string
     tone: 'error' | 'success'
@@ -146,25 +147,28 @@ export function ResourceDetailScreen({
   const resourceQuery = useQuery({
     queryKey: resourceKey,
     enabled: Boolean(subject && isUser && resourceId),
-    queryFn: () => api.getResource(resourceId, 'vi-VN'),
+    queryFn: withAccessLossClear(() => api.getResource(resourceId, 'vi-VN')),
   })
   const progressQuery = useQuery({
     queryKey: progressKey,
     enabled: Boolean(subject && isUser && resourceId),
     refetchOnMount: 'always',
-    queryFn: () => api.listProgress(localDate, localDate),
+    queryFn: withAccessLossClear(() => api.listProgress(localDate, localDate)),
   })
   const bookmarkKey = ['resource-bookmarks', subject] as const
   const bookmarkQuery = useQuery({
     queryKey: bookmarkKey,
     enabled: Boolean(subject && isUser && rewardApi),
     refetchOnMount: 'always',
-    queryFn: () => rewardApi?.getBookmarks() ?? Promise.resolve([]),
+    queryFn: withAccessLossClear(
+      () => rewardApi?.getBookmarks() ?? Promise.resolve([]),
+    ),
   })
   const resource = resourceQuery.data
   const savedProgress = progressQuery.data?.find(
     (item) => item.resourceId === resourceId,
   )
+  const completedActionIds = progressQuery.data ? completedActionState : []
   const actions = useMemo(
     () => (resource ? resourceActions(resource) : []),
     [resource],

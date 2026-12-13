@@ -7,6 +7,10 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { BackHandler, ScrollView, StyleSheet, View } from 'react-native'
 
 import { ApiError, isAccessLost } from '@/api/api-error'
+import {
+  runWithAccessLossClear,
+  withAccessLossClear,
+} from '@/query/access-loss'
 import type { AssessmentApi } from '@/assessment/assessment-api'
 import { HelpNowPanel } from '@/assessment/AssessmentJourneyScreen'
 import { useSession } from '@/auth/session-context'
@@ -144,14 +148,17 @@ function AccountCommunityScreen({
   // Same key as the profile editor: its saves invalidate this avatar too.
   const profileQuery = useQuery({
     queryKey: ['community', subject, 'profile'],
-    queryFn: () => api.profile(),
+    queryFn: withAccessLossClear(() => api.profile()),
     enabled: browsing,
   })
   const query = useInfiniteQuery({
     queryKey: ['community', subject, 'feed', topics],
     enabled: browsing,
     initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam }) => api.feed(topics, pageParam),
+    queryFn: (context) =>
+      runWithAccessLossClear(context, () =>
+        api.feed(topics, context.pageParam),
+      ),
     getNextPageParam: (page) => (page.hasMore ? page.nextCursor : undefined),
     staleTime: 0,
   })

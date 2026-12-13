@@ -763,4 +763,37 @@ describe('mobile reviewed resource detail and progress', () => {
       await screen.findByRole('button', { name: 'Lưu tài nguyên' }),
     ).toBeTruthy()
   })
+
+  it('keeps an archived resource hidden if a follow-up refresh fails offline', async () => {
+    const resource = detail()
+    const getResource = jest
+      .fn()
+      .mockResolvedValueOnce(resource)
+      .mockRejectedValueOnce(
+        new ApiError({ code: 'NOT_FOUND', message: 'Archived', status: 404 }),
+      )
+      .mockRejectedValueOnce(new Error('offline'))
+    const resourceApi = api(resource, { getResource })
+    const { client } = await renderDetail(screenFor(resourceApi, resource.id))
+    expect(await screen.findByText(resource.title)).toBeOnTheScreen()
+
+    await act(async () => {
+      await client.invalidateQueries({
+        queryKey: ['resource', resource.id, 'vi-VN', mockSession!.subject],
+      })
+    })
+    expect(
+      await screen.findByText('Tài nguyên không còn khả dụng'),
+    ).toBeOnTheScreen()
+    expect(screen.queryByText(resource.title)).toBeNull()
+
+    await act(async () => {
+      await client.invalidateQueries({
+        queryKey: ['resource', resource.id, 'vi-VN', mockSession!.subject],
+      })
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    expect(getResource).toHaveBeenCalledTimes(3)
+    expect(screen.queryByText(resource.title)).toBeNull()
+  })
 })

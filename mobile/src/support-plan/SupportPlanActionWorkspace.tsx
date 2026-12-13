@@ -23,6 +23,10 @@ import { Pressable } from '@/mam/Pressable'
 import type { ScrollView } from 'react-native'
 
 import { ApiError, isAccessLost } from '@/api/api-error'
+import {
+  runWithAccessLossClear,
+  withAccessLossClear,
+} from '@/query/access-loss'
 import { useSession } from '@/auth/session-context'
 import { PrimaryButton } from '@/components/PrimaryButton'
 import { AppIcon } from '@/components/AppIcon'
@@ -132,7 +136,8 @@ function useSupportPlanHistory(
     enabled,
     retry: false,
     initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam }) => api.getHistory(pageParam),
+    queryFn: (context) =>
+      runWithAccessLossClear(context, () => api.getHistory(context.pageParam)),
     getNextPageParam: (page) => page.nextCursor ?? undefined,
   })
 }
@@ -293,15 +298,18 @@ export function SupportPlanActionWorkspace({
     enabled: Boolean(subject),
     retry: false,
     refetchOnMount: 'always',
-    queryFn: () =>
+    queryFn: withAccessLossClear(() =>
       optionalPlan(api.getCurrent(), 'SUPPORT_PLAN_CURRENT_NOT_FOUND'),
+    ),
   })
   const draft = useQuery({
     queryKey: ['support-plan-v3', subject, 'draft'],
     enabled: Boolean(subject),
     retry: false,
     refetchOnMount: 'always',
-    queryFn: () => optionalPlan(api.getDraft(), 'SUPPORT_PLAN_DRAFT_NOT_FOUND'),
+    queryFn: withAccessLossClear(() =>
+      optionalPlan(api.getDraft(), 'SUPPORT_PLAN_DRAFT_NOT_FOUND'),
+    ),
   })
   const terminalHistory = useSupportPlanHistory(
     api,
@@ -645,7 +653,9 @@ export function NativeSupportPlanScreen({
     enabled: Boolean(subject && current),
     retry: false,
     refetchOnMount: 'always',
-    queryFn: () => api.getOccurrences(window.from, window.through),
+    queryFn: withAccessLossClear(() =>
+      api.getOccurrences(window.from, window.through),
+    ),
   })
   const history = useSupportPlanHistory(
     api,
@@ -658,7 +668,7 @@ export function NativeSupportPlanScreen({
     queryKey: ['emotion-check-in', subject, 'progress', timezone],
     enabled: Boolean(subject),
     retry: false,
-    queryFn: () => emotionApi.getProgress(timezone),
+    queryFn: withAccessLossClear(() => emotionApi.getProgress(timezone)),
   })
   const { refetch: refreshOccurrences } = occurrences
   const { refetch: refreshEmotionProgress } = progress

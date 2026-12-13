@@ -279,6 +279,82 @@ it('keeps USER conversations on network refresh failure and clears them when acc
   await screen.findByRole('alert')
   expect(screen.queryByRole('button', { name: /Chuyên gia đã tải/ })).toBeNull()
   expect(screen.queryByText('Chưa có lịch tư vấn qua trò chuyện.')).toBeNull()
+  mockList.mockRejectedValueOnce(new Error('offline'))
+  await fireEvent.press(screen.getByRole('button', { name: 'Thử tải lại' }))
+  await screen.findByRole('alert')
+  expect(screen.queryByRole('button', { name: /Chuyên gia đã tải/ })).toBeNull()
+  expect(screen.queryByText('Chưa có lịch tư vấn qua trò chuyện.')).toBeNull()
+  mockList.mockRejectedValueOnce(
+    new ApiError({ code: 'SERVER_ERROR', status: 500, message: 'down' }),
+  )
+  await fireEvent.press(screen.getByRole('button', { name: 'Thử tải lại' }))
+  await screen.findByRole('alert')
+  expect(screen.queryByRole('button', { name: /Chuyên gia đã tải/ })).toBeNull()
+  mockList.mockResolvedValueOnce({
+    items: [
+      {
+        ...appointment,
+        id: uuid(),
+        modality: 'IN_APP_CHAT',
+        status: 'CONFIRMED',
+        specialistDisplayName: 'Chuyên gia mới sau khi cấp lại quyền',
+      },
+    ],
+    count: 1,
+    generatedAt: eligibility.serverTime,
+  })
+  await fireEvent.press(screen.getByRole('button', { name: 'Thử tải lại' }))
+  expect(
+    await screen.findByRole('button', {
+      name: /Chuyên gia mới sau khi cấp lại quyền/,
+    }),
+  ).toBeOnTheScreen()
+  expect(screen.queryByRole('button', { name: /Chuyên gia đã tải/ })).toBeNull()
+})
+
+it('keeps USER conversations hidden after 401 and offline retry, then renders empty state on empty recovery', async () => {
+  mockParams = {}
+  mockList
+    .mockResolvedValueOnce({
+      items: [
+        {
+          ...appointment,
+          modality: 'IN_APP_CHAT',
+          status: 'CONFIRMED',
+          specialistDisplayName: 'Chuyên gia đã tải',
+        },
+      ],
+      count: 1,
+      generatedAt: eligibility.serverTime,
+    })
+    .mockRejectedValueOnce(
+      new ApiError({ code: 'UNAUTHORIZED', status: 401, message: 'expired' }),
+    )
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce({
+      items: [],
+      count: 0,
+      generatedAt: eligibility.serverTime,
+    })
+  const { client, view } = await route()
+  await screen.findByRole('button', { name: /Chuyên gia đã tải/ })
+  await act(async () => {
+    await client.invalidateQueries({
+      queryKey: ['chat-appointments', user, 'USER'],
+    })
+  })
+  await screen.findByRole('alert')
+  expect(screen.queryByRole('button', { name: /Chuyên gia đã tải/ })).toBeNull()
+  await fireEvent.press(screen.getByRole('button', { name: 'Thử tải lại' }))
+  await screen.findByRole('alert')
+  expect(screen.queryByRole('button', { name: /Chuyên gia đã tải/ })).toBeNull()
+  expect(screen.queryByText('Chưa có lịch tư vấn qua trò chuyện.')).toBeNull()
+  await fireEvent.press(screen.getByRole('button', { name: 'Thử tải lại' }))
+  expect(
+    await screen.findByText('Chưa có lịch tư vấn qua trò chuyện.'),
+  ).toBeOnTheScreen()
+  expect(screen.queryByRole('button', { name: /Chuyên gia đã tải/ })).toBeNull()
+  await view.unmount()
 })
 
 it('binds selected appointment and specialist data and opens the same appointment summary', async () => {

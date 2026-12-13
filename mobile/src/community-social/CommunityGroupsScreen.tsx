@@ -1,4 +1,5 @@
 import { isAccessLost } from '@/api/api-error'
+import { runWithAccessLossClear } from '@/query/access-loss'
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { StyleSheet, TextInput, View } from 'react-native'
@@ -128,7 +129,10 @@ function CreateCircle({
   const friends = useInfiniteQuery({
     queryKey: socialKey(subject, 'friends', 'accepted'),
     initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam }) => api.friends('accepted', pageParam),
+    queryFn: (context) =>
+      runWithAccessLossClear(context, () =>
+        api.friends('accepted', context.pageParam),
+      ),
     getNextPageParam: (page) => page.nextCursor ?? undefined,
   })
   useBackOverride(true, onClose)
@@ -283,7 +287,8 @@ export function CommunityGroupsScreen({
   const query = useInfiniteQuery({
     queryKey: socialKey(subject, 'circles'),
     initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam }) => api.circles(pageParam),
+    queryFn: (context) =>
+      runWithAccessLossClear(context, () => api.circles(context.pageParam)),
     getNextPageParam: (page) => page.nextCursor ?? undefined,
   })
   if (creating)

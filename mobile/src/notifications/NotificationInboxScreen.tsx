@@ -6,6 +6,11 @@ import {
 import { useEffect, useRef, useState } from 'react'
 import { Text, View } from 'react-native'
 import { isAccessLost } from '@/api/api-error'
+import {
+  isAuthAccessLost,
+  revokeQueryAccess,
+  runWithAccessLossClear,
+} from '@/query/access-loss'
 import { BottomSheet } from '@/community/CommunityBottomSheet'
 import type { MobileRole } from '@/auth/session'
 import { useForegroundRefresh } from '@/api/use-foreground-refresh'
@@ -68,7 +73,8 @@ function AccountInbox({
   const query = useInfiniteQuery({
     queryKey: key,
     initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam }) => api.list(pageParam),
+    queryFn: (context) =>
+      runWithAccessLossClear(context, () => api.list(context.pageParam)),
     getNextPageParam: (page) => (page.hasMore ? page.nextCursor : undefined),
     staleTime: 0,
     refetchOnMount: 'always',
@@ -208,6 +214,7 @@ function AccountInbox({
             : 'Đã cập nhật trạng thái đọc từ hệ thống.',
         )
     } catch (error) {
+      if (isAuthAccessLost(error)) await revokeQueryAccess(client, key, error)
       await client.invalidateQueries({
         queryKey: ['notifications', subject, role],
       })

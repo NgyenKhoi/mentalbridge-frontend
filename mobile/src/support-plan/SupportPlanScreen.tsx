@@ -16,6 +16,7 @@ import type { ScrollView } from 'react-native'
 import { z } from 'zod'
 
 import { ApiError, isAccessLost } from '@/api/api-error'
+import { withAccessLossClear } from '@/query/access-loss'
 import type { Appointment } from '@/appointments/appointment-contract'
 import { useSession } from '@/auth/session-context'
 import { PrimaryButton } from '@/components/PrimaryButton'
@@ -880,18 +881,18 @@ export function SupportPlanScreen({
     queryKey: currentKey,
     enabled: Boolean(subject),
     refetchOnMount: 'always',
-    queryFn: () => optionalPlan(api.getCurrent()),
+    queryFn: withAccessLossClear(() => optionalPlan(api.getCurrent())),
   })
   const draftQuery = useQuery({
     queryKey: draftKey,
     enabled: Boolean(subject),
     refetchOnMount: 'always',
-    queryFn: () => optionalPlan(api.getCurrentDraft()),
+    queryFn: withAccessLossClear(() => optionalPlan(api.getCurrentDraft())),
   })
   const historyQuery = useQuery({
     queryKey: historyKey,
     enabled: Boolean(subject),
-    queryFn: () => api.getHistory(),
+    queryFn: withAccessLossClear(() => api.getHistory()),
   })
   const occurrenceKey = occurrenceKeyFor(currentQuery.data?.supportPlanId)
   const occurrenceQuery = useQuery({
@@ -900,14 +901,18 @@ export function SupportPlanScreen({
       Boolean(subject) &&
       (currentQuery.data?.status === 'ACTIVE' ||
         currentQuery.data?.status === 'PAUSED'),
-    queryFn: () => api.getOccurrences(window.from, window.through),
+    queryFn: withAccessLossClear(() =>
+      api.getOccurrences(window.from, window.through),
+    ),
   })
   const replacementQuery = useQuery({
     queryKey: replacementReviewKeyFor(currentQuery.data, draftQuery.data),
     enabled: Boolean(currentQuery.data && draftQuery.data),
     retry: false,
     staleTime: 0,
-    queryFn: () => api.reviewReplacement(currentQuery.data!, draftQuery.data!),
+    queryFn: withAccessLossClear(() =>
+      api.reviewReplacement(currentQuery.data!, draftQuery.data!),
+    ),
   })
   const proposalQuery = useQuery({
     queryKey: proposalKey,
@@ -915,26 +920,28 @@ export function SupportPlanScreen({
     refetchOnMount: 'always',
     retry: false,
     staleTime: 0,
-    queryFn: async () => {
+    queryFn: withAccessLossClear(async () => {
       try {
         return await api.getPlanChangeRequest(proposalId!)
       } catch (error) {
         if (isMissing(error)) return null
         throw error
       }
-    },
+    }),
   })
   const currentActionsQuery = useQuery({
     queryKey: actionsKeyFor(currentQuery.data?.supportPlanId),
     enabled: Boolean(subject && currentQuery.data?.supportPlanId),
     retry: false,
-    queryFn: () => api.getActions(currentQuery.data!.supportPlanId),
+    queryFn: withAccessLossClear(() =>
+      api.getActions(currentQuery.data!.supportPlanId),
+    ),
   })
   const draftActionsQuery = useQuery({
     queryKey: actionsKeyFor(draftQuery.data?.supportPlanId),
     enabled: Boolean(subject && draftQuery.data?.supportPlanId),
     retry: false,
-    queryFn: async () => {
+    queryFn: withAccessLossClear(async () => {
       const value = await api.getCurrentDraftActions()
       if (value.supportPlanId !== draftQuery.data!.supportPlanId) {
         throw new Error(
@@ -942,7 +949,7 @@ export function SupportPlanScreen({
         )
       }
       return value
-    },
+    }),
   })
   const currentProfessionalAction = professionalSupportAction(
     currentActionsQuery.data,
@@ -960,7 +967,9 @@ export function SupportPlanScreen({
     enabled: Boolean(subject && currentProfessionalAction),
     retry: false,
     staleTime: 0,
-    queryFn: () => api.getAppointments(currentProfessionalAction!.actionId),
+    queryFn: withAccessLossClear(() =>
+      api.getAppointments(currentProfessionalAction!.actionId),
+    ),
   })
   const draftAppointmentQuery = useQuery({
     queryKey: [
@@ -972,7 +981,9 @@ export function SupportPlanScreen({
     enabled: Boolean(subject && draftProfessionalAction),
     retry: false,
     staleTime: 0,
-    queryFn: () => api.getAppointments(draftProfessionalAction!.actionId),
+    queryFn: withAccessLossClear(() =>
+      api.getAppointments(draftProfessionalAction!.actionId),
+    ),
   })
 
   const currentSupportsOccurrences =
@@ -1367,7 +1378,8 @@ export function SupportPlanScreen({
     primaryError &&
     (isAccessLost(currentQuery.error) ||
       isAccessLost(draftQuery.error) ||
-      (!currentQuery.data && !draftQuery.data))
+      currentQuery.data === undefined ||
+      draftQuery.data === undefined)
   ) {
     const unauthorized =
       primaryError instanceof ApiError && primaryError.status === 401

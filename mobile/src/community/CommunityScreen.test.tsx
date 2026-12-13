@@ -1285,4 +1285,78 @@ describe('mobile Community peer-support journey', () => {
     await press('Quay lại cộng đồng')
     expect(await screen.findByText(fixturePost.content)).toBeOnTheScreen()
   })
+
+  it('keeps revoked community feed posts hidden after follow-up network error', async () => {
+    const feed = jest
+      .fn()
+      .mockResolvedValueOnce({
+        items: [fixtureSummary],
+        nextCursor: null,
+        hasMore: false,
+      })
+      .mockRejectedValueOnce(
+        new ApiError({ code: 'FORBIDDEN', status: 403, message: 'denied' }),
+      )
+      .mockRejectedValueOnce(new Error('offline'))
+    const mounted = await mount(api({ feed }))
+    await screen.findByText(fixturePost.content)
+    await act(async () => {
+      await mounted.client.invalidateQueries({
+        queryKey: ['community', mockSession!.subject, 'feed'],
+      })
+    })
+    await waitFor(() =>
+      expect(screen.queryByText(fixturePost.content)).toBeNull(),
+    )
+    await press('Thử lại')
+    await waitFor(() => expect(feed).toHaveBeenCalledTimes(3))
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    expect(screen.queryByText(fixturePost.content)).toBeNull()
+  })
+
+  it('keeps revoked post comments hidden after follow-up network error', async () => {
+    const comment: CommunityComment = {
+      commentId: '44444444-4444-4444-8444-444444444444',
+      postId: fixturePostId,
+      parentCommentId: null,
+      author: fixturePost.author,
+      content: 'Bình luận riêng đã tải',
+      state: 'ACTIVE',
+      version: 0,
+      createdAt: fixtureDate,
+      updatedAt: fixtureDate,
+    }
+    const comments = jest
+      .fn()
+      .mockResolvedValueOnce({
+        items: [comment],
+        nextCursor: null,
+        hasMore: false,
+      })
+      .mockRejectedValueOnce(
+        new ApiError({ code: 'FORBIDDEN', status: 403, message: 'denied' }),
+      )
+      .mockRejectedValueOnce(new Error('offline'))
+    const mounted = await mount(api({ comments }), fixturePostId)
+    await screen.findByText(comment.content)
+    await act(async () => {
+      await mounted.client.invalidateQueries({
+        queryKey: [
+          'community',
+          mockSession!.subject,
+          'comments',
+          fixturePostId,
+        ],
+      })
+    })
+    await waitFor(() => expect(screen.queryByText(comment.content)).toBeNull())
+    await press('Tải lại bình luận')
+    await waitFor(() => expect(comments).toHaveBeenCalledTimes(3))
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    expect(screen.queryByText(comment.content)).toBeNull()
+  })
 })

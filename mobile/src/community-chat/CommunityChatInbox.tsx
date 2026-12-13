@@ -9,6 +9,7 @@ import {
 } from 'react-native'
 
 import { isAccessLost } from '@/api/api-error'
+import { runWithAccessLossClear } from '@/query/access-loss'
 import { PressableScale } from '@/components/PressableScale'
 import {
   Avatar,
@@ -102,7 +103,8 @@ function useChatPages<T>({
   const key = ['community-chat', subject, name, ownId]
   const query = useInfiniteQuery({
     queryKey: key,
-    queryFn: ({ pageParam }) => load(pageParam),
+    queryFn: (context) =>
+      runWithAccessLossClear(context, () => load(context.pageParam)),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (page, pages) =>
       page.nextCursor &&

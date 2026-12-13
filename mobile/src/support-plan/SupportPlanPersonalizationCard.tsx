@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from 'react-native'
 import { Pressable } from '@/mam/Pressable'
 
 import { ApiError, isAccessLost } from '@/api/api-error'
+import { withAccessLossClear } from '@/query/access-loss'
 import { AppIcon } from '@/components/AppIcon'
 import { PrimaryButton } from '@/components/PrimaryButton'
 import { colors, radii, spacing, typography } from '@/theme/tokens'
@@ -231,7 +232,7 @@ export function SupportPlanPersonalizationCard({
   }>()
   const query = useQuery({
     queryKey,
-    queryFn: () => api.getPersonalization(),
+    queryFn: withAccessLossClear(() => api.getPersonalization()),
     retry: false,
   })
 

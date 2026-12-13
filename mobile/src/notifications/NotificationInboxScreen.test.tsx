@@ -272,21 +272,123 @@ it.each([401, 403])(
       pages: [page()],
       pageParams: [undefined],
     })
-    const api = fixtureApi({
-      list: jest
-        .fn()
-        .mockRejectedValueOnce(
-          new ApiError({ code: 'FAILED', status, message: 'failure' }),
-        )
-        .mockResolvedValueOnce(page([])),
-    })
+    const list = jest
+      .fn()
+      .mockRejectedValueOnce(
+        new ApiError({ code: 'FAILED', status, message: 'failure' }),
+      )
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockRejectedValueOnce(
+        new ApiError({ code: 'SERVER_ERROR', status: 500, message: 'down' }),
+      )
+      .mockRejectedValueOnce(
+        new ApiError({ code: 'SERVER_ERROR', status: 500, message: 'down' }),
+      )
+      .mockResolvedValueOnce(page([]))
+    const api = fixtureApi({ list })
     await mount(api, client)
     await screen.findByRole('alert')
     expect(screen.queryByText('Lời nhắc của bạn')).toBeNull()
     await press('Tải lại thông báo')
+    await waitFor(() => expect(list).toHaveBeenCalledTimes(3))
+    await screen.findByRole('alert')
+    expect(screen.queryByText('Lời nhắc của bạn')).toBeNull()
+    await press('Tải lại thông báo')
+    await waitFor(() => expect(list).toHaveBeenCalledTimes(5))
+    await screen.findByRole('alert')
+    expect(screen.queryByText('Lời nhắc của bạn')).toBeNull()
+    await press('Tải lại thông báo')
     expect(await screen.findByText(/Chưa có thông báo/)).toBeOnTheScreen()
+    expect(screen.queryByText('Lời nhắc của bạn')).toBeNull()
   },
 )
+
+it('keeps revoked notifications hidden across remount and offline retry, then renders only fresh data', async () => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: Infinity } },
+  })
+  const fresh = notification({
+    id: targetId,
+    title: 'Thông báo mới sau cấp lại quyền',
+  })
+  const list = jest
+    .fn()
+    .mockResolvedValueOnce(page())
+    .mockRejectedValueOnce(
+      new ApiError({ code: 'FORBIDDEN', status: 403, message: 'denied' }),
+    )
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce(page([fresh]))
+  const api = fixtureApi({ list })
+  const firstMount = await mount(api, client)
+  await screen.findByText('Lời nhắc của bạn')
+  await press('Tải lại thông báo')
+  await screen.findByRole('alert')
+  expect(screen.queryByText('Lời nhắc của bạn')).toBeNull()
+  await firstMount.view.unmount()
+
+  const secondMount = await mount(api, client)
+  await waitFor(() => expect(list).toHaveBeenCalledTimes(4))
+  await screen.findByRole('alert')
+  expect(screen.queryByText('Lời nhắc của bạn')).toBeNull()
+  await press('Tải lại thông báo')
+  expect(
+    await screen.findByText('Thông báo mới sau cấp lại quyền'),
+  ).toBeOnTheScreen()
+  expect(screen.queryByText('Lời nhắc của bạn')).toBeNull()
+  await secondMount.view.unmount()
+})
+
+it('preserves pagination cursor on network error but resets to page 1 and hides page 1 after 403 on next page', async () => {
+  const olderItem = notification({ id: targetId, title: 'Cập nhật trang 2' })
+  const list = jest
+    .fn()
+    .mockResolvedValueOnce(page([notification()], 'cursor_2'))
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce(page([olderItem], 'cursor_3'))
+    .mockRejectedValueOnce(
+      new ApiError({ code: 'FORBIDDEN', status: 403, message: 'denied' }),
+    )
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce(
+      page([notification({ id: targetId, title: 'Trang 1 mới' })]),
+    )
+  const api = fixtureApi({ list })
+  await mount(api)
+  await screen.findByText('Lời nhắc của bạn')
+
+  // Page 2 network failure keeps page 1 and retries with exact cursor_2
+  await press('Xem thông báo cũ hơn')
+  await waitFor(() => expect(list).toHaveBeenCalledTimes(3))
+  await screen.findByRole('alert')
+  expect(screen.getByText('Lời nhắc của bạn')).toBeOnTheScreen()
+  await press('Tải lại thông báo')
+  expect(await screen.findByText('Cập nhật trang 2')).toBeOnTheScreen()
+  expect(list).toHaveBeenNthCalledWith(4, 'cursor_2')
+
+  // Page 3 gets 403 -> clears cached pages and follow-up offline retry stays hidden
+  await press('Xem thông báo cũ hơn')
+  await waitFor(() => expect(list).toHaveBeenCalledTimes(5))
+  expect(list).toHaveBeenNthCalledWith(5, 'cursor_3')
+  await screen.findByRole('alert')
+  expect(screen.queryByText('Lời nhắc của bạn')).toBeNull()
+  expect(screen.queryByText('Cập nhật trang 2')).toBeNull()
+
+  await press('Tải lại thông báo')
+  await waitFor(() => expect(list).toHaveBeenCalledTimes(7))
+  expect(list).toHaveBeenNthCalledWith(6, undefined)
+  await screen.findByRole('alert')
+  expect(screen.queryByText('Lời nhắc của bạn')).toBeNull()
+
+  await press('Tải lại thông báo')
+  expect(await screen.findByText('Trang 1 mới')).toBeOnTheScreen()
+  expect(list).toHaveBeenNthCalledWith(8, undefined)
+  expect(screen.queryByText('Lời nhắc của bạn')).toBeNull()
+})
 it('recovers an initial temporary load failure automatically without showing empty', async () => {
   const list = jest
     .fn()

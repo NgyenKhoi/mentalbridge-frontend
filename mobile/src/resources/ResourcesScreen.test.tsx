@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -102,9 +103,11 @@ function queryClient() {
   })
 }
 
-async function renderResources(ui: ReactElement) {
-  const client = queryClient()
-  return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>)
+async function renderResources(ui: ReactElement, client = queryClient()) {
+  const view = await render(
+    <QueryClientProvider client={client}>{ui}</QueryClientProvider>,
+  )
+  return { ...view, client }
 }
 
 const props = (resourceApi: ResourceApi, onOpenResource = jest.fn()) => ({
@@ -252,5 +255,48 @@ describe('mobile reviewed resource catalogue', () => {
     ).toBeOnTheScreen()
     expect(resourceApi.listResources).not.toHaveBeenCalled()
     expect(resourceApi.listProgress).not.toHaveBeenCalled()
+  })
+
+  it('keeps revoked resources hidden after follow-up network retry failure', async () => {
+    const listResources = jest
+      .fn()
+      .mockResolvedValueOnce(page([article]))
+      .mockRejectedValueOnce(
+        new ApiError({ code: 'FORBIDDEN', message: 'Denied', status: 403 }),
+      )
+      .mockRejectedValueOnce(new Error('offline'))
+    const resourceApi = api({ listResources })
+    const { client } = await renderResources(
+      <ResourcesScreen {...props(resourceApi)} />,
+    )
+    expect(
+      await screen.findByRole('button', {
+        name: 'Mở Hiểu các dấu hiệu thường gặp',
+      }),
+    ).toBeOnTheScreen()
+
+    await act(async () => {
+      await client.invalidateQueries({
+        queryKey: ['resources', mockSession!.subject],
+      })
+    })
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', {
+          name: 'Mở Hiểu các dấu hiệu thường gặp',
+        }),
+      ).toBeNull(),
+    )
+
+    await fireEvent.press(
+      await screen.findByRole('button', { name: 'Thử tải lại' }),
+    )
+    await waitFor(() => expect(listResources).toHaveBeenCalledTimes(3))
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    expect(
+      screen.queryByRole('button', { name: 'Mở Hiểu các dấu hiệu thường gặp' }),
+    ).toBeNull()
   })
 })

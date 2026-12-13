@@ -14,6 +14,10 @@ import {
 } from 'react-native'
 
 import { ApiError, isAccessLost } from '@/api/api-error'
+import {
+  runWithAccessLossClear,
+  withAccessLossClear,
+} from '@/query/access-loss'
 import { PressableScale } from '@/components/PressableScale'
 import { Screen } from '@/components/Screen'
 import { Txt } from '@/theme/dashboard'
@@ -90,7 +94,10 @@ function useComments({
     queryKey: ['community', subject, 'comments', postId],
     enabled,
     initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam }) => api.comments(postId, pageParam),
+    queryFn: (context) =>
+      runWithAccessLossClear(context, () =>
+        api.comments(postId, context.pageParam),
+      ),
     getNextPageParam: (page) => (page.hasMore ? page.nextCursor : undefined),
   })
   const comments = isAccessLost(query.error)
@@ -511,7 +518,7 @@ export function CommunityDetail({
   const inputRef = useRef<TextInput>(null)
   const query = useQuery({
     queryKey: ['community', subject, 'post', postId],
-    queryFn: () => api.detail(postId),
+    queryFn: withAccessLossClear(() => api.detail(postId)),
     staleTime: 0,
   })
   const topicQuery = useQuery({

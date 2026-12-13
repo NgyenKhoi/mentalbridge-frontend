@@ -1,5 +1,9 @@
 import { isAccessLost } from '@/api/api-error'
 import {
+  runWithAccessLossClear,
+  withAccessLossClear,
+} from '@/query/access-loss'
+import {
   useInfiniteQuery,
   useQuery,
   useQueryClient,
@@ -172,7 +176,10 @@ function EntryComments({
   const query = useInfiniteQuery({
     queryKey,
     initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam }) => api.comments(circleId, entry.id, pageParam),
+    queryFn: (context) =>
+      runWithAccessLossClear(context, () =>
+        api.comments(circleId, entry.id, context.pageParam),
+      ),
     getNextPageParam: (page) => page.nextCursor ?? undefined,
   })
   const comments = isAccessLost(query.error)
@@ -292,7 +299,10 @@ function Members({
     queryKey: socialKey(subject, 'friends', 'accepted'),
     enabled: owner,
     initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam }) => api.friends('accepted', pageParam),
+    queryFn: (context) =>
+      runWithAccessLossClear(context, () =>
+        api.friends('accepted', context.pageParam),
+      ),
     getNextPageParam: (page) => page.nextCursor ?? undefined,
   })
   const refresh = () =>
@@ -446,19 +456,22 @@ export function CommunityCircleScreen({
   useBackOverride(panel.kind !== 'feed', toFeed)
   const detail = useQuery({
     queryKey: socialKey(subject, 'circle', circleId),
-    queryFn: () => api.circle(circleId),
+    queryFn: withAccessLossClear(() => api.circle(circleId)),
   })
   const entriesKey = socialKey(subject, 'circle', circleId, 'entries')
   const entries = useInfiniteQuery({
     queryKey: entriesKey,
     initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam }) => api.entries(circleId, pageParam),
+    queryFn: (context) =>
+      runWithAccessLossClear(context, () =>
+        api.entries(circleId, context.pageParam),
+      ),
     getNextPageParam: (page) => page.nextCursor ?? undefined,
   })
   // Same key as the Community screen, so the profile is usually cached already.
   const profile = useQuery({
     queryKey: ['community', subject, 'profile'],
-    queryFn: () => community.profile(),
+    queryFn: withAccessLossClear(() => community.profile()),
   })
   const ownId =
     profile.data?.profile.status === 'ACTIVE'

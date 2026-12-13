@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -51,9 +52,10 @@ async function renderCard(ui: ReactElement) {
       mutations: { retry: false, gcTime: Infinity },
     },
   })
-  return await render(
+  const view = await render(
     <QueryClientProvider client={client}>{ui}</QueryClientProvider>,
   )
+  return { ...view, client }
 }
 
 describe('mobile SupportPlan personalization', () => {
@@ -305,5 +307,42 @@ describe('mobile SupportPlan personalization', () => {
       screen.getByRole('button', { name: 'Tải lựa chọn mới nhất' }),
     )
     await waitFor(() => expect(api.getPersonalization).toHaveBeenCalledTimes(2))
+  })
+
+  it('keeps revoked personalization preferences hidden after follow-up network retry failure', async () => {
+    const getPersonalization = jest
+      .fn()
+      .mockResolvedValueOnce(notProvided)
+      .mockRejectedValueOnce(
+        new ApiError({ code: 'FORBIDDEN', message: 'Denied', status: 403 }),
+      )
+      .mockRejectedValueOnce(new Error('offline'))
+    const api = makeApi({ getPersonalization })
+    const { client } = await renderCard(
+      <SupportPlanPersonalizationCard
+        api={api}
+        subject="user-1"
+        onReviewPlan={jest.fn()}
+      />,
+    )
+    await screen.findByRole('button', { name: 'Chỉnh tùy chọn của bạn' })
+    await act(async () => {
+      await client.invalidateQueries({
+        queryKey: ['support-plan', 'user-1', 'personalization'],
+      })
+    })
+    await screen.findByText('Bạn chưa có quyền xem tùy chọn này.')
+    expect(
+      screen.queryByRole('button', { name: 'Chỉnh tùy chọn của bạn' }),
+    ).toBeNull()
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Thử tải lại' }))
+    await waitFor(() => expect(getPersonalization).toHaveBeenCalledTimes(3))
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    expect(
+      screen.queryByRole('button', { name: 'Chỉnh tùy chọn của bạn' }),
+    ).toBeNull()
   })
 })

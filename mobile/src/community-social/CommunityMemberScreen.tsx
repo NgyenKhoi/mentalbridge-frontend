@@ -5,6 +5,7 @@ import {
 } from '@tanstack/react-query'
 import { useState } from 'react'
 import { isAccessLost } from '@/api/api-error'
+import { runWithAccessLossClear } from '@/query/access-loss'
 import { StyleSheet, View } from 'react-native'
 
 import { Txt } from '@/theme/dashboard'
@@ -83,13 +84,14 @@ export function CommunityMemberScreen({
   const query = useInfiniteQuery({
     queryKey: memberKey,
     initialPageParam: undefined as string | undefined,
-    queryFn: async ({ pageParam }): Promise<MemberFeed> => {
-      const { member, friendship, posts } = await social.member(
-        profileId,
-        pageParam,
-      )
-      return { ...posts, member, friendship }
-    },
+    queryFn: (context) =>
+      runWithAccessLossClear(context, async (): Promise<MemberFeed> => {
+        const { member, friendship, posts } = await social.member(
+          profileId,
+          context.pageParam,
+        )
+        return { ...posts, member, friendship }
+      }),
     getNextPageParam: (page) => (page.hasMore ? page.nextCursor : undefined),
     staleTime: 0,
     retry: false,
