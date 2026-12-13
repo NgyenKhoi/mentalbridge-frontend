@@ -100,6 +100,8 @@ describe('AuthenticatedShell', () => {
   it.each([
     ['/dashboard', 'Hôm nay cùng Mầm'],
     ['/achievements', 'Dấu mốc của bạn'],
+    ['/go-stress', 'Gỡ stress'],
+    ['/chang/2026-12-01', 'Phiếu chặng gỡ stress'],
   ])('titles %s in the header', (path, title) => {
     navigation.pathname = path
     render(<AuthenticatedShell workspaces={[]}>Nội dung</AuthenticatedShell>)
