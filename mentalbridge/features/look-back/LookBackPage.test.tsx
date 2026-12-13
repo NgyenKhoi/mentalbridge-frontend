@@ -35,10 +35,15 @@ vi.mock('@/features/resources/api/browser-resources', () => ({
     .fn()
     .mockResolvedValue({ items: [], hasMore: false }),
 }))
-// WebGL is not part of the DOM under test; the scenes have their own fallbacks.
-vi.mock('./view/HorizonScene3D', () => ({ HorizonScene3D: () => null }))
-vi.mock('./view/ChapterConstellationMap', () => ({
-  ChapterConstellationMap: () => null,
+const day = vi.hoisted(() => ({
+  getSupportPlanOccurrences: vi.fn(),
+  getEmotionCheckIn: vi.fn(),
+}))
+vi.mock('@/features/support-plan/api/browser-support-plan', () => ({
+  getSupportPlanOccurrences: day.getSupportPlanOccurrences,
+}))
+vi.mock('@/features/emotion-check-in/api/browser-emotion-check-in', () => ({
+  getEmotionCheckIn: day.getEmotionCheckIn,
 }))
 
 import type { ReassessmentSummary } from '@/features/assessment/api/care-contract'
@@ -114,7 +119,7 @@ const ownWords = {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  // jsdom has no ResizeObserver; the horizon strip measures itself with one.
+  // jsdom has no ResizeObserver; the tab row measures itself with one.
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -128,6 +133,8 @@ beforeEach(() => {
   care.getCurrentReassessmentSelfReport.mockRejectedValue(new Error('none'))
   care.getReassessmentContext.mockResolvedValue(context)
   care.createReassessmentSelfReport.mockResolvedValue(report)
+  day.getSupportPlanOccurrences.mockResolvedValue({ occurrences: [] })
+  day.getEmotionCheckIn.mockRejectedValue(new Error('none'))
 })
 
 describe('LookBackPage', () => {
@@ -150,8 +157,49 @@ describe('LookBackPage', () => {
   it('shows no overview tab before any chặng has closed', async () => {
     api.getLookBack.mockResolvedValue(lookBack([], 'IN_PROGRESS'))
     render(<LookBackPage />)
-    await screen.findByRole('heading', { name: 'Bầu trời Chặng 1' })
+    await screen.findByRole('heading', { name: 'Bản đồ chòm sao Chặng 1' })
     expect(screen.queryByRole('tab', { name: 'Từ lúc bắt đầu' })).toBeNull()
+  })
+
+  it('opens the details of a day from the map, then the next day', async () => {
+    const data = lookBack([summary()], 'IN_PROGRESS')
+    api.getLookBack.mockResolvedValue(data)
+    render(<LookBackPage />)
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Chặng 2, ngày 1, 09/11: Tốt',
+      }),
+    )
+    const dialog = screen.getByRole('dialog', { name: 'Ngày 1 (09/11)' })
+    expect(within(dialog).getByText(/Chặng 2 · Thứ Hai/)).toBeInTheDocument()
+    expect(
+      await within(dialog).findByText(
+        'Ngày này không có hoạt động nào trong kế hoạch.',
+      ),
+    ).toBeInTheDocument()
+    expect(day.getEmotionCheckIn).toHaveBeenCalledWith('2026-11-09')
+
+    fireEvent.click(within(dialog).getByRole('button', { name: /Ngày 2/ }))
+    expect(
+      screen.getByRole('dialog', { name: 'Ngày 2 (10/11)' }),
+    ).toBeInTheDocument()
+  })
+
+  it("says what is missing when a closed chặng's own window cannot be read", async () => {
+    api.getLookBack.mockResolvedValueOnce(lookBack([summary()], 'IN_PROGRESS'))
+    api.getLookBack.mockRejectedValueOnce(new Error('down'))
+    render(<LookBackPage />)
+    fireEvent.click(
+      await screen.findByRole('button', { name: /^Chặng 1, ngày 1,/ }),
+    )
+    expect(
+      await screen.findByText('Chưa xem được nhật ký của ngày này.'),
+    ).toBeInTheDocument()
+    expect(api.getLookBack).toHaveBeenLastCalledWith(
+      expect.any(String),
+      undefined,
+      { from: '2026-10-26', to: '2026-11-08' },
+    )
   })
 
   it('closes a due chặng with the feeling and changes, then goes to the screening', async () => {
@@ -296,7 +344,7 @@ describe('LookBackPage', () => {
     render(<LookBackPage />)
     fireEvent.click(await screen.findByRole('button', { name: 'Thử lại' }))
     expect(
-      await screen.findByRole('heading', { name: 'Bầu trời Chặng 1' }),
+      await screen.findByRole('heading', { name: 'Bản đồ chòm sao Chặng 1' }),
     ).toBeInTheDocument()
   })
 })

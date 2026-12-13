@@ -495,6 +495,7 @@ export default function CommunityMemberProfile({
               <svg
                 className={styles.coverWaves}
                 viewBox="0 0 1000 240"
+                preserveAspectRatio="none"
                 fill="none"
                 xmlns="http://www.w3.org/2000/svg"
               >

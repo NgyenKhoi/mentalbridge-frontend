@@ -19,9 +19,14 @@ const shiftDate = (date: string, days: number) =>
     .toISOString()
     .slice(0, 10)
 
-const toDays = (days: readonly ChapterDay[] | null): ChapterDayEntry[] =>
+/** `window` fills in what a day held beside its mood: undefined while it loads, null when it could not be read. */
+const toDays = (
+  days: readonly ChapterDay[] | null,
+  window: LookBack | null | undefined,
+): ChapterDayEntry[] =>
   (days ?? []).map((day) => ({
     localDate: day.localDate,
+    ...dayFacts(day.localDate, window),
     emotionLevel:
       day.emotionLevel === null
         ? null
@@ -30,6 +35,23 @@ const toDays = (days: readonly ChapterDay[] | null): ChapterDayEntry[] =>
             Math.max(1, Math.round(day.emotionLevel)),
           ) as EmotionLevel),
   }))
+
+function dayFacts(
+  localDate: string,
+  window: LookBack | null | undefined,
+): Pick<ChapterDayEntry, 'journalEntries' | 'supportCompleted' | 'talks'> {
+  if (window === undefined) return {}
+  const day = window?.days.find((item) => item.localDate === localDate)
+  return {
+    journalEntries: day?.journalEntries ?? null,
+    supportCompleted: day?.supportCompleted ?? null,
+    talks: day
+      ? (window?.conversations?.filter(
+          (item) => item.localDate === localDate,
+        ) ?? null)
+      : null,
+  }
+}
 
 const plain = (level: number) => moodLabel(level).label.toLowerCase()
 
@@ -58,7 +80,7 @@ function chapterView(
   chapter: LookBackChapter,
   companion: CompanionChapter | undefined,
   titles: ReadonlyMap<string, string>,
-  window: LookBack | undefined,
+  window: LookBack | null | undefined,
 ): ChapterData {
   const halves = moodHalves(chapter.days)
   const insight = window ? lookBackInsight(window.days) : null
@@ -67,7 +89,7 @@ function chapterView(
     startLocalDate: chapter.startLocalDate,
     endLocalDate: chapter.endLocalDate,
     closed: true,
-    days: toDays(chapter.days),
+    days: toDays(chapter.days, window),
     weekMood: halves
       ? { first: plain(halves.first), second: plain(halves.second) }
       : undefined,
@@ -120,8 +142,8 @@ export type LookBackViewSources = Readonly<{
   /** null while the companion state is unknown (no consent or not loaded). */
   companion: readonly CompanionChapter[] | null
   titles: ReadonlyMap<string, string>
-  /** Window data per closed chặng number, loaded when its tab opens (insight, conversations). */
-  windows: ReadonlyMap<number, LookBack>
+  /** Window data per closed chặng number, loaded when its tab or one of its days opens; null when that failed. */
+  windows: ReadonlyMap<number, LookBack | null>
   /** The latest Care self-report, used when it was written during the running chặng. */
   report: ReassessmentSelfReport | null
 }>
@@ -189,7 +211,7 @@ export function toLookBackView({
           currentDay: running.currentDay,
           lengthDays: running.lengthDays,
           supportCompleted: running.supportCompleted,
-          days: toDays(running.days),
+          days: toDays(running.days, lookBack),
           paused: running.state === 'PAUSED',
         }
       : null,

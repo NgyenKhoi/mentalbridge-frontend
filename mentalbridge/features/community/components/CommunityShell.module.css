@@ -50,6 +50,9 @@
 .shell :global(.community-mobile-nav) > a {
   position: relative;
 }
+.shell :global(.community-mobile-nav) svg {
+  height: 22px;
+}
 .mobileBadge {
   position: absolute;
   top: 3px;
@@ -133,9 +136,12 @@
 .shell :global(.community-shell-main) {
   padding: var(--space-8) var(--space-6) 112px;
 }
-.shell :global(.community-page),
-.shell :global(.community-detail-page) {
+.shell :global(.community-page) {
   max-width: 720px;
+}
+/* As wide as the feed column the post was opened from. */
+.shell :global(.community-detail-page) {
+  max-width: 848px;
 }
 .shell :global(.community-page:has(.community-topic-dock)) {
   max-width: 1024px;
@@ -162,7 +168,7 @@
 }
 
 .shell :global(.community-saved-page) {
-  max-width: 920px;
+  max-width: 1080px;
 }
 
 .shell :global(.community-saved-page .community-hero h1) {
@@ -188,6 +194,10 @@
 .shell :global(.community-topic-dock) {
   padding: var(--space-4) 0 0 var(--space-6);
   border-left: 1px solid var(--line);
+}
+/* Undoes the space-between globals.css puts on every nav: the chips stay together. */
+.shell :global(.community-topics) {
+  justify-content: flex-start;
 }
 .shell :global(.community-feed) {
   gap: var(--space-6);
@@ -560,7 +570,9 @@
   top: 92px;
   display: grid;
   gap: var(--space-4);
-  max-height: calc(100dvh - 116px);
+  /* Scrolls off the window edge, so no card is cut above empty ground. */
+  max-height: calc(100dvh - 88px);
+  padding-bottom: var(--space-6);
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--line) transparent;
@@ -608,6 +620,8 @@
 }
 .sideNav {
   display: grid;
+  /* globals.css spreads every nav (space-between), which shrinks an auto column to its text. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 2px;
 }
 .sideNav > a {
@@ -1041,7 +1055,7 @@
   :global(body):has(.shell)
     :global(button[aria-controls='crisis-support-panel']) {
     right: calc(100vw / 12 - 28px);
-    bottom: calc(4px + env(safe-area-inset-bottom));
+    bottom: env(safe-area-inset-bottom);
     width: 56px;
     min-width: 56px;
     height: 56px;

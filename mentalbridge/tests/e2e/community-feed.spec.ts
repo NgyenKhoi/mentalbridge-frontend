@@ -527,6 +527,49 @@ test.describe('Community feed journey', () => {
     await expect(page.getByText('Bạn chưa lưu bài viết nào')).toBeVisible()
   })
 
+  for (const [width, height] of [
+    [1536, 743],
+    [375, 812],
+  ])
+    test(`the comment action on a card opens the post with its comments at ${width}`, async ({
+      page,
+      request,
+    }, testInfo) => {
+      const reset = await request.post(`${identityFixtureUrl}/__test/reset`)
+      expect(reset.status()).toBe(204)
+      await page.setViewportSize({ width, height })
+      await login(page)
+      await page.goto('/community')
+      const card = page.getByRole('article').first()
+      const trigger = card.getByRole('button', {
+        name: 'Bình luận',
+        exact: true,
+      })
+      await trigger.click()
+      const dialog = page.getByRole('dialog', { name: /^Bài viết của / })
+      await expect(
+        dialog.getByRole('heading', { name: 'Bình luận' }),
+      ).toBeInViewport()
+      await expect(dialog.getByLabel('Bạn muốn chia sẻ điều gì?')).toBeFocused()
+      // The post fills the dialog: the page's own width cap used to leave an empty strip on the right.
+      const gap = await dialog.evaluate((element) => {
+        const post = element.querySelector('.community-detail')!
+        return (
+          element.getBoundingClientRect().right -
+          post.getBoundingClientRect().right
+        )
+      })
+      expect(gap).toBeLessThan(20)
+      await page.screenshot({
+        path: process.env.COMMUNITY_SHOTS_DIR
+          ? `${process.env.COMMUNITY_SHOTS_DIR}/comments-dialog-${width}.png`
+          : testInfo.outputPath(`comments-dialog-${width}.png`),
+      })
+      await page.keyboard.press('Escape')
+      await expect(dialog).toBeHidden()
+      await expect(trigger).toBeFocused()
+    })
+
   test('comments, replies, edits and keeps a tombstone after deletion', async ({
     page,
     request,

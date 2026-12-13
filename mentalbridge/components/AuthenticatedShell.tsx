@@ -171,6 +171,7 @@ const labels: Record<string, string> = {
   '/ai-companion': 'Trò chuyện với Mầm',
   '/resources': 'Tài nguyên',
   '/achievements': 'Dấu mốc của bạn',
+  '/go-stress': 'Gỡ stress',
   '/subscription': 'Gói dịch vụ',
   '/notifications': 'Thông báo',
   '/profile': 'Hồ sơ và quyền riêng tư',
@@ -187,6 +188,7 @@ function resolveContextLabel(pathname: string) {
   if (pathname.startsWith('/support-guides/')) return 'Chi tiết gợi ý hỗ trợ'
   if (pathname.startsWith('/appointments/')) return 'Chi tiết lịch hẹn'
   if (pathname.startsWith('/subscription/payment/')) return 'Thanh toán'
+  if (pathname.startsWith('/chang/')) return 'Phiếu chặng gỡ stress'
 
   return labels[pathname] ?? 'MentalBridge'
 }

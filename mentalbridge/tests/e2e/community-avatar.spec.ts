@@ -22,7 +22,8 @@ test.describe('Community uploaded avatar', () => {
       (await request.post('http://127.0.0.1:3201/__test/reset')).status(),
     ).toBe(204)
     const profile = {
-      communityProfileId: '10000000-0000-4000-8000-000000000091',
+      // No public profile id yet: the settings form, which holds the photo editor, opens.
+      communityProfileId: null,
       displayName: 'Mầm Xanh',
       avatarPreset: 'SPROUT',
       avatarImage: null as null | {
@@ -135,7 +136,7 @@ test.describe('Community uploaded avatar', () => {
       .getByRole('link', { name: 'Cộng đồng', exact: true })
       .click()
     await page
-      .getByRole('link', { name: 'Danh tính', exact: true })
+      .getByRole('link', { name: 'Danh tính & Quyền riêng tư' })
       .first()
       .click()
     await page.getByLabel('Tên hiển thị hoặc biệt danh').fill('Tên đang sửa')

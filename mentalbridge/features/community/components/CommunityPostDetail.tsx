@@ -469,6 +469,15 @@ export default function CommunityPostDetail({
                 postId={post.postId}
                 viewerState={post.viewerState}
                 reactionCount={post.counts.reactions}
+                layout="bar"
+                meta={<span>{post.counts.comments} bình luận</span>}
+                onComment={() =>
+                  document
+                    .querySelector<HTMLTextAreaElement>(
+                      '#comment-composer textarea',
+                    )
+                    ?.focus()
+                }
                 onChange={(viewerState, reactions) =>
                   setPost((current) =>
                     current
@@ -481,19 +490,18 @@ export default function CommunityPostDetail({
                   )
                 }
               />
-            ) : null}
-            <footer>
-              {!post.viewerState && (
+            ) : (
+              <footer>
                 <span className="community-card-stat">
                   <DetailStatIcon name="heart" />
                   {post.counts.reactions} lượt đồng hành
                 </span>
-              )}
-              <span className="community-card-stat">
-                <DetailStatIcon name="comment" />
-                {post.counts.comments} bình luận
-              </span>
-            </footer>
+                <span className="community-card-stat">
+                  <DetailStatIcon name="comment" />
+                  {post.counts.comments} bình luận
+                </span>
+              </footer>
+            )}
           </>
         )}
       </article>

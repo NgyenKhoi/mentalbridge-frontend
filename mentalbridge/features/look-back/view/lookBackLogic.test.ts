@@ -2,13 +2,11 @@ import assert from 'node:assert/strict'
 import { test } from 'vitest'
 import {
   applyChapterCloseDraft,
-  buildHorizonSegments,
-  computeScrollChapterIndex,
+  buildOverviewSections,
+  buildWeekSections,
   countRecordedDays,
   formatChapterDateRange,
   getChapterComparison,
-  getDefaultSelectedDayIndexForSegment,
-  getEmotionAriaLabel,
   getOverviewScreeningRows,
   getTopHelpfulActivities,
   hasClosedChapters,
@@ -35,22 +33,33 @@ test('sparse check triggers when fewer than 5 recorded days exist', () => {
   assert.equal(isSparseChapter(LOOK_BACK_MOCK_DATA.chapters[1].days), true)
 })
 
-test('horizon segments include closed chapters, dateRangeLabel, and zoomed navigation helpers', () => {
-  const segments = buildHorizonSegments(LOOK_BACK_MOCK_DATA)
-  assert.equal(segments.length, 3)
-  assert.equal(segments[0].days.length, 14)
-  assert.equal(segments[0].dateRangeLabel, '10–23/11')
-  assert.equal(segments[1].days.length, 14)
-  assert.equal(segments[2].days.length, 2)
-  assert.equal(segments[2].isRunning, true)
+test('overview sections hold every closed chặng in full and the running one up to today', () => {
+  const sections = buildOverviewSections(LOOK_BACK_MOCK_DATA)
+  assert.deepEqual(
+    sections.map((section) => section.days.length),
+    [14, 14, 2],
+  )
+  assert.equal(sections[0].label, 'Chặng 1 (10–23/11)')
+})
 
-  assert.equal(getDefaultSelectedDayIndexForSegment(segments, 0), 13)
-  assert.equal(getDefaultSelectedDayIndexForSegment(segments, 1), 20)
-  assert.equal(getDefaultSelectedDayIndexForSegment(segments, 2), 29)
-
-  assert.equal(computeScrollChapterIndex(0, 1000, 3), 0)
-  assert.equal(computeScrollChapterIndex(980, 1000, 3), 1)
-  assert.equal(computeScrollChapterIndex(2400, 1000, 3), 2)
+test('week sections keep the extra day of a longer chặng and the days to come of a running one', () => {
+  const days = LOOK_BACK_MOCK_DATA.chapters[0].days
+  const longer = buildWeekSections(1, [
+    ...days,
+    { localDate: '2026-11-24', emotionLevel: 3 },
+  ])
+  assert.deepEqual(
+    longer.map((section) => section.days.length),
+    [7, 8],
+  )
+  const running = buildWeekSections(2, days.slice(0, 3), { lengthDays: 14 })
+  assert.deepEqual(
+    running.map((section) => [section.days.length, section.futureDays]),
+    [
+      [3, 4],
+      [0, 7],
+    ],
+  )
 })
 
 test('getChapterComparison detects diverging feeling vs screening without taking sides', () => {
@@ -119,9 +128,7 @@ test('applyChapterCloseDraft updates chapter answer immutably and clears matchin
   assert.equal(next.chapters[1].difficultContext, undefined)
 })
 
-test('date & emotion aria-label helpers format Vietnamese labels accurately', () => {
+test('chapter date ranges read in Vietnamese', () => {
   assert.equal(formatChapterDateRange('2026-11-10', '2026-11-23'), '10–23/11')
   assert.equal(formatChapterDateRange('2026-11-24', '2026-12-07'), '24/11–7/12')
-  assert.equal(getEmotionAriaLabel('2026-11-12', 2), '12/11: không tốt')
-  assert.equal(getEmotionAriaLabel('2026-11-11', null), '11/11: không ghi')
 })

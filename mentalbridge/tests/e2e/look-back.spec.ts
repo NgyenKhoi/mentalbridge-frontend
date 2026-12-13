@@ -7,7 +7,7 @@ import { context, makeSummary, report } from '../fixtures/reassessment-review'
 import { test } from './test-fixtures'
 
 const accessCookie = 'mentalbridge_access'
-const widths = [1440, 1280, 768, 375]
+const widths = [1536, 1440, 1280, 768, 375]
 
 async function expectNoHorizontalOverflow(page: Page) {
   await expect
@@ -66,7 +66,16 @@ function lookBack(
   state: 'IN_PROGRESS' | 'REVIEW_DUE',
   extra: Record<string, unknown> = {},
 ) {
-  const dashboard = makeDashboard([3, 3, 4, 3, 4, 4, 3, 4, 5, 4, 4, 5, 4, 5])
+  const base = makeDashboard([3, 3, 4, 3, 4, 4, 3, 4, 5, 4, 4, 5, 4, 5])
+  // Chặng 1 starts on the fourth of the fixture's 30 days.
+  const first = [2, 1, 3, null, 2, 4, 3, 2, null, 3, 4, 4, 5, 3]
+  const daily = base.daily.map((day, index) => {
+    const level = first[index - 3] ?? null
+    return level === null
+      ? day
+      : { ...day, emotions: 1, emotionLevel: level, total: day.total + 1 }
+  })
+  const dashboard = { ...base, daily }
   return {
     ...composeLookBack({
       dashboard,
@@ -153,7 +162,7 @@ test.describe('look-back', () => {
       const tabs = page.getByRole('tab')
       await expect(tabs).toHaveText(
         ['Từ lúc bắt đầu', 'Chặng 1 · 26/10–8/11', 'Chặng 2 · đang diễn ra'],
-        // The first load also waits for the companion state and the 3D scene chunk.
+        // The first load also waits for the companion state.
         { timeout: 15_000 },
       )
       await expect(tabs.first()).toHaveAttribute('aria-selected', 'true')
@@ -169,6 +178,25 @@ test.describe('look-back', () => {
       await expect(page.getByRole('button', { name: /Sửa/ })).toHaveCount(0)
       await expectNoHorizontalOverflow(page)
       await shot(page, testInfo, `look-back-chapter-${width}`)
+
+      // Every day sits on one row with room around it, and opens its own details.
+      const days = page.getByRole('button', { name: /^Ngày \d+, / })
+      await expect(days).toHaveCount(14)
+      const left = await days.evaluateAll((items) =>
+        items.map((item) => item.getBoundingClientRect().left),
+      )
+      for (let index = 1; index < left.length; index += 1)
+        expect(left[index] - left[index - 1]).toBeGreaterThanOrEqual(70)
+      await days.nth(3).click()
+      const details = page.getByRole('dialog', { name: 'Ngày 4 (29/10)' })
+      await expect(details).toContainText('Chặng 1 · Thứ Năm')
+      await shot(page, testInfo, `look-back-day-${width}`)
+      await details.getByRole('button', { name: /Ngày 5/ }).click()
+      await expect(
+        page.getByRole('dialog', { name: 'Ngày 5 (30/10)' }),
+      ).toContainText('Ngày này bạn chưa ghi cảm xúc.')
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('dialog')).toHaveCount(0)
     })
 
   for (const width of widths)

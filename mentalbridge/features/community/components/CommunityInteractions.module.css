@@ -437,6 +437,8 @@
 
 .bar .countButton,
 .bar .count {
+  display: inline-flex;
+  align-items: center;
   min-height: 40px;
   padding: 0 6px;
   font-size: 0.8125rem;

@@ -1,7 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import {
   createReassessmentSelfReport,
@@ -53,9 +53,11 @@ export function LookBackPage() {
   const router = useRouter()
   const [state, setState] = useState<State>({ phase: 'loading' })
   const [attempt, setAttempt] = useState(0)
-  const [windows, setWindows] = useState<ReadonlyMap<number, LookBack>>(
+  // Per closed chặng; null when its window could not be read (opening a day asks again).
+  const [windows, setWindows] = useState<ReadonlyMap<number, LookBack | null>>(
     () => new Map(),
   )
+  const loadingWindows = useRef(new Set<number>())
   const [report, setReport] = useState<ReassessmentSelfReport | null>(null)
   // Home's "Khép chặng" lands here with ?close=1; read once on the client (the server render shows the loading state either way).
   const [startClosing] = useState(
@@ -115,7 +117,13 @@ export function LookBackPage() {
   const openChapter = useCallback(
     (number: number) => {
       const chapter = journey?.chapters.find((item) => item.number === number)
-      if (!chapter?.days || windows.has(number)) return
+      if (
+        !chapter?.days ||
+        windows.get(number) ||
+        loadingWindows.current.has(number)
+      )
+        return
+      loadingWindows.current.add(number)
       getLookBack(timezone(), undefined, {
         from: chapter.startLocalDate,
         to: chapter.endLocalDate,
@@ -123,8 +131,11 @@ export function LookBackPage() {
         .then((data) =>
           setWindows((current) => new Map(current).set(number, data)),
         )
-        // The chặng still shows from the journey; only its insight and conversations stay out.
-        .catch(() => undefined)
+        // The chặng still shows from the journey; its insight stays out and its days say what is missing.
+        .catch(() =>
+          setWindows((current) => new Map(current).set(number, null)),
+        )
+        .finally(() => loadingWindows.current.delete(number))
     },
     [journey, windows],
   )
