@@ -10,6 +10,7 @@ import type { ReactElement } from 'react'
 import { ApiError } from '@/api/api-error'
 
 import type { SupportPlanApi } from './support-plan-api'
+import { PlanPreferenceRefresh } from './PlanPreferenceRefresh'
 import { SupportPlanPersonalizationCard } from './SupportPlanPersonalizationCard'
 
 const notProvided = {
@@ -56,6 +57,83 @@ async function renderCard(ui: ReactElement) {
 }
 
 describe('mobile SupportPlan personalization', () => {
+  it('shows the effective date from the server and applies the saved revision only after confirmation', async () => {
+    const supportPlanId = '10000000-0000-4000-8000-000000000638'
+    const value = {
+      ...notProvided.value,
+      revision: 7,
+      planReview: {
+        required: true,
+        supportPlanId,
+        supportPlanVersion: 3,
+        reasonCode: 'PREFERENCES_CHANGED_AFTER_PLAN_ACTIVATION',
+      },
+    }
+    const reviewPreferenceRefresh = jest.fn().mockResolvedValue({
+      outcome: 'CHANGES_AVAILABLE',
+      effectiveFrom: '2026-12-14',
+      timeZone: 'Asia/Ho_Chi_Minh',
+      addedActions: [{ title: 'Đọc một bài ngắn' }],
+      endedActions: [],
+      rescheduledActions: [],
+      keptActions: [],
+    })
+    const applyPreferenceRefresh = jest
+      .fn()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce(undefined)
+    const applied = jest.fn().mockResolvedValue(undefined)
+    const api = makeApi({
+      getPersonalization: jest.fn().mockResolvedValue({ value, etag: '"7"' }),
+      reviewPreferenceRefresh,
+      applyPreferenceRefresh,
+    })
+    await renderCard(
+      <SupportPlanPersonalizationCard
+        api={api}
+        subject="user-1"
+        onReviewPlan={jest.fn()}
+        renderPreferenceRefresh={(revision) => (
+          <PlanPreferenceRefresh
+            api={api}
+            subject="user-1"
+            supportPlanId={supportPlanId}
+            version={3}
+            revision={revision}
+            disabled={false}
+            onApplied={applied}
+            onReload={jest.fn()}
+          />
+        )}
+      />,
+    )
+    await screen.findByText('Áp dụng từ ngày mai (14/12/2026)')
+    expect(screen.getByText('Thêm Đọc một bài ngắn')).toBeOnTheScreen()
+    expect(reviewPreferenceRefresh).toHaveBeenCalledWith({
+      supportPlanId,
+      version: 3,
+      revision: 7,
+    })
+    expect(applyPreferenceRefresh).not.toHaveBeenCalled()
+    const confirm = () =>
+      fireEvent.press(
+        screen.getByRole('button', { name: 'Áp dụng từ ngày mai' }),
+      )
+    await confirm()
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Chưa áp dụng được tùy chọn. Hãy thử lại.',
+    )
+    expect(applied).not.toHaveBeenCalled()
+    await confirm()
+    expect(
+      await screen.findByText('Đã áp dụng tùy chọn mới cho kế hoạch.'),
+    ).toBeOnTheScreen()
+    expect(applied).toHaveBeenCalledTimes(1)
+    expect(applyPreferenceRefresh.mock.calls[1]).toEqual(
+      applyPreferenceRefresh.mock.calls[0],
+    )
+  })
+
   it('renders the absent fallback with every field optional', async () => {
     const api = makeApi()
     await renderCard(

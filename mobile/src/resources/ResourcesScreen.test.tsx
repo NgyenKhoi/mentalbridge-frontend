@@ -155,6 +155,10 @@ describe('mobile reviewed resource catalogue', () => {
         cursor: '33333333-3333-4333-8333-333333333333',
       }),
     )
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Xem nội dung nghe nhìn' }),
+    )
+    expect(onOpenResource).toHaveBeenCalledWith(video.id, '2026-10-07', 'ALL')
 
     await fireEvent.press(screen.getByRole('radio', { name: 'Bài đọc' }))
     await waitFor(() =>

@@ -779,6 +779,25 @@ const other = (index: number) => ({
     },
   ],
 })
+it('drops stale conversation pages on reload and de-duplicates overlapping pages', async () => {
+  const api = chatFixtureApi()
+  const list = jest.mocked(api.conversations)
+  list
+    .mockResolvedValueOnce({ items: [other(1)], nextCursor: 'older' })
+    .mockResolvedValueOnce({ items: [other(1), other(2)], nextCursor: null })
+    .mockResolvedValueOnce({ items: [other(3)], nextCursor: null })
+  await inbox(api)
+  await fireEvent.press(await screen.findByRole('button', { name: 'Xem thêm' }))
+  await screen.findByText('Bạn 2')
+  expect(screen.getAllByText('Bạn 1')).toHaveLength(1)
+  await fireEvent.press(
+    screen.getByRole('button', { name: 'Làm mới danh sách' }),
+  )
+  await screen.findByText('Bạn 3')
+  expect(screen.queryByText('Bạn 2')).toBeNull()
+  expect(list.mock.calls).toEqual([[undefined], ['older'], [undefined]])
+})
+
 it('routes each tab-bar tab to its Community panel and leaves chat in place', async () => {
   const api = chatFixtureApi(),
     onTab = jest.fn()

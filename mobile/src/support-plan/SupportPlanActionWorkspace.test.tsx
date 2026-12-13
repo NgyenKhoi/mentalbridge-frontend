@@ -146,6 +146,17 @@ function native(owner = api(), emotionSource = emotion) {
   )
 }
 
+it('shows an empty day when the server returns a valid occurrence window without activities', async () => {
+  const owner = api()
+  const page = await owner.getOccurrences('2026-10-13', '2026-10-13')
+  owner.getOccurrences.mockResolvedValue({ ...page, occurrences: [] })
+  await mount(native(owner))
+  expect(
+    await screen.findByText('Không có hoạt động nào được lên lịch hôm nay.'),
+  ).toBeOnTheScreen()
+  expect(owner.changeOccurrenceState).not.toHaveBeenCalled()
+})
+
 function homeEntryFixture(
   actionType: 'RESOURCE' | 'ROUTINE_SELF_MANAGEMENT' | 'SELF_REPORT_REVIEW',
 ) {

@@ -22,7 +22,7 @@ import {
 import { Pressable } from '@/mam/Pressable'
 import type { ScrollView } from 'react-native'
 
-import { ApiError } from '@/api/api-error'
+import { ApiError, isAccessLost } from '@/api/api-error'
 import { useSession } from '@/auth/session-context'
 import { PrimaryButton } from '@/components/PrimaryButton'
 import { AppIcon } from '@/components/AppIcon'
@@ -61,6 +61,7 @@ import type {
   JournalReconciliation,
   NativeReplacementReview,
 } from './support-plan-action-contract'
+import { PlanPreferenceRefresh } from './PlanPreferenceRefresh'
 import { SupportPlanPersonalizationCard } from './SupportPlanPersonalizationCard'
 import { SupportPlanScheduleEditor } from './SupportPlanScheduleEditor'
 import { SupportPlanScreen } from './SupportPlanScreen'
@@ -331,7 +332,13 @@ export function SupportPlanActionWorkspace({
         )}
       </Screen>
     )
-  if (current.isError || draft.isError)
+  const loadError = current.isError || draft.isError
+  if (
+    isAccessLost(current.error) ||
+    isAccessLost(draft.error) ||
+    current.data === undefined ||
+    draft.data === undefined
+  )
     return (
       <Screen layout="dashboard" backgroundColor={planBackground}>
         <SupportPlanHeader fontsLoaded={fontsLoaded} />
@@ -370,6 +377,7 @@ export function SupportPlanActionWorkspace({
   return (
     <NativeSupportPlanScreen
       key={subject}
+      loadError={loadError}
       api={api}
       legacyApi={legacyApi}
       emotionApi={emotionApi}
@@ -514,6 +522,7 @@ type NativeProps = Readonly<{
   current: CanonicalSupportPlan | null
   draft: CanonicalSupportPlan | null
   requireHistory?: boolean
+  loadError?: boolean
   openReview?: boolean
   onChanged: () => Promise<void>
   origin: OriginInput
@@ -530,6 +539,7 @@ export function NativeSupportPlanScreen({
   draft,
   onChanged,
   requireHistory = false,
+  loadError = false,
   openReview = false,
   origin,
   homeOrigin = noHomePlanOrigin,
@@ -1053,6 +1063,17 @@ export function NativeSupportPlanScreen({
           )}
         </View>
       )}
+      {loadError && (
+        <View style={styles.panel}>
+          <Text accessibilityRole="alert" style={styles.body}>
+            Chưa cập nhật được kế hoạch hỗ trợ.
+          </Text>
+          <PrimaryButton
+            label="Thử tải lại"
+            onPress={() => void onChanged().catch(() => undefined)}
+          />
+        </View>
+      )}
       {notice ? (
         <Text accessibilityLiveRegion="polite" style={styles.notice}>
           {notice}
@@ -1548,6 +1569,58 @@ export function NativeSupportPlanScreen({
           <SupportPlanPersonalizationCard
             api={legacyApi}
             subject={subject ?? ''}
+            {...(current?.status === 'ACTIVE' &&
+            current.representationMode === 'NATIVE_V3' &&
+            !loadError
+              ? {
+                  renderPreferenceRefresh: (revision: number) => (
+                    <PlanPreferenceRefresh
+                      key={`${current.supportPlanId}:${revision}`}
+                      api={legacyApi}
+                      subject={subject ?? ''}
+                      supportPlanId={current.supportPlanId}
+                      version={current.version}
+                      revision={revision}
+                      disabled={busy || dirty || confirmation !== null}
+                      onReload={async () => {
+                        await Promise.all([
+                          onChanged(),
+                          queryClient.invalidateQueries({
+                            queryKey: [
+                              'support-plan',
+                              subject,
+                              'personalization',
+                            ],
+                          }),
+                        ])
+                      }}
+                      onApplied={async () => {
+                        setNotice('Đã áp dụng tùy chọn mới cho kế hoạch.')
+                        await Promise.all([
+                          onChanged(),
+                          queryClient.invalidateQueries({
+                            queryKey: [
+                              'support-plan',
+                              subject,
+                              'personalization',
+                            ],
+                          }),
+                          queryClient.invalidateQueries({
+                            queryKey: [
+                              'support-plan-v3',
+                              subject,
+                              'occurrences',
+                            ],
+                          }),
+                          queryClient.invalidateQueries({
+                            queryKey: ['home-next-step', subject],
+                          }),
+                        ])
+                      }}
+                    />
+                  ),
+                }
+              : {})}
             onReviewPlan={() => {
               selectTab('plan')
               setNotice(

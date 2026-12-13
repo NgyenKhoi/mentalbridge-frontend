@@ -7,6 +7,7 @@ import {
   waitFor,
 } from '@testing-library/react-native'
 import { AppState } from 'react-native'
+import { ApiError } from '@/api/api-error'
 import type { AppSession } from '@/auth/session'
 import type { DependencyList, EffectCallback } from 'react'
 import { router } from 'expo-router'
@@ -118,7 +119,7 @@ async function route() {
       <ChatRoute />
     </QueryClientProvider>
   )
-  return { view: await render(element()), element }
+  return { view: await render(element()), element, client }
 }
 
 it.each([
@@ -237,6 +238,47 @@ it('empty owner appointment list is explicit and does not grant a chat session',
   ).toBeTruthy()
   expect(mockSockets).toHaveLength(0)
   await value.view.unmount()
+})
+
+it('keeps USER conversations on network refresh failure and clears them when access is lost', async () => {
+  mockParams = {}
+  const list = {
+    items: [
+      {
+        ...appointment,
+        modality: 'IN_APP_CHAT',
+        status: 'CONFIRMED',
+        specialistDisplayName: 'Chuyên gia đã tải',
+      },
+    ],
+    count: 1,
+    generatedAt: eligibility.serverTime,
+  }
+  mockList
+    .mockResolvedValueOnce(list)
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce(list)
+  const { client } = await route()
+  const row = () => screen.getByRole('button', { name: /Chuyên gia đã tải/ })
+  await screen.findByRole('button', { name: /Chuyên gia đã tải/ })
+  const refresh = async () =>
+    act(async () => {
+      await client.invalidateQueries({
+        queryKey: ['chat-appointments', user, 'USER'],
+      })
+    })
+  await refresh()
+  const retry = await screen.findByRole('button', { name: 'Thử tải lại' })
+  expect(row()).toBeOnTheScreen()
+  await fireEvent.press(retry)
+  await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+  mockList.mockRejectedValueOnce(
+    new ApiError({ code: 'FORBIDDEN', status: 403, message: 'denied' }),
+  )
+  await refresh()
+  await screen.findByRole('alert')
+  expect(screen.queryByRole('button', { name: /Chuyên gia đã tải/ })).toBeNull()
+  expect(screen.queryByText('Chưa có lịch tư vấn qua trò chuyện.')).toBeNull()
 })
 
 it('binds selected appointment and specialist data and opens the same appointment summary', async () => {

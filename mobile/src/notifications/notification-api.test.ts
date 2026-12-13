@@ -58,6 +58,15 @@ it('parses an appointment reminder in the inbox and in the mark-read response', 
   const read = { ...appointment, read: true, readAt: date }
   await expect(setup(read).api.markRead(notificationId)).resolves.toEqual(read)
 })
+it('deletes only the selected owner notification using the contracted path', async () => {
+  const { api, requests } = setup(undefined)
+  await api.deleteNotification(notificationId)
+  expect(requests).toHaveLength(1)
+  expect(requests[0]?.url).toBe(`/api/v1/notifications/${notificationId}`)
+  expect(requests[0]?.method).toBe('delete')
+  expect(requests[0]?.data).toBeUndefined()
+})
+
 it('uses only the mark-all owner command and server count', async () => {
   const { api, requests } = setup({ updatedCount: 8 })
   expect(await api.markAllRead()).toEqual({ updatedCount: 8 })

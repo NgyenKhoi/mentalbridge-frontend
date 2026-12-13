@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import { Pressable } from '@/mam/Pressable'
 
-import { ApiError } from '@/api/api-error'
+import { ApiError, isAccessLost } from '@/api/api-error'
 import { AppIcon } from '@/components/AppIcon'
 import { PrimaryButton } from '@/components/PrimaryButton'
 import { colors, radii, spacing, typography } from '@/theme/tokens'
@@ -207,10 +207,12 @@ export function SupportPlanPersonalizationCard({
   api,
   subject,
   onReviewPlan,
+  renderPreferenceRefresh,
 }: Readonly<{
   api: SupportPlanApi
   subject: string
   onReviewPlan: () => void
+  renderPreferenceRefresh?: (revision: number) => React.ReactNode
 }>) {
   const queryClient = useQueryClient()
   const [editing, setEditing] = useState(false)
@@ -300,14 +302,16 @@ export function SupportPlanPersonalizationCard({
     )
   }
 
-  if (!query.data) {
+  if (!query.data || isAccessLost(query.error)) {
     return (
       <View style={styles.panel}>
         <Text style={styles.sectionTitle}>
           Cách bạn muốn kế hoạch đồng hành
         </Text>
         <Text accessibilityRole="alert" style={styles.errorText}>
-          Chưa thể tải tùy chọn lúc này.
+          {isAccessLost(query.error)
+            ? 'Bạn chưa có quyền xem tùy chọn này.'
+            : 'Chưa thể tải tùy chọn lúc này.'}
         </Text>
         <Pressable
           accessibilityRole="button"
@@ -356,40 +360,60 @@ export function SupportPlanPersonalizationCard({
           <AppIcon name="chevron" size={18} />
         </View>
       </Pressable>
+      {query.isError && (
+        <View>
+          <Text accessibilityRole="alert" style={styles.errorText}>
+            Chưa cập nhật được tùy chọn của bạn.
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => void query.refetch()}
+            style={styles.secondaryButton}
+          >
+            <Text style={styles.secondaryButtonText}>Thử tải lại</Text>
+          </Pressable>
+        </View>
+      )}
       {editing && (
         <Text style={styles.description}>
           Chọn nhịp phù hợp với bạn. Mọi mục đều không bắt buộc.
         </Text>
       )}
 
-      {query.data.value.planReview.required && (
-        <View accessibilityLiveRegion="polite" style={styles.reviewNotice}>
-          <Text style={styles.reviewTitle}>
-            {query.data.value.planReview.reasonCode ===
-            'PREFERENCES_CHANGED_AFTER_DRAFT_CREATION'
-              ? 'Bản đề xuất hiện tại cần được tạo lại'
-              : 'Kế hoạch hiện tại vẫn được giữ nguyên'}
-          </Text>
-          <Text style={styles.hint}>
-            {query.data.value.planReview.reasonCode ===
-            'PREFERENCES_CHANGED_AFTER_DRAFT_CREATION'
-              ? 'Bản đề xuất dùng lựa chọn trước đó. Hãy bỏ bản cũ rồi tạo lại trước khi bắt đầu; MentalBridge không tự đổi kế hoạch thay bạn.'
-              : 'Lựa chọn mới chỉ áp dụng khi bạn chủ động xem lại hoặc đổi kế hoạch.'}
-          </Text>
-          <Pressable
-            accessibilityRole="button"
-            onPress={onReviewPlan}
-            style={styles.secondaryButton}
-          >
-            <Text style={styles.secondaryButtonText}>
-              {query.data.value.planReview.reasonCode ===
-              'PREFERENCES_CHANGED_AFTER_DRAFT_CREATION'
-                ? 'Xem bản đề xuất bên dưới'
-                : 'Xem kế hoạch bên dưới'}
-            </Text>
-          </Pressable>
-        </View>
-      )}
+      {query.data.value.planReview.required &&
+      !query.isError &&
+      query.data.value.planReview.reasonCode ===
+        'PREFERENCES_CHANGED_AFTER_PLAN_ACTIVATION' &&
+      renderPreferenceRefresh
+        ? renderPreferenceRefresh(query.data.value.revision)
+        : query.data.value.planReview.required && (
+            <View accessibilityLiveRegion="polite" style={styles.reviewNotice}>
+              <Text style={styles.reviewTitle}>
+                {query.data.value.planReview.reasonCode ===
+                'PREFERENCES_CHANGED_AFTER_DRAFT_CREATION'
+                  ? 'Bản đề xuất hiện tại cần được tạo lại'
+                  : 'Kế hoạch hiện tại vẫn được giữ nguyên'}
+              </Text>
+              <Text style={styles.hint}>
+                {query.data.value.planReview.reasonCode ===
+                'PREFERENCES_CHANGED_AFTER_DRAFT_CREATION'
+                  ? 'Bản đề xuất dùng lựa chọn trước đó. Hãy bỏ bản cũ rồi tạo lại trước khi bắt đầu; MentalBridge không tự đổi kế hoạch thay bạn.'
+                  : 'Lựa chọn mới chỉ áp dụng khi bạn chủ động xem lại hoặc đổi kế hoạch.'}
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                onPress={onReviewPlan}
+                style={styles.secondaryButton}
+              >
+                <Text style={styles.secondaryButtonText}>
+                  {query.data.value.planReview.reasonCode ===
+                  'PREFERENCES_CHANGED_AFTER_DRAFT_CREATION'
+                    ? 'Xem bản đề xuất bên dưới'
+                    : 'Xem kế hoạch bên dưới'}
+                </Text>
+              </Pressable>
+            </View>
+          )}
 
       {editing && (
         <View>

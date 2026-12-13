@@ -1,4 +1,5 @@
 import { useDashboardFonts } from '@/theme/useDashboardFonts'
+import { isAccessLost } from '@/api/api-error'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ActivityIndicator, Alert, BackHandler, Text, View } from 'react-native'
@@ -314,9 +315,11 @@ function JournalContent({
         ) : null}
       </View>
     ) : null
-  const currentEntry = selected !== 'new' ? detail.data : undefined
+  const canViewList = !isAccessLost(list.error)
+  const currentEntry =
+    selected !== 'new' && !isAccessLost(detail.error) ? detail.data : undefined
   if (selected === 'new' || (selected && currentEntry)) {
-    const previous = list.data?.pages
+    const previous = (canViewList ? list.data : undefined)?.pages
       .flatMap((page) => page.items)
       .find(
         (item) =>
@@ -345,6 +348,7 @@ function JournalContent({
           ? { placeholder: GUIDE_PLACEHOLDER }
           : {})}
         staleEntry={detail.isError}
+        onRetryEntry={() => void detail.refetch({ cancelRefetch: false })}
       />
     )
   }
@@ -384,17 +388,27 @@ function JournalContent({
       ) : (
         <>
           <JournalOverview
-            entries={list.data?.pages.flatMap((page) => page.items) ?? []}
+            entries={
+              canViewList
+                ? (list.data?.pages.flatMap((page) => page.items) ?? [])
+                : []
+            }
             now={now()}
             pending={list.isPending}
             error={list.isError ? journalError(list.error) : undefined}
             complete={list.hasNextPage === false}
-            hasMore={list.hasNextPage}
+            hasMore={canViewList && list.hasNextPage}
+            refreshing={list.isRefetching}
+            failedMore={canViewList && list.isFetchNextPageError}
             fetchingMore={list.isFetchingNextPage}
             fonts={fonts}
             onEntry={setSelected}
-            onRetry={() => void list.refetch()}
-            onMore={() => void list.fetchNextPage()}
+            onRetry={() => {
+              if (list.isFetchNextPageError && canViewList)
+                void list.fetchNextPage({ cancelRefetch: false })
+              else void list.refetch({ cancelRefetch: false })
+            }}
+            onMore={() => void list.fetchNextPage({ cancelRefetch: false })}
             onReflection={() => setComparison((value) => !value)}
             onNew={() => {
               setSaveNotice('')

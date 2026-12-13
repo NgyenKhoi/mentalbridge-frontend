@@ -7,6 +7,11 @@ import {
 } from '@/appointments/appointment-contract'
 
 import {
+  actionTypeSchema,
+  canonicalSupportPlanSchema,
+} from './support-plan-action-contract'
+
+import {
   occurrenceListSchema,
   occurrenceSchema,
   planChangeRequestSchema,
@@ -31,7 +36,40 @@ import {
   type UpdateActionScheduleRequest,
 } from './support-plan-contract'
 
+const preferenceRefreshActionSchema = z.strictObject({
+  actionId: z.uuid().nullable(),
+  actionType: actionTypeSchema,
+  title: z.string(),
+  focusId: z.uuid(),
+})
+const preferenceRefreshReviewSchema = z.strictObject({
+  outcome: z.enum(['CHANGES_AVAILABLE', 'UNCHANGED']),
+  effectiveFrom: z.iso.date(),
+  timeZone: z.string().min(1),
+  endedActions: z.array(preferenceRefreshActionSchema),
+  addedActions: z.array(preferenceRefreshActionSchema),
+  rescheduledActions: z.array(preferenceRefreshActionSchema),
+  keptActions: z.array(preferenceRefreshActionSchema),
+})
+export type PreferenceRefreshReview = z.infer<
+  typeof preferenceRefreshReviewSchema
+>
+type PreferenceRefreshInput = Readonly<{
+  supportPlanId: string
+  version: number
+  revision: number
+}>
+const preferenceRefreshPath = (input: PreferenceRefreshInput) =>
+  `/api/v2/support-plans/${encodeURIComponent(z.uuid().parse(input.supportPlanId))}/preference-refresh`
+
 export interface SupportPlanApi {
+  reviewPreferenceRefresh(
+    input: PreferenceRefreshInput,
+  ): Promise<PreferenceRefreshReview>
+  applyPreferenceRefresh(
+    input: PreferenceRefreshInput,
+    idempotencyKey: string,
+  ): Promise<void>
   getCurrent(): Promise<SupportPlan>
   getCurrentDraft(): Promise<SupportPlan>
   getHistory(): Promise<SupportPlanHistory>
@@ -108,6 +146,35 @@ export function createSupportPlanApi(client: AxiosInstance): SupportPlanApi {
   }
 
   return {
+    async reviewPreferenceRefresh(input) {
+      const response = await client.post(
+        `${preferenceRefreshPath(input)}-review`,
+        { personalizationRevision: input.revision },
+        { headers: { 'If-Match': `"${input.version}"` } },
+      )
+      return preferenceRefreshReviewSchema.parse(response.data)
+    },
+    async applyPreferenceRefresh(input, idempotencyKey) {
+      const response = await client.post(
+        preferenceRefreshPath(input),
+        { personalizationRevision: input.revision },
+        {
+          headers: {
+            'If-Match': `"${input.version}"`,
+            'Idempotency-Key': idempotencyKey,
+          },
+        },
+      )
+      const plan = canonicalSupportPlanSchema.parse(response.data)
+      if (
+        plan.supportPlanId !== input.supportPlanId ||
+        plan.version <= input.version
+      ) {
+        throw new Error(
+          'SupportPlan preference refresh response identity mismatch.',
+        )
+      }
+    },
     async getCurrent() {
       const response = await client.get('/api/v1/support-plans/current')
       return supportPlanSchema.parse(response.data)

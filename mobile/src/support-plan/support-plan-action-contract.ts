@@ -4,7 +4,7 @@ import {
   reassessmentSummaryReferenceSchema,
 } from './support-plan-contract'
 
-const actionTypeSchema = z.enum([
+export const actionTypeSchema = z.enum([
   'RESOURCE',
   'JOURNAL',
   'EMOTION_CHECK_IN',

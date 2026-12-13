@@ -31,6 +31,8 @@ export function JournalOverview({
   onMore,
   hasMore,
   fetchingMore,
+  refreshing = false,
+  failedMore = false,
   onReflection,
   fonts,
 }: {
@@ -45,6 +47,8 @@ export function JournalOverview({
   onMore: () => void
   hasMore: boolean
   fetchingMore: boolean
+  refreshing?: boolean
+  failedMore?: boolean
   onReflection: () => void
   fonts: boolean
 }) {
@@ -451,6 +455,11 @@ export function JournalOverview({
           {matches.length} ghi chép{!complete && hasMore ? ' đã tải' : ''}
         </Text>
       </View>
+      {refreshing && (
+        <Text accessibilityLiveRegion="polite" style={[s.small, sans]}>
+          Đang cập nhật nhật ký…
+        </Text>
+      )}
       {pending ? (
         <Text accessibilityRole="progressbar" style={[s.small, sans]}>
           Đang tải nhật ký…
@@ -458,9 +467,14 @@ export function JournalOverview({
       ) : error ? (
         <View style={s.filter}>
           <Text accessibilityLiveRegion="polite" style={[s.small, sans]}>
+            {failedMore ? 'Chưa tải được bài viết cũ hơn. ' : ''}
             {error}
           </Text>
-          <PrimaryButton label="Tải lại danh sách" onPress={onRetry} />
+          <PrimaryButton
+            label={failedMore ? 'Thử tải lại bài viết cũ' : 'Tải lại danh sách'}
+            disabled={refreshing || fetchingMore}
+            onPress={onRetry}
+          />
         </View>
       ) : matches.length === 0 ? (
         <Text style={[s.body, sans]}>
@@ -504,10 +518,10 @@ export function JournalOverview({
           </View>
         </Pressable>
       ))}
-      {hasMore && (
+      {hasMore && !error && (
         <PrimaryButton
           label={fetchingMore ? 'Đang tải…' : 'Xem bài viết trước đó'}
-          disabled={fetchingMore}
+          disabled={fetchingMore || refreshing}
           onPress={onMore}
         />
       )}

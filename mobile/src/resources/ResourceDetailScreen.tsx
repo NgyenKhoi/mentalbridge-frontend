@@ -21,6 +21,7 @@ import { colors, radii, spacing, typography } from '@/theme/tokens'
 import type { ResourceApi } from './resource-api'
 import { BreathingResourceDetail } from './BreathingResourceDetail'
 import { MindfulnessResourceDetail } from './MindfulnessResourceDetail'
+import { SleepRoutineSteps } from './SleepRoutineSteps'
 import { isMindfulnessResource } from './mindfulness-stages'
 import type {
   ResourceProgressItem,
@@ -120,7 +121,7 @@ export function ResourceDetailScreen({
   const localDate = /^\d{4}-\d{2}-\d{2}$/.test(activityDate ?? '')
     ? (activityDate as string)
     : today
-  const resourceKey = ['resource', resourceId, 'vi-VN'] as const
+  const resourceKey = ['resource', resourceId, 'vi-VN', subject] as const
   const progressKey = [
     'resource-progress',
     subject,
@@ -346,7 +347,11 @@ export function ResourceDetailScreen({
     )
   }
 
-  if (resourceQuery.isError || !resource) {
+  if (
+    !resource ||
+    (resourceQuery.error instanceof ApiError &&
+      resourceQuery.error.status === 404)
+  ) {
     const unavailable =
       resourceQuery.error instanceof ApiError &&
       resourceQuery.error.status === 404
@@ -362,12 +367,31 @@ export function ResourceDetailScreen({
             ? 'Nội dung có thể đã được lưu trữ hoặc không còn trong thời gian phát hành.'
             : 'Tiến độ đã lưu của bạn không bị thay đổi. Hãy thử lại sau.'}
         </StateMessage>
+        {!unavailable && (
+          <PrimaryButton
+            label="Thử tải tài nguyên"
+            onPress={() => void resourceQuery.refetch({ cancelRefetch: false })}
+          />
+        )}
         <PrimaryButton label="Quay lại danh sách" onPress={onBack} />
       </Screen>
     )
   }
 
   const content = structuredResourceContent(resource)
+  const sleepRoutine = resource.id === '00000000-0000-4000-8000-000000000207'
+  const refreshNotice = resourceQuery.isError ? (
+    <View style={styles.panel}>
+      <StateMessage tone="error">
+        Chưa cập nhật được nội dung tài nguyên.
+      </StateMessage>
+      <PrimaryButton
+        label="Thử tải tài nguyên"
+        disabled={resourceQuery.isFetching}
+        onPress={() => void resourceQuery.refetch({ cancelRefetch: false })}
+      />
+    </View>
+  ) : null
   const externalUrl = safeExternalUrl(resource.externalUrl)
   const isVideo = resource.completionMode === 'VIDEO_CONFIRMATION'
   const isTimed = resource.completionMode === 'TIMED'
@@ -443,74 +467,80 @@ export function ResourceDetailScreen({
 
   if (isMindfulnessResource(resource)) {
     return (
-      <MindfulnessResourceDetail
-        key={`${subject}:${resource.id}:${resource.contentVersion}:${localDate}`}
-        resource={resource}
-        completed={completed}
-        progressReady={progressQuery.isSuccess}
-        progressError={progressQuery.isError}
-        saving={saveMutation.isPending}
-        message={notice}
-        onRetryProgress={() => {
-          void progressQuery.refetch()
-        }}
-        onComplete={(update) => saveMutation.mutateAsync(update)}
-        onBack={onBack}
-        bookmarked={bookmarked}
-        bookmarkEnabled={
-          !bookmarkQuery.isPending && !bookmarkMutation.isPending
-        }
-        bookmarkUnavailable={bookmarkQuery.isError || bookmarkUncertain}
-        {...(rewardApi
-          ? {
-              onBookmark: () => {
-                if (bookmarkQuery.isError || bookmarkUncertain) {
-                  void bookmarkQuery.refetch().then((result) => {
-                    if (result.isSuccess) setBookmarkUncertain(false)
-                  })
-                } else bookmarkMutation.mutate(bookmarked)
-              },
-            }
-          : {})}
-      />
+      <>
+        {refreshNotice}
+        <MindfulnessResourceDetail
+          key={`${subject}:${resource.id}:${resource.contentVersion}:${localDate}`}
+          resource={resource}
+          completed={completed}
+          progressReady={progressQuery.isSuccess}
+          progressError={progressQuery.isError}
+          saving={saveMutation.isPending}
+          message={notice}
+          onRetryProgress={() => {
+            void progressQuery.refetch()
+          }}
+          onComplete={(update) => saveMutation.mutateAsync(update)}
+          onBack={onBack}
+          bookmarked={bookmarked}
+          bookmarkEnabled={
+            !bookmarkQuery.isPending && !bookmarkMutation.isPending
+          }
+          bookmarkUnavailable={bookmarkQuery.isError || bookmarkUncertain}
+          {...(rewardApi
+            ? {
+                onBookmark: () => {
+                  if (bookmarkQuery.isError || bookmarkUncertain) {
+                    void bookmarkQuery.refetch().then((result) => {
+                      if (result.isSuccess) setBookmarkUncertain(false)
+                    })
+                  } else bookmarkMutation.mutate(bookmarked)
+                },
+              }
+            : {})}
+        />
+      </>
     )
   }
 
   if (resource.interactionType === 'BREATHING_PACER') {
     return (
-      <BreathingResourceDetail
-        key={`${subject}:${resource.id}:${resource.contentVersion}:${localDate}`}
-        resource={resource}
-        completed={completed}
-        progressReady={progressQuery.isSuccess}
-        progressError={progressQuery.isError}
-        saving={saveMutation.isPending}
-        message={notice}
-        onRetryProgress={() => {
-          void progressQuery.refetch()
-        }}
-        onComplete={(update) => saveMutation.mutateAsync(update)}
-        onBack={onBack}
-        {...(onHome ? { onHome } : {})}
-        bookmarked={bookmarked}
-        bookmarkEnabled={
-          !bookmarkQuery.isPending && !bookmarkMutation.isPending
-        }
-        bookmarkUnavailable={bookmarkQuery.isError || bookmarkUncertain}
-        {...(rewardApi
-          ? {
-              onBookmark: () => {
-                if (bookmarkQuery.isError || bookmarkUncertain) {
-                  void bookmarkQuery.refetch().then((result) => {
-                    if (result.isSuccess) setBookmarkUncertain(false)
-                  })
-                } else {
-                  bookmarkMutation.mutate(bookmarked)
-                }
-              },
-            }
-          : {})}
-      />
+      <>
+        {refreshNotice}
+        <BreathingResourceDetail
+          key={`${subject}:${resource.id}:${resource.contentVersion}:${localDate}`}
+          resource={resource}
+          completed={completed}
+          progressReady={progressQuery.isSuccess}
+          progressError={progressQuery.isError}
+          saving={saveMutation.isPending}
+          message={notice}
+          onRetryProgress={() => {
+            void progressQuery.refetch()
+          }}
+          onComplete={(update) => saveMutation.mutateAsync(update)}
+          onBack={onBack}
+          {...(onHome ? { onHome } : {})}
+          bookmarked={bookmarked}
+          bookmarkEnabled={
+            !bookmarkQuery.isPending && !bookmarkMutation.isPending
+          }
+          bookmarkUnavailable={bookmarkQuery.isError || bookmarkUncertain}
+          {...(rewardApi
+            ? {
+                onBookmark: () => {
+                  if (bookmarkQuery.isError || bookmarkUncertain) {
+                    void bookmarkQuery.refetch().then((result) => {
+                      if (result.isSuccess) setBookmarkUncertain(false)
+                    })
+                  } else {
+                    bookmarkMutation.mutate(bookmarked)
+                  }
+                },
+              }
+            : {})}
+        />
+      </>
     )
   }
 
@@ -525,6 +555,7 @@ export function ResourceDetailScreen({
         <Text style={styles.backLabel}>← Quay lại tài nguyên</Text>
       </Pressable>
 
+      {refreshNotice}
       <Text style={styles.eyebrow}>
         {resourceFormat(resource).toUpperCase()}
       </Text>
@@ -590,17 +621,22 @@ export function ResourceDetailScreen({
         </View>
       )}
 
-      {content.steps.length > 0 && actions.length === 0 && (
-        <View style={styles.panel}>
-          <Text accessibilityRole="header" style={styles.sectionTitle}>
-            Các bước gợi ý
-          </Text>
-          {content.steps.map((step, index) => (
-            <Text key={`${index}:${step}`} style={styles.listItem}>
-              {index + 1}. {step}
+      {sleepRoutine && actions.length === 0 ? (
+        <SleepRoutineSteps steps={content.steps} />
+      ) : (
+        content.steps.length > 0 &&
+        actions.length === 0 && (
+          <View style={styles.panel}>
+            <Text accessibilityRole="header" style={styles.sectionTitle}>
+              Các bước gợi ý
             </Text>
-          ))}
-        </View>
+            {content.steps.map((step, index) => (
+              <Text key={`${index}:${step}`} style={styles.listItem}>
+                {index + 1}. {step}
+              </Text>
+            ))}
+          </View>
+        )
       )}
 
       <View style={styles.panel}>

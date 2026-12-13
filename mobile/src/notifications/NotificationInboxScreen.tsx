@@ -1,11 +1,21 @@
-import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  type InfiniteData,
+  useInfiniteQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { Text, View } from 'react-native'
+import { isAccessLost } from '@/api/api-error'
+import { BottomSheet } from '@/community/CommunityBottomSheet'
 import type { MobileRole } from '@/auth/session'
 import { useForegroundRefresh } from '@/api/use-foreground-refresh'
 import { useSession } from '@/auth/session-context'
 import { Screen } from '@/components/Screen'
 import { NotificationPanelInbox } from './NotificationPanelInbox'
+import type {
+  InboxNotification,
+  NotificationPage,
+} from './notification-contract'
 import type { NotificationApi } from './notification-api'
 import { notificationDestination } from './notification-link'
 import {
@@ -40,6 +50,9 @@ function AccountInbox({
   const client = useQueryClient()
   const mounted = useRef(true)
   const commandPending = useRef(false)
+  const [deleteTarget, setDeleteTarget] = useState<InboxNotification | null>(
+    null,
+  )
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const [onlyAppointments, setOnlyAppointments] = useState(
@@ -59,17 +72,23 @@ function AccountInbox({
     getNextPageParam: (page) => (page.hasMore ? page.nextCursor : undefined),
     staleTime: 0,
     refetchOnMount: 'always',
-    retry: false,
+    retryDelay: 250,
+    retry: (count, error) =>
+      role === 'USER' && count < 1 && !isAccessLost(error),
   })
   useForegroundRefresh(() => {
     if (!commandPending.current && !query.isFetching)
       void query.refetch({ cancelRefetch: false })
   }, role === 'USER')
   const ready = query.isSuccess && !busy
-  const items = query.isSuccess
+  const visibleData =
+    query.isSuccess || (role === 'USER' && !isAccessLost(query.error))
+      ? query.data
+      : undefined
+  const items = visibleData
     ? [
         ...new Map(
-          query.data.pages
+          visibleData.pages
             .flatMap((page) => page.items)
             .map((item) => [item.id, item]),
         ).values(),
@@ -82,7 +101,85 @@ function AccountInbox({
           item.action?.type === 'OPEN_APPOINTMENT',
       )
     : []
-  const unreadCount = query.data?.pages.at(-1)?.unreadCount
+  const unreadCount = visibleData?.pages.at(-1)?.unreadCount
+  const retry = () => {
+    if (
+      query.isFetchNextPageError &&
+      role === 'USER' &&
+      !isAccessLost(query.error)
+    )
+      void query.fetchNextPage({ cancelRefetch: false })
+    else void query.refetch({ cancelRefetch: false })
+  }
+  const reloadAfterChange = async (deleted?: InboxNotification) => {
+    if (role === 'USER') {
+      await client.cancelQueries({ queryKey: key, exact: true })
+      client.setQueryData<InfiniteData<NotificationPage>>(key, (previous) => {
+        const first = previous?.pages[0]
+        if (!first) return previous
+        const count = previous.pages.at(-1)?.unreadCount ?? first.unreadCount
+        return {
+          pages: [
+            {
+              ...first,
+              items: deleted
+                ? first.items.filter((item) => item.id !== deleted.id)
+                : first.items,
+              unreadCount:
+                deleted && !deleted.read ? Math.max(0, count - 1) : count,
+            },
+          ],
+          pageParams: previous.pageParams.slice(0, 1),
+        }
+      })
+    }
+    await client.invalidateQueries({
+      queryKey: ['notifications', subject, role],
+    })
+  }
+  const remove = async () => {
+    const item = deleteTarget
+    if (!item || !ready || !mounted.current || commandPending.current) return
+    commandPending.current = true
+    setBusy(true)
+    setNotice(null)
+    try {
+      await api.deleteNotification(item.id)
+      setDeleteTarget(null)
+      await reloadAfterChange(item)
+      if (mounted.current) setNotice('Đã xóa thông báo.')
+    } catch (error) {
+      if (isAccessLost(error))
+        await client.resetQueries({ queryKey: key, exact: true })
+      setDeleteTarget(null)
+      if (mounted.current) setNotice(notificationError(error))
+    } finally {
+      commandPending.current = false
+      if (mounted.current) setBusy(false)
+    }
+  }
+  const confirmation = deleteTarget &&
+    items.some((item) => item.id === deleteTarget.id) && (
+      <BottomSheet
+        visible
+        title="Xóa thông báo này?"
+        onClose={() => {
+          if (!commandPending.current) setDeleteTarget(null)
+        }}
+      >
+        <Text style={styles.body}>{deleteTarget.title}</Text>
+        <NotificationButton
+          label="Hủy"
+          disabled={busy}
+          onPress={() => setDeleteTarget(null)}
+        />
+        <NotificationButton
+          label={busy ? 'Đang xóa…' : 'Xác nhận xóa'}
+          disabled={!ready}
+          onPress={() => void remove()}
+        />
+      </BottomSheet>
+    )
   const run = async (id?: string, open = false) => {
     if (!ready || commandPending.current) return
     commandPending.current = true
@@ -91,9 +188,11 @@ function AccountInbox({
     try {
       const item = id ? await api.markRead(id) : null
       if (!id) await api.markAllRead()
-      await client.invalidateQueries({
-        queryKey: ['notifications', subject, role],
-      })
+      if (id)
+        await client.invalidateQueries({
+          queryKey: ['notifications', subject, role],
+        })
+      else await reloadAfterChange()
       if (!mounted.current) return
       if (open) {
         const destination = notificationDestination(item?.action ?? null, role)
@@ -120,27 +219,33 @@ function AccountInbox({
   }
   if (embedded)
     return (
-      <NotificationPanelInbox
-        items={items}
-        unreadCount={query.isSuccess ? unreadCount : undefined}
-        loading={query.isPending}
-        refreshing={query.isFetching}
-        busy={busy}
-        error={query.isError ? notificationError(query.error) : null}
-        notice={notice}
-        hasMore={query.hasNextPage}
-        loadingMore={query.isFetchingNextPage}
-        allowPushInvite={role === 'USER' && allowPushInvite}
-        initialAppointmentFilter={initialAppointmentFilter ?? false}
-        onClose={onBack}
-        onReload={() => void query.refetch()}
-        onPreferences={onPreferences}
-        onRead={(id) => void run(id)}
-        onReadAll={() => void run()}
-        onOpen={(id) => void run(id, true)}
-        onLoadMore={() => void query.fetchNextPage()}
-        canOpen={(item) => notificationDestination(item.action, role) !== null}
-      />
+      <>
+        <NotificationPanelInbox
+          items={items}
+          unreadCount={unreadCount}
+          loading={query.isPending}
+          refreshing={query.isFetching}
+          busy={busy}
+          error={query.isError ? notificationError(query.error) : null}
+          notice={notice}
+          hasMore={Boolean(visibleData) && query.hasNextPage}
+          loadingMore={query.isFetchingNextPage}
+          allowPushInvite={role === 'USER' && allowPushInvite}
+          initialAppointmentFilter={initialAppointmentFilter ?? false}
+          onClose={onBack}
+          onReload={retry}
+          onPreferences={onPreferences}
+          onRead={(id) => void run(id)}
+          onReadAll={() => void run()}
+          onOpen={(id) => void run(id, true)}
+          onLoadMore={() => void query.fetchNextPage({ cancelRefetch: false })}
+          {...(role === 'USER' ? { onDelete: setDeleteTarget } : {})}
+          canOpen={(item) =>
+            notificationDestination(item.action, role) !== null
+          }
+        />
+        {confirmation}
+      </>
     )
   return (
     <Screen onRefresh={() => query.refetch()}>
@@ -184,9 +289,9 @@ function AccountInbox({
         <NotificationButton
           label="Tải lại thông báo"
           disabled={query.isFetching || busy}
-          onPress={() => void query.refetch()}
+          onPress={retry}
         />
-        {query.isSuccess && (
+        {visibleData && (
           <>
             <Text accessibilityLiveRegion="polite" style={styles.body}>
               {unreadCount} thông báo chưa đọc
@@ -199,7 +304,7 @@ function AccountInbox({
                 onPress={() => void run()}
               />
             )}
-            {items.length === 0 && (
+            {!query.isError && items.length === 0 && (
               <Text style={styles.muted}>
                 {onlyAppointments
                   ? 'Chưa có thông báo lịch hẹn trong các mục đã tải.'
@@ -229,6 +334,13 @@ function AccountInbox({
                       Liên kết này chưa khả dụng trong ứng dụng.
                     </Text>
                   ))}
+                {role === 'USER' && (
+                  <NotificationButton
+                    label={`Xóa thông báo: ${item.title}`}
+                    disabled={!ready}
+                    onPress={() => setDeleteTarget(item)}
+                  />
+                )}
                 {!item.read && (
                   <NotificationButton
                     label={`Đánh dấu đã đọc: ${item.title}`}
@@ -245,12 +357,15 @@ function AccountInbox({
                     ? 'Đang tải thêm…'
                     : 'Xem thông báo cũ hơn'
                 }
-                disabled={!ready || query.isFetching}
-                onPress={() => void query.fetchNextPage()}
+                disabled={busy || query.isFetching}
+                onPress={() =>
+                  void query.fetchNextPage({ cancelRefetch: false })
+                }
               />
             )}
           </>
         )}
+        {confirmation}
       </View>
     </Screen>
   )

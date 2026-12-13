@@ -15,7 +15,7 @@ import { Pressable } from '@/mam/Pressable'
 import type { ScrollView } from 'react-native'
 import { z } from 'zod'
 
-import { ApiError } from '@/api/api-error'
+import { ApiError, isAccessLost } from '@/api/api-error'
 import type { Appointment } from '@/appointments/appointment-contract'
 import { useSession } from '@/auth/session-context'
 import { PrimaryButton } from '@/components/PrimaryButton'
@@ -1363,7 +1363,12 @@ export function SupportPlanScreen({
   }
 
   const primaryError = currentQuery.error ?? draftQuery.error
-  if (primaryError && !currentQuery.data && !draftQuery.data) {
+  if (
+    primaryError &&
+    (isAccessLost(currentQuery.error) ||
+      isAccessLost(draftQuery.error) ||
+      (!currentQuery.data && !draftQuery.data))
+  ) {
     const unauthorized =
       primaryError instanceof ApiError && primaryError.status === 401
     return (
@@ -1436,6 +1441,17 @@ export function SupportPlanScreen({
       />
 
       {notice && <StateMessage notice={notice} />}
+      {primaryError && (
+        <View style={styles.partialError}>
+          <StateMessage
+            notice={{ message: loadErrorMessage(primaryError), tone: 'error' }}
+          />
+          <SecondaryButton
+            label="Thử tải lại"
+            onPress={() => void refreshAuthority()}
+          />
+        </View>
+      )}
       <SupportPlanPersonalizationCard
         api={api}
         subject={subject}

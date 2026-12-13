@@ -75,6 +75,8 @@ function makeApi(
       representationMode: 'V2_RESOURCE_ADAPTER',
       focuses: [],
     }),
+    reviewPreferenceRefresh: jest.fn(),
+    applyPreferenceRefresh: jest.fn(),
     replaceSchedule: jest.fn(),
     getAppointments: jest.fn().mockResolvedValue({
       items: [],

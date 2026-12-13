@@ -163,6 +163,48 @@ const screenFor = (resourceApi: ResourceApi, resourceId: string) => (
   />
 )
 
+it('opens the reviewed Sleep Routine steps with accessible expanded state and no completion write', async () => {
+  const resource = detail({
+    id: '00000000-0000-4000-8000-000000000207',
+    title: 'Chuẩn bị một nhịp ngủ dễ chịu hơn',
+    structuredContent: {
+      steps: ['Hạ độ sáng đèn phòng.', 'Yên tĩnh trước khi đi ngủ.'],
+    },
+  })
+  const resourceApi = api(resource)
+  await renderDetail(screenFor(resourceApi, resource.id))
+  const first = await screen.findByRole('button', {
+    name: 'Bước 1',
+    expanded: false,
+  })
+  expect(screen.queryByText('Hạ độ sáng đèn phòng.')).toBeNull()
+  await fireEvent(first, 'focus')
+  await fireEvent.press(first)
+  expect(
+    screen.getByRole('button', { name: 'Bước 1', expanded: true }),
+  ).toBeOnTheScreen()
+  expect(screen.getByText('Hạ độ sáng đèn phòng.')).toBeOnTheScreen()
+  await fireEvent.press(
+    screen.getByRole('button', { name: 'Bước 2', expanded: false }),
+  )
+  expect(screen.queryByText('Hạ độ sáng đèn phòng.')).toBeNull()
+  expect(screen.getByText('Yên tĩnh trước khi đi ngủ.')).toBeOnTheScreen()
+  expect(resourceApi.saveProgress).not.toHaveBeenCalled()
+})
+
+it('opens the Sleep Routine guide when the published article has no structured steps', async () => {
+  const resource = detail({ id: '00000000-0000-4000-8000-000000000207' })
+  await renderDetail(screenFor(api(resource), resource.id))
+  const step = await screen.findByRole('button', {
+    name: 'Bước 1: Tắt màn hình xanh',
+    expanded: false,
+  })
+  await fireEvent.press(step)
+  expect(
+    screen.getByText('Đặt điện thoại xa tầm tay, hạ độ sáng đèn phòng.'),
+  ).toBeOnTheScreen()
+})
+
 function mindfulnessDetail() {
   return detail({
     id: '00000000-0000-4000-8000-000000000222',

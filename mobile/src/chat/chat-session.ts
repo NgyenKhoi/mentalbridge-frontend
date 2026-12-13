@@ -1,4 +1,4 @@
-import { ApiError } from '@/api/api-error'
+import { ApiError, isAccessLost } from '@/api/api-error'
 import type { ChatApi } from './chat-api'
 import { contractMismatch } from './chat-api'
 import {
@@ -26,6 +26,9 @@ export type ChatState = Readonly<{
   pending: readonly PendingMessage[]
   nextCursor: string | null
   issue: string | null
+  loadingOlder?: boolean
+  olderFailed?: boolean
+  accessLost?: boolean
 }>
 export const initialChatState: ChatState = {
   phase: 'checking',
@@ -116,7 +119,13 @@ export class ChatSession {
     this.active = true
     this.attempt = 0
     const generation = this.generation
-    this.patch({ phase: 'checking', issue: null })
+    this.patch({
+      phase: 'checking',
+      issue: null,
+      ...(this.options.role === 'USER'
+        ? { loadingOlder: false, olderFailed: false }
+        : {}),
+    })
     this.interval = setInterval(() => {
       void this.refresh()
     }, 10_000)
@@ -126,13 +135,15 @@ export class ChatSession {
     this.authoritySequence += 1
     const code =
       error instanceof ApiError ? error.code : 'CHAT_CONTRACT_MISMATCH'
-    const privateDenied =
-      error instanceof ApiError && [401, 403, 404].includes(error.status ?? 0)
+    const privateDenied = isAccessLost(error)
     this.patch({
       phase: 'blocked',
       eligibility: null,
       issue: code,
       ...(privateDenied ? { messages: [], pending: [], nextCursor: null } : {}),
+      ...(this.options.role === 'USER' && privateDenied
+        ? { accessLost: true, olderFailed: false }
+        : {}),
     })
     this.release()
   }
@@ -166,7 +177,21 @@ export class ChatSession {
           previous.specialistAccountId !== decision.specialistAccountId))
     )
       contractMismatch()
-    this.patch({ eligibility: decision, issue: null })
+    this.patch({
+      eligibility: decision,
+      issue: null,
+      ...(this.options.role === 'USER'
+        ? decision.historyAllowed
+          ? { accessLost: false }
+          : {
+              accessLost: true,
+              messages: [],
+              pending: [],
+              nextCursor: null,
+              olderFailed: false,
+            }
+        : {}),
+    })
     return decision
   }
   async refresh() {
@@ -562,12 +587,19 @@ export class ChatSession {
     })
   }
   async loadOlder() {
-    if (!this.state.nextCursor || !this.active) return
+    if (!this.state.nextCursor || !this.active || this.state.loadingOlder)
+      return
     const generation = this.generation
+    const user = this.options.role === 'USER'
+    if (user) this.patch({ loadingOlder: true, olderFailed: false })
     try {
       await this.history(generation, true)
     } catch (error) {
-      if (this.alive(generation)) this.failure(error)
+      if (!this.alive(generation)) return
+      if (user && !isAccessLost(error)) this.patch({ olderFailed: true })
+      else this.failure(error)
+    } finally {
+      if (user && this.alive(generation)) this.patch({ loadingOlder: false })
     }
   }
   async checkIn() {

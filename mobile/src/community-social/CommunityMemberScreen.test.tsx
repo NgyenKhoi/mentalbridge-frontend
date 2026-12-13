@@ -87,6 +87,33 @@ const pressWhenReady = async (name: string | RegExp) =>
   fireEvent.press(await screen.findByRole('button', { name }))
 
 describe('CommunityMemberScreen', () => {
+  it('keeps loaded posts and retries the same failed cursor without duplicates', async () => {
+    const first = memberProfile('FRIENDS')
+    const member = jest
+      .fn()
+      .mockResolvedValueOnce({
+        ...first,
+        posts: { ...first.posts, hasMore: true, nextCursor: 'page-2' },
+      })
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce(first)
+    await mount(apis(first, { member }))
+    await pressWhenReady('Xem thêm bài viết')
+    await screen.findByText('Chưa tải được bài viết cũ hơn.')
+    expect(screen.getByText(fixtureSummary.contentPreview)).toBeOnTheScreen()
+    await press('Thử tải lại bài viết cũ')
+    await waitFor(() => expect(member).toHaveBeenCalledTimes(3))
+    expect(member.mock.calls).toEqual([
+      [peerId, undefined],
+      [peerId, 'page-2'],
+      [peerId, 'page-2'],
+    ])
+    await waitFor(() =>
+      expect(screen.queryByText('Chưa tải được bài viết cũ hơn.')).toBeNull(),
+    )
+    expect(screen.getAllByText(fixtureSummary.contentPreview)).toHaveLength(1)
+  })
+
   it('shows the display identity and the member posts, and opens a post', async () => {
     const props = await mount(apis())
     await screen.findByRole('header', { name: 'Minh An' })

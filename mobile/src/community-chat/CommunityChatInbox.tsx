@@ -1,4 +1,4 @@
-import { useInfiniteQuery } from '@tanstack/react-query'
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import {
   BackHandler,
@@ -8,6 +8,7 @@ import {
   View,
 } from 'react-native'
 
+import { isAccessLost } from '@/api/api-error'
 import { PressableScale } from '@/components/PressableScale'
 import {
   Avatar,
@@ -24,6 +25,7 @@ import {
   communityText,
   useCommandKey,
   useCommunityAction,
+  uniqueItems,
   type CommunityTab,
 } from '@/community/community-ui'
 import { Txt } from '@/theme/dashboard'
@@ -83,19 +85,23 @@ const SEARCH_FROM = 6
 
 function useChatPages<T>({
   subject,
+  ownId,
   name,
   load,
   targetId,
   itemId,
 }: Readonly<{
   subject: string
+  ownId: string
   name: string
   load: (cursor?: string) => Promise<{ items: T[]; nextCursor: string | null }>
   targetId?: string | undefined
   itemId: (item: T) => string
 }>) {
+  const cache = useQueryClient()
+  const key = ['community-chat', subject, name, ownId]
   const query = useInfiniteQuery({
-    queryKey: ['community-chat', subject, name],
+    queryKey: key,
     queryFn: ({ pageParam }) => load(pageParam),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (page, pages) =>
@@ -107,7 +113,9 @@ function useChatPages<T>({
     staleTime: 0,
     gcTime: 0,
   })
-  const items = query.data?.pages.flatMap((page) => page.items) ?? []
+  const items = isAccessLost(query.error)
+    ? []
+    : uniqueItems(query.data?.pages.flatMap((page) => page.items) ?? [], itemId)
   const selected = targetId
     ? items.filter((item) => itemId(item) === targetId)
     : items
@@ -128,7 +136,24 @@ function useChatPages<T>({
     query.isError,
     query,
   ])
-  return { query, items, selected }
+  const reload = async () => {
+    await cache.cancelQueries({ queryKey: key, exact: true })
+    cache.setQueryData<typeof query.data>(
+      key,
+      (data) =>
+        data && {
+          pages: data.pages.slice(0, 1),
+          pageParams: data.pageParams.slice(0, 1),
+        },
+    )
+    await query.refetch({ cancelRefetch: false })
+  }
+  const retry = () => {
+    if (query.isFetchNextPageError && !isAccessLost(query.error))
+      void query.fetchNextPage({ cancelRefetch: false })
+    else void reload()
+  }
+  return { query, items, selected, reload, retry }
 }
 
 function ConversationRow({
@@ -469,12 +494,14 @@ export function CommunityChatInbox({
     [search, setSearch] = useState('')
   const conversations = useChatPages<CommunityConversation>({
     subject,
+    ownId,
     name: 'conversations',
     load: (cursor) => api.conversations(cursor),
     itemId: (value) => value.conversationId,
   })
   const requests = useChatPages<ChatRequest>({
     subject,
+    ownId,
     name: 'requests',
     load: (cursor) => api.requests(cursor),
     targetId: target.requestId,
@@ -482,6 +509,7 @@ export function CommunityChatInbox({
   })
   const invitations = useChatPages<ChatInvitation>({
     subject,
+    ownId,
     name: 'invitations',
     load: (cursor) => api.invitations(cursor),
     targetId: target.invitationId,
@@ -499,8 +527,9 @@ export function CommunityChatInbox({
     return () => subscription.remove()
   }, [view, onBack])
   const refreshPending = () => {
-    void requests.query.refetch()
-    void invitations.query.refetch()
+    void conversations.reload()
+    void requests.reload()
+    void invitations.reload()
   }
   const pendingCount =
     requests.items.filter((item) => item.state === 'PENDING').length +
@@ -536,7 +565,7 @@ export function CommunityChatInbox({
     )
 
   if (view === 'pending') {
-    const loading = requests.query.isFetching || invitations.query.isFetching
+    const loading = requests.query.isPending || invitations.query.isPending
     const failed = requests.query.isError || invitations.query.isError
     const shown = (target.invitationId ? [] : requests.selected).filter(
       (item) => target.requestId || item.state === 'PENDING',
@@ -568,11 +597,18 @@ export function CommunityChatInbox({
               </View>
             ))}
           </SkeletonGroup>
-        ) : failed ? (
-          <ChatUnavailable onRetry={refreshPending} />
-        ) : (
+        ) : null}
+        {failed && (
+          <ChatUnavailable
+            onRetry={() => {
+              if (requests.query.isError) requests.retry()
+              if (invitations.query.isError) invitations.retry()
+            }}
+          />
+        )}
+        {!loading && (
           <Reveal style={styles.column}>
-            {!shown.length && !shownInvitations.length ? (
+            {!failed && !shown.length && !shownInvitations.length ? (
               <StateCard
                 icon="email-outline"
                 title={
@@ -603,9 +639,12 @@ export function CommunityChatInbox({
                 ))}
               </>
             )}
-            {more && (
+            {more && !failed && (
               <CommunityButton
                 label="Xem thêm"
+                disabled={
+                  requests.query.isFetching || invitations.query.isFetching
+                }
                 onPress={() => {
                   if (requests.query.hasNextPage)
                     void requests.query.fetchNextPage()
@@ -681,7 +720,7 @@ export function CommunityChatInbox({
       }
       footer={tabBar}
     >
-      {query.isFetching ? (
+      {query.isPending ? (
         <View style={styles.pad}>
           <SkeletonGroup label="Đang kiểm tra hộp trò chuyện…">
             {[0, 1, 2, 3].map((row) => (
@@ -689,12 +728,14 @@ export function CommunityChatInbox({
             ))}
           </SkeletonGroup>
         </View>
-      ) : query.isError ? (
+      ) : null}
+      {query.isError && (
         <>
-          {strip}
-          <ChatUnavailable onRetry={() => void query.refetch()} />
+          {!conversations.items.length && strip}
+          <ChatUnavailable onRetry={conversations.retry} />
         </>
-      ) : !conversations.items.length ? (
+      )}
+      {!query.isPending && !query.isError && !conversations.items.length ? (
         <>
           {strip}
           <StateCard
@@ -706,67 +747,70 @@ export function CommunityChatInbox({
           />
         </>
       ) : (
-        <Reveal>
-          {conversations.items.length >= SEARCH_FROM && (
-            <View style={styles.search}>
-              <CommunityIcon name="magnify" color={communityColors.inkSoft} />
-              <TextInput
-                accessibilityLabel="Tìm người hoặc nhóm"
-                placeholder="Tìm người hoặc nhóm"
-                placeholderTextColor={communityColors.inkSoft}
-                value={search}
-                onChangeText={setSearch}
-                style={styles.searchInput}
+        conversations.items.length > 0 && (
+          <Reveal>
+            {conversations.items.length >= SEARCH_FROM && (
+              <View style={styles.search}>
+                <CommunityIcon name="magnify" color={communityColors.inkSoft} />
+                <TextInput
+                  accessibilityLabel="Tìm người hoặc nhóm"
+                  placeholder="Tìm người hoặc nhóm"
+                  placeholderTextColor={communityColors.inkSoft}
+                  value={search}
+                  onChangeText={setSearch}
+                  style={styles.searchInput}
+                />
+              </View>
+            )}
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.chips}
+            >
+              {filters.map((item) => (
+                <Chip
+                  key={item.value}
+                  label={item.label}
+                  selected={filter === item.value}
+                  onPress={() => setFilter(item.value)}
+                />
+              ))}
+            </ScrollView>
+            {strip}
+            {rows.length ? (
+              rows.map((item) => (
+                <ConversationRow
+                  key={item.conversationId}
+                  value={item}
+                  ownId={ownId}
+                  onOpen={onOpen}
+                />
+              ))
+            ) : (
+              <Txt style={[communityText.meta, styles.pad]}>
+                Không có cuộc trò chuyện phù hợp trong danh sách đã tải.
+              </Txt>
+            )}
+            <View style={styles.pad}>
+              {query.hasNextPage && !query.isError && (
+                <CommunityButton
+                  label="Xem thêm"
+                  disabled={query.isFetching}
+                  onPress={() =>
+                    void query.fetchNextPage({ cancelRefetch: false })
+                  }
+                />
+              )}
+              <CommunityButton
+                variant="quiet"
+                icon="refresh"
+                label="Làm mới danh sách"
+                disabled={query.isFetching}
+                onPress={refreshPending}
               />
             </View>
-          )}
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.chips}
-          >
-            {filters.map((item) => (
-              <Chip
-                key={item.value}
-                label={item.label}
-                selected={filter === item.value}
-                onPress={() => setFilter(item.value)}
-              />
-            ))}
-          </ScrollView>
-          {strip}
-          {rows.length ? (
-            rows.map((item) => (
-              <ConversationRow
-                key={item.conversationId}
-                value={item}
-                ownId={ownId}
-                onOpen={onOpen}
-              />
-            ))
-          ) : (
-            <Txt style={[communityText.meta, styles.pad]}>
-              Không có cuộc trò chuyện phù hợp trong danh sách đã tải.
-            </Txt>
-          )}
-          <View style={styles.pad}>
-            {query.hasNextPage && (
-              <CommunityButton
-                label="Xem thêm"
-                onPress={() => void query.fetchNextPage()}
-              />
-            )}
-            <CommunityButton
-              variant="quiet"
-              icon="refresh"
-              label="Làm mới danh sách"
-              onPress={() => {
-                void query.refetch()
-                refreshPending()
-              }}
-            />
-          </View>
-        </Reveal>
+          </Reveal>
+        )
       )}
     </ChatFrame>
   )

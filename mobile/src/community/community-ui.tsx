@@ -15,6 +15,19 @@ export * from './community-skeleton'
 export { BottomSheet } from './CommunityBottomSheet'
 export { CommunityTabBar, type CommunityTab } from './CommunityTabBar'
 
+export function uniqueItems<T>(
+  items: readonly T[],
+  id: (item: T) => string,
+): T[] {
+  const seen = new Set<string>()
+  return items.filter((item) => {
+    const key = id(item)
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+}
+
 export function communityMessage(error: unknown) {
   if (error instanceof ApiError) {
     if (error.status === 401)

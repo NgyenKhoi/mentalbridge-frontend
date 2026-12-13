@@ -171,7 +171,7 @@ export function CommunityChatScreen({
           />
         ) : (
           <CommunityChatInbox
-            key={epoch}
+            key={`${epoch}:${ownId}`}
             api={api}
             subject={subject}
             ownId={ownId}

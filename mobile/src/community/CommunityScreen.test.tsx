@@ -675,6 +675,52 @@ describe('mobile Community peer-support journey', () => {
       screen.getAllByRole('button', { name: 'Trả lời Bạn cùng cộng đồng' }),
     ).toHaveLength(1)
   })
+  it('shows the server alias and credits the author only when the server confirms it', async () => {
+    const alias = {
+      ...fixturePost.author,
+      state: 'ANONYMOUS' as const,
+      displayName: 'Mây Ban Mai',
+      communityProfileId: null,
+    }
+    const root: CommunityComment = {
+      commentId: '44444444-4444-4444-8444-444444444444',
+      postId: fixturePostId,
+      parentCommentId: null,
+      author: alias,
+      content: 'Bình luận của người viết bài',
+      postAuthor: true,
+      state: 'ACTIVE',
+      version: 0,
+      createdAt: fixtureDate,
+      updatedAt: fixtureDate,
+    }
+    await mount(
+      api({
+        detail: jest.fn().mockResolvedValue({
+          post: { ...fixturePost, author: alias },
+          etag: null,
+        }),
+        comments: jest.fn().mockResolvedValue({
+          items: [
+            root,
+            {
+              ...root,
+              commentId: '55555555-5555-4555-8555-555555555555',
+              postAuthor: false,
+              content: 'Một bình luận khác',
+            },
+          ],
+          nextCursor: null,
+          hasMore: false,
+        }),
+      }),
+      fixturePostId,
+    )
+    await screen.findByText(root.content)
+    expect(screen.getAllByText(/Tác giả/)).toHaveLength(1)
+    expect(screen.getAllByText(/Mây Ban Mai/).length).toBeGreaterThanOrEqual(2)
+  })
+
   describe('comment reactions', () => {
     const commentId = '44444444-4444-4444-8444-444444444444'
     const comment: CommunityComment = {

@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { randomUUID } from 'expo-crypto'
 import { useRef, useState } from 'react'
-import { Linking, View } from 'react-native'
+import { Linking, Text, View, type ScrollView } from 'react-native'
 import QRCode from 'react-native-qrcode-svg'
 import { useSession } from '@/auth/session-context'
 import { useForegroundRefresh } from '@/api/use-foreground-refresh'
@@ -25,6 +25,8 @@ import {
   type CommerceApi,
 } from './commerce-api'
 
+const planNames = { FREE: 'Miễn phí', PLUS: 'Plus', PREMIUM: 'Premium' }
+
 const paymentStatus = {
   PENDING: 'Đang chờ thanh toán',
   SUCCEEDED: 'Thanh toán thành công',
@@ -35,6 +37,16 @@ export function SubscriptionScreen({ api }: { api: CommerceApi }) {
   const { session } = useSession(),
     cache = useQueryClient()
   const key = ['commerce', session?.subject, 'subscription']
+  const scrollRef = useRef<ScrollView>(null)
+  const contentRef = useRef<View>(null)
+  const planListRef = useRef<View>(null)
+  const policyRef = useRef<View>(null)
+  function jumpTo(section: View | null) {
+    if (!section || !contentRef.current) return
+    section.measureLayout(contentRef.current, (_x, y) => {
+      scrollRef.current?.scrollTo({ y, animated: false })
+    })
+  }
   const query = useQuery({
     queryKey: key,
     retry: false,
@@ -162,6 +174,8 @@ export function SubscriptionScreen({ api }: { api: CommerceApi }) {
   return (
     <FeatureScreen
       title="Gói dịch vụ của bạn"
+      scrollRef={scrollRef}
+      contentRef={contentRef}
       description="Xem quyền lợi, thanh toán và quản lý gói đang sử dụng."
       actions={
         <Action
@@ -182,7 +196,7 @@ export function SubscriptionScreen({ api }: { api: CommerceApi }) {
         </Card>
       ) : (
         <>
-          <Card title={`Gói ${query.data.subscription.planCode}`}>
+          <Card title={`Gói ${planNames[query.data.subscription.planCode]}`}>
             <Row
               label="Hạn sử dụng"
               value={dateTime(query.data.subscription.currentPeriodEnd)}
@@ -234,52 +248,69 @@ export function SubscriptionScreen({ api }: { api: CommerceApi }) {
               gói.
             </Note>
           )}
-          {query.data.catalogue.plans.map((plan) => {
-            const current = query.data.subscription.planCode
-            const allowed =
-              plan.planCode !== 'FREE' &&
-              ((current === 'FREE' &&
-                query.data.subscription.status !==
-                  'CANCEL_PENDING_SESSION_END') ||
-                (current === 'PLUS' &&
-                  plan.planCode === 'PREMIUM' &&
-                  query.data.subscription.status === 'ACTIVE'))
-            return (
-              <Card key={plan.planVersionId} title={plan.displayName}>
-                <Row label="Mỗi tháng" value={money(plan.priceVnd)} />
-                <Row
-                  label="Lượt tư vấn"
-                  value={String(plan.consultationCredits)}
-                />
-                <Row
-                  label="Đặt trước cùng lúc"
-                  value={String(plan.maxActiveReservations)}
-                />
-                <Note>
-                  {plan.supportPlanEnabled
-                    ? 'Có kế hoạch hỗ trợ cá nhân.'
-                    : 'Các công cụ tự chăm sóc cơ bản.'}
-                </Note>
-                <Action
-                  label={
-                    current === plan.planCode
-                      ? 'Gói hiện tại'
-                      : `Chọn gói ${plan.planCode}`
-                  }
-                  disabled={
-                    busy ||
-                    !allowed ||
-                    !query.data.catalogue.checkoutEnabled ||
-                    Boolean(activePayment?.status === 'PENDING') ||
-                    Boolean(
-                      uncertainPlan && uncertainPlan !== plan.planVersionId,
-                    )
-                  }
-                  onPress={() => setSelected(plan.planVersionId)}
-                />
-              </Card>
-            )
-          })}
+          <View style={s.group}>
+            <Action
+              label="Xem các gói"
+              quiet
+              onPress={() => jumpTo(planListRef.current)}
+            />
+            <Action
+              label="Chính sách gói"
+              quiet
+              onPress={() => jumpTo(policyRef.current)}
+            />
+          </View>
+          <View ref={planListRef} collapsable={false} style={s.stack}>
+            <Text accessibilityRole="header" style={s.title}>
+              Các gói dịch vụ
+            </Text>
+            {query.data.catalogue.plans.map((plan) => {
+              const current = query.data.subscription.planCode
+              const allowed =
+                plan.planCode !== 'FREE' &&
+                ((current === 'FREE' &&
+                  query.data.subscription.status !==
+                    'CANCEL_PENDING_SESSION_END') ||
+                  (current === 'PLUS' &&
+                    plan.planCode === 'PREMIUM' &&
+                    query.data.subscription.status === 'ACTIVE'))
+              return (
+                <Card key={plan.planVersionId} title={plan.displayName}>
+                  <Row label="Mỗi tháng" value={money(plan.priceVnd)} />
+                  <Row
+                    label="Lượt tư vấn"
+                    value={String(plan.consultationCredits)}
+                  />
+                  <Row
+                    label="Đặt trước cùng lúc"
+                    value={String(plan.maxActiveReservations)}
+                  />
+                  <Note>
+                    {plan.supportPlanEnabled
+                      ? 'Có kế hoạch hỗ trợ cá nhân.'
+                      : 'Các công cụ tự chăm sóc cơ bản.'}
+                  </Note>
+                  <Action
+                    label={
+                      current === plan.planCode
+                        ? 'Gói hiện tại'
+                        : `Chọn gói ${plan.displayName}`
+                    }
+                    disabled={
+                      busy ||
+                      !allowed ||
+                      !query.data.catalogue.checkoutEnabled ||
+                      Boolean(activePayment?.status === 'PENDING') ||
+                      Boolean(
+                        uncertainPlan && uncertainPlan !== plan.planVersionId,
+                      )
+                    }
+                    onPress={() => setSelected(plan.planVersionId)}
+                  />
+                </Card>
+              )
+            })}
+          </View>
           {selected && (
             <Card title="Xác nhận lựa chọn">
               <Note>
@@ -376,7 +407,7 @@ export function SubscriptionScreen({ api }: { api: CommerceApi }) {
               query.data.payments.items.map((item) => (
                 <View key={item.paymentId} style={s.stack}>
                   <Row
-                    label={`${item.planCode} · ${dateTime(item.createdAt)}`}
+                    label={`${planNames[item.planCode]} · ${dateTime(item.createdAt)}`}
                     value={money(item.amountVnd)}
                   />
                   <Note>{paymentStatus[item.status]}</Note>
@@ -390,6 +421,15 @@ export function SubscriptionScreen({ api }: { api: CommerceApi }) {
               ))
             )}
           </Card>
+          <View ref={policyRef} collapsable={false}>
+            <Card title="Chính sách hiện tại">
+              <Note>
+                Lượt tư vấn chưa dùng không cộng dồn sang tháng sau. Khi nâng từ
+                Plus lên Premium giữa tháng, bạn sẽ thấy số tiền cần thanh toán
+                trước khi xác nhận.
+              </Note>
+            </Card>
+          </View>
         </>
       )}
     </FeatureScreen>

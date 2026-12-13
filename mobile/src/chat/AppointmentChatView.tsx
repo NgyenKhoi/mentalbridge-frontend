@@ -47,6 +47,7 @@ export type AppointmentChatViewProps = Readonly<{
   statusRef: Ref<Text>
   appointment?: Appointment
   counterpartName: string
+  userView?: boolean
   specialty?: string
   onBack: () => void
   onSend: () => void
@@ -138,7 +139,7 @@ export function AppointmentChatView({
           <View style={styles.flex}>
             <Text
               accessibilityRole="header"
-              numberOfLines={1}
+              {...(props.userView ? {} : { numberOfLines: 1 })}
               style={[styles.name, serif]}
             >
               {name}
@@ -271,21 +272,34 @@ export function AppointmentChatView({
               ) : null}
             </View>
           ) : null}
+          {state.olderFailed && (
+            <Text accessibilityRole="alert" style={[styles.body, font]}>
+              Chưa tải được tin nhắn cũ hơn.
+            </Text>
+          )}
           {state.nextCursor ? (
             <Pressable
               accessibilityRole="button"
+              disabled={state.loadingOlder}
               onPress={() => {
                 followLatest.current = false
                 props.onLoadOlder()
               }}
               style={styles.older}
             >
-              <Text style={[styles.link, bold]}>Xem tin nhắn cũ hơn</Text>
+              <Text style={[styles.link, bold]}>
+                {state.loadingOlder
+                  ? 'Đang tải tin nhắn…'
+                  : state.olderFailed
+                    ? 'Thử tải lại tin nhắn cũ'
+                    : 'Xem tin nhắn cũ hơn'}
+              </Text>
             </Pressable>
           ) : null}
           {!state.messages.length &&
           !starting &&
           !props.issueMessage &&
+          !state.olderFailed &&
           state.phase !== 'reconnecting' ? (
             <View style={styles.empty}>
               <Text style={[styles.body, font]}>

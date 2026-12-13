@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -52,6 +53,51 @@ const editorProps = (api = journalApi()) => ({
   subject,
   onClose: jest.fn(),
   onDirtyChange: jest.fn(),
+})
+
+it('keeps a loaded journal during a failed refresh, retries, and hides it if access is revoked', async () => {
+  const list = jest
+    .fn()
+    .mockResolvedValueOnce(page())
+    .mockRejectedValueOnce(new Error('network'))
+    .mockResolvedValueOnce(page([]))
+  const api = journalApi({ list })
+  const { client } = await mount(<JournalScreen api={api} onBack={jest.fn()} />)
+  const entryId = `journal-entry-${entry.id}`
+  await screen.findByTestId(entryId)
+  await act(async () => {
+    await client.invalidateQueries({ queryKey: ['journal', subject, 'list'] })
+  })
+  expect(
+    await screen.findByRole('button', { name: 'Tải lại danh sách' }),
+  ).toBeOnTheScreen()
+  expect(screen.getByTestId(entryId)).toBeOnTheScreen()
+  await fireEvent.press(
+    screen.getByRole('button', { name: 'Tải lại danh sách' }),
+  )
+  await screen.findByText(/Chưa có bài viết\. Bắt đầu/)
+  list.mockResolvedValueOnce(page())
+  await act(async () => {
+    await client.invalidateQueries({ queryKey: ['journal', subject, 'list'] })
+  })
+  await screen.findByTestId(entryId)
+  list.mockRejectedValueOnce(
+    new ApiError({ code: 'FORBIDDEN', status: 403, message: 'denied' }),
+  )
+  await act(async () => {
+    await client.invalidateQueries({ queryKey: ['journal', subject, 'list'] })
+  })
+  await waitFor(() => expect(screen.queryByTestId(entryId)).toBeNull())
+  expect(screen.queryByText(/Chưa có bài viết\. Bắt đầu/)).toBeNull()
+})
+
+it('reports a journal initial load failure without showing an empty timeline', async () => {
+  const api = journalApi({
+    list: jest.fn().mockRejectedValue(new Error('network')),
+  })
+  await mount(<JournalScreen api={api} onBack={jest.fn()} />)
+  await screen.findByRole('button', { name: 'Tải lại danh sách' })
+  expect(screen.queryByText(/Chưa có bài viết\. Bắt đầu/)).toBeNull()
 })
 
 describe('Private mobile Journal CRUD', () => {
