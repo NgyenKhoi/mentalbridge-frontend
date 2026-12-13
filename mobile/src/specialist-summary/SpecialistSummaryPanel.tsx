@@ -5,6 +5,7 @@ import { StyleSheet, Text, TextInput, View } from 'react-native'
 import { Pressable } from '@/mam/Pressable'
 
 import { ApiError } from '@/api/api-error'
+import { VIETNAM_TIME_ZONE } from '@/config/timezone'
 import { colors, radii, spacing, typography } from '@/theme/tokens'
 
 import type { SpecialistSummaryApi } from './specialist-summary-api'
@@ -121,13 +122,11 @@ export function SpecialistSummaryPanel({
   appointmentId,
   appointmentAuthorityConfirmed,
   refreshAppointmentAuthority,
-  timezone = 'Asia/Ho_Chi_Minh',
 }: Readonly<{
   api: SpecialistSummaryApi
   appointmentId: string
   appointmentAuthorityConfirmed: boolean
   refreshAppointmentAuthority: () => Promise<boolean>
-  timezone?: string
 }>) {
   const queryClient = useQueryClient()
   const queryKey = ['specialist-session-summaries', appointmentId] as const
@@ -301,7 +300,10 @@ export function SpecialistSummaryPanel({
       {latest ? (
         <View style={styles.published}>
           <Text style={styles.version}>Bản tổng hợp đã xuất bản</Text>
-          <PublishedSessionSummary summary={latest} timezone={timezone} />
+          <PublishedSessionSummary
+            summary={latest}
+            timezone={VIETNAM_TIME_ZONE}
+          />
           {versions.length > 1 && (
             <>
               <Pressable
@@ -323,7 +325,7 @@ export function SpecialistSummaryPanel({
                     <PublishedSessionSummary
                       key={summary.id}
                       summary={summary}
-                      timezone={timezone}
+                      timezone={VIETNAM_TIME_ZONE}
                     />
                   ))}
             </>

@@ -7,6 +7,37 @@ jest.mock('@/resources/useResourceFonts', () => ({
   useResourceFonts: () => false,
 }))
 
+it.each([
+  ['SPECIALIST', 'UTC', '00:30', '14/10/2030'],
+  ['SPECIALIST', 'Asia/Ho_Chi_Minh', '00:30', '14/10/2030'],
+  ['USER', 'UTC', '17:30', '13/10/2030'],
+] as const)(
+  'renders %s inbox dates and times for appointment timezone %s',
+  async (role, timezone, time, date) => {
+    await render(
+      <ChatInbox
+        items={[
+          {
+            ...appointment,
+            status: 'CONFIRMED',
+            scheduledStartAt: '2030-10-13T17:30:00Z',
+            timezone,
+          },
+        ]}
+        loading={false}
+        failed={false}
+        role={role}
+        onBack={jest.fn()}
+        onRetry={jest.fn()}
+        onOpen={jest.fn()}
+      />,
+    )
+
+    expect(screen.getByText(time)).toBeOnTheScreen()
+    expect(screen.getByText(date, { exact: false })).toBeOnTheScreen()
+  },
+)
+
 it('filters real appointment rows and opens their exact conversation id', async () => {
   const open = jest.fn()
   await render(

@@ -66,7 +66,7 @@ export function ChatScreen({
 }> &
   Pick<
     AppointmentChatViewProps,
-    'specialty' | 'onViewAppointment' | 'onViewSummary' | 'onBook'
+    'role' | 'specialty' | 'onViewAppointment' | 'onViewSummary' | 'onBook'
   >) {
   const state = useSyncExternalStore(session.subscribe, session.snapshot)
   const [draft, setDraft] = useState('')

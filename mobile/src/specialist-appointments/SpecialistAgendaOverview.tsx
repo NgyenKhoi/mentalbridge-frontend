@@ -3,6 +3,7 @@ import { router } from 'expo-router'
 import { StyleSheet, Text, View } from 'react-native'
 import { Pressable } from '@/mam/Pressable'
 
+import { VIETNAM_TIME_ZONE } from '@/config/timezone'
 import { colors } from '@/theme/tokens'
 import { useDashboardFonts } from '@/theme/useDashboardFonts'
 
@@ -10,10 +11,7 @@ import type {
   SpecialistAppointment,
   SpecialistAppointmentList,
 } from './specialist-appointment-contract'
-import {
-  formatAppointmentRange,
-  VIETNAM_TIME_ZONE,
-} from './specialist-appointment-ui'
+import { formatAppointmentRange } from './specialist-appointment-ui'
 
 const dark = '#143831'
 const muted = '#52665D'

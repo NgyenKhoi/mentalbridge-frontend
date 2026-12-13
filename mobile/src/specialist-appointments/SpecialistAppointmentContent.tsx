@@ -73,7 +73,6 @@ export function SpecialistAppointmentContent({
               appointmentId={appointment.id}
               appointmentAuthorityConfirmed={authorityConfirmed}
               refreshAppointmentAuthority={refreshAuthority}
-              timezone={appointment.timezone}
             />
           )}
         </>

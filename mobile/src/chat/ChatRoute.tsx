@@ -87,6 +87,7 @@ function AccountChat({
       <ChatScreen
         session={binding.chat}
         subject={subject}
+        role={role}
         onBack={() => router.back()}
         counterpartName={
           role === 'USER'

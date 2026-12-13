@@ -1,8 +1,7 @@
 import { ApiError } from '@/api/api-error'
+import { VIETNAM_TIME_ZONE } from '@/config/timezone'
 
 import type { SpecialistAppointment } from './specialist-appointment-contract'
-
-export const VIETNAM_TIME_ZONE = 'Asia/Ho_Chi_Minh'
 
 const APPOINTMENT_STATUS_LABELS: Record<
   SpecialistAppointment['status'],

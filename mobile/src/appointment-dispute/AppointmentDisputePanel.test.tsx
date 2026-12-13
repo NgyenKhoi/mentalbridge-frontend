@@ -61,11 +61,12 @@ function service(
 async function mount(
   api: AppointmentDisputeApi,
   serverNow = '2026-10-10T18:00:00Z',
+  appointment = ownedAppointment,
 ) {
   return await render(
     <AppointmentDisputePanel
       api={api}
-      appointment={ownedAppointment}
+      appointment={appointment}
       serverNow={serverNow}
       subject={subject}
     />,
@@ -78,6 +79,15 @@ beforeEach(() => {
 })
 
 describe('MB-726 bounded USER appointment dispute panel', () => {
+  it('keeps the appointment timezone for USER dispute dates', async () => {
+    await mount(service(disputeFixture), undefined, {
+      ...ownedAppointment,
+      timezone: 'UTC',
+    })
+
+    expect(await screen.findByText(/17:02 10\/10\/26/)).toBeOnTheScreen()
+  })
+
   it('offers only four operational reasons and posts exact null evidence', async () => {
     const api = service()
     await mount(api)

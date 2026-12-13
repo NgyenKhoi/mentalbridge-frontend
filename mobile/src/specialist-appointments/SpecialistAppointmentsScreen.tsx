@@ -11,6 +11,7 @@ import { useSession } from '@/auth/session-context'
 import { useRevealProps } from '@/components/motion'
 import { PressableScale } from '@/components/PressableScale'
 import { Screen } from '@/components/Screen'
+import { VIETNAM_TIME_ZONE } from '@/config/timezone'
 import { SpecialistOverviewTabBar } from '@/navigation/SpecialistOverviewTabBar'
 import { TourTarget } from '@/onboarding/tour-target'
 import { colors, radii, spacing, typography } from '@/theme/tokens'
@@ -33,7 +34,6 @@ import {
   appointmentErrorMessage,
   appointmentStatusLabel,
   formatAppointmentRange,
-  VIETNAM_TIME_ZONE,
 } from './specialist-appointment-ui'
 import {
   SpecialistAppointmentContent,

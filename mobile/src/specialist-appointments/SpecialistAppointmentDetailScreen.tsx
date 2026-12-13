@@ -7,6 +7,7 @@ import { useSession } from '@/auth/session-context'
 import type { AppointmentDisputeApi } from '@/appointment-dispute/appointment-dispute-api'
 import { AppointmentDisputePanel } from '@/appointment-dispute/AppointmentDisputePanel'
 import { Screen } from '@/components/Screen'
+import { VIETNAM_TIME_ZONE } from '@/config/timezone'
 import { SpecialistOverviewTabBar } from '@/navigation/SpecialistOverviewTabBar'
 import type { SpecialistContinuityApi } from '@/specialist-continuity/specialist-continuity-api'
 import { SpecialistContinuityPanel } from '@/specialist-continuity/SpecialistContinuityPanel'
@@ -26,7 +27,6 @@ import {
   APPOINTMENT_CREDIT_LABELS,
   appointmentErrorMessage,
   formatAppointmentRange,
-  VIETNAM_TIME_ZONE,
 } from './specialist-appointment-ui'
 import type { SpecialistChatHandoff } from './specialist-chat-handoff'
 
@@ -208,7 +208,6 @@ export function SpecialistAppointmentDetailScreen({
               appointmentAuthorityConfirmed={authorityConfirmed}
               appointmentId={appointment.id}
               refreshAppointmentAuthority={refreshAuthority}
-              timezone={VIETNAM_TIME_ZONE}
             />
           ) : authorityConfirmed ? (
             <View style={styles.readOnlyPanel}>
@@ -228,6 +227,7 @@ export function SpecialistAppointmentDetailScreen({
               <AppointmentDisputePanel
                 api={disputeApi}
                 appointment={appointment}
+                timeZone={VIETNAM_TIME_ZONE}
                 serverNow={appointmentsQuery.data!.generatedAt}
                 subject={session!.subject}
               />

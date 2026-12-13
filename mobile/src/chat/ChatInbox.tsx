@@ -17,6 +17,7 @@ import { PressableScale } from '@/components/PressableScale'
 import { useResourceFonts } from '@/resources/useResourceFonts'
 import { colors, radii, spacing } from '@/theme/tokens'
 import {
+  chatDisplayTimeZone,
   chatInitials,
   chatTime,
   conversationState,
@@ -198,6 +199,7 @@ export function ChatInbox({
             ) : (
               visible.map((item) => {
                 const state = conversationState(item)
+                const timeZone = chatDisplayTimeZone(role, item.timezone)
                 const name =
                   role === 'USER' ? item.specialistDisplayName : 'Phiên tư vấn'
                 return (
@@ -219,7 +221,7 @@ export function ChatInbox({
                           {name}
                         </Text>
                         <Text style={[styles.time, font]}>
-                          {chatTime(item.scheduledStartAt, item.timezone)}
+                          {chatTime(item.scheduledStartAt, timeZone)}
                         </Text>
                       </View>
                       <Text numberOfLines={1} style={[styles.small, font]}>
@@ -227,7 +229,7 @@ export function ChatInbox({
                           day: '2-digit',
                           month: '2-digit',
                           year: 'numeric',
-                          timeZone: item.timezone,
+                          timeZone,
                         }).format(new Date(item.scheduledStartAt))}{' '}
                         · #{item.id.slice(0, 8)}
                       </Text>
