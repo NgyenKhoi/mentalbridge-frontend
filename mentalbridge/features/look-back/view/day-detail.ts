@@ -1,4 +1,4 @@
-import type { SupportPlanOccurrence } from '@/features/support-plan/api/support-plan-contract'
+import type { ActionOccurrence } from '@/features/support-plan/api/support-plan-contract'
 import type { EmotionCheckIn } from '@/lib/emotion-check-in/contract'
 import { emotionInfluenceOptions } from '@/lib/emotion-check-in/presentation'
 
@@ -10,7 +10,7 @@ export type DayActivity = Readonly<{
   /** HH:mm the user acted (done/skipped), else the planned time. */
   time: string
   state: DayActivityState
-  helpfulness: SupportPlanOccurrence['helpfulness']
+  helpfulness: NonNullable<ActionOccurrence['helpfulness']> | null
   reflection: string | null
 }>
 
@@ -31,7 +31,7 @@ export const activityStateLabel: Record<DayActivityState, string> = {
 }
 
 export const helpfulnessCopy: Record<
-  NonNullable<SupportPlanOccurrence['helpfulness']>,
+  NonNullable<ActionOccurrence['helpfulness']>,
   string
 > = {
   NOT_HELPFUL: 'Chưa giúp ích',
@@ -57,8 +57,9 @@ export const clockOf = (iso: string) =>
 
 /** The plan's activities of one day the user can see: hidden and cancelled ones stay out. */
 export function activitiesOf(
-  occurrences: readonly SupportPlanOccurrence[],
+  occurrences: readonly ActionOccurrence[],
   localDate: string,
+  titles: ReadonlyMap<string, string>,
 ): DayActivity[] {
   return occurrences
     .filter(
@@ -68,20 +69,17 @@ export function activitiesOf(
         item.displayState !== 'CANCELLED',
     )
     .map((item) => {
-      const state = item.displayState as DayActivityState
-      const acted =
-        state === 'COMPLETED'
-          ? item.completedAt
-          : state === 'SKIPPED'
-            ? item.skippedAt
-            : null
+      const state = (
+        item.displayState === 'OVERDUE' ? 'MISSED' : item.displayState
+      ) as DayActivityState
+      const acted = state === 'COMPLETED' || state === 'SKIPPED'
       return {
         id: item.occurrenceId,
-        title: item.source.title,
-        time: acted ? clockOf(acted) : item.localTime.slice(0, 5),
+        title: titles.get(item.actionId) ?? 'Việc trong kế hoạch',
+        time: clockOf((acted && item.outcomeRecordedAt) || item.scheduledAt),
         state,
-        helpfulness: item.helpfulness,
-        reflection: item.reflection,
+        helpfulness: item.helpfulness ?? null,
+        reflection: item.reflection ?? null,
       }
     })
     .sort((left, right) => left.time.localeCompare(right.time))

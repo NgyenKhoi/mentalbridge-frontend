@@ -1052,7 +1052,7 @@
 }
 
 .mbw-pip.is-future {
-  border-color: var(--line);
+  border-color: color-mix(in srgb, var(--ink-soft) 45%, transparent);
 }
 
 .mbw-pip.is-unknown {

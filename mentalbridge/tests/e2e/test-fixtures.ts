@@ -7,8 +7,16 @@ const correlationIdPattern = /^[\x20-\x7E]{1,128}$/
  * Marks the onboarding tours as completed. The `page` fixture does it for
  * every test; a page from `browser.newContext()` (touch specs) must call it, or
  * the tour's modal popover opens and Mầm leaves (an open dialog is "away").
+ * The dashboard's once-a-day check-in dialog counts as shown for the same reason.
  */
 export async function seedOnboardingSeen(page: Page) {
+  await page.addInitScript(() => {
+    // The key ends with the local date, so it is matched by prefix.
+    const read = Storage.prototype.getItem
+    Storage.prototype.getItem = function getItem(key: string) {
+      return key.startsWith('mb:checkin-prompt:') ? '1' : read.call(this, key)
+    }
+  })
   await page.addInitScript(
     (keys) => {
       for (const key of keys) window.localStorage.setItem(key, 'completed')

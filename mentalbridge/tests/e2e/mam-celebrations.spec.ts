@@ -53,6 +53,15 @@ const bingo = (position: number) => ({
   at: START.getTime() - MIN,
 })
 
+// The queue sits behind a real Web Lock, which the faked clock does not wait for: step the time and let it answer.
+async function settle(page: Page) {
+  const step = 1000
+  for (let passed = 0; passed < SETTLE; passed += step) {
+    await page.waitForTimeout(40)
+    await page.clock.runFor(step)
+  }
+}
+
 async function dispatchRead(
   page: Page,
   scope: string,
@@ -135,6 +144,20 @@ async function open(
       }),
     )
   } else {
+    // The gallery's 3D garden draws on the CPU in CI and starves the stepped clock; its own fallback shows instead.
+    await page.addInitScript(() => {
+      Reflect.deleteProperty(window, 'WebGL2RenderingContext')
+      const getContext = HTMLCanvasElement.prototype.getContext
+      HTMLCanvasElement.prototype.getContext = function (
+        this: HTMLCanvasElement,
+        type: string,
+        ...rest: unknown[]
+      ) {
+        return type.startsWith('webgl')
+          ? null
+          : Reflect.apply(getContext, this, [type, ...rest])
+      } as typeof getContext
+    })
     await installHomeMocks(page, homeWorld('nothing-today'))
     await page.route('**/api/achievements?*', (route) =>
       route.fulfill({
@@ -175,6 +198,10 @@ async function open(
   )
   await page.goto(path)
   await expect(dock(page)).toBeVisible()
+  // Nothing plays before the character is ready; a slow software-GL load would eat the settle time.
+  await expect(
+    page.locator('[data-mam-dock] [data-mam-status="ready"]'),
+  ).toBeAttached({ timeout: 20_000 })
   // The host's own gallery read seeds the domain before the fake reads.
   if (path === '/achievements')
     await expect.poll(() => readScopes(page)).toContain(JOURNAL)
@@ -200,7 +227,7 @@ test.describe('MB-773 Mầm celebration director', () => {
       const old = achievement('old', 'Cũ', 5 * 60 * MIN)
       const fresh = achievement('new', 'Bước đầu tiên')
       await dispatchRead(page, JOURNAL, [old, fresh])
-      await page.clock.runFor(SETTLE)
+      await settle(page)
       await expect(bubble(page)).toContainText(
         'Bạn vừa ghi nhận “Bước đầu tiên”.',
       )
@@ -225,7 +252,7 @@ test.describe('MB-773 Mầm celebration director', () => {
       // A reload and an identical read replay nothing.
       await page.reload()
       await dispatchRead(page, JOURNAL, [old, fresh])
-      await page.clock.runFor(SETTLE)
+      await settle(page)
       await expect(bubble(page)).toHaveCount(0)
     })
   }
@@ -240,7 +267,7 @@ test.describe('MB-773 Mầm celebration director', () => {
       achievement('b', 'Hai'),
       achievement('c', 'Ba'),
     ])
-    await page.clock.runFor(SETTLE)
+    await settle(page)
     await expect(bubble(page)).toContainText('“Một” và 2 thành tựu khác.')
     expect(await reservations(page)).toBe(1)
   })
@@ -249,7 +276,7 @@ test.describe('MB-773 Mầm celebration director', () => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await open(page)
     await dispatchRead(page, JOURNAL, [achievement('a', 'Một')])
-    await page.clock.runFor(SETTLE)
+    await settle(page)
     await expect(bubble(page)).toBeVisible()
     await page.getByRole('button', { name: 'Đóng', exact: true }).click()
     await expectClosed(page)
@@ -259,7 +286,7 @@ test.describe('MB-773 Mầm celebration director', () => {
       achievement('a', 'Một'),
       achievement('b', 'Hai', 0),
     ])
-    await page.clock.runFor(SETTLE)
+    await settle(page)
     await expect(bubble(page)).toHaveCount(0)
 
     await page.clock.fastForward(21 * MIN)
@@ -267,7 +294,7 @@ test.describe('MB-773 Mầm celebration director', () => {
       achievement('a', 'Một'),
       achievement('b', 'Hai', 0),
     ])
-    await page.clock.runFor(SETTLE)
+    await settle(page)
     await expect(bubble(page)).toContainText('“Hai”')
     expect(await reservations(page)).toBe(2)
   })
@@ -276,7 +303,7 @@ test.describe('MB-773 Mầm celebration director', () => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await open(page)
     await dispatchRead(page, JOURNAL, [achievement('a', 'Một')])
-    await page.clock.runFor(SETTLE)
+    await settle(page)
     await expect(bubble(page)).toBeVisible()
     const box = (await bubble(page).boundingBox())!
     await page.evaluate((rect) => {
@@ -296,9 +323,9 @@ test.describe('MB-773 Mầm celebration director', () => {
     await open(page)
     await dispatchRead(page, BOARD, [])
     await dispatchRead(page, BOARD, [bingo(1)])
-    await page.clock.runFor(SETTLE)
+    await settle(page)
     await expect.poll(() => reservations(page)).toBe(1)
-    await page.clock.runFor(SETTLE)
+    await settle(page)
     await expect(bubble(page)).toHaveCount(0)
   })
 
@@ -310,10 +337,10 @@ test.describe('MB-773 Mầm celebration director', () => {
     await page.getByRole('button', { name: 'Mở hỗ trợ khẩn cấp' }).click()
     await expect(page.locator('[aria-modal="true"]')).toBeVisible()
     await dispatchRead(page, JOURNAL, [achievement('a', 'Một')])
-    await page.clock.runFor(SETTLE)
+    await settle(page)
     await expect(bubble(page)).toHaveCount(0)
     await page.keyboard.press('Escape')
-    await page.clock.runFor(SETTLE)
+    await settle(page)
     await expect(bubble(page)).toContainText('“Một”')
   })
 
@@ -323,10 +350,10 @@ test.describe('MB-773 Mầm celebration director', () => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await open(page, '/journal', [achievement('a', 'Một')])
     await dispatchRead(page, JOURNAL, [achievement('a', 'Một')])
-    await page.clock.runFor(SETTLE)
+    await settle(page)
     await expect(bubble(page)).toHaveCount(0)
     await page.goto('/achievements')
-    await page.clock.runFor(SETTLE)
+    await settle(page)
     await expect(bubble(page)).toContainText('“Một”')
   })
 
@@ -337,7 +364,7 @@ test.describe('MB-773 Mầm celebration director', () => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await open(page)
     await dispatchRead(page, JOURNAL, [achievement('a', 'Một')])
-    await page.clock.runFor(SETTLE)
+    await settle(page)
     await expect(bubble(page)).toHaveCount(0)
     expect(await reservations(page)).toBe(0)
     await dock(page).click()

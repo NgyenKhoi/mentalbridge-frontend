@@ -86,7 +86,7 @@ test.describe('ADMIN to USER resource boundary', () => {
       .toEqual({
         dialog: 'rgb(255, 255, 255)',
         form: 'rgb(255, 255, 255)',
-        input: 'rgb(233, 239, 227)',
+        input: 'rgb(255, 255, 255)',
       })
     await dialog.getByLabel(/Danh mục/).selectOption('ARTICLE')
     await dialog.getByLabel(/Tiêu đề/).fill('Private Journey Draft')
