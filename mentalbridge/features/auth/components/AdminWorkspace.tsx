@@ -310,13 +310,7 @@ export default function AdminWorkspace({
                 /
               </span>
               <span className="clinical-breadcrumb-current">
-                {section === 'accounts'
-                  ? 'Quản lý tài khoản'
-                  : section === 'dashboard'
-                    ? 'Tổng quan hệ thống'
-                    : section === 'appointments'
-                      ? 'Giám sát vòng đời lịch hẹn'
-                      : currentSectionLabel}
+                {currentSectionLabel}
               </span>
             </div>
           </div>

@@ -1,4 +1,9 @@
-import { expect, type BrowserContext, type Page } from '@playwright/test'
+import {
+  expect,
+  type BrowserContext,
+  type Locator,
+  type Page,
+} from '@playwright/test'
 
 import { test } from './test-fixtures'
 import {
@@ -39,6 +44,20 @@ test.describe('Resources journey', () => {
     ).toBeVisible()
   }
 
+  // Only the signed-in result lists resources; the anonymous result no longer does.
+  async function signIn(context: BrowserContext) {
+    await context.addCookies([
+      {
+        name: 'mentalbridge_access',
+        value: 'synthetic-resource-e2e-access',
+        domain: '127.0.0.1',
+        path: '/',
+        httpOnly: true,
+        sameSite: 'Lax',
+      },
+    ])
+  }
+
   async function mockResources(
     context: BrowserContext,
     status: number,
@@ -64,8 +83,20 @@ test.describe('Resources journey', () => {
       const sourceUrl = message.location().url
       const expectedFixtureMiss =
         sourceUrl.endsWith('/api/care/profile') ||
-        sourceUrl.includes('/api/emotion-check-ins/')
-      if (message.type() === 'error' && !expectedFixtureMiss)
+        sourceUrl.includes('/api/emotion-check-ins/') ||
+        // App-shell widgets with no fixture behind them (404/503 network noise, not page errors).
+        /\/api\/(realtime\/socket-credentials|notifications|community\/profile|companion-state|mam\/trajectory|care\/home-next-step|care\/v2\/support-plans\/current)/.test(
+          sourceUrl,
+        )
+      // The YouTube player's own browser-version warning, not an app error.
+      const thirdPartyPolicyNoise =
+        sourceUrl.includes('youtube-nocookie.com') &&
+        message.text().includes('Permissions policy violation')
+      if (
+        message.type() === 'error' &&
+        !expectedFixtureMiss &&
+        !thirdPartyPolicyNoise
+      )
         consoleErrors.push(`${sourceUrl}: ${message.text()}`)
     })
     await context.addCookies([
@@ -362,7 +393,7 @@ test.describe('Resources journey', () => {
       await page
         .getByRole('heading', { level: 1, name: catalogue[0].title })
         .evaluate((element) => getComputedStyle(element).fontFamily),
-    ).toMatch(/Fraunces/i)
+    ).toMatch(/Lora/i)
     expect(
       await page
         .locator('body')
@@ -526,7 +557,8 @@ test.describe('Resources journey', () => {
     expect(consoleErrors).toEqual([])
   })
 
-  test('loads reviewed published resources through the real BFF for an anonymous result', async ({
+  test('loads reviewed published resources through the real BFF for a signed-in result', async ({
+    context,
     page,
   }) => {
     const responsePromise = page.waitForResponse(
@@ -535,7 +567,8 @@ test.describe('Resources journey', () => {
         response.status() === 200,
     )
 
-    await completeAssessment(page, '/assessment/anonymous')
+    await signIn(context)
+    await completeAssessment(page, '/assessment/phq9')
     await responsePromise
 
     await expect(page.getByText('Published Resource')).toBeVisible()
@@ -581,7 +614,8 @@ test.describe('Resources journey', () => {
   }) => {
     await mockResources(context, 200, { items: [], hasMore: false })
 
-    await completeAssessment(page, '/assessment/anonymous')
+    await signIn(context)
+    await completeAssessment(page, '/assessment/phq9')
 
     await expect(page.getByText('Hiện chưa có tài liệu nào')).toBeVisible()
     await expect(page.getByText(/tạm thời không khả dụng/i)).toHaveCount(0)
@@ -599,7 +633,8 @@ test.describe('Resources journey', () => {
         'Tài nguyên hỗ trợ tạm thời không khả dụng. Vui lòng thử lại sau.',
     })
 
-    await completeAssessment(page, '/assessment/anonymous')
+    await signIn(context)
+    await completeAssessment(page, '/assessment/phq9')
 
     await expect(
       page.getByText(
@@ -611,7 +646,8 @@ test.describe('Resources journey', () => {
   test('renders a distinct timeout state', async ({ context, page }) => {
     await mockResources(context, 504, { code: 'CONTENT_TIMEOUT' })
 
-    await completeAssessment(page, '/assessment/anonymous')
+    await signIn(context)
+    await completeAssessment(page, '/assessment/phq9')
 
     await expect(
       page.getByText('Dịch vụ đang bận, vui lòng thử lại sau'),
@@ -624,7 +660,8 @@ test.describe('Resources journey', () => {
   }) => {
     await mockResources(context, 401, { code: 'CONTENT_REQUEST_FAILED' })
 
-    await completeAssessment(page, '/assessment/anonymous')
+    await signIn(context)
+    await completeAssessment(page, '/assessment/phq9')
 
     await expect(page.getByText('Không thể tải tài liệu')).toBeVisible()
   })
@@ -637,7 +674,8 @@ test.describe('Resources journey', () => {
       await route.abort('failed')
     })
 
-    await completeAssessment(page, '/assessment/anonymous')
+    await signIn(context)
+    await completeAssessment(page, '/assessment/phq9')
 
     await expect(page.getByText('Không thể kết nối đến dịch vụ')).toBeVisible()
     await expect(page.locator('.resources-list')).toBeVisible()
@@ -652,7 +690,8 @@ test.describe('Resources journey', () => {
   }) => {
     await mockResources(context, 502, { code: 'CONTENT_INVALID_RESPONSE' })
 
-    await completeAssessment(page, '/assessment/anonymous')
+    await signIn(context)
+    await completeAssessment(page, '/assessment/phq9')
 
     await expect(
       page.getByText('Dịch vụ tạm thời không khả dụng'),
@@ -671,6 +710,22 @@ test.describe('MB-670 plan resources and plan-scoped Bingo', () => {
       name: 'Trong kế hoạch của tôi',
       exact: true,
     })
+  }
+
+  // The board lives in a modal opened from the banner; empty tiles ("Ô trống") are not activities.
+  async function openBingo(page: Page) {
+    await planSection(page)
+      .getByRole('button', { name: 'Mở bảng Bingo', exact: true })
+      .click()
+    const bingo = planSection(page).getByRole('dialog', {
+      name: 'Bingo hoạt động trong kế hoạch',
+    })
+    await expect(bingo).toBeVisible()
+    return bingo
+  }
+
+  function bingoItems(bingo: Locator) {
+    return bingo.getByRole('listitem').filter({ hasNotText: 'Ô trống' })
   }
 
   test('keeps two resource placeholders while the plan is loading', async ({
@@ -734,10 +789,9 @@ test.describe('MB-670 plan resources and plan-scoped Bingo', () => {
     await expect(
       section.getByRole('link', { name: 'Mở tài nguyên', exact: true }),
     ).toHaveCount(4)
-    const bingo = section.getByRole('region', {
-      name: 'Bingo hoạt động trong kế hoạch',
-    })
-    await expect(bingo.getByRole('listitem')).toHaveCount(4)
+    await expect(section.getByText('0/9 ô hoàn thành')).toBeVisible()
+    const bingo = await openBingo(page)
+    await expect(bingoItems(bingo)).toHaveCount(4)
     await expect(bingo.getByText('Một chút dịu dàng trong ngày')).toHaveCount(0)
     expect(
       world.calls.filter((call) => call.path.endsWith('/plan-sync')),
@@ -840,12 +894,9 @@ test.describe('MB-670 plan resources and plan-scoped Bingo', () => {
     await expect(
       section.getByRole('link', { name: 'Mở tài nguyên', exact: true }),
     ).toHaveCount(2)
-    const bingo = section.getByRole('region', {
-      name: 'Bingo hoạt động trong kế hoạch',
-    })
-    await expect(bingo).toBeVisible()
-    await expect(bingo.getByRole('listitem')).toHaveCount(2)
-    await expect(bingo.getByRole('button')).toHaveCount(0)
+    const bingo = await openBingo(page)
+    await expect(bingoItems(bingo)).toHaveCount(2)
+    await expect(bingo.getByRole('list').getByRole('button')).toHaveCount(0)
     expect(
       world.calls.filter((call) => call.path.includes('/items/')),
     ).toHaveLength(0)
@@ -867,9 +918,8 @@ test.describe('MB-670 plan resources and plan-scoped Bingo', () => {
     await expect(
       section.getByRole('link', { name: 'Mở tài nguyên', exact: true }),
     ).toHaveCount(1)
-    const tile = section
-      .getByRole('listitem')
-      .filter({ hasText: retired.label })
+    const bingo = await openBingo(page)
+    const tile = bingo.getByRole('listitem').filter({ hasText: retired.label })
     await expect(
       tile.getByText('Không còn trong kế hoạch', { exact: true }),
     ).toBeVisible()
@@ -899,15 +949,17 @@ test.describe('MB-670 plan resources and plan-scoped Bingo', () => {
     await installPlanResourcesMocks(page, world)
     await page.goto('/resources')
     const section = planSection(page)
-    const toggle = section.getByRole('button', {
+    const bingo = await openBingo(page)
+    const toggle = bingo.getByRole('button', {
       name: `Tự đánh dấu ${world.board.items[0].label}`,
       exact: true,
     })
     await expect(toggle).toHaveAttribute('aria-pressed', 'false')
     await toggle.click()
     await expect(
-      section.getByText('Bạn đã đánh dấu', { exact: true }),
+      bingo.getByText('Bạn đã đánh dấu', { exact: true }),
     ).toBeVisible()
+    await expect(section.getByText('1/9 ô hoàn thành')).toBeVisible()
     await expect(toggle).toHaveAttribute('aria-pressed', 'true')
     await expect(
       section.getByRole('article').getByText('Chưa làm', { exact: true }),
@@ -974,17 +1026,18 @@ test.describe('MB-670 plan resources and plan-scoped Bingo', () => {
     await installPlanResourcesMocks(page, world)
     await page.goto('/resources')
     const section = planSection(page)
-    const toggle = section.getByRole('button', {
+    const bingo = await openBingo(page)
+    const toggle = bingo.getByRole('button', {
       name: `Tự đánh dấu ${world.board.items[0].label}`,
       exact: true,
     })
     await toggle.click()
-    const error = section.getByRole('alert')
+    const error = bingo.getByRole('alert')
     const retry = error.getByRole('button', { name: 'Thử lại', exact: true })
     await expect(error).toBeVisible()
     await expect(retry).toBeFocused()
     await expect(toggle).toHaveAttribute('aria-pressed', 'false')
-    await expect(section.getByRole('listitem')).toHaveCount(2)
+    await expect(bingoItems(bingo)).toHaveCount(2)
     await expect(
       section.getByRole('link', { name: 'Mở tài nguyên', exact: true }),
     ).toHaveCount(2)
@@ -1052,7 +1105,9 @@ test.describe('MB-670 plan resources and plan-scoped Bingo', () => {
     await expect(
       section.getByRole('link', { name: 'Mở tài nguyên', exact: true }),
     ).toHaveCount(11)
-    await expect(section.getByRole('listitem')).toHaveCount(9)
+    const bingo = await openBingo(page)
+    await expect(bingoItems(bingo)).toHaveCount(9)
+    await expect(bingo.getByText('Ô trống')).toHaveCount(0)
   })
 
   test('does not open a resource whose pinned version is unavailable', async ({
@@ -1087,7 +1142,8 @@ test.describe('MB-670 plan resources and plan-scoped Bingo', () => {
     await installPlanResourcesMocks(page, world)
     await page.goto('/resources')
     const section = planSection(page)
-    await section
+    const bingo = await openBingo(page)
+    await bingo
       .getByRole('button', { name: /^Tự đánh dấu/, exact: true })
       .click()
     await expect(
@@ -1098,7 +1154,7 @@ test.describe('MB-670 plan resources and plan-scoped Bingo', () => {
     world.toggleStatus = 200
     await section.getByRole('button', { name: 'Tải lại', exact: true }).click()
     await expect(
-      section.getByRole('button', { name: /^Tự đánh dấu/, exact: true }),
+      bingo.getByRole('button', { name: /^Tự đánh dấu/, exact: true }),
     ).toBeEnabled()
     expect(
       world.calls.filter((call) => call.path.endsWith('/plan-sync')).length,
@@ -1127,9 +1183,10 @@ test.describe('MB-670 plan resources and plan-scoped Bingo', () => {
     await expect(
       unavailable.getByRole('link', { name: 'Mở tài nguyên', exact: true }),
     ).toHaveCount(0)
-    await section.getByRole('button', { name: /^Tự đánh dấu/ }).click()
+    const bingo = await openBingo(page)
+    await bingo.getByRole('button', { name: /^Tự đánh dấu/ }).click()
     await expect(
-      section.getByText('Bạn đã đánh dấu', { exact: true }),
+      bingo.getByText('Bạn đã đánh dấu', { exact: true }),
     ).toBeVisible()
     await expect(
       unavailable.getByText('Tài nguyên này hiện không còn khả dụng.', {
