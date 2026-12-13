@@ -116,6 +116,9 @@
   margin: 0 0 4px;
   font-weight: 600;
 }
+.progress small {
+  display: block;
+}
 .progress button {
   margin-top: 12px;
 }

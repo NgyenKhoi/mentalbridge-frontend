@@ -67,6 +67,8 @@ type Props = Readonly<{
   meta?: ReactNode
   /** Bar layout: opens the comments; the middle of the three action buttons. */
   onComment?: (trigger: HTMLButtonElement) => void
+  /** The comment action opens the post in a dialog (cards) instead of moving to the composer (the post itself). */
+  commentOpensDialog?: boolean
 }>
 
 export default function CommunityInteractions(props: Props) {
@@ -81,6 +83,7 @@ function CommunityInteractionState({
   layout = 'inline',
   meta,
   onComment,
+  commentOpensDialog = false,
 }: Props) {
   const [state, setState] = useState(viewerState)
   const [count, setCount] = useState(reactionCount)
@@ -487,6 +490,7 @@ function CommunityInteractionState({
             <button
               type="button"
               className={styles.commentAction}
+              aria-haspopup={commentOpensDialog ? 'dialog' : undefined}
               onClick={(event) => onComment(event.currentTarget)}
             >
               <CommentIcon />

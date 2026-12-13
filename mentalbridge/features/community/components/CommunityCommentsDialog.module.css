@@ -25,29 +25,20 @@
   display: flex;
   flex: 0 0 auto;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-  padding: var(--space-4) var(--space-6);
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4) var(--space-3) var(--space-6);
   border-bottom: 1px solid var(--line);
 }
 
-.header > div {
-  min-width: 0;
-}
-
-.header span {
-  color: var(--community-muted);
-  font-size: 12px;
-}
-
 .header h2 {
-  margin: var(--space-1) 0 0;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
   color: var(--ink);
-  font-family: var(--font-body), sans-serif;
   font-size: 18px;
   font-weight: 600;
   line-height: 1.4;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.02em;
   overflow-wrap: anywhere;
 }
 
@@ -71,33 +62,19 @@
 }
 
 .postLink {
-  display: flex;
-  flex: 0 0 auto;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-4);
-  padding: var(--space-3) var(--space-6);
-  border-bottom: 1px solid var(--line);
-  background: var(--surface-soft);
-  font-size: 12px;
-}
-
-.postLink > span {
-  color: var(--community-muted);
-}
-
-.postLink a {
   display: inline-flex;
-  min-height: 32px;
+  flex: 0 0 auto;
+  min-height: 44px;
   align-items: center;
   gap: var(--space-1);
+  padding: 0 var(--space-2);
   color: var(--teal-deep);
+  font-size: 13px;
   font-weight: 600;
   text-decoration: none;
 }
 
-.postLink a:hover {
+.postLink:hover {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -111,18 +88,18 @@
   scroll-padding-block: var(--space-4);
 }
 
-.content :global(.community-detail-page) {
+/* Doubled class: the shell caps the same page width with an equally specific rule that loads later. */
+.dialog .content :global(.community-detail-page) {
   width: 100%;
   max-width: none;
   margin: 0;
   padding: 0;
 }
 
-.content :global(.community-detail) {
+.dialog .content :global(.community-detail) {
   margin: 0;
-  padding: var(--space-6);
+  padding: var(--space-5) var(--space-6) var(--space-3);
   border: 0;
-  border-bottom: 1px solid var(--line);
   border-radius: 0;
   box-shadow: none;
 }
@@ -143,8 +120,9 @@
   font-size: 12px;
 }
 
-.content :global(.community-comments) {
+.dialog .content :global(.community-comments) {
   margin: 0;
+  padding-top: var(--space-3);
   border: 0;
   border-radius: 0;
   box-shadow: none;
@@ -166,22 +144,15 @@
   }
 
   .header {
-    padding: var(--space-4);
+    padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+    gap: var(--space-1);
   }
 
   .header h2 {
-    font-size: 18px;
+    font-size: 16px;
   }
 
-  .postLink {
-    padding: var(--space-2) var(--space-4);
-  }
-
-  .postLink > span {
-    display: none;
-  }
-
-  .content :global(.community-detail) {
-    padding: var(--space-4);
+  .dialog .content :global(.community-detail) {
+    padding: var(--space-4) var(--space-4) var(--space-2);
   }
 }

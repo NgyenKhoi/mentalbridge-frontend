@@ -12,7 +12,8 @@ export const IDLE_FIRST_MS = 9000
 export const IDLE_REPEAT_MS = 12000
 export const DROWSY_MS = 45000
 
-const FORWARD_CYCLE = ['point', 'wave', 'look_around', 'stretch'] as const
+// No 'wave': its wide grin landed on "Cảm thấy chán nản, buồn rầu hoặc vô vọng".
+const FORWARD_CYCLE = ['point', 'look_around', 'scratch', 'stretch'] as const
 const IDLE_CYCLE = ['scratch', 'look_around', 'stretch'] as const
 
 export const isCalmMode = (phq9Item9: number | undefined) =>

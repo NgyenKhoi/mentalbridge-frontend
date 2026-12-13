@@ -424,10 +424,10 @@ describe('the latest band, with or without something to compare', () => {
       expect(view.professionalPointer).toBe(true)
     })
 
-    it('windowDays keeps the last 14 days of a longer chặng', () => {
+    it('windowDays keeps every day of a chặng longer than 14 days', () => {
       const days = windowDays(dashboard.daily, '2026-10-24', '2026-11-22')
-      expect(days).toHaveLength(14)
-      expect(days[0].localDate).toBe('2026-11-09')
+      expect(days).toHaveLength(30)
+      expect(days[0].localDate).toBe('2026-10-24')
     })
   })
 })

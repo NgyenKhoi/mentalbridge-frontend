@@ -1,5 +1,4 @@
 import {
-  EMOTION_LABELS,
   FEELING_LABELS,
   INSTRUMENT_LABELS,
   LEVEL_LABELS,
@@ -7,7 +6,6 @@ import {
   type ChangedAspect,
   type ChapterData,
   type ChapterDayEntry,
-  type EmotionLevel,
   type FeelingOption,
   type HelpfulActivityEntry,
   type LookBackPayload,
@@ -15,14 +13,7 @@ import {
   type ScreeningInstrument,
   type ScreeningLevel,
 } from './look-back-view-model'
-
-export interface HorizonChapterSegment {
-  chapterNumber: number
-  label: string
-  dateRangeLabel: string
-  isRunning: boolean
-  days: ChapterDayEntry[]
-}
+import type { MapSection } from './journey-map-layout'
 
 export interface SideBySideComparison {
   text: string
@@ -68,17 +59,6 @@ export function formatChapterDateRange(
   return `${sd}/${sm}–${ed}/${em}`
 }
 
-export function getEmotionAriaLabel(
-  localDate: string,
-  emotionLevel: EmotionLevel | null,
-): string {
-  const dateLabel = formatPaddedDate(localDate)
-  if (emotionLevel === null) {
-    return `${dateLabel}: không ghi`
-  }
-  return `${dateLabel}: ${EMOTION_LABELS[emotionLevel]}`
-}
-
 export function hasClosedChapters(data: LookBackPayload): boolean {
   return data.chapters.some((ch) => ch.closed)
 }
@@ -91,61 +71,62 @@ export function isSparseChapter(days: ChapterDayEntry[]): boolean {
   return countRecordedDays(days) < 5
 }
 
-export function buildHorizonSegments(
-  data: LookBackPayload,
-): HorizonChapterSegment[] {
-  const segments: HorizonChapterSegment[] = data.chapters.map((ch) => ({
+/** One section per chặng: the whole road since the first one, the running one up to today. */
+export function buildOverviewSections(data: LookBackPayload): MapSection[] {
+  const sections: MapSection[] = data.chapters.map((ch) => ({
+    key: `chapter-${ch.number}`,
+    label: `Chặng ${ch.number} (${formatChapterDateRange(ch.startLocalDate, ch.endLocalDate)})`,
     chapterNumber: ch.number,
-    label: `Chặng ${ch.number}`,
-    dateRangeLabel: formatChapterDateRange(ch.startLocalDate, ch.endLocalDate),
-    isRunning: false,
+    firstDay: 1,
     days: ch.days,
   }))
-
-  if (data.running && data.running.days && data.running.days.length > 0) {
-    const elapsedDays = data.running.days.slice(0, data.running.currentDay)
-    const startLabel = formatShortDate(data.running.startLocalDate)
-    segments.push({
+  if (data.running?.days?.length)
+    sections.push({
+      key: 'running',
+      label: `Chặng ${data.running.number} (từ ${formatShortDate(data.running.startLocalDate)})`,
       chapterNumber: data.running.number,
-      label: `Chặng ${data.running.number}`,
-      dateRangeLabel: `từ ${startLabel} · đang diễn ra`,
-      isRunning: true,
-      days: elapsedDays,
+      firstDay: 1,
+      days: data.running.days.slice(0, data.running.currentDay),
     })
-  }
-
-  return segments
+  return sections.filter((section) => section.days.length > 0)
 }
 
-export function getDefaultSelectedDayIndexForSegment(
-  segments: HorizonChapterSegment[],
-  segmentIndex: number,
-): number | null {
-  if (segments.length === 0) return null
-  const clampedIdx = Math.max(0, Math.min(segmentIndex, segments.length - 1))
-  let offset = 0
-  for (let i = 0; i < clampedIdx; i += 1) {
-    offset += segments[i].days.length
-  }
-  const targetDays = segments[clampedIdx].days
-  if (targetDays.length === 0) return null
-
-  for (let d = targetDays.length - 1; d >= 0; d -= 1) {
-    if (targetDays[d].emotionLevel !== null) {
-      return offset + d
-    }
-  }
-  return offset + targetDays.length - 1
-}
-
-export function computeScrollChapterIndex(
-  scrollLeft: number,
-  viewportWidth: number,
-  segmentCount: number,
-): number {
-  if (segmentCount <= 1 || viewportWidth <= 0) return 0
-  const raw = Math.round(scrollLeft / viewportWidth)
-  return Math.max(0, Math.min(raw, segmentCount - 1))
+/** The two weeks of one chặng; a legacy chặng longer than 14 days keeps its extra days in the second. */
+export function buildWeekSections(
+  chapterNumber: number,
+  days: ChapterDayEntry[],
+  options: {
+    weekMood?: { first: string; second: string }
+    lengthDays?: number
+  } = {},
+): MapSection[] {
+  const future = Math.max(0, (options.lengthDays ?? 0) - days.length)
+  const week = (
+    index: 1 | 2,
+    weekDays: ChapterDayEntry[],
+    futureDays: number,
+    mood?: string,
+  ): MapSection => ({
+    key: `week-${index}`,
+    label: [
+      `Tuần ${index}`,
+      weekDays.length > 0 &&
+        ` (${formatPaddedDate(weekDays[0].localDate)} - ${formatPaddedDate(weekDays[weekDays.length - 1].localDate)})`,
+      mood && `, thường ở mức ${mood}`,
+    ]
+      .filter(Boolean)
+      .join(''),
+    chapterNumber,
+    firstDay: index === 1 ? 1 : 8,
+    days: weekDays,
+    futureDays,
+  })
+  const first = days.slice(0, 7)
+  const firstFuture = Math.min(future, 7 - first.length)
+  return [
+    week(1, first, firstFuture, options.weekMood?.first),
+    week(2, days.slice(7), future - firstFuture, options.weekMood?.second),
+  ].filter((section) => section.days.length + (section.futureDays ?? 0) > 0)
 }
 
 export function getTopHelpfulActivities(

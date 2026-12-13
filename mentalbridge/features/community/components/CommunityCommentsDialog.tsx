@@ -48,10 +48,10 @@ export default function CommunityCommentsDialog({
       className={styles.dialog}
     >
       <header className={styles.header}>
-        <div>
-          <span>Cùng chia sẻ và lắng nghe</span>
-          <h2 id={titleId}>Bài viết của {authorName}</h2>
-        </div>
+        <h2 id={titleId}>Bài viết của {authorName}</h2>
+        <Link href={`/community/${postId}`} className={styles.postLink}>
+          Mở trang riêng <ArrowUpRight size={16} aria-hidden="true" />
+        </Link>
         <button
           type="button"
           className={styles.close}
@@ -61,12 +61,6 @@ export default function CommunityCommentsDialog({
           <X size={21} aria-hidden="true" />
         </button>
       </header>
-      <div className={styles.postLink}>
-        <span>Một lời đồng cảm cũng có thể tạo nên kết nối.</span>
-        <Link href={`/community/${postId}`}>
-          Xem toàn bộ bài viết <ArrowUpRight size={16} aria-hidden="true" />
-        </Link>
-      </div>
       <div className={styles.content}>
         <CommunityPostDetail
           postId={postId}
