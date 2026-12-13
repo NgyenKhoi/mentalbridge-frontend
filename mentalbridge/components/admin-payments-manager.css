@@ -37,7 +37,6 @@
   --apm-green-bright: #159970;
   --apm-blue: #245dc5;
   --apm-amber: #ae7609;
-  --apm-mono: ui-monospace, Consolas, 'Liberation Mono', monospace;
   min-width: 0;
   color: var(--apm-ink);
   font-size: 0.875rem;
@@ -206,8 +205,11 @@
   text-transform: uppercase;
 }
 
+.apm-metric > header > span {
+  white-space: nowrap;
+}
+
 .apm-metric > header > span:not(.apm-badge) {
-  max-width: 7.5ch;
   color: var(--apm-muted);
   font-size: 0.68rem;
 }
@@ -226,14 +228,14 @@
 
 .apm-value,
 .apm-entry-meta strong {
-  font-family: var(--apm-mono);
+  font-variant-numeric: tabular-nums;
   font-weight: 750;
 }
 
 .apm-value {
   display: block;
   font-size: clamp(1.28rem, 2.05vw, 1.85rem);
-  letter-spacing: -0.07em;
+  letter-spacing: -0.02em;
   line-height: 1.15;
   overflow-wrap: anywhere;
 }
@@ -289,7 +291,8 @@
 
 .apm-ring text {
   fill: var(--apm-ink);
-  font: 750 12px var(--apm-mono);
+  font-size: 12px;
+  font-weight: 750;
 }
 
 .apm-legend {
@@ -528,7 +531,9 @@
   border-radius: 0.38rem;
   background: var(--apm-surface);
   color: var(--apm-ink);
-  font: 650 0.7rem/1.4 var(--apm-mono);
+  font-size: 0.7rem;
+  font-weight: 650;
+  line-height: 1.4;
 }
 
 .apm-transaction-list {
@@ -664,10 +669,6 @@
 .apm-detail-grid dt {
   color: var(--apm-muted);
   font-weight: 700;
-}
-
-.apm-detail-grid dd {
-  font-family: var(--apm-mono);
 }
 
 .apm-notice {

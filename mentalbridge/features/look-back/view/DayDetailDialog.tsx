@@ -19,7 +19,11 @@ import { useEffect, useId, useRef, useState, type CSSProperties } from 'react'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { Dialog } from '@/components/ui/Dialog'
 import { getEmotionCheckIn } from '@/features/emotion-check-in/api/browser-emotion-check-in'
-import { getSupportPlanOccurrences } from '@/features/support-plan/api/browser-support-plan'
+import {
+  getCurrentSupportPlanActions,
+  getSupportPlanActionOccurrences,
+} from '@/features/support-plan/api/browser-support-plan-actions'
+import { planActions } from '@/features/support-plan/workspace/workspace-model'
 import type { EmotionCheckIn } from '@/lib/emotion-check-in/contract'
 
 import {
@@ -48,10 +52,27 @@ type Details =
 
 const NO_MOOD = { color: '#5D6D62', soft: '#EEF2EE' }
 
+type Titles = ReadonlyMap<string, string>
+
+/** Occurrences carry no title; without the plan they keep a generic one. */
+const loadTitles = (): Promise<Titles> =>
+  getCurrentSupportPlanActions().then(
+    (plan) =>
+      new Map(
+        planActions(plan).flatMap(({ actionId, presentation }) =>
+          presentation?.title ? [[actionId, presentation.title]] : [],
+        ),
+      ),
+    () => new Map(),
+  )
+
 /** One request pair per day; reopening a day reads the cache. */
-async function loadDetails(day: ChapterDayEntry): Promise<Details> {
+async function loadDetails(
+  day: ChapterDayEntry,
+  titles: Promise<Titles>,
+): Promise<Details> {
   const [plan, checkIn] = await Promise.allSettled([
-    getSupportPlanOccurrences(day.localDate, day.localDate),
+    getSupportPlanActionOccurrences(day.localDate, day.localDate),
     day.emotionLevel === null
       ? Promise.resolve(null)
       : getEmotionCheckIn(day.localDate),
@@ -60,7 +81,7 @@ async function loadDetails(day: ChapterDayEntry): Promise<Details> {
     phase: 'ready',
     activities:
       plan.status === 'fulfilled'
-        ? activitiesOf(plan.value.occurrences, day.localDate)
+        ? activitiesOf(plan.value.occurrences, day.localDate, await titles)
         : null,
     checkIn: checkIn.status === 'fulfilled' ? checkIn.value : null,
   }
@@ -113,6 +134,7 @@ export function DayDetailDialog({
   const [tab, setTab] = useState<Tab>('overview')
   const [details, setDetails] = useState<Record<string, Details>>({})
   const cache = useRef(new Map<string, Promise<Details>>())
+  const titles = useRef<Promise<Titles>>(undefined)
   const bodyRef = useRef<HTMLDivElement>(null)
   if (index !== null && index !== shown) {
     setStep(index > shown ? 'next' : 'previous')
@@ -128,7 +150,8 @@ export function DayDetailDialog({
     const key = day.localDate
     let request = cache.current.get(key)
     if (!request) {
-      request = loadDetails(day)
+      titles.current ??= loadTitles()
+      request = loadDetails(day, titles.current)
       cache.current.set(key, request)
     }
     let live = true
@@ -356,7 +379,9 @@ export function DayDetailDialog({
                       <div className={styles.dayEmpty}>
                         {(day.supportCompleted ?? 0) > 0
                           ? `Bạn đã làm ${day.supportCompleted} hoạt động trong kế hoạch vào ngày này.`
-                          : 'Ngày này không có hoạt động nào trong kế hoạch.'}
+                          : day.supportCompleted === 0
+                            ? 'Chưa có hoạt động nào được đánh dấu xong vào ngày này.'
+                            : 'Ngày này không có hoạt động nào trong kế hoạch.'}
                       </div>
                     ) : (
                       <ul className={styles.dayActivities}>

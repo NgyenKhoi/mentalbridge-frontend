@@ -106,6 +106,8 @@
 }
 
 .heroCards {
+  /* The shared page heading is a grid that left-aligns its items at content width. */
+  width: 100%;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 18px;
@@ -535,6 +537,9 @@
 }
 
 @media (max-width: 640px) {
+  .page {
+    padding-inline: 0;
+  }
   .grid {
     grid-template-columns: 1fr;
   }

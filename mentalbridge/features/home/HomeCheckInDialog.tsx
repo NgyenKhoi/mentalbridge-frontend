@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import { Dialog } from '@/components/ui/Dialog'
 import { ApiError } from '@/lib/api/api-error'
@@ -87,6 +87,10 @@ export function EmotionCheckInDialog({
   const titleId = useId()
   const closeTimer = useRef<number | undefined>(undefined)
   const saved = useRef(false)
+  // Mounted only while the dialog shows: a closed copy would repeat the page's own check-in card (same id, same read).
+  const [mounted, setMounted] = useState(open)
+  if (open && !mounted) setMounted(true)
+  const unmountCard = useCallback(() => setMounted(false), [])
   useEffect(() => () => window.clearTimeout(closeTimer.current), [])
   function changeOpen(next: boolean) {
     setOpen(next)
@@ -102,6 +106,7 @@ export function EmotionCheckInDialog({
     <Dialog
       open={open}
       onOpenChange={changeOpen}
+      onAfterClose={unmountCard}
       labelledBy={titleId}
       className={styles.dialog}
       companion="quiet"
@@ -120,18 +125,20 @@ export function EmotionCheckInDialog({
           <X size={20} aria-hidden="true" />
         </button>
       </div>
-      <DailyEmotionCheckIn
-        creationTimezone={creationTimezone}
-        onPersisted={() => {
-          saved.current = true
-          onPersisted?.()
-          // Let the saved state and Mầm's reaction show, then step out of the way.
-          window.clearTimeout(closeTimer.current)
-          closeTimer.current = window.setTimeout(() => {
-            changeOpen(false)
-          }, 2200)
-        }}
-      />
+      {mounted && (
+        <DailyEmotionCheckIn
+          creationTimezone={creationTimezone}
+          onPersisted={() => {
+            saved.current = true
+            onPersisted?.()
+            // Let the saved state and Mầm's reaction show, then step out of the way.
+            window.clearTimeout(closeTimer.current)
+            closeTimer.current = window.setTimeout(() => {
+              changeOpen(false)
+            }, 2200)
+          }}
+        />
+      )}
       <button
         type="button"
         className={styles.later}

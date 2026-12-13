@@ -434,6 +434,7 @@
 /* Identity card */
 .rolePillsRow {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.4rem;
 }
 
@@ -444,6 +445,7 @@
   border-radius: 9999px;
   background-color: #f1f5f9;
   color: #475569;
+  white-space: nowrap;
 }
 
 .userStatusHighlight {

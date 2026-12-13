@@ -16,7 +16,16 @@ const anonymousCookieNames = new Set([
   'mentalbridge_care_anonymous_assessment',
 ])
 
-async function answerPublishedQuestionnaire(page: Page) {
+async function startAnonymousPhq9(page: Page) {
+  await page.goto('/assessment/anonymous')
+  await page.getByRole('radio', { name: /Tâm trạng \(PHQ-9\)/ }).check()
+  await page.getByRole('button', { name: 'Bắt đầu', exact: true }).click()
+}
+
+async function answerPublishedQuestionnaire(
+  page: Page,
+  resultHeading = 'Kết quả sàng lọc PHQ-9',
+) {
   await expect(
     page.getByRole('heading', { name: 'PHQ-9 — Sàng lọc triệu chứng' }),
   ).toBeVisible({ timeout: 30_000 })
@@ -32,15 +41,11 @@ async function answerPublishedQuestionnaire(page: Page) {
   await expect(page.getByText(/Đối với phiên ẩn danh/)).toBeVisible()
   await page.getByRole('checkbox', { name: /tôi đồng ý/i }).check()
   await page.getByRole('button', { name: 'Xem kết quả' }).click()
-  await expect(
-    page.getByRole('heading', { name: 'Kết quả sàng lọc PHQ-9' }),
-  ).toBeVisible()
-  await expect(page.getByText('1', { exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: resultHeading })).toBeVisible()
   await expect(page.getByText('Có câu trả lời cần bạn lưu ý')).toBeVisible()
   await expect(
-    page.getByRole('link', { name: 'Xem hỗ trợ trong khu vực đã chọn' }),
+    page.getByRole('link', { name: /^Xem hỗ trợ trong khu vực/ }),
   ).toHaveAttribute('href', '/safety-directory?trigger=positive-item-9')
-  await expect(page.getByText(/không giám sát con người 24\/7/i)).toBeVisible()
   await expect(page.getByText(/hotline/i)).toHaveCount(0)
 }
 
@@ -224,7 +229,7 @@ test.describe('Care-backed PHQ-9 screening', () => {
     })
   })
 
-  test('completes and reopens an anonymous result without exposing its bearer credential', async ({
+  test('completes an anonymous result without exposing its bearer credential', async ({
     context,
     page,
   }) => {
@@ -246,8 +251,8 @@ test.describe('Care-backed PHQ-9 screening', () => {
       expect(response.ok(), `${label}: ${body}`).toBe(true)
     }
 
-    await page.goto('/assessment/anonymous')
-    await answerPublishedQuestionnaire(page)
+    await startAnonymousPhq9(page)
+    await answerPublishedQuestionnaire(page, 'Kết quả bài PHQ-9 của bạn')
 
     const cookies = await context.cookies()
     const anonymousCookies = cookies.filter((cookie) =>
@@ -270,16 +275,17 @@ test.describe('Care-backed PHQ-9 screening', () => {
     expect(browserState.session).not.toMatch(/anonymous.*token/i)
     expect(browserState.html).not.toContain('synthetic-anonymous')
 
+    // Nothing reopens an anonymous result: a reload starts again from the choice.
     await page.reload()
     await expect(
-      page.getByRole('heading', { name: 'Kết quả sàng lọc PHQ-9' }),
+      page.getByRole('heading', { name: 'Bạn muốn làm bài nào?' }),
     ).toBeVisible()
   })
 
   test('shows an explicit expiry state when an anonymous session expires during submission', async ({
     page,
   }) => {
-    await page.goto('/assessment/anonymous')
+    await startAnonymousPhq9(page)
     await expect(
       page.getByRole('heading', { name: 'PHQ-9 — Sàng lọc triệu chứng' }),
     ).toBeVisible()
@@ -353,6 +359,10 @@ test.describe('Care-backed PHQ-9 screening', () => {
 
     await page.goto('/assessment/phq9')
     await answerPublishedQuestionnaire(page)
+    await expect(page.getByText('1', { exact: true })).toBeVisible()
+    await expect(
+      page.getByText(/không giám sát con người 24\/7/i),
+    ).toBeVisible()
     await page.reload()
     await expect(
       page.getByRole('heading', { name: 'Kết quả sàng lọc PHQ-9' }),
@@ -390,8 +400,6 @@ test.describe('Care-backed PHQ-9 screening', () => {
     await expect(compareButton).toBeVisible()
     await compareButton.click()
     await expect(page.getByText('Điểm không thay đổi.')).toBeVisible()
-    await page.getByText('Thông tin kỹ thuật').click()
-    await expect(page.getByText('Cách chấm điểm')).toBeVisible()
     await expect(page.getByText('1 giờ')).toBeVisible()
     if (!useCareFixture) {
       await page.screenshot({

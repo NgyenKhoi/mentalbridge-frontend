@@ -81,6 +81,8 @@
 
 .content {
   --composer-position: sticky;
+  /* Leaves room for the first comments and the composer on a short laptop screen. */
+  --media-cap: min(500px, 32dvh);
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;

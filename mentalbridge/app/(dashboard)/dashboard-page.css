@@ -579,8 +579,9 @@
     font-size: 11px;
     gap: 6px;
   }
+  /* Without it the three steps fit on one line; a wrapped line would start with a dash. */
   .home-trail-connector {
-    width: 12px;
+    display: none;
   }
   .home-trail-node {
     width: 18px;

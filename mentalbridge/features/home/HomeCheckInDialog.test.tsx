@@ -72,6 +72,8 @@ describe('HomeCheckInDialog', () => {
     render(<HomeCheckInDialog accountId="acc-2" onPersisted={vi.fn()} />)
     await act(async () => {})
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    // The closed dialog keeps no second check-in card in the page.
+    expect(screen.queryByText('Lưu ghi nhận')).not.toBeInTheDocument()
 
     getEmotionCheckIn.mockRejectedValueOnce(new Error('offline'))
     render(<HomeCheckInDialog accountId="acc-3" onPersisted={vi.fn()} />)
