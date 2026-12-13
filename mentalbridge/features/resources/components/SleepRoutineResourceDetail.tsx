@@ -77,6 +77,7 @@ type Props = Readonly<{
   resource: PublicResourceDetail
   date?: string
   backHref: string
+  backLabel: string
   status: 'IN_PROGRESS' | 'COMPLETED'
   progressLoadState: 'loading' | 'ready' | 'error'
   saving: boolean
@@ -134,6 +135,7 @@ function formatSeconds(sec: number) {
 export function SleepRoutineResourceDetail({
   resource,
   backHref,
+  backLabel,
   status,
   saving,
   onConfirmCompletion,
@@ -261,7 +263,7 @@ export function SleepRoutineResourceDetail({
       <div className={styles.topBar}>
         <Link href={backHref || '/support-plan'} className={styles.backLink}>
           <ArrowLeft size={16} />
-          <span>Quay lại kế hoạch hỗ trợ</span>
+          <span>{backLabel}</span>
         </Link>
         <div className={styles.programContext}>
           Chương trình: Khởi tạo giấc ngủ sâu khoa học

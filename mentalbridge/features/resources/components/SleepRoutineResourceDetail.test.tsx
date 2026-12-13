@@ -36,6 +36,7 @@ describe('SleepRoutineResourceDetail', () => {
       <SleepRoutineResourceDetail
         resource={mockResource}
         backHref="/support-plan"
+        backLabel="Quay lại kế hoạch hỗ trợ"
         status="IN_PROGRESS"
         progressLoadState="ready"
         saving={false}
@@ -62,6 +63,7 @@ describe('SleepRoutineResourceDetail', () => {
       <SleepRoutineResourceDetail
         resource={mockResource}
         backHref="/support-plan"
+        backLabel="Quay lại kế hoạch hỗ trợ"
         status="IN_PROGRESS"
         progressLoadState="ready"
         saving={false}
@@ -83,6 +85,7 @@ describe('SleepRoutineResourceDetail', () => {
       <SleepRoutineResourceDetail
         resource={mockResource}
         backHref="/support-plan"
+        backLabel="Quay lại kế hoạch hỗ trợ"
         status="IN_PROGRESS"
         progressLoadState="ready"
         saving={false}
@@ -104,6 +107,7 @@ describe('SleepRoutineResourceDetail', () => {
       <SleepRoutineResourceDetail
         resource={mockResource}
         backHref="/support-plan"
+        backLabel="Quay lại kế hoạch hỗ trợ"
         status="IN_PROGRESS"
         progressLoadState="ready"
         saving={false}
@@ -126,6 +130,7 @@ describe('SleepRoutineResourceDetail', () => {
       <SleepRoutineResourceDetail
         resource={mockResource}
         backHref="/support-plan"
+        backLabel="Quay lại kế hoạch hỗ trợ"
         status="IN_PROGRESS"
         progressLoadState="ready"
         saving={false}

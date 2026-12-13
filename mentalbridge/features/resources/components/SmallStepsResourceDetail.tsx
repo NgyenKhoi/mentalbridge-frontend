@@ -120,6 +120,7 @@ type Props = Readonly<{
 export function SmallStepsResourceDetail({
   resource,
   backHref = '/resources',
+  backLabel = 'Quay lại Tài nguyên',
   status = 'IN_PROGRESS',
   saving = false,
   planNotice,
@@ -398,7 +399,7 @@ export function SmallStepsResourceDetail({
         <header className={styles.topNav}>
           <Link href={backHref} className={styles.backLink}>
             <ArrowLeft size={16} />
-            <span>Kế hoạch hỗ trợ</span>
+            <span>{backLabel}</span>
           </Link>
 
           <div className={styles.studioBadge}>
@@ -433,7 +434,7 @@ export function SmallStepsResourceDetail({
         </section>
 
         {/* 2-Column Main Workspace */}
-        <main className={styles.mainGrid}>
+        <div className={styles.mainGrid}>
           {/* Left Column: Visual Hero + Narration Player + Reading Article */}
           <div className={styles.leftCol}>
             {/* Visual Hero Media Frame with High-Quality Image & Transitions */}
@@ -845,7 +846,7 @@ export function SmallStepsResourceDetail({
               </div>
             </div>
           </div>
-        </main>
+        </div>
       </div>
     </div>
   )

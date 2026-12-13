@@ -20,6 +20,19 @@ const mockResource = {
 } as unknown as PublicResourceDetail
 
 describe('SmallStepsResourceDetail', () => {
+  it('names the place its back link returns to', () => {
+    render(
+      <SmallStepsResourceDetail
+        resource={mockResource}
+        backHref="/support-guides/g-1"
+        backLabel="Quay lại gợi ý hỗ trợ"
+      />,
+    )
+    expect(
+      screen.getByRole('link', { name: 'Quay lại gợi ý hỗ trợ' }),
+    ).toHaveAttribute('href', '/support-guides/g-1')
+  })
+
   it('renders studio badge, main title, quote and recommended duration', () => {
     render(<SmallStepsResourceDetail resource={mockResource} />)
 

@@ -526,7 +526,7 @@ export function ProblemSolvingResourceDetail({
   ])
 
   return (
-    <main className={styles.page}>
+    <div className={styles.page}>
       <div className={styles.container}>
         {/* Top Header & Breadcrumb (single unified navigation) */}
         <div className={styles.topBar}>
@@ -1215,6 +1215,6 @@ export function ProblemSolvingResourceDetail({
           </div>
         </footer>
       </div>
-    </main>
+    </div>
   )
 }

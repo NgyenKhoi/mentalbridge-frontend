@@ -221,7 +221,7 @@ export default function AchievementGallery() {
 
   if (loading)
     return (
-      <main
+      <div
         className={styles.page}
         aria-busy="true"
         aria-label="Đang tải bộ sưu tập"
@@ -230,11 +230,11 @@ export default function AchievementGallery() {
         <div className={styles.sceneLoading} role="status">
           Đang kiểm tra các dấu mốc đã lưu…
         </div>
-      </main>
+      </div>
     )
   if (!collection)
     return (
-      <main className={styles.page}>
+      <div className={styles.page}>
         <section className={styles.fullState} role="alert">
           <Leaf aria-hidden="true" />
           <h1>Chưa thể mở bộ sưu tập</h1>
@@ -248,7 +248,7 @@ export default function AchievementGallery() {
             Thử lại
           </button>
         </section>
-      </main>
+      </div>
     )
 
   const earnedCount = collection.items.filter(isEarned).length
@@ -276,7 +276,7 @@ export default function AchievementGallery() {
   const ring = 2 * Math.PI * 34
 
   return (
-    <main className={styles.page}>
+    <div className={styles.page}>
       <header className={styles.hero} data-user-page-header>
         <div data-user-page-heading>
           <h1>Dấu mốc của bạn</h1>
@@ -655,6 +655,6 @@ export default function AchievementGallery() {
           </div>
         </Dialog>
       )}
-    </main>
+    </div>
   )
 }

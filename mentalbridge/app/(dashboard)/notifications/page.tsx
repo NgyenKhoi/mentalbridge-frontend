@@ -528,7 +528,7 @@ export default function NotificationsPage() {
     const timeInvalid = !CLOCK_TIME.test(preferences.dailyReminderTime)
     return (
       <div className="notification-settings-layout">
-        <main
+        <div
           className={`notification-settings-main ${disabled ? 'is-paused' : ''}`}
         >
           <section className="notification-master">
@@ -968,7 +968,7 @@ export default function NotificationsPage() {
               )}
             </section>
           </section>
-        </main>
+        </div>
 
         <aside className="notification-settings-summary">
           <span className="notification-summary-kicker">Tóm tắt cài đặt</span>
