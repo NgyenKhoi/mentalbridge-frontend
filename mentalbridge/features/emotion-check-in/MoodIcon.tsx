@@ -123,7 +123,12 @@ export function MoodIcon({
   emotion,
   size = 36,
   active = false,
-}: Readonly<{ emotion: Emotion; size?: number; active?: boolean }>) {
+}: Readonly<{
+  emotion: Emotion
+  /** Pixels, or "1em" to follow the text size around it. */
+  size?: number | string
+  active?: boolean
+}>) {
   return (
     <svg
       className={`${styles.icon} ${styles[emotion]} ${active ? styles.active : ''}`}

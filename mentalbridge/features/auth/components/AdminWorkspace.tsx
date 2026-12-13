@@ -64,7 +64,7 @@ export const SECTIONS = {
     icon: BookOpen,
   },
   moderation: {
-    label: 'Kiểm duyệt Community',
+    label: 'Kiểm duyệt cộng đồng',
     icon: ShieldCheck,
   },
   appointments: {

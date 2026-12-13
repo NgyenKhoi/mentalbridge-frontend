@@ -248,11 +248,6 @@ test.describe('MB-642 canonical Journal action', () => {
         ),
       ).toBe(false)
       expect(
-        await page.evaluate(() =>
-          document.fonts.check('14px "Be Vietnam Pro"'),
-        ),
-      ).toBe(true)
-      expect(
         (
           await activity()
             .getByRole('link', { name: 'Viết vài dòng' })

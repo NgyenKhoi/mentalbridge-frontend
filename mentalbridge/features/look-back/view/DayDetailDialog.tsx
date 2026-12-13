@@ -348,7 +348,9 @@ export function DayDetailDialog({
                       <div className={styles.dayEmpty}>
                         {(day.supportCompleted ?? 0) > 0
                           ? `Bạn đã làm ${day.supportCompleted} hoạt động trong kế hoạch vào ngày này.`
-                          : 'Chưa xem được hoạt động của ngày này.'}
+                          : day.supportCompleted === 0
+                            ? 'Chưa có hoạt động nào được đánh dấu xong vào ngày này.'
+                            : 'Chưa xem được hoạt động của ngày này.'}
                       </div>
                     ) : activities.length === 0 ? (
                       <div className={styles.dayEmpty}>

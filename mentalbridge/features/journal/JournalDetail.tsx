@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react'
 import { BookOpen, Clock3, PencilLine, Trash2 } from 'lucide-react'
 import type { JournalEntry } from '@/lib/journal/journal-contract'
+import { MoodIcon } from '@/features/emotion-check-in/MoodIcon'
 import { journalMood } from '@/features/journal/authoring'
 import { JournalReflection } from './reflection/JournalReflection'
 import styles from './JournalDetail.module.css'
@@ -90,7 +91,7 @@ export function JournalDetail({
               <span>{wordCount} từ</span>
               {mood && (
                 <span className={styles.mood}>
-                  <span aria-hidden="true">{mood.emoji}</span> {mood.label}
+                  <MoodIcon emotion={mood.value} size={22} /> {mood.label}
                 </span>
               )}
             </div>

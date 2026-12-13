@@ -17,7 +17,7 @@ export const ADMIN_SECTIONS = {
     label: 'Tài nguyên tự chăm sóc',
   },
   moderation: {
-    label: 'Kiểm duyệt Community',
+    label: 'Kiểm duyệt cộng đồng',
   },
   appointments: {
     label: 'Lịch hẹn',

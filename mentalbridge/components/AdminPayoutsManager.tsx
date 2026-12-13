@@ -554,7 +554,7 @@ export default function AdminPayoutsManager({
                 ? 'Tài khoản chờ xác nhận'
                 : id === 'ledger'
                   ? 'Yêu cầu chi trả'
-                  : 'Nhật ký Payout API'}
+                  : 'Nhật ký lệnh chi trả'}
               {id === 'queue' && queue.data && (
                 <b className="apo-count" aria-label={`${queueCount} tài khoản`}>
                   {queueCount}

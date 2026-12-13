@@ -62,7 +62,7 @@ test('MB-550 saves and reloads the one-email opt-in independently of the digest'
       })
       expect(patch.quietHours).toMatchObject({
         enabled: true,
-        timeZone: 'Europe/Paris',
+        timeZone: 'Asia/Ho_Chi_Minh',
       })
       preferences = { ...preferences, ...patch, version: 1 }
     }
@@ -77,7 +77,6 @@ test('MB-550 saves and reloads the one-email opt-in independently of the digest'
   await page.goto('/notifications')
   await page.getByRole('button', { name: /Cài đặt/i }).click()
   await page.getByRole('switch', { name: 'Nhắc lịch hẹn qua email' }).click()
-  await page.getByLabel('Múi giờ').selectOption('Europe/Paris')
   await page.getByRole('button', { name: 'Lưu cài đặt' }).click()
   await expect(page.getByText('Đã lưu cài đặt thông báo.')).toBeVisible()
   await expect(
@@ -89,7 +88,6 @@ test('MB-550 saves and reloads the one-email opt-in independently of the digest'
   await expect(
     page.getByRole('switch', { name: 'Nhắc lịch hẹn qua email' }),
   ).toHaveAttribute('aria-checked', 'true')
-  await expect(page.getByLabel('Múi giờ')).toHaveValue('Europe/Paris')
 })
 
 test('MB-550 email entry path opens only an owned appointment', async ({

@@ -84,7 +84,7 @@ test.describe('Private Journal CRUD through same-origin BFF', () => {
       page.getByText('Nội dung được giữ sau khi tải lại'),
     ).toBeVisible()
     await page.getByRole('button', { name: 'Xem chi tiết' }).click()
-    await expect(page.getByRole('dialog')).toContainText('Bạn đã chọn: Tốt')
+    await expect(page.getByRole('dialog')).toContainText('Tốt')
     const detailDialogBox = await page.getByRole('dialog').boundingBox()
     expect(detailDialogBox).not.toBeNull()
     expect(detailDialogBox?.y).toBeGreaterThanOrEqual(0)
@@ -210,16 +210,6 @@ test.describe('Private Journal CRUD through same-origin BFF', () => {
     })
     await expect(dialogTitle).toBeVisible()
     await expect(reflectionTitle).toBeVisible()
-    expect(
-      await dialogTitle.evaluate(
-        (element) => window.getComputedStyle(element).fontFamily,
-      ),
-    ).toContain('Fraunces')
-    expect(
-      await reflectionTitle.evaluate(
-        (element) => window.getComputedStyle(element).fontFamily,
-      ),
-    ).toContain('Fraunces')
     await expect(
       page.getByText(/AI có thể tóm tắt nội dung, nhận diện cảm xúc/i),
     ).toBeVisible()

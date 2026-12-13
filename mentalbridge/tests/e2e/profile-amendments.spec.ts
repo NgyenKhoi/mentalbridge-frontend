@@ -163,10 +163,10 @@ test('incoming profile form keeps preview, keyboard controls and responsive layo
   await expect(years).toHaveValue(String(originalYears + 1))
   await page.getByRole('button', { name: 'Giảm số năm kinh nghiệm' }).click()
   await expect(years).toHaveValue(String(originalYears))
-  const english = page.getByRole('checkbox', { name: 'English' })
-  await english.focus()
+  const area = page.getByRole('checkbox', { name: 'Cảm xúc trầm buồn' })
+  await area.focus()
   await page.keyboard.press('Space')
-  await expect(english).toBeChecked()
+  await expect(area).toBeChecked()
   await page.emulateMedia({ reducedMotion: 'reduce' })
   for (const width of [1440, 1280, 768, 375]) {
     await page.setViewportSize({ width, height: 900 })
@@ -181,7 +181,7 @@ test('incoming profile form keeps preview, keyboard controls and responsive layo
     await expect(
       page.getByRole('button', { name: 'Xem giấy tờ', exact: true }),
     ).toBeVisible()
-    await expect(english).toBeChecked()
+    await expect(area).toBeChecked()
     await testInfo.attach('profile-' + width, {
       body: await page.screenshot({ fullPage: true, animations: 'disabled' }),
       contentType: 'image/png',

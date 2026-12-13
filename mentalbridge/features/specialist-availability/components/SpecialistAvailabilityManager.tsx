@@ -1104,9 +1104,16 @@ export default function SpecialistAvailabilityManager() {
               </div>
             ) : (
               <>
-                <ul className={styles.slots}>
-                  {upcomingSlots.map(renderSlot)}
-                </ul>
+                {upcomingSlots.length > 0 ? (
+                  <ul className={styles.slots}>
+                    {upcomingSlots.map(renderSlot)}
+                  </ul>
+                ) : (
+                  <p className={styles.noUpcoming}>
+                    Chưa có khung giờ sắp tới. Thêm khung giờ để người dùng đặt
+                    lịch với bạn.
+                  </p>
+                )}
                 {pastSlots.length > 0 && (
                   <details className={styles.pastSlots}>
                     <summary>Đã qua ({pastSlots.length})</summary>

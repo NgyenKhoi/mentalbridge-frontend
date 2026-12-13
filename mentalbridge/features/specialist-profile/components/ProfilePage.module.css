@@ -418,6 +418,9 @@
   gap: 6px;
 }
 .previewTags > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   padding: var(--space-1) var(--space-2);
   border: 1px solid var(--line);
   border-radius: var(--radius-pill);

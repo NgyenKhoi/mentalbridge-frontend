@@ -405,7 +405,7 @@ export default function SpecialistOperationalDashboard() {
             <span aria-hidden="true">✓</span>
             <div>
               <strong>Không có việc khẩn cần xử lý</strong>
-              <p>Dashboard sẽ cập nhật khi có yêu cầu hoặc thiếu lịch trống.</p>
+              <p>Trang này sẽ cập nhật khi có yêu cầu hoặc thiếu lịch trống.</p>
             </div>
           </div>
         )}
