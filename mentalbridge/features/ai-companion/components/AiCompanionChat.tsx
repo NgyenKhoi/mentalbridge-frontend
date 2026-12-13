@@ -716,13 +716,13 @@ export default function AiCompanionChat({
 
   if (loading)
     return (
-      <main className={styles.loading} aria-busy="true">
+      <div className={styles.loading} aria-busy="true">
         Đang tải cuộc trò chuyện với Mầm…
-      </main>
+      </div>
     )
 
   return (
-    <main className={styles.page} data-mobile-view={mobileView}>
+    <div className={styles.page} data-mobile-view={mobileView}>
       <aside className={styles.sidebar} aria-label="Danh sách hội thoại">
         <div className={styles.sidebarHeader}>
           <div>
@@ -1169,6 +1169,6 @@ export default function AiCompanionChat({
           onSave={(sources) => void saveContext(sources)}
         />
       ) : null}
-    </main>
+    </div>
   )
 }

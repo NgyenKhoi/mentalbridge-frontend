@@ -767,7 +767,7 @@ export default function AppointmentRequestPanel({
   if (focusAppointmentId) {
     return (
       <>
-        <main className={styles.page} data-appointments-ui="">
+        <div className={styles.page} data-appointments-ui="">
           {actionError && (
             <div className={styles.pageError} role="alert">
               <p>{actionError}</p>
@@ -817,14 +817,14 @@ export default function AppointmentRequestPanel({
               )}
             </div>
           )}
-        </main>
+        </div>
         {bookingDialog}
       </>
     )
   }
 
   return (
-    <main className={styles.page} data-appointments-ui="">
+    <div className={styles.page} data-appointments-ui="">
       {/* Top Header */}
       <header
         className={styles.header}
@@ -1419,6 +1419,6 @@ export default function AppointmentRequestPanel({
       </div>
 
       {bookingDialog}
-    </main>
+    </div>
   )
 }

@@ -424,7 +424,7 @@ export function StretchResourceDetail({
   }
 
   return (
-    <main className={styles.page}>
+    <div className={styles.page}>
       <div className={styles.container}>
         <div className={styles.toolbar}>
           <nav className={styles.breadcrumb} aria-label="Đường dẫn">
@@ -1070,6 +1070,6 @@ export function StretchResourceDetail({
           đánh giá và điều trị từ chuyên gia.
         </p>
       </div>
-    </main>
+    </div>
   )
 }

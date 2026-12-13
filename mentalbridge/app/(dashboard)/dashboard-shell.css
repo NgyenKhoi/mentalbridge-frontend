@@ -228,7 +228,7 @@
   outline: none;
 }
 .ref-content-page {
-  padding: 28px clamp(24px, 3.2vw, 52px) 64px;
+  padding: 28px clamp(24px, 3.2vw, 52px) 104px;
 }
 .ref-content-dashboard {
   padding: 0;
@@ -548,8 +548,12 @@
   .ref-notify {
     display: none;
   }
+  /* Mầm and the help button float over the bottom-right corner: the last line can scroll clear of them. */
   .ref-content-page {
-    padding: 22px 14px 44px;
+    padding: 22px 14px 104px;
+  }
+  .ref-content-dashboard {
+    padding-bottom: 104px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -189,7 +189,7 @@ export function MindfulnessResourceDetail({
   }
 
   return (
-    <main className={styles.page}>
+    <div className={styles.page}>
       <div className={styles.container}>
         <div className={styles.toolbar}>
           <nav className={styles.breadcrumb} aria-label="Đường dẫn">
@@ -565,6 +565,6 @@ export function MindfulnessResourceDetail({
           </div>
         </div>
       </Dialog>
-    </main>
+    </div>
   )
 }
