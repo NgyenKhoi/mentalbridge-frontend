@@ -25,7 +25,21 @@ import {
   requestSpecialistOnboardingReplay,
   SPECIALIST_ONBOARDING_NAV_TARGETS,
 } from '@/features/onboarding/specialist-tour-steps'
-import { Bell, Headphones, User } from 'lucide-react'
+import {
+  Bell,
+  CalendarClock,
+  CalendarDays,
+  ChartNoAxesColumn,
+  ClipboardCheck,
+  Headphones,
+  LayoutDashboard,
+  MessageCircle,
+  User,
+  UserRound,
+  Users,
+  Wallet,
+  type LucideIcon,
+} from 'lucide-react'
 import './SpecialistClinicalDashboard.css'
 import './role-workspace.css'
 
@@ -53,17 +67,16 @@ const specialistNavigation = [
   ['profile', 'Hồ sơ'],
 ] as const
 
-const navIcons: Record<string, string> = {
-  dashboard: '⌂',
-  analytics: '⌁',
-  appointments: '◷',
-  availability: '▦',
-  clients: '♙',
-  messages: '◇',
-  'follow-up': '✓',
-  earnings: '◈',
-  notifications: '♢',
-  profile: '○',
+const navIcons: Record<(typeof specialistNavigation)[number][0], LucideIcon> = {
+  dashboard: LayoutDashboard,
+  analytics: ChartNoAxesColumn,
+  appointments: CalendarClock,
+  availability: CalendarDays,
+  clients: Users,
+  messages: MessageCircle,
+  'follow-up': ClipboardCheck,
+  earnings: Wallet,
+  profile: UserRound,
 }
 
 export default function RoleWorkspace({
@@ -218,7 +231,7 @@ export default function RoleWorkspace({
           </motion.span>
           <span className="role-brand-copy">
             <strong>MentalBridge</strong>
-            <small>Specialist Workspace</small>
+            <small>Không gian chuyên gia</small>
           </span>
         </Link>
         <button
@@ -234,31 +247,38 @@ export default function RoleWorkspace({
           </motion.span>
         </button>
         <nav aria-label="Điều hướng specialist">
-          {specialistNavigation.map(([key, label]) => (
-            <div key={key} className="role-nav-item">
-              <Link
-                href={`/specialist/${key}`}
-                className={key === sectionKey ? 'active' : ''}
-                data-onboarding={SPECIALIST_ONBOARDING_NAV_TARGETS[key]}
-                onClick={() => {
-                  if (!tourActive) setMobileOpen(false)
-                }}
-                title={sidebarCollapsed ? label : undefined}
-              >
-                {key === sectionKey && (
-                  <motion.span
-                    layoutId="role-active-specialist"
-                    className="role-active-pill"
-                    transition={{ type: 'spring', stiffness: 380, damping: 32 }}
-                  />
-                )}
-                <span className="role-nav-icon" aria-hidden="true">
-                  {navIcons[key] || '·'}
-                </span>
-                <span className="role-nav-label">{label}</span>
-              </Link>
-            </div>
-          ))}
+          {specialistNavigation.map(([key, label]) => {
+            const Icon = navIcons[key]
+            return (
+              <div key={key} className="role-nav-item">
+                <Link
+                  href={`/specialist/${key}`}
+                  className={key === sectionKey ? 'active' : ''}
+                  data-onboarding={SPECIALIST_ONBOARDING_NAV_TARGETS[key]}
+                  onClick={() => {
+                    if (!tourActive) setMobileOpen(false)
+                  }}
+                  title={sidebarCollapsed ? label : undefined}
+                >
+                  {key === sectionKey && (
+                    <motion.span
+                      layoutId="role-active-specialist"
+                      className="role-active-pill"
+                      transition={{
+                        type: 'spring',
+                        stiffness: 380,
+                        damping: 32,
+                      }}
+                    />
+                  )}
+                  <span className="role-nav-icon" aria-hidden="true">
+                    <Icon size={18} />
+                  </span>
+                  <span className="role-nav-label">{label}</span>
+                </Link>
+              </div>
+            )
+          })}
         </nav>
         <WorkspaceSwitcher workspaces={workspaces} currentRole="SPECIALIST" />
         <div className="role-sidebar-foot">
