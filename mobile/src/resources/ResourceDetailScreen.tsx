@@ -471,39 +471,37 @@ export function ResourceDetailScreen({
 
   if (isMindfulnessResource(resource)) {
     return (
-      <>
-        {refreshNotice}
-        <MindfulnessResourceDetail
-          key={`${subject}:${resource.id}:${resource.contentVersion}:${localDate}`}
-          resource={resource}
-          completed={completed}
-          progressReady={progressQuery.isSuccess}
-          progressError={progressQuery.isError}
-          saving={saveMutation.isPending}
-          message={notice}
-          onRetryProgress={() => {
-            void progressQuery.refetch()
-          }}
-          onComplete={(update) => saveMutation.mutateAsync(update)}
-          onBack={onBack}
-          bookmarked={bookmarked}
-          bookmarkEnabled={
-            !bookmarkQuery.isPending && !bookmarkMutation.isPending
-          }
-          bookmarkUnavailable={bookmarkQuery.isError || bookmarkUncertain}
-          {...(rewardApi
-            ? {
-                onBookmark: () => {
-                  if (bookmarkQuery.isError || bookmarkUncertain) {
-                    void bookmarkQuery.refetch().then((result) => {
-                      if (result.isSuccess) setBookmarkUncertain(false)
-                    })
-                  } else bookmarkMutation.mutate(bookmarked)
-                },
-              }
-            : {})}
-        />
-      </>
+      <MindfulnessResourceDetail
+        key={`${subject}:${resource.id}:${resource.contentVersion}:${localDate}`}
+        resource={resource}
+        refreshNotice={refreshNotice}
+        completed={completed}
+        progressReady={progressQuery.isSuccess}
+        progressError={progressQuery.isError}
+        saving={saveMutation.isPending}
+        message={notice}
+        onRetryProgress={() => {
+          void progressQuery.refetch()
+        }}
+        onComplete={(update) => saveMutation.mutateAsync(update)}
+        onBack={onBack}
+        bookmarked={bookmarked}
+        bookmarkEnabled={
+          !bookmarkQuery.isPending && !bookmarkMutation.isPending
+        }
+        bookmarkUnavailable={bookmarkQuery.isError || bookmarkUncertain}
+        {...(rewardApi
+          ? {
+              onBookmark: () => {
+                if (bookmarkQuery.isError || bookmarkUncertain) {
+                  void bookmarkQuery.refetch().then((result) => {
+                    if (result.isSuccess) setBookmarkUncertain(false)
+                  })
+                } else bookmarkMutation.mutate(bookmarked)
+              },
+            }
+          : {})}
+      />
     )
   }
 

@@ -1,7 +1,14 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons'
 import { randomUUID } from 'expo-crypto'
 import { useFocusEffect } from 'expo-router'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import {
   AppState,
   Linking,
@@ -30,6 +37,7 @@ type Props = Readonly<{
   resource: ResourceDetail
   completed: boolean
   progressReady: boolean
+  refreshNotice?: ReactNode
   progressError: boolean
   saving: boolean
   message: Readonly<{ message: string; tone: 'error' | 'success' }> | null
@@ -50,6 +58,7 @@ export function MindfulnessResourceDetail({
   resource,
   completed,
   progressReady,
+  refreshNotice,
   progressError,
   saving,
   message,
@@ -269,6 +278,7 @@ export function MindfulnessResourceDetail({
             </Pressable>
           ) : null}
         </View>
+        {refreshNotice}
         <View style={styles.intro}>
           <View style={styles.metaRow}>
             <View style={styles.tag}>
