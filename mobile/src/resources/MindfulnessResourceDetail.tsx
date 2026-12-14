@@ -1,7 +1,14 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons'
 import { randomUUID } from 'expo-crypto'
 import { useFocusEffect } from 'expo-router'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import {
   AppState,
   Linking,
@@ -40,6 +47,7 @@ type Props = Readonly<{
   bookmarkEnabled: boolean
   bookmarkUnavailable: boolean
   onBookmark?: () => void
+  refreshNotice?: ReactNode
 }>
 
 function timeLabel(seconds: number) {
@@ -60,6 +68,7 @@ export function MindfulnessResourceDetail({
   bookmarkEnabled,
   bookmarkUnavailable,
   onBookmark,
+  refreshNotice,
 }: Props) {
   const fonts = useResourceFonts()
   const serif = fonts ? styles.serif : undefined
@@ -269,6 +278,7 @@ export function MindfulnessResourceDetail({
             </Pressable>
           ) : null}
         </View>
+        {refreshNotice}
         <View style={styles.intro}>
           <View style={styles.metaRow}>
             <View style={styles.tag}>

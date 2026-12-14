@@ -1378,8 +1378,7 @@ export function SupportPlanScreen({
     primaryError &&
     (isAccessLost(currentQuery.error) ||
       isAccessLost(draftQuery.error) ||
-      currentQuery.data === undefined ||
-      draftQuery.data === undefined)
+      (currentQuery.data === undefined && draftQuery.data === undefined))
   ) {
     const unauthorized =
       primaryError instanceof ApiError && primaryError.status === 401

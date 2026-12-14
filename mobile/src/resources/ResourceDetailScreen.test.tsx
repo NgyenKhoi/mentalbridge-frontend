@@ -764,6 +764,60 @@ describe('mobile reviewed resource detail and progress', () => {
     ).toBeTruthy()
   })
 
+  it.each([
+    ['mindfulness', () => mindfulnessDetail()],
+    [
+      'breathing',
+      () =>
+        detail({
+          title: 'Thở chậm trong 5 phút',
+          category: 'BREATHING',
+          resourceKind: 'PRACTICE',
+          interactionType: 'BREATHING_PACER',
+          repeatability: 'REPEATABLE',
+          completionMode: 'TIMED',
+          expectedDurationMinutes: 5,
+          interactionConfig: {
+            inhaleSeconds: 4,
+            holdSeconds: 0,
+            exhaleSeconds: 5,
+            cycles: 33,
+            steps: [{ id: 'settle', label: 'Chọn tư thế được nâng đỡ' }],
+          },
+        }),
+    ],
+  ])(
+    'renders the %s refresh failure inside the scrolling screen',
+    async (_kind, makeResource) => {
+      const resource = makeResource()
+      const getResource = jest
+        .fn()
+        .mockResolvedValueOnce(resource)
+        .mockRejectedValueOnce(new Error('offline'))
+      const resourceApi = api(resource, { getResource })
+      const { client } = await renderDetail(screenFor(resourceApi, resource.id))
+      expect(await screen.findByText(resource.title)).toBeOnTheScreen()
+
+      await act(async () => {
+        await client.invalidateQueries({
+          queryKey: ['resource', resource.id, 'vi-VN', mockSession!.subject],
+        })
+      })
+
+      const notice = await screen.findByText(
+        'Chưa cập nhật được nội dung tài nguyên.',
+      )
+      expect(
+        screen.getByRole('button', { name: 'Thử tải tài nguyên' }),
+      ).toBeOnTheScreen()
+      // Screen's ScrollView is the only ancestor with scrollEventThrottle.
+      let node = notice.parent
+      while (node && node.props.scrollEventThrottle === undefined)
+        node = node.parent
+      expect(node).not.toBeNull()
+    },
+  )
+
   it('keeps an archived resource hidden if a follow-up refresh fails offline', async () => {
     const resource = detail()
     const getResource = jest

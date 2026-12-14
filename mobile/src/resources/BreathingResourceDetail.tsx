@@ -1,6 +1,13 @@
 import { randomUUID } from 'expo-crypto'
 import { useFocusEffect } from 'expo-router'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import {
   AccessibilityInfo,
   Animated,
@@ -70,6 +77,7 @@ export function BreathingResourceDetail({
   bookmarkEnabled,
   bookmarkUnavailable,
   onBookmark,
+  refreshNotice,
 }: Readonly<{
   resource: ResourceDetail
   completed: boolean
@@ -85,6 +93,7 @@ export function BreathingResourceDetail({
   bookmarkEnabled?: boolean
   bookmarkUnavailable?: boolean
   onBookmark?: () => void
+  refreshNotice?: ReactNode
 }>) {
   const fontsLoaded = useResourceFonts()
   const sans = fontsLoaded ? { fontFamily: 'ResourceSans' } : undefined
@@ -288,6 +297,7 @@ export function BreathingResourceDetail({
           </Pressable>
           <Text style={[styles.mintChip, sans]}>● Khoảnh khắc dịu êm</Text>
         </View>
+        {refreshNotice}
         <View style={styles.intro}>
           <View style={styles.row}>
             <Text accessibilityRole="header" style={[styles.title, serif]}>

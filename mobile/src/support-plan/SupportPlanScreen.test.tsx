@@ -242,6 +242,29 @@ describe('mobile SupportPlan journey', () => {
     expect(api.changeStatus).not.toHaveBeenCalled()
   })
 
+  it('keeps a loaded active plan visible when only the draft request fails', async () => {
+    const api = makeApi({
+      getCurrent: jest.fn().mockResolvedValue(makePlan('ACTIVE')),
+      getCurrentDraft: jest.fn().mockRejectedValue(
+        new ApiError({
+          message: 'unavailable',
+          code: 'SERVICE_UNAVAILABLE',
+          status: 503,
+        }),
+      ),
+    })
+    await renderScreen(<SupportPlanScreen api={api} />)
+
+    expect(
+      await screen.findByRole('button', { name: 'Tạm dừng kế hoạch' }),
+    ).toBeTruthy()
+    expect(
+      screen.getByText(
+        'Chưa thể tải kế hoạch hỗ trợ lúc này. Dữ liệu đã lưu không bị thay đổi.',
+      ),
+    ).toBeTruthy()
+  })
+
   it('never says there is no activity while occurrences load or after they fail', async () => {
     const plan = makePlan('ACTIVE')
     const api = makeApi({
