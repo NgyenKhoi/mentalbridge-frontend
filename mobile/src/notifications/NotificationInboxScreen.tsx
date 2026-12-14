@@ -5,7 +5,7 @@ import {
 } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { Text, View } from 'react-native'
-import { isAccessLost } from '@/api/api-error'
+import { ApiError, isAccessLost } from '@/api/api-error'
 import {
   isAuthAccessLost,
   revokeQueryAccess,
@@ -123,18 +123,18 @@ function AccountInbox({
       client.setQueryData<InfiniteData<NotificationPage>>(key, (previous) => {
         const first = previous?.pages[0]
         if (!first) return previous
+        if (deleted) {
+          return {
+            ...previous,
+            pages: previous.pages.map((page) => ({
+              ...page,
+              items: page.items.filter((item) => item.id !== deleted.id),
+            })),
+          }
+        }
         const count = previous.pages.at(-1)?.unreadCount ?? first.unreadCount
         return {
-          pages: [
-            {
-              ...first,
-              items: deleted
-                ? first.items.filter((item) => item.id !== deleted.id)
-                : first.items,
-              unreadCount:
-                deleted && !deleted.read ? Math.max(0, count - 1) : count,
-            },
-          ],
+          pages: [{ ...first, unreadCount: count }],
           pageParams: previous.pageParams.slice(0, 1),
         }
       })
@@ -150,13 +150,14 @@ function AccountInbox({
     setBusy(true)
     setNotice(null)
     try {
-      await api.deleteNotification(item.id)
+      await api.deleteNotification(item.id).catch((error: unknown) => {
+        if (!(error instanceof ApiError && error.status === 404)) throw error
+      })
       setDeleteTarget(null)
       await reloadAfterChange(item)
       if (mounted.current) setNotice('Đã xóa thông báo.')
     } catch (error) {
-      if (isAccessLost(error))
-        await client.resetQueries({ queryKey: key, exact: true })
+      if (isAuthAccessLost(error)) await revokeQueryAccess(client, key, error)
       setDeleteTarget(null)
       if (mounted.current) setNotice(notificationError(error))
     } finally {
