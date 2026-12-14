@@ -1161,6 +1161,39 @@ describe('mobile Community peer-support journey', () => {
     )
     expect(card.props.accessibilityHint).toBe('0 bình luận, 0 lời động viên')
   })
+  it('shows the Vietnamese topic while the catalogue is loading and prefers the server label when it arrives', async () => {
+    let finishTopics!: (topics: typeof fixtureTopics) => void
+    const topics = jest.fn().mockReturnValue(
+      new Promise((resolve) => {
+        finishTopics = resolve
+      }),
+    )
+    await mount(api({ topics }))
+    await screen.findByText(fixturePost.content)
+    expect(screen.getByText(/· Bước tiến nhỏ/)).toBeOnTheScreen()
+    await act(async () => finishTopics(fixtureTopics))
+    expect(await screen.findByText(/· Bước nhỏ/)).toBeOnTheScreen()
+    expect(screen.queryByText(/· Bước tiến nhỏ/)).toBeNull()
+  })
+
+  it('keeps the published fallback label visible when the topic catalogue fails', async () => {
+    await mount(api({ topics: jest.fn().mockRejectedValue(unavailable()) }))
+    await screen.findByText('Chưa thể tải danh sách chủ đề.')
+    expect(screen.getByText(/· Bước tiến nhỏ/)).toBeOnTheScreen()
+    expect(screen.queryByText(/SMALL_MILESTONE/)).toBeNull()
+  })
+
+  it('omits the chip when an unknown topic has no localized label', async () => {
+    const unknown = '99999999-9999-4999-8999-999999999999'
+    const post = {
+      ...fixtureSummary,
+      topics: [unknown as (typeof fixtureSummary.topics)[number]],
+    }
+    await mount(api({ feed: jest.fn().mockResolvedValue(page([post])) }))
+    await screen.findByText(post.contentPreview)
+    expect(screen.queryByText(new RegExp(unknown))).toBeNull()
+  })
+
   it('shows the composer with identity rows, counter, topic chips and a sticky save button', async () => {
     await mount(api())
     await screen.findByText(fixturePost.content)
