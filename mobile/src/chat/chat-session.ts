@@ -44,6 +44,7 @@ export class ChatSession {
   private state: ChatState = initialChatState
   private generation = 0
   private authoritySequence = 0
+  private historyAccessRevision = 0
   private active = false
   private socket: ChatSocket | undefined
   private attempt = 0
@@ -136,6 +137,7 @@ export class ChatSession {
     const code =
       error instanceof ApiError ? error.code : 'CHAT_CONTRACT_MISMATCH'
     const privateDenied = isAccessLost(error)
+    if (privateDenied) this.historyAccessRevision += 1
     this.patch({
       phase: 'blocked',
       eligibility: null,
@@ -177,6 +179,7 @@ export class ChatSession {
           previous.specialistAccountId !== decision.specialistAccountId))
     )
       contractMismatch()
+    if (!decision.historyAllowed) this.historyAccessRevision += 1
     this.patch({
       eligibility: decision,
       issue: null,
@@ -558,16 +561,24 @@ export class ChatSession {
     older = false,
     recoveryBoundary?: string,
   ) {
+    const revision = this.historyAccessRevision
+    const stillCurrent = () =>
+      this.alive(generation) && revision === this.historyAccessRevision
     const decision = await this.authority('HISTORY', generation)
     if (!decision.historyAllowed) {
       this.patch({ messages: [], nextCursor: null })
       return
     }
+    if (!stillCurrent()) return
     let cursor = older ? (this.state.nextCursor ?? undefined) : undefined
     const visited = new Set<string>()
     for (let count = 0; count < 20; count += 1) {
-      const page = await this.options.api.history(cursor)
-      if (!this.alive(generation)) return
+      const page = await this.options.api
+        .history(cursor)
+        .catch((error: unknown) => {
+          if (stillCurrent()) throw error
+        })
+      if (!page || !stillCurrent()) return
       this.merge(page.items)
       this.patch({ nextCursor: page.nextCursor })
       if (

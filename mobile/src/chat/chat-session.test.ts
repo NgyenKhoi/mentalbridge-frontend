@@ -85,6 +85,58 @@ it('recovers missed pages to the prior accepted boundary', async () => {
   expect(value.session.snapshot().messages).toEqual([older, missed])
   value.session.stop()
 })
+it.each([401, 403])(
+  'discards an older history page returned after access is revoked with %s',
+  async (status) => {
+    const value = setup()
+    const history = jest.mocked(value.api.history)
+    history.mockResolvedValueOnce({
+      items: [message()],
+      nextCursor: 'older',
+      hasMore: true,
+    })
+    await ready(value)
+    let finishPage!: (
+      page: Awaited<ReturnType<typeof value.api.history>>,
+    ) => void
+    history.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishPage = resolve
+      }),
+    )
+    const pendingPage = value.session.loadOlder()
+    await flush()
+    expect(history).toHaveBeenLastCalledWith('older')
+
+    const readAuthority = jest.mocked(value.api.eligibility)
+    readAuthority.mockRejectedValueOnce(
+      new ApiError({ code: 'ACCESS_LOST', status, message: 'Denied' }),
+    )
+    await value.session.refresh()
+    expect(value.session.snapshot().messages).toEqual([])
+
+    readAuthority.mockRejectedValueOnce(new Error('Offline'))
+    await value.session.refresh()
+    expect(value.session.snapshot().messages).toEqual([])
+
+    readAuthority.mockResolvedValue(eligibility)
+    await value.session.refresh()
+    await flush()
+    expect(value.session.snapshot().phase).toBe('connecting')
+    finishPage({
+      items: [message({ content: 'Private history from before revocation' })],
+      nextCursor: 'old-next',
+      hasMore: true,
+    })
+    await pendingPage
+
+    expect(value.session.snapshot()).toMatchObject({
+      messages: [],
+      nextCursor: null,
+    })
+    value.session.stop()
+  },
+)
 it('a delayed send decision cannot override a newer authoritative closed state', async () => {
   const value = setup()
   await ready(value)
