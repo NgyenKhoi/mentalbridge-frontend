@@ -1,4 +1,4 @@
-import { ApiError } from '@/api/api-error'
+import { ApiError, isAccessLost } from '@/api/api-error'
 import type { ChatApi } from './chat-api'
 import { contractMismatch } from './chat-api'
 import {
@@ -26,6 +26,9 @@ export type ChatState = Readonly<{
   pending: readonly PendingMessage[]
   nextCursor: string | null
   issue: string | null
+  loadingOlder?: boolean
+  olderFailed?: boolean
+  accessLost?: boolean
 }>
 export const initialChatState: ChatState = {
   phase: 'checking',
@@ -36,11 +39,27 @@ export const initialChatState: ChatState = {
   issue: null,
 }
 
+function isRetryableHistoryError(error: unknown): boolean {
+  if (!(error instanceof ApiError)) return false
+  if (
+    error.code === 'CHAT_CONTRACT_MISMATCH' ||
+    error.code === 'CHAT_HISTORY_RECOVERY_INCOMPLETE'
+  )
+    return false
+  if (isAccessLost(error)) return false
+  return (
+    error.code === 'NETWORK_ERROR' ||
+    error.code === 'REQUEST_TIMEOUT' ||
+    (error.status !== undefined && error.status >= 500 && error.status < 600)
+  )
+}
+
 // Appointment/account-bound, volatile only. Never an offline queue or lifecycle authority.
 export class ChatSession {
   private state: ChatState = initialChatState
   private generation = 0
   private authoritySequence = 0
+  private historyAccessRevision = 0
   private active = false
   private socket: ChatSocket | undefined
   private attempt = 0
@@ -116,7 +135,13 @@ export class ChatSession {
     this.active = true
     this.attempt = 0
     const generation = this.generation
-    this.patch({ phase: 'checking', issue: null })
+    this.patch({
+      phase: 'checking',
+      issue: null,
+      ...(this.options.role === 'USER'
+        ? { loadingOlder: false, olderFailed: false }
+        : {}),
+    })
     this.interval = setInterval(() => {
       void this.refresh()
     }, 10_000)
@@ -126,13 +151,16 @@ export class ChatSession {
     this.authoritySequence += 1
     const code =
       error instanceof ApiError ? error.code : 'CHAT_CONTRACT_MISMATCH'
-    const privateDenied =
-      error instanceof ApiError && [401, 403, 404].includes(error.status ?? 0)
+    const privateDenied = isAccessLost(error)
+    if (privateDenied) this.historyAccessRevision += 1
     this.patch({
       phase: 'blocked',
       eligibility: null,
       issue: code,
       ...(privateDenied ? { messages: [], pending: [], nextCursor: null } : {}),
+      ...(this.options.role === 'USER' && privateDenied
+        ? { accessLost: true, olderFailed: false }
+        : {}),
     })
     this.release()
   }
@@ -166,7 +194,22 @@ export class ChatSession {
           previous.specialistAccountId !== decision.specialistAccountId))
     )
       contractMismatch()
-    this.patch({ eligibility: decision, issue: null })
+    if (!decision.historyAllowed) this.historyAccessRevision += 1
+    this.patch({
+      eligibility: decision,
+      issue: null,
+      ...(this.options.role === 'USER'
+        ? decision.historyAllowed
+          ? { accessLost: false }
+          : {
+              accessLost: true,
+              messages: [],
+              pending: [],
+              nextCursor: null,
+              olderFailed: false,
+            }
+        : {}),
+    })
     return decision
   }
   async refresh() {
@@ -533,16 +576,24 @@ export class ChatSession {
     older = false,
     recoveryBoundary?: string,
   ) {
+    const revision = this.historyAccessRevision
+    const stillCurrent = () =>
+      this.alive(generation) && revision === this.historyAccessRevision
     const decision = await this.authority('HISTORY', generation)
     if (!decision.historyAllowed) {
       this.patch({ messages: [], nextCursor: null })
       return
     }
+    if (!stillCurrent()) return
     let cursor = older ? (this.state.nextCursor ?? undefined) : undefined
     const visited = new Set<string>()
     for (let count = 0; count < 20; count += 1) {
-      const page = await this.options.api.history(cursor)
-      if (!this.alive(generation)) return
+      const page = await this.options.api
+        .history(cursor)
+        .catch((error: unknown) => {
+          if (stillCurrent()) throw error
+        })
+      if (!page || !stillCurrent()) return
       this.merge(page.items)
       this.patch({ nextCursor: page.nextCursor })
       if (
@@ -562,12 +613,20 @@ export class ChatSession {
     })
   }
   async loadOlder() {
-    if (!this.state.nextCursor || !this.active) return
+    if (!this.state.nextCursor || !this.active || this.state.loadingOlder)
+      return
     const generation = this.generation
+    const user = this.options.role === 'USER'
+    if (user) this.patch({ loadingOlder: true, olderFailed: false })
     try {
       await this.history(generation, true)
     } catch (error) {
-      if (this.alive(generation)) this.failure(error)
+      if (!this.alive(generation)) return
+      if (user && isRetryableHistoryError(error))
+        this.patch({ olderFailed: true })
+      else this.failure(error)
+    } finally {
+      if (user && this.alive(generation)) this.patch({ loadingOlder: false })
     }
   }
   async checkIn() {

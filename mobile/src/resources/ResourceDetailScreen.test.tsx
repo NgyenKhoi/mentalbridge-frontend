@@ -5,6 +5,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react-native'
 import type {
   DependencyList,
@@ -163,6 +164,48 @@ const screenFor = (resourceApi: ResourceApi, resourceId: string) => (
   />
 )
 
+it('opens the reviewed Sleep Routine steps with accessible expanded state and no completion write', async () => {
+  const resource = detail({
+    id: '00000000-0000-4000-8000-000000000207',
+    title: 'Chuẩn bị một nhịp ngủ dễ chịu hơn',
+    structuredContent: {
+      steps: ['Hạ độ sáng đèn phòng.', 'Yên tĩnh trước khi đi ngủ.'],
+    },
+  })
+  const resourceApi = api(resource)
+  await renderDetail(screenFor(resourceApi, resource.id))
+  const first = await screen.findByRole('button', {
+    name: 'Bước 1',
+    expanded: false,
+  })
+  expect(screen.queryByText('Hạ độ sáng đèn phòng.')).toBeNull()
+  await fireEvent(first, 'focus')
+  await fireEvent.press(first)
+  expect(
+    screen.getByRole('button', { name: 'Bước 1', expanded: true }),
+  ).toBeOnTheScreen()
+  expect(screen.getByText('Hạ độ sáng đèn phòng.')).toBeOnTheScreen()
+  await fireEvent.press(
+    screen.getByRole('button', { name: 'Bước 2', expanded: false }),
+  )
+  expect(screen.queryByText('Hạ độ sáng đèn phòng.')).toBeNull()
+  expect(screen.getByText('Yên tĩnh trước khi đi ngủ.')).toBeOnTheScreen()
+  expect(resourceApi.saveProgress).not.toHaveBeenCalled()
+})
+
+it('opens the Sleep Routine guide when the published article has no structured steps', async () => {
+  const resource = detail({ id: '00000000-0000-4000-8000-000000000207' })
+  await renderDetail(screenFor(api(resource), resource.id))
+  const step = await screen.findByRole('button', {
+    name: 'Bước 1: Tắt màn hình xanh',
+    expanded: false,
+  })
+  await fireEvent.press(step)
+  expect(
+    screen.getByText('Đặt điện thoại xa tầm tay, hạ độ sáng đèn phòng.'),
+  ).toBeOnTheScreen()
+})
+
 function mindfulnessDetail() {
   return detail({
     id: '00000000-0000-4000-8000-000000000222',
@@ -183,6 +226,61 @@ function mindfulnessDetail() {
     },
   })
 }
+
+it.each([
+  ['mindfulness', mindfulnessDetail()],
+  [
+    'breathing',
+    detail({
+      title: 'Thở chậm',
+      category: 'BREATHING',
+      interactionType: 'BREATHING_PACER',
+    }),
+  ],
+] as const)(
+  'keeps %s content and refresh retry inside the scrolling screen',
+  async (_kind, resource) => {
+    const refreshed = { ...resource, title: `${resource.title} đã cập nhật` }
+    const getResource = jest
+      .fn()
+      .mockResolvedValueOnce(resource)
+      .mockRejectedValueOnce(
+        new ApiError({
+          code: 'DEPENDENCY_UNAVAILABLE',
+          message: 'Unavailable',
+          status: 503,
+        }),
+      )
+      .mockResolvedValueOnce(refreshed)
+    const { client } = await renderDetail(
+      screenFor(api(resource, { getResource }), resource.id),
+    )
+    await screen.findByText(resource.title)
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: ['resource', resource.id] })
+    })
+    await screen.findByText('Chưa cập nhật được nội dung tài nguyên.')
+    let scroll = screen.getByText(resource.title).parent
+    while (scroll && !scroll.props.onScroll) scroll = scroll.parent
+    expect(scroll).not.toBeNull()
+    const content = within(scroll!)
+    expect(content.getByText(resource.title)).toBeOnTheScreen()
+    expect(
+      content.getByText('Chưa cập nhật được nội dung tài nguyên.'),
+    ).toBeOnTheScreen()
+    expect(
+      screen.getAllByText('Chưa cập nhật được nội dung tài nguyên.'),
+    ).toHaveLength(1)
+    await fireEvent.press(
+      content.getByRole('button', { name: 'Thử tải tài nguyên' }),
+    )
+    await screen.findByText(refreshed.title)
+    expect(getResource).toHaveBeenLastCalledWith(resource.id, 'vi-VN')
+    expect(
+      screen.queryByText('Chưa cập nhật được nội dung tài nguyên.'),
+    ).toBeNull()
+  },
+)
 
 describe('featured mindfulness parity with web', () => {
   beforeEach(() => {
@@ -720,5 +818,38 @@ describe('mobile reviewed resource detail and progress', () => {
     expect(
       await screen.findByRole('button', { name: 'Lưu tài nguyên' }),
     ).toBeTruthy()
+  })
+
+  it('keeps an archived resource hidden if a follow-up refresh fails offline', async () => {
+    const resource = detail()
+    const getResource = jest
+      .fn()
+      .mockResolvedValueOnce(resource)
+      .mockRejectedValueOnce(
+        new ApiError({ code: 'NOT_FOUND', message: 'Archived', status: 404 }),
+      )
+      .mockRejectedValueOnce(new Error('offline'))
+    const resourceApi = api(resource, { getResource })
+    const { client } = await renderDetail(screenFor(resourceApi, resource.id))
+    expect(await screen.findByText(resource.title)).toBeOnTheScreen()
+
+    await act(async () => {
+      await client.invalidateQueries({
+        queryKey: ['resource', resource.id, 'vi-VN', mockSession!.subject],
+      })
+    })
+    expect(
+      await screen.findByText('Tài nguyên không còn khả dụng'),
+    ).toBeOnTheScreen()
+    expect(screen.queryByText(resource.title)).toBeNull()
+
+    await act(async () => {
+      await client.invalidateQueries({
+        queryKey: ['resource', resource.id, 'vi-VN', mockSession!.subject],
+      })
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    expect(getResource).toHaveBeenCalledTimes(3)
+    expect(screen.queryByText(resource.title)).toBeNull()
   })
 })

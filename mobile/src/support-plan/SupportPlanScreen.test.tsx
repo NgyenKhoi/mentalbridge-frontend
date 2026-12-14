@@ -75,6 +75,8 @@ function makeApi(
       representationMode: 'V2_RESOURCE_ADAPTER',
       focuses: [],
     }),
+    reviewPreferenceRefresh: jest.fn(),
+    applyPreferenceRefresh: jest.fn(),
     replaceSchedule: jest.fn(),
     getAppointments: jest.fn().mockResolvedValue({
       items: [],
@@ -220,9 +222,10 @@ async function renderScreen(ui: ReactElement) {
       mutations: { gcTime: Infinity, retry: false },
     },
   })
-  return await render(
+  const view = await render(
     <QueryClientProvider client={client}>{ui}</QueryClientProvider>,
   )
+  return { ...view, client }
 }
 
 describe('mobile SupportPlan journey', () => {
@@ -1131,6 +1134,92 @@ describe('mobile SupportPlan journey', () => {
     expect(await screen.findByText(/Đã áp dụng đề xuất/)).toBeTruthy()
   })
 
+  it('keeps the active plan during draft failure and unlocks it after retry', async () => {
+    const active = makePlan('ACTIVE')
+    const draft = makePlan('DRAFT')
+    const getCurrentDraft = jest
+      .fn()
+      .mockRejectedValueOnce(
+        new ApiError({
+          code: 'CARE_UNAVAILABLE',
+          message: 'failed',
+          status: 503,
+        }),
+      )
+      .mockResolvedValue(draft)
+    const api = makeApi({
+      getCurrent: jest.fn().mockResolvedValue(active),
+      getCurrentDraft,
+    })
+    await renderScreen(<SupportPlanScreen api={api} />)
+
+    expect(await screen.findByText('Kế hoạch hiện tại')).toBeOnTheScreen()
+    const pause = screen.getByRole('button', { name: 'Tạm dừng kế hoạch' })
+    expect(pause).toBeDisabled()
+    await fireEvent.press(pause)
+    expect(api.changeStatus).not.toHaveBeenCalled()
+    await fireEvent.press(screen.getByRole('button', { name: 'Thử tải lại' }))
+    expect(await screen.findByText('Phương án thay thế')).toBeOnTheScreen()
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Tạm dừng kế hoạch' }),
+      ).toBeEnabled(),
+    )
+    expect(screen.queryByRole('button', { name: 'Thử tải lại' })).toBeNull()
+    expect(getCurrentDraft).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps a draft visible but blocks activation when current plan authority is unavailable', async () => {
+    const api = makeApi({
+      getCurrent: jest.fn().mockRejectedValue(
+        new ApiError({
+          code: 'CARE_UNAVAILABLE',
+          message: 'failed',
+          status: 503,
+        }),
+      ),
+      getCurrentDraft: jest.fn().mockResolvedValue(makePlan('DRAFT')),
+    })
+    await renderScreen(<SupportPlanScreen api={api} />)
+
+    expect(await screen.findByText('Kế hoạch đề xuất')).toBeOnTheScreen()
+    expect(
+      screen.getByRole('button', { name: 'Thử tải lại' }),
+    ).toBeOnTheScreen()
+    const activate = screen.queryByRole('button', { name: 'Bắt đầu kế hoạch' })
+    if (activate) {
+      expect(activate).toBeDisabled()
+      await fireEvent.press(activate)
+    }
+    expect(api.activate).not.toHaveBeenCalled()
+  })
+
+  it.each([401, 403])(
+    'hides cached plans when the other query loses access with %s',
+    async (status) => {
+      const getCurrentDraft = jest
+        .fn()
+        .mockRejectedValueOnce(missing('SUPPORT_PLAN_DRAFT_NOT_FOUND'))
+        .mockRejectedValue(
+          new ApiError({ code: 'ACCESS_DENIED', message: 'Denied', status }),
+        )
+      const api = makeApi({
+        getCurrent: jest.fn().mockResolvedValue(makePlan('ACTIVE')),
+        getCurrentDraft,
+      })
+      const { client } = await renderScreen(<SupportPlanScreen api={api} />)
+      await screen.findByText('Kế hoạch hiện tại')
+      await act(async () => {
+        await client.invalidateQueries({
+          queryKey: ['support-plan', 'user-1', 'draft'],
+        })
+      })
+      await waitFor(() =>
+        expect(screen.queryByText('Kế hoạch hiện tại')).toBeNull(),
+      )
+    },
+  )
+
   it.each([
     [401, 'Phiên đăng nhập đã hết hạn'],
     [403, 'không có quyền'],
@@ -1233,5 +1322,41 @@ describe('mobile SupportPlan journey', () => {
     expect(screen.getByLabelText('Thời lượng dự kiến (phút)').props.value).toBe(
       '35',
     )
+  })
+
+  it('keeps a revoked support plan hidden when a follow-up retry fails offline', async () => {
+    const active = makePlan('ACTIVE')
+    const getCurrent = jest
+      .fn()
+      .mockResolvedValueOnce(active)
+      .mockRejectedValueOnce(
+        new ApiError({ code: 'FORBIDDEN', message: 'Denied', status: 403 }),
+      )
+      .mockRejectedValueOnce(new Error('offline'))
+    const getCurrentDraft = jest
+      .fn()
+      .mockRejectedValueOnce(missing('SUPPORT_PLAN_DRAFT_NOT_FOUND'))
+      .mockRejectedValueOnce(
+        new ApiError({ code: 'FORBIDDEN', message: 'Denied', status: 403 }),
+      )
+      .mockRejectedValueOnce(new Error('offline'))
+    const api = makeApi({ getCurrent, getCurrentDraft })
+    const { client } = await renderScreen(<SupportPlanScreen api={api} />)
+    await screen.findByText('Kế hoạch hiện tại')
+
+    await act(async () => {
+      await client.invalidateQueries({
+        queryKey: ['support-plan'],
+      })
+    })
+    await screen.findByText(/không có quyền/)
+    expect(screen.queryByText('Kế hoạch hiện tại')).toBeNull()
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Thử lại' }))
+    await waitFor(() => expect(getCurrent).toHaveBeenCalledTimes(3))
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    expect(screen.queryByText('Kế hoạch hiện tại')).toBeNull()
   })
 })

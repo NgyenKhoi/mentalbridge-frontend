@@ -1,3 +1,5 @@
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons'
+import { PressableScale } from '@/components/PressableScale'
 import {
   skipToken,
   useInfiniteQuery,
@@ -21,7 +23,11 @@ import {
 } from 'react-native'
 import { Pressable } from '@/mam/Pressable'
 
-import { ApiError } from '@/api/api-error'
+import { ApiError, isAccessLost } from '@/api/api-error'
+import {
+  runWithAccessLossClear,
+  withAccessLossClear,
+} from '@/query/access-loss'
 import { useSession } from '@/auth/session-context'
 import { AppIcon } from '@/components/AppIcon'
 import { PrimaryButton } from '@/components/PrimaryButton'
@@ -199,37 +205,45 @@ export function ResourcesScreen({
     queryKey: ['resources', subject, category, 'vi-VN'] as const,
     enabled,
     initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam }) =>
-      api.listResources({
-        locale: 'vi-VN',
-        limit: 100,
-        ...(category === 'ALL' ? {} : { category }),
-        ...(pageParam ? { cursor: pageParam } : {}),
-      }),
+    queryFn: (context) =>
+      runWithAccessLossClear(context, () =>
+        api.listResources({
+          locale: 'vi-VN',
+          limit: 100,
+          ...(category === 'ALL' ? {} : { category }),
+          ...(context.pageParam ? { cursor: context.pageParam } : {}),
+        }),
+      ),
     getNextPageParam: (page) => page.nextCursor,
   })
   const progressQuery = useQuery({
     queryKey: ['resource-progress', subject, dates[0], today] as const,
     enabled,
-    queryFn: () => api.listProgress(dates[0]!, today),
+    queryFn: withAccessLossClear(() => api.listProgress(dates[0]!, today)),
   })
   const emotionQuery = useQuery({
     queryKey: ['emotion-check-in', subject, 'history', 30],
     enabled: enabled && Boolean(emotionApi),
-    queryFn: emotionApi ? () => emotionApi.listCheckIns(30) : skipToken,
+    queryFn: emotionApi
+      ? withAccessLossClear(() => emotionApi.listCheckIns(30))
+      : skipToken,
     retry: false,
   })
   const homeQuery = useQuery({
     queryKey: ['home-next-step', subject, timezone],
     enabled: enabled && Boolean(homeApi),
-    queryFn: homeApi ? () => homeApi.getNextStep(timezone) : skipToken,
+    queryFn: homeApi
+      ? withAccessLossClear(() => homeApi.getNextStep(timezone))
+      : skipToken,
     retry: false,
   })
   const bookmarkKey = ['resource-bookmarks', subject] as const
   const bookmarks = useQuery({
     queryKey: bookmarkKey,
     enabled: enabled && Boolean(rewardApi),
-    queryFn: rewardApi ? () => rewardApi.getBookmarks() : skipToken,
+    queryFn: rewardApi
+      ? withAccessLossClear(() => rewardApi.getBookmarks())
+      : skipToken,
     retry: false,
   })
   const bookmarkMutation = useMutation({
@@ -265,7 +279,9 @@ export function ResourcesScreen({
   )
 
   // Mầm answers a held card from the published catalogue item only (title, kind, minutes, source).
-  const cataloguePages = catalogueQuery.data?.pages
+  const cataloguePages = isAccessLost(catalogueQuery.error)
+    ? undefined
+    : catalogueQuery.data?.pages
   useEffect(
     () =>
       publishMamResources(
@@ -295,7 +311,7 @@ export function ResourcesScreen({
         />
       </Screen>
     )
-  const pages = catalogueQuery.data?.pages ?? []
+  const pages = cataloguePages ?? []
   const resources = pages
     .flatMap((page) => page.data)
     .filter(
@@ -304,7 +320,9 @@ export function ResourcesScreen({
     )
   const unavailable = pages.some((page) => page.fallback === 'unavailable')
   const fallbackMessage = pages.find((page) => page.message)?.message
-  const progress = progressQuery.data ?? []
+  const progress = isAccessLost(progressQuery.error)
+    ? []
+    : (progressQuery.data ?? [])
   // The web showcase highlights this published practice, then falls back to a practice or the first result.
   const feature =
     resources.find((resource) =>
@@ -314,7 +332,14 @@ export function ResourcesScreen({
     ) ??
     resources.find((resource) => resource.resourceKind === 'PRACTICE') ??
     resources[0]
-  const savedIds = new Set(bookmarks.data?.map((item) => item.resourceId))
+  const media = resources.find(
+    (resource) => resource.category === 'VIDEO' && resource.id !== feature?.id,
+  )
+  const savedIds = new Set(
+    isAccessLost(bookmarks.error)
+      ? []
+      : bookmarks.data?.map((item) => item.resourceId),
+  )
   const keyword = search.trim().toLocaleLowerCase('vi-VN')
   const filtered = resources.filter(
     (resource) =>
@@ -346,7 +371,7 @@ export function ResourcesScreen({
   const emotion = emotionQuery.data?.items.find(
     (entry) => entry.localDate === today,
   )
-  const plan = homeQuery.data?.plan
+  const plan = isAccessLost(homeQuery.error) ? undefined : homeQuery.data?.plan
   const planPresentation = homeQuery.data
     ? homePresentation(homeQuery.data)
     : null
@@ -380,7 +405,7 @@ export function ResourcesScreen({
             <AppIcon name="home" size={23} color={colors.white} />
           </Pressable>
           <View style={styles.flex}>
-            <Text style={[styles.brand, headingFont]}>Resources</Text>
+            <Text style={[styles.brand, headingFont]}>Tài nguyên</Text>
             <Text style={styles.brandCaption}>MENTALBRIDGE</Text>
           </View>
           <Pressable
@@ -526,9 +551,7 @@ export function ResourcesScreen({
               >
                 {feature.title}
               </Text>
-              <Text numberOfLines={3} style={styles.heroCopy}>
-                {feature.summary}
-              </Text>
+              <Text style={styles.heroCopy}>{feature.summary}</Text>
               <View style={styles.heroBottom}>
                 <View style={styles.flex}>
                   <Text style={styles.heroCopy}>
@@ -538,7 +561,7 @@ export function ResourcesScreen({
                     {difficulty[feature.category]}
                   </Text>
                 </View>
-                <Pressable
+                <PressableScale
                   accessibilityRole="button"
                   accessibilityLabel={`Bắt đầu ngay: ${feature.title}`}
                   onPress={() =>
@@ -546,9 +569,34 @@ export function ResourcesScreen({
                   }
                   style={styles.startButton}
                 >
-                  <Text style={styles.startText}>▷ Bắt đầu ngay</Text>
-                </Pressable>
+                  <MaterialCommunityIcons
+                    accessible={false}
+                    name="play-outline"
+                    size={22}
+                    color={colors.tealDeep}
+                  />
+                  <Text style={styles.startText}>Bắt đầu ngay</Text>
+                </PressableScale>
               </View>
+              {media && (
+                <PressableScale
+                  accessibilityRole="button"
+                  onPress={() =>
+                    onOpenResource(media.id, selectedDate, category)
+                  }
+                  style={styles.mediaButton}
+                >
+                  <MaterialCommunityIcons
+                    accessible={false}
+                    name="music-note"
+                    size={20}
+                    color={colors.white}
+                  />
+                  <Text style={[styles.heroCopy, styles.mediaLabel]}>
+                    Xem nội dung nghe nhìn
+                  </Text>
+                </PressableScale>
+              )}
             </View>
           </ImageBackground>
         ) : catalogueQuery.isPending ? (
@@ -605,11 +653,13 @@ export function ResourcesScreen({
               style={[styles.panel, styles.summaryCard]}
             >
               <Text style={styles.eyebrow}>KẾ HOẠCH CÁ NHÂN</Text>
-              <Text numberOfLines={2} style={styles.label}>
+              <Text style={styles.label}>
                 {plan
                   ? plan.status === 'PAUSED'
                     ? 'Đang tạm dừng'
-                    : `${Math.max(0, plan.today.total - plan.today.completed)} hoạt động đang chờ`
+                    : plan.today.total === 0
+                      ? 'Hôm nay không có hoạt động trong kế hoạch'
+                      : `${Math.max(0, plan.today.total - plan.today.completed)} hoạt động đang chờ`
                   : homeQuery.isFetching
                     ? 'Đang tải…'
                     : homeQuery.isError
@@ -622,7 +672,10 @@ export function ResourcesScreen({
                 </Text>
               ) : null}
               <Text numberOfLines={2} style={styles.link}>
-                {planPresentation?.primaryLabel ?? 'Mở kế hoạch'} →
+                {plan?.status === 'ACTIVE' && plan.today.total === 0
+                  ? 'Xem lịch hoạt động trong kế hoạch'
+                  : (planPresentation?.primaryLabel ?? 'Mở kế hoạch')}{' '}
+                →
               </Text>
             </Pressable>
           ) : null}
@@ -683,7 +736,15 @@ export function ResourcesScreen({
               <PrimaryButton
                 label="Thử tải lại"
                 tone="light"
-                onPress={() => void catalogueQuery.refetch()}
+                disabled={catalogueQuery.isFetching}
+                onPress={() => {
+                  if (
+                    catalogueQuery.isFetchNextPageError &&
+                    !isAccessLost(catalogueQuery.error)
+                  )
+                    void catalogueQuery.fetchNextPage({ cancelRefetch: false })
+                  else void catalogueQuery.refetch({ cancelRefetch: false })
+                }}
               />
             </View>
           ) : null}
@@ -701,10 +762,20 @@ export function ResourcesScreen({
             </View>
           ) : null}
           {progressQuery.isError ? (
-            <StateMessage tone="error">
-              Chưa thể tải tiến độ. Bạn vẫn có thể mở các nội dung đã được rà
-              soát.
-            </StateMessage>
+            <View style={styles.panel}>
+              <StateMessage tone="error">
+                Chưa thể tải tiến độ. Bạn vẫn có thể mở các nội dung đã được rà
+                soát.
+              </StateMessage>
+              <PrimaryButton
+                label="Thử tải tiến độ"
+                tone="light"
+                disabled={progressQuery.isFetching}
+                onPress={() =>
+                  void progressQuery.refetch({ cancelRefetch: false })
+                }
+              />
+            </View>
           ) : null}
           {savedOnly && bookmarks.isError ? (
             <View style={styles.panel}>
@@ -748,15 +819,16 @@ export function ResourcesScreen({
               {curated.map((resource) => {
                 const artwork = resourceArtwork(resource)
                 const entry = progressFor(progress, resource.id, selectedDate)
-                const status = progressQuery.isError
-                  ? 'Chưa tải được tiến độ'
-                  : progressQuery.isPending
-                    ? 'Đang tải tiến độ…'
-                    : entry?.status === 'COMPLETED'
-                      ? 'Đã hoàn thành'
-                      : entry?.status === 'IN_PROGRESS'
-                        ? 'Đang thực hiện'
-                        : 'Chưa bắt đầu'
+                const status =
+                  progressQuery.isError && !entry
+                    ? 'Chưa tải được tiến độ'
+                    : progressQuery.isPending
+                      ? 'Đang tải tiến độ…'
+                      : entry?.status === 'COMPLETED'
+                        ? 'Đã hoàn thành'
+                        : entry?.status === 'IN_PROGRESS'
+                          ? 'Đang thực hiện'
+                          : 'Chưa bắt đầu'
                 const saved = savedIds.has(resource.id)
                 return (
                   <MamCard
@@ -838,15 +910,10 @@ export function ResourcesScreen({
                         {resourceFormat(resource)} ·{' '}
                         {resource.expectedDurationMinutes} phút
                       </Text>
-                      <Text
-                        numberOfLines={2}
-                        style={[styles.cardTitle, headingFont]}
-                      >
+                      <Text style={[styles.cardTitle, headingFont]}>
                         {resource.title}
                       </Text>
-                      <Text numberOfLines={3} style={styles.copy}>
-                        {resource.summary}
-                      </Text>
+                      <Text style={styles.copy}>{resource.summary}</Text>
                       <Text style={styles.status}>{status}</Text>
                       <View style={styles.cardFooter}>
                         <Text style={styles.link}>
@@ -869,16 +936,18 @@ export function ResourcesScreen({
               Chưa thể lưu lựa chọn. Hãy thử lại khi danh sách đã được làm mới.
             </StateMessage>
           ) : null}
-          {catalogueQuery.hasNextPage ? (
+          {catalogueQuery.hasNextPage && !catalogueQuery.isError ? (
             <PrimaryButton
-              disabled={catalogueQuery.isFetchingNextPage}
+              disabled={catalogueQuery.isFetching}
               label={
                 catalogueQuery.isFetchingNextPage
                   ? 'Đang tải thêm…'
                   : 'Tải thêm tài nguyên'
               }
               tone="light"
-              onPress={() => void catalogueQuery.fetchNextPage()}
+              onPress={() =>
+                void catalogueQuery.fetchNextPage({ cancelRefetch: false })
+              }
             />
           ) : null}
         </View>
@@ -996,7 +1065,7 @@ const baseStyles = StyleSheet.create({
     borderRadius: radii.pill,
     backgroundColor: colors.surface,
     paddingHorizontal: spacing.md,
-    minHeight: 40,
+    minHeight: 44,
     justifyContent: 'center',
     borderWidth: 1,
     borderColor: '#e8efea',
@@ -1028,17 +1097,38 @@ const baseStyles = StyleSheet.create({
   },
   heroTitle: { color: colors.white, fontSize: 21, lineHeight: 29 },
   heroCopy: { color: '#e0efe7', fontSize: 13, lineHeight: 20 },
-  heroBottom: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  heroBottom: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
   startButton: {
     minHeight: 54,
-    minWidth: 140,
+    maxWidth: '100%',
+    flexDirection: 'row',
+    gap: spacing.xs,
     paddingHorizontal: spacing.lg,
     borderRadius: radii.pill,
     backgroundColor: '#f7fff9',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  startText: { color: colors.tealDeep, fontSize: 14, fontWeight: '700' },
+  mediaButton: {
+    alignSelf: 'flex-start',
+    maxWidth: '100%',
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  mediaLabel: { flexShrink: 1 },
+  startText: {
+    color: colors.tealDeep,
+    fontSize: 14,
+    fontWeight: '700',
+    flexShrink: 1,
+  },
   summaryRow: { flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' },
   summaryCard: { flex: 1, minWidth: 140 },
   track: {

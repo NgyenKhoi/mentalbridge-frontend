@@ -4,6 +4,8 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import { useState } from 'react'
+import { isAccessLost } from '@/api/api-error'
+import { runWithAccessLossClear } from '@/query/access-loss'
 import { StyleSheet, View } from 'react-native'
 
 import { Txt } from '@/theme/dashboard'
@@ -21,6 +23,7 @@ import {
   Reveal,
   StateCard,
   useCommunityAction,
+  uniqueItems,
 } from '@/community/community-ui'
 import { communityColors } from '@/community/community-theme'
 
@@ -81,13 +84,14 @@ export function CommunityMemberScreen({
   const query = useInfiniteQuery({
     queryKey: memberKey,
     initialPageParam: undefined as string | undefined,
-    queryFn: async ({ pageParam }): Promise<MemberFeed> => {
-      const { member, friendship, posts } = await social.member(
-        profileId,
-        pageParam,
-      )
-      return { ...posts, member, friendship }
-    },
+    queryFn: (context) =>
+      runWithAccessLossClear(context, async (): Promise<MemberFeed> => {
+        const { member, friendship, posts } = await social.member(
+          profileId,
+          context.pageParam,
+        )
+        return { ...posts, member, friendship }
+      }),
     getNextPageParam: (page) => (page.hasMore ? page.nextCursor : undefined),
     staleTime: 0,
     retry: false,
@@ -107,7 +111,10 @@ export function CommunityMemberScreen({
   const relation =
     (changed?.at === query.dataUpdatedAt ? changed?.state : null) ??
     first?.friendship
-  const posts = query.data?.pages.flatMap((page) => page.items) ?? []
+  const posts = uniqueItems(
+    query.data?.pages.flatMap((page) => page.items) ?? [],
+    (post) => post.postId,
+  )
   const topicLabels = new Map(
     (topics.data ?? []).map((topic) => [topic.code, topic.label]),
   )
@@ -147,7 +154,7 @@ export function CommunityMemberScreen({
         <SocialSkeleton label="Đang tải trang cá nhân…" size={84} rows={1} />
       </SocialFrame>
     )
-  if (query.isError || !member || !relation)
+  if (isAccessLost(query.error) || !member || !relation)
     return (
       <SocialFrame title="Trang cá nhân" backLabel="Quay lại" onBack={onBack}>
         <LoadFailure
@@ -286,7 +293,26 @@ export function CommunityMemberScreen({
         ) : null}
       </Reveal>
       <Band />
-      {posts.length === 0 ? (
+      {query.isError && (
+        <StateCard
+          tone="error"
+          icon="alert-circle-outline"
+          title={
+            query.isFetchNextPageError
+              ? 'Chưa tải được bài viết cũ hơn.'
+              : 'Chưa cập nhật được trang cá nhân.'
+          }
+          actionLabel={
+            query.isFetchNextPageError ? 'Thử tải lại bài viết cũ' : 'Thử lại'
+          }
+          onAction={() => {
+            if (query.isFetchNextPageError)
+              void query.fetchNextPage({ cancelRefetch: false })
+            else void query.refetch({ cancelRefetch: false })
+          }}
+        />
+      )}
+      {posts.length === 0 && !query.isError ? (
         <StateCard
           icon="text-box-outline"
           title="Chưa có bài viết nào trong mục này"
@@ -306,11 +332,11 @@ export function CommunityMemberScreen({
           />
         ))
       )}
-      {query.hasNextPage && (
+      {query.hasNextPage && !query.isError && (
         <LoadMore
           label="Xem thêm bài viết"
-          loading={query.isFetchingNextPage}
-          onPress={() => void query.fetchNextPage()}
+          loading={query.isFetching}
+          onPress={() => void query.fetchNextPage({ cancelRefetch: false })}
         />
       )}
       <ActionSheet

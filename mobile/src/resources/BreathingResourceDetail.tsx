@@ -1,6 +1,13 @@
 import { randomUUID } from 'expo-crypto'
 import { useFocusEffect } from 'expo-router'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import {
   AccessibilityInfo,
   Animated,
@@ -59,6 +66,7 @@ export function BreathingResourceDetail({
   resource,
   completed,
   progressReady,
+  refreshNotice,
   progressError,
   saving,
   message,
@@ -74,6 +82,7 @@ export function BreathingResourceDetail({
   resource: ResourceDetail
   completed: boolean
   progressReady: boolean
+  refreshNotice?: ReactNode
   progressError: boolean
   saving: boolean
   message?: Readonly<{ message: string; tone: 'error' | 'success' }> | null
@@ -288,6 +297,7 @@ export function BreathingResourceDetail({
           </Pressable>
           <Text style={[styles.mintChip, sans]}>● Khoảnh khắc dịu êm</Text>
         </View>
+        {refreshNotice}
         <View style={styles.intro}>
           <View style={styles.row}>
             <Text accessibilityRole="header" style={[styles.title, serif]}>

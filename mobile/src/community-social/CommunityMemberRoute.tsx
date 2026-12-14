@@ -13,6 +13,7 @@ export function CommunityMemberRoute() {
       {({ subject, social, community }) =>
         profileId.success ? (
           <CommunityMemberScreen
+            key={`${subject}:${profileId.data}`}
             social={social}
             community={community}
             subject={subject}

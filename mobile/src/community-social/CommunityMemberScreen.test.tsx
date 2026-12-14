@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -87,6 +88,33 @@ const pressWhenReady = async (name: string | RegExp) =>
   fireEvent.press(await screen.findByRole('button', { name }))
 
 describe('CommunityMemberScreen', () => {
+  it('keeps loaded posts and retries the same failed cursor without duplicates', async () => {
+    const first = memberProfile('FRIENDS')
+    const member = jest
+      .fn()
+      .mockResolvedValueOnce({
+        ...first,
+        posts: { ...first.posts, hasMore: true, nextCursor: 'page-2' },
+      })
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce(first)
+    await mount(apis(first, { member }))
+    await pressWhenReady('Xem thêm bài viết')
+    await screen.findByText('Chưa tải được bài viết cũ hơn.')
+    expect(screen.getByText(fixtureSummary.contentPreview)).toBeOnTheScreen()
+    await press('Thử tải lại bài viết cũ')
+    await waitFor(() => expect(member).toHaveBeenCalledTimes(3))
+    expect(member.mock.calls).toEqual([
+      [peerId, undefined],
+      [peerId, 'page-2'],
+      [peerId, 'page-2'],
+    ])
+    await waitFor(() =>
+      expect(screen.queryByText('Chưa tải được bài viết cũ hơn.')).toBeNull(),
+    )
+    expect(screen.getAllByText(fixtureSummary.contentPreview)).toHaveLength(1)
+  })
+
   it('shows the display identity and the member posts, and opens a post', async () => {
     const props = await mount(apis())
     await screen.findByRole('header', { name: 'Minh An' })
@@ -259,5 +287,32 @@ describe('CommunityMemberScreen', () => {
     await screen.findByText('Chưa tải được trang cá nhân.')
     await press('Thử lại')
     await screen.findByRole('header', { name: 'Minh An' })
+  })
+
+  it('keeps a revoked member profile hidden when a follow-up retry fails offline', async () => {
+    const member = jest
+      .fn()
+      .mockResolvedValueOnce(memberProfile('NONE'))
+      .mockRejectedValueOnce(
+        new ApiError({ code: 'FORBIDDEN', message: 'denied', status: 403 }),
+      )
+      .mockRejectedValueOnce(new Error('offline'))
+    const mounted = await mount(apis(memberProfile('NONE'), { member }))
+    await screen.findByRole('header', { name: 'Minh An' })
+    await act(async () => {
+      await mounted.client.invalidateQueries({
+        queryKey: ['community', mounted.subject, 'feed', 'member', peerId],
+      })
+    })
+    await screen.findByText('Trang này hiện không khả dụng.')
+    expect(screen.queryByRole('header', { name: 'Minh An' })).toBeNull()
+    await act(async () => {
+      await mounted.client.invalidateQueries({
+        queryKey: ['community', mounted.subject, 'feed', 'member', peerId],
+      })
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    expect(member).toHaveBeenCalledTimes(3)
+    expect(screen.queryByRole('header', { name: 'Minh An' })).toBeNull()
   })
 })

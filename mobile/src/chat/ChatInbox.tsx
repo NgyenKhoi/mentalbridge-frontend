@@ -41,6 +41,7 @@ export function ChatInbox({
   items,
   loading,
   failed,
+  refreshing = false,
   role,
   onBack,
   onRetry,
@@ -49,6 +50,7 @@ export function ChatInbox({
   items: readonly Appointment[]
   loading: boolean
   failed: boolean
+  refreshing?: boolean
   role: 'USER' | 'SPECIALIST'
   onBack: () => void
   onRetry: () => void
@@ -162,21 +164,21 @@ export function ChatInbox({
             {filterTabs}
           </ScrollView>
         )}
-        {loading ? (
-          <View style={styles.empty}>
-            <ActivityIndicator
-              accessibilityLabel="Đang tải cuộc trò chuyện"
-              color={colors.tealDeep}
-            />
-            <Text style={[styles.copy, font]}>Đang tải lịch hẹn…</Text>
-          </View>
-        ) : failed ? (
+        {refreshing && (
+          <Text accessibilityLiveRegion="polite" style={[styles.copy, font]}>
+            Đang cập nhật lịch hẹn…
+          </Text>
+        )}
+        {!loading && failed && (
           <View style={styles.empty}>
             <Text accessibilityRole="alert" style={[styles.copy, font]}>
-              Chưa thể xác minh lịch hẹn của bạn.
+              {items.length
+                ? 'Chưa cập nhật được lịch hẹn của bạn.'
+                : 'Chưa thể xác minh lịch hẹn của bạn.'}
             </Text>
             <Pressable
               accessibilityRole="button"
+              disabled={refreshing}
               onPress={onRetry}
               style={({ pressed }) => [
                 styles.filter,
@@ -186,7 +188,16 @@ export function ChatInbox({
               <Text style={[styles.filterText, font]}>Thử tải lại</Text>
             </Pressable>
           </View>
-        ) : (
+        )}
+        {loading ? (
+          <View style={styles.empty}>
+            <ActivityIndicator
+              accessibilityLabel="Đang tải cuộc trò chuyện"
+              color={colors.tealDeep}
+            />
+            <Text style={[styles.copy, font]}>Đang tải lịch hẹn…</Text>
+          </View>
+        ) : failed && (role !== 'USER' || !visible.length) ? null : (
           <Animated.View style={styles.result} {...reveal}>
             {!visible.length ? (
               <View style={styles.empty}>
@@ -217,7 +228,12 @@ export function ChatInbox({
                     </View>
                     <View style={styles.flex}>
                       <View style={styles.row}>
-                        <Text numberOfLines={1} style={[styles.name, font]}>
+                        <Text
+                          {...(role === 'SPECIALIST'
+                            ? { numberOfLines: 1 }
+                            : {})}
+                          style={[styles.name, font]}
+                        >
                           {name}
                         </Text>
                         <Text style={[styles.time, font]}>

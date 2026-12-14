@@ -170,12 +170,10 @@ describe('SPECIALIST appointment detail and continuity', () => {
     'renders specialist dispute dates in Vietnam time (existing dispute: %s)',
     async (hasDispute, expected) => {
       const get = hasDispute
-        ? jest
-            .fn()
-            .mockResolvedValue({
-              ...disputeFixture,
-              appointmentId: APPOINTMENT_ID,
-            })
+        ? jest.fn().mockResolvedValue({
+            ...disputeFixture,
+            appointmentId: APPOINTMENT_ID,
+          })
         : jest.fn().mockRejectedValue(
             new ApiError({
               code: 'APPOINTMENT_DISPUTE_NOT_FOUND',

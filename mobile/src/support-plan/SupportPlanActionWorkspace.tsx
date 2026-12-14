@@ -22,7 +22,11 @@ import {
 import { Pressable } from '@/mam/Pressable'
 import type { ScrollView } from 'react-native'
 
-import { ApiError } from '@/api/api-error'
+import { ApiError, isAccessLost } from '@/api/api-error'
+import {
+  runWithAccessLossClear,
+  withAccessLossClear,
+} from '@/query/access-loss'
 import { useSession } from '@/auth/session-context'
 import { PrimaryButton } from '@/components/PrimaryButton'
 import { AppIcon } from '@/components/AppIcon'
@@ -61,6 +65,7 @@ import type {
   JournalReconciliation,
   NativeReplacementReview,
 } from './support-plan-action-contract'
+import { PlanPreferenceRefresh } from './PlanPreferenceRefresh'
 import { SupportPlanPersonalizationCard } from './SupportPlanPersonalizationCard'
 import { SupportPlanScheduleEditor } from './SupportPlanScheduleEditor'
 import { SupportPlanScreen } from './SupportPlanScreen'
@@ -131,7 +136,8 @@ function useSupportPlanHistory(
     enabled,
     retry: false,
     initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam }) => api.getHistory(pageParam),
+    queryFn: (context) =>
+      runWithAccessLossClear(context, () => api.getHistory(context.pageParam)),
     getNextPageParam: (page) => page.nextCursor ?? undefined,
   })
 }
@@ -292,15 +298,18 @@ export function SupportPlanActionWorkspace({
     enabled: Boolean(subject),
     retry: false,
     refetchOnMount: 'always',
-    queryFn: () =>
+    queryFn: withAccessLossClear(() =>
       optionalPlan(api.getCurrent(), 'SUPPORT_PLAN_CURRENT_NOT_FOUND'),
+    ),
   })
   const draft = useQuery({
     queryKey: ['support-plan-v3', subject, 'draft'],
     enabled: Boolean(subject),
     retry: false,
     refetchOnMount: 'always',
-    queryFn: () => optionalPlan(api.getDraft(), 'SUPPORT_PLAN_DRAFT_NOT_FOUND'),
+    queryFn: withAccessLossClear(() =>
+      optionalPlan(api.getDraft(), 'SUPPORT_PLAN_DRAFT_NOT_FOUND'),
+    ),
   })
   const terminalHistory = useSupportPlanHistory(
     api,
@@ -314,9 +323,19 @@ export function SupportPlanActionWorkspace({
     ),
   )
   const refresh = async () => {
-    const [a, b] = await Promise.all([current.refetch(), draft.refetch()])
+    const [a, b] = await Promise.all([
+      current.refetch({ cancelRefetch: false }),
+      draft.refetch({ cancelRefetch: false }),
+    ])
     if (a.isError || b.isError) throw new Error('Current plan unavailable')
   }
+  const [lastAccessError, setLastAccessError] = useState<Error | null>(null)
+  const accessError =
+    current.isSuccess && draft.isSuccess
+      ? null
+      : ([current.error, draft.error].find(isAccessLost) ?? lastAccessError)
+  if (accessError !== lastAccessError) setLastAccessError(accessError)
+
   if (!subject || current.isPending || draft.isPending)
     return (
       <Screen layout="dashboard" backgroundColor={planBackground}>
@@ -331,7 +350,8 @@ export function SupportPlanActionWorkspace({
         )}
       </Screen>
     )
-  if (current.isError || draft.isError)
+  const loadError = current.isError || draft.isError
+  if (accessError || (current.data === undefined && draft.data === undefined))
     return (
       <Screen layout="dashboard" backgroundColor={planBackground}>
         <SupportPlanHeader fontsLoaded={fontsLoaded} />
@@ -344,8 +364,9 @@ export function SupportPlanActionWorkspace({
         />
       </Screen>
     )
-  const needsHistory = !current.data && !draft.data
+  const needsHistory = current.data === null && draft.data === null
   const native =
+    (loadError && !current.data && !draft.data) ||
     current.data?.representationMode === 'NATIVE_V3' ||
     draft.data?.representationMode === 'NATIVE_V3' ||
     (needsHistory &&
@@ -355,11 +376,13 @@ export function SupportPlanActionWorkspace({
     return (
       <SupportPlanScreen
         api={legacyApi}
+        {...(loadError ? { retryWorkspaceAuthority: refresh } : {})}
         homeOrigin={homeOrigin}
         {...(proposalId ? { proposalId } : {})}
         nativeProposalEntry={
           <NativeProposalEntry
             api={api}
+            disabled={loadError}
             current={current.data ?? null}
             draft={draft.data ?? null}
             onChanged={refresh}
@@ -370,6 +393,7 @@ export function SupportPlanActionWorkspace({
   return (
     <NativeSupportPlanScreen
       key={subject}
+      loadError={loadError}
       api={api}
       legacyApi={legacyApi}
       emotionApi={emotionApi}
@@ -514,6 +538,7 @@ type NativeProps = Readonly<{
   current: CanonicalSupportPlan | null
   draft: CanonicalSupportPlan | null
   requireHistory?: boolean
+  loadError?: boolean
   openReview?: boolean
   onChanged: () => Promise<void>
   origin: OriginInput
@@ -530,6 +555,7 @@ export function NativeSupportPlanScreen({
   draft,
   onChanged,
   requireHistory = false,
+  loadError = false,
   openReview = false,
   origin,
   homeOrigin = noHomePlanOrigin,
@@ -540,8 +566,9 @@ export function NativeSupportPlanScreen({
   const subject = session?.subject
   const queryClient = useQueryClient()
   const [notice, setNotice] = useState(''),
-    [busy, setBusy] = useState(false),
+    [mutating, setBusy] = useState(false),
     [dirty, setDirty] = useState(false)
+  const busy = mutating || loadError
   const [confirmation, setConfirmation] = useState<
     'PAUSED' | 'COMPLETED' | 'DISCARDED' | null
   >(null)
@@ -635,7 +662,9 @@ export function NativeSupportPlanScreen({
     enabled: Boolean(subject && current),
     retry: false,
     refetchOnMount: 'always',
-    queryFn: () => api.getOccurrences(window.from, window.through),
+    queryFn: withAccessLossClear(() =>
+      api.getOccurrences(window.from, window.through),
+    ),
   })
   const history = useSupportPlanHistory(
     api,
@@ -648,7 +677,7 @@ export function NativeSupportPlanScreen({
     queryKey: ['emotion-check-in', subject, 'progress', timezone],
     enabled: Boolean(subject),
     retry: false,
-    queryFn: () => emotionApi.getProgress(timezone),
+    queryFn: withAccessLossClear(() => emotionApi.getProgress(timezone)),
   })
   const { refetch: refreshOccurrences } = occurrences
   const { refetch: refreshEmotionProgress } = progress
@@ -755,7 +784,7 @@ export function NativeSupportPlanScreen({
     return key.current.key
   }
   const run = async (operation: () => Promise<unknown>, success: string) => {
-    if (running.current || dirty) return
+    if (loadError || running.current || dirty) return
     running.current = true
     setBusy(true)
     setNotice('')
@@ -775,7 +804,7 @@ export function NativeSupportPlanScreen({
     }
   }
   const loadReview = async () => {
-    if (!current || !draft || running.current || dirty) return
+    if (loadError || !current || !draft || running.current || dirty) return
     running.current = true
     setBusy(true)
     setNotice('')
@@ -1053,6 +1082,17 @@ export function NativeSupportPlanScreen({
           )}
         </View>
       )}
+      {loadError && (
+        <View style={styles.panel}>
+          <Text accessibilityRole="alert" style={styles.body}>
+            Chưa cập nhật được kế hoạch hỗ trợ.
+          </Text>
+          <PrimaryButton
+            label="Thử tải lại"
+            onPress={() => void onChanged().catch(() => undefined)}
+          />
+        </View>
+      )}
       {notice ? (
         <Text accessibilityLiveRegion="polite" style={styles.notice}>
           {notice}
@@ -1165,7 +1205,7 @@ export function NativeSupportPlanScreen({
             {otherItems.map((item) => renderActivity(item, false, 'action'))}
           </View>
         ) : null}
-        {!current && historyReady ? (
+        {!current && historyReady && !loadError ? (
           <View style={styles.panel}>
             <Text style={styles.body}>
               {draft
@@ -1345,7 +1385,7 @@ export function NativeSupportPlanScreen({
             ) : null}
           </View>
         ) : null}
-        {!current && historyReady ? (
+        {!current && historyReady && !loadError ? (
           <View style={styles.panel}>
             <Text style={styles.body}>
               {draft
@@ -1548,6 +1588,58 @@ export function NativeSupportPlanScreen({
           <SupportPlanPersonalizationCard
             api={legacyApi}
             subject={subject ?? ''}
+            {...(current?.status === 'ACTIVE' &&
+            current.representationMode === 'NATIVE_V3' &&
+            !loadError
+              ? {
+                  renderPreferenceRefresh: (revision: number) => (
+                    <PlanPreferenceRefresh
+                      key={`${current.supportPlanId}:${revision}`}
+                      api={legacyApi}
+                      subject={subject ?? ''}
+                      supportPlanId={current.supportPlanId}
+                      version={current.version}
+                      revision={revision}
+                      disabled={busy || dirty || confirmation !== null}
+                      onReload={async () => {
+                        await Promise.all([
+                          onChanged(),
+                          queryClient.invalidateQueries({
+                            queryKey: [
+                              'support-plan',
+                              subject,
+                              'personalization',
+                            ],
+                          }),
+                        ])
+                      }}
+                      onApplied={async () => {
+                        setNotice('Đã áp dụng tùy chọn mới cho kế hoạch.')
+                        await Promise.all([
+                          onChanged(),
+                          queryClient.invalidateQueries({
+                            queryKey: [
+                              'support-plan',
+                              subject,
+                              'personalization',
+                            ],
+                          }),
+                          queryClient.invalidateQueries({
+                            queryKey: [
+                              'support-plan-v3',
+                              subject,
+                              'occurrences',
+                            ],
+                          }),
+                          queryClient.invalidateQueries({
+                            queryKey: ['home-next-step', subject],
+                          }),
+                        ])
+                      }}
+                    />
+                  ),
+                }
+              : {})}
             onReviewPlan={() => {
               selectTab('plan')
               setNotice(

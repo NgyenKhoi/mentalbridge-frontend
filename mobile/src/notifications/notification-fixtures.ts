@@ -82,6 +82,7 @@ export function fixtureApi(
     markRead: jest
       .fn()
       .mockResolvedValue(notification({ read: true, readAt: date })),
+    deleteNotification: jest.fn().mockResolvedValue(undefined),
     markAllRead: jest.fn().mockResolvedValue({ updatedCount: 1 }),
     preferences: jest.fn().mockResolvedValue(preferences()),
     savePreferences: jest.fn().mockResolvedValue(preferences(1)),

@@ -15,6 +15,7 @@ import {
 
 export interface NotificationApi {
   list(cursor?: string): Promise<NotificationPage>
+  deleteNotification(id: string): Promise<void>
   markRead(id: string): Promise<InboxNotification>
   markAllRead(): Promise<{ updatedCount: number }>
   preferences(): Promise<VersionedPreferences>
@@ -53,6 +54,12 @@ export function createNotificationApi(client: AxiosInstance): NotificationApi {
       )
       if (cursor && page.nextCursor === cursor) mismatch()
       return page
+    },
+    async deleteNotification(id) {
+      const expected = z.uuid().parse(id)
+      await client.delete(
+        `/api/v1/notifications/${encodeURIComponent(expected)}`,
+      )
     },
     async markRead(id) {
       const expected = z.uuid().parse(id)

@@ -355,7 +355,18 @@ describe('mobile assessment and support-guide journey', () => {
   })
 
   it('completes PHQ-9 then GAD-7 and renders only authoritative result, safety, and guide data', async () => {
+    const phq = {
+      ...questionnaire('PHQ9'),
+      definitionId: '11111111-1111-4111-8111-111111111195',
+    }
+    const gad = {
+      ...questionnaire('GAD7'),
+      definitionId: '22222222-2222-4222-8222-222222222295',
+    }
     const api = assessmentApi({
+      getQuestionnaire: jest.fn(async (instrument) =>
+        instrument === 'PHQ9' ? phq : gad,
+      ),
       getCurrentEpisode: jest
         .fn()
         .mockRejectedValueOnce(missingEpisode())
@@ -398,6 +409,26 @@ describe('mobile assessment and support-guide journey', () => {
     expect(
       await screen.findByText('Bạn đã hoàn tất lượt sàng lọc'),
     ).toBeOnTheScreen()
+    expect(api.submitEpisodeAssessment).toHaveBeenNthCalledWith(
+      1,
+      emptyEpisode.episodeId,
+      'PHQ9',
+      expect.objectContaining({
+        questionnaireDefinitionId: phq.definitionId,
+        answers: [{ questionId: phq.questions[0]!.questionId, value: 1 }],
+      }),
+      expect.any(String),
+    )
+    expect(api.submitEpisodeAssessment).toHaveBeenNthCalledWith(
+      2,
+      emptyEpisode.episodeId,
+      'GAD7',
+      expect.objectContaining({
+        questionnaireDefinitionId: gad.definitionId,
+        answers: [{ questionId: gad.questions[0]!.questionId, value: 0 }],
+      }),
+      expect.any(String),
+    )
     expect(screen.getByText('6 điểm')).toBeOnTheScreen()
     expect(screen.getByText('2 điểm')).toBeOnTheScreen()
     expect(moments).toMatchObject([{ kind: 'screening-half' }])

@@ -90,6 +90,7 @@ export function JournalEditor({
   header,
   placeholder = 'Một điều đã xảy ra, một cảm xúc hoặc điều bạn muốn giữ lại…',
   staleEntry = false,
+  onRetryEntry,
   onClose,
   onDirtyChange,
   onCreated,
@@ -105,6 +106,7 @@ export function JournalEditor({
   /** The line shown in an empty entry (the Mầm guide asks for three things). */
   placeholder?: string
   staleEntry?: boolean
+  onRetryEntry?: () => void
   onClose: () => void
   onDirtyChange: (dirty: boolean) => void
   onCreated?: (journalId: string) => void
@@ -355,10 +357,17 @@ export function JournalEditor({
         </View>
         {header}
         {staleEntry && (
-          <Notice error>
-            Chưa làm mới được bài viết. Lần lưu tiếp theo sẽ kiểm tra bản đã
-            tải.
-          </Notice>
+          <>
+            <Notice error>
+              Chưa làm mới được bài viết. Bản nháp vẫn được giữ.
+            </Notice>
+            {onRetryEntry && (
+              <PrimaryButton
+                label="Thử mở lại nhật ký"
+                onPress={onRetryEntry}
+              />
+            )}
+          </>
         )}
         <View style={e.card}>
           <View style={e.row}>
