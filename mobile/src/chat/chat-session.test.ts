@@ -85,6 +85,110 @@ it('recovers missed pages to the prior accepted boundary', async () => {
   expect(value.session.snapshot().messages).toEqual([older, missed])
   value.session.stop()
 })
+it.each([
+  new ApiError({ code: 'NETWORK_ERROR', message: 'Offline' }),
+  new ApiError({ code: 'REQUEST_TIMEOUT', message: 'Timed out' }),
+  new ApiError({ code: 'HTTP_503', message: 'Unavailable', status: 503 }),
+])('keeps the cursor and allows retry on $code', async (error) => {
+  const value = setup()
+  const first = message()
+  const older = message({ sentAt: '2026-10-11T09:02:00Z' })
+  const history = jest.mocked(value.api.history)
+  history.mockResolvedValueOnce({
+    items: [first],
+    nextCursor: 'older',
+    hasMore: true,
+  })
+  await ready(value)
+  history.mockRejectedValueOnce(error).mockResolvedValueOnce({
+    items: [older, first],
+    nextCursor: null,
+    hasMore: false,
+  })
+
+  await value.session.loadOlder()
+  expect(value.session.snapshot()).toMatchObject({
+    phase: 'ready',
+    messages: [first],
+    nextCursor: 'older',
+    olderFailed: true,
+  })
+  await value.session.loadOlder()
+  expect(history.mock.calls.slice(-2)).toEqual([['older'], ['older']])
+  expect(value.session.snapshot()).toMatchObject({
+    messages: [older, first],
+    nextCursor: null,
+    olderFailed: false,
+  })
+  value.session.stop()
+})
+
+it.each([
+  [
+    new ApiError({
+      code: 'CHAT_CONTRACT_MISMATCH',
+      message: 'Invalid response',
+      status: 502,
+    }),
+    'CHAT_CONTRACT_MISMATCH',
+  ],
+  [
+    new ApiError({
+      code: 'CHAT_HISTORY_RECOVERY_INCOMPLETE',
+      message: 'Incomplete',
+      status: 503,
+    }),
+    'CHAT_HISTORY_RECOVERY_INCOMPLETE',
+  ],
+  [new Error('Unexpected client error'), 'CHAT_CONTRACT_MISMATCH'],
+] as const)(
+  'fails closed on an older history error with issue %s',
+  async (error, issue) => {
+    const value = setup()
+    const history = jest.mocked(value.api.history)
+    history.mockResolvedValueOnce({
+      items: [message()],
+      nextCursor: 'older',
+      hasMore: true,
+    })
+    await ready(value)
+    history.mockRejectedValueOnce(error)
+    await value.session.loadOlder()
+    expect(value.session.snapshot()).toMatchObject({
+      phase: 'blocked',
+      issue,
+      olderFailed: false,
+    })
+    expect(value.sockets[0]!.disconnect).toHaveBeenCalled()
+    value.session.stop()
+  },
+)
+
+it('clears history and its cursor when the older page returns 403', async () => {
+  const value = setup()
+  const history = jest.mocked(value.api.history)
+  history.mockResolvedValueOnce({
+    items: [message()],
+    nextCursor: 'older',
+    hasMore: true,
+  })
+  await ready(value)
+  history.mockRejectedValueOnce(
+    new ApiError({ code: 'ACCESS_DENIED', message: 'Denied', status: 403 }),
+  )
+  await value.session.loadOlder()
+  expect(value.session.snapshot()).toMatchObject({
+    phase: 'blocked',
+    messages: [],
+    nextCursor: null,
+    accessLost: true,
+    olderFailed: false,
+  })
+  await value.session.loadOlder()
+  expect(history).toHaveBeenCalledTimes(2)
+  value.session.stop()
+})
+
 it.each([401, 403])(
   'discards an older history page returned after access is revoked with %s',
   async (status) => {
