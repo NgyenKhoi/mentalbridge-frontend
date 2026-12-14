@@ -23,12 +23,13 @@ import type { Appointment } from '@/appointments/appointment-contract'
 import { CrisisSupportOffsetContext } from '@/crisis-support/crisis-support-offset'
 import { useResourceFonts } from '@/resources/useResourceFonts'
 import { colors, radii, spacing } from '@/theme/tokens'
-import type { ChatMessage } from './chat-contract'
+import type { ChatMessage, ChatRole } from './chat-contract'
 import type { ChatState, PendingMessage } from './chat-session'
 import {
   chatCreditLabels,
   chatDate,
   chatDayKey,
+  chatDisplayTimeZone,
   chatInitials,
   chatPhaseLabels,
   chatTime,
@@ -37,6 +38,7 @@ import {
 export type AppointmentChatViewProps = Readonly<{
   state: ChatState
   subject: string
+  role?: ChatRole
   draft: string
   busy: boolean
   canSend: boolean
@@ -91,7 +93,10 @@ export function AppointmentChatView({
       return () => setCrisisOffset(0)
     }, [setCrisisOffset]),
   )
-  const timeZone = appointment?.timezone ?? 'Asia/Ho_Chi_Minh'
+  const timeZone = chatDisplayTimeZone(
+    props.role ?? 'USER',
+    appointment?.timezone,
+  )
   const decision = state.eligibility
   const closed = Boolean(
     decision &&
@@ -278,7 +283,10 @@ export function AppointmentChatView({
               <Text style={[styles.link, bold]}>Xem tin nhắn cũ hơn</Text>
             </Pressable>
           ) : null}
-          {!state.messages.length && !starting ? (
+          {!state.messages.length &&
+          !starting &&
+          !props.issueMessage &&
+          state.phase !== 'reconnecting' ? (
             <View style={styles.empty}>
               <Text style={[styles.body, font]}>
                 {decision?.historyAllowed

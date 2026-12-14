@@ -3,7 +3,8 @@ import type {
   SpecialistAppointment,
 } from './specialist-appointment-contract'
 
-export type AppointmentCollection = 'pending' | 'upcoming' | 'history'
+export type AppointmentCollection =
+  'pending' | 'upcoming' | 'awaitingResult' | 'history'
 
 const HISTORY_STATUSES: readonly AppointmentStatus[] = [
   'SESSION_ENDED',
@@ -18,6 +19,14 @@ export function appointmentCollection(
   serverNow: string,
 ): AppointmentCollection {
   if (appointment.status === 'REQUESTED') return 'pending'
+  if (
+    appointment.status === 'SESSION_ENDED' &&
+    !appointment.sessionSettledAt &&
+    (appointment.sessionOutcome === null ||
+      appointment.sessionOutcome === 'EVIDENCE_REVIEW')
+  ) {
+    return 'awaitingResult'
+  }
   if (
     ['CONFIRMED', 'IN_PROGRESS'].includes(appointment.status) &&
     Date.parse(appointment.scheduledEndAt) > Date.parse(serverNow)
@@ -34,6 +43,7 @@ export function groupAppointments(
   const groups: Record<AppointmentCollection, SpecialistAppointment[]> = {
     pending: [],
     upcoming: [],
+    awaitingResult: [],
     history: [],
   }
 
@@ -50,10 +60,12 @@ export function groupAppointments(
     (left, right) =>
       Date.parse(left.scheduledStartAt) - Date.parse(right.scheduledStartAt),
   )
-  groups.history.sort(
-    (left, right) =>
-      Date.parse(right.scheduledStartAt) - Date.parse(left.scheduledStartAt),
-  )
+  const newestFirst = (
+    left: SpecialistAppointment,
+    right: SpecialistAppointment,
+  ) => Date.parse(right.scheduledStartAt) - Date.parse(left.scheduledStartAt)
+  groups.awaitingResult.sort(newestFirst)
+  groups.history.sort(newestFirst)
   return groups
 }
 

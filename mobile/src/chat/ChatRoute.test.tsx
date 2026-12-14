@@ -16,6 +16,7 @@ import {
   appointmentId,
   eligibility,
   fixtureApi,
+  message,
   TestSocket as MockTestSocket,
   user,
   specialist,
@@ -119,6 +120,62 @@ async function route() {
   )
   return { view: await render(element()), element }
 }
+
+it.each([
+  ['SPECIALIST', 'UTC', '23:59', '00:30', true],
+  ['SPECIALIST', 'Asia/Ho_Chi_Minh', '23:59', '00:30', true],
+  ['USER', 'UTC', '16:59', '17:30', false],
+] as const)(
+  'renders %s thread timestamps and day groups for appointment timezone %s',
+  async (role, timezone, before, after, nextDay) => {
+    mockSession = { subject: role === 'SPECIALIST' ? specialist : user, role }
+    mockList.mockResolvedValue({
+      items: [
+        {
+          ...appointment,
+          id: appointmentId,
+          specialistAccountId: specialist,
+          status: 'COMPLETED',
+          timezone,
+        },
+      ],
+      count: 1,
+      generatedAt: eligibility.serverTime,
+    })
+    jest.mocked(mockApi.eligibility).mockResolvedValue({
+      ...eligibility,
+      phase: 'COMPLETED',
+      sessionOutcome: 'COMPLETED',
+      subscribeAllowed: false,
+      sendAllowed: false,
+      checkInAllowed: false,
+    })
+    jest.mocked(mockApi.history).mockResolvedValue({
+      items: [
+        message({
+          content: 'Tin nhắn thứ nhất',
+          sentAt: '2030-10-13T16:59:00Z',
+        }),
+        message({
+          content: 'Tin nhắn thứ hai',
+          sentAt: '2030-10-13T17:30:00Z',
+        }),
+      ],
+      nextCursor: null,
+      hasMore: false,
+    })
+
+    const { view } = await route()
+    expect(await screen.findByText('Tin nhắn thứ hai')).toBeOnTheScreen()
+    expect(await screen.findByText(new RegExp(`^${before}`))).toBeOnTheScreen()
+    expect(screen.getByText(new RegExp(`^${after}`))).toBeOnTheScreen()
+    expect(screen.getByText('Chủ Nhật, 13 tháng 10, 2030')).toBeOnTheScreen()
+    const nextDayHeading = screen.queryByText('Thứ Hai, 14 tháng 10, 2030')
+    if (nextDay) expect(nextDayHeading).toBeOnTheScreen()
+    else expect(nextDayHeading).toBeNull()
+    await view.unmount()
+  },
+)
 it('identity change on the mounted route releases old socket/HTTP and clears draft', async () => {
   const value = await route()
   await waitFor(() => expect(mockSockets).toHaveLength(1))
@@ -215,4 +272,27 @@ it('binds selected appointment and specialist data and opens the same appointmen
   })
   expect(screen.getByTestId('chat-send')).toBeDisabled()
   await value.view.unmount()
+})
+
+it('opens the specialist detail route from the shared read-only thread', async () => {
+  mockSession = { subject: specialist, role: 'SPECIALIST' }
+  jest.mocked(mockApi.eligibility).mockResolvedValue({
+    ...eligibility,
+    phase: 'COMPLETED',
+    sessionOutcome: 'COMPLETED',
+    subscribeAllowed: false,
+    sendAllowed: false,
+    checkInAllowed: false,
+  })
+  await route()
+
+  expect(await screen.findByText('Người tham gia')).toBeOnTheScreen()
+  await fireEvent.press(
+    await screen.findByRole('button', { name: /Xem lịch hẹn/ }),
+  )
+  expect(router.push).toHaveBeenCalledWith({
+    pathname: '/(specialist)/appointments/[appointmentId]',
+    params: { appointmentId },
+  })
+  expect(mockSpecialist).not.toHaveBeenCalled()
 })

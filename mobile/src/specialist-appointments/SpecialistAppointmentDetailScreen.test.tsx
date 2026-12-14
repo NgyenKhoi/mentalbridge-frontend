@@ -9,6 +9,7 @@ import {
 import type { ReactElement } from 'react'
 
 import { ApiError } from '@/api/api-error'
+import { disputeFixture } from '@/appointment-dispute/appointment-dispute-fixtures'
 import type { SpecialistContinuityApi } from '@/specialist-continuity/specialist-continuity-api'
 import {
   makeConsultationBrief,
@@ -28,6 +29,7 @@ import {
   makeAppointmentList,
 } from './specialist-appointment-test-fixtures'
 import { SpecialistAppointmentDetailScreen } from './SpecialistAppointmentDetailScreen'
+import { SpecialistAppointmentsScreen } from './SpecialistAppointmentsScreen'
 import type { SpecialistChatHandoff } from './specialist-chat-handoff'
 
 jest.mock('expo-router', () => ({
@@ -111,6 +113,7 @@ async function renderDetail(
       chatHandoff={props.chatHandoff ?? chatHandoff()}
       continuityApi={props.continuityApi ?? continuityApi()}
       summaryApi={props.summaryApi ?? summaryApi()}
+      {...(props.disputeApi ? { disputeApi: props.disputeApi } : {})}
     />
   )
   return {
@@ -122,6 +125,119 @@ async function renderDetail(
 }
 
 describe('SPECIALIST appointment detail and continuity', () => {
+  it.each(['UTC', 'Asia/Ho_Chi_Minh'])(
+    'renders summaries in Vietnam time from both specialist screens when appointment timezone is %s',
+    async (timezone) => {
+      const api = appointmentApi({
+        listAssigned: jest.fn().mockResolvedValue(
+          makeAppointmentList([
+            makeAppointment({
+              status: 'COMPLETED',
+              completionFactId: '44444444-4444-4444-8444-444444444444',
+              timezone,
+            }),
+          ]),
+        ),
+      })
+      const summaries = summaryApi({
+        list: jest.fn().mockResolvedValue(makeSessionSummaryList()),
+      })
+      const timestamp = '11:00 15 thg 10, 2030'
+
+      const { view } = await renderDetail({
+        appointmentApi: api,
+        summaryApi: summaries,
+      })
+      expect(await screen.findByText(timestamp)).toBeOnTheScreen()
+      await view.unmount()
+
+      await render(
+        <QueryClientProvider client={testClient()}>
+          <SpecialistAppointmentsScreen api={api} summaryApi={summaries} />
+        </QueryClientProvider>,
+      )
+      await fireEvent.press(
+        await screen.findByRole('button', { name: /Tóm tắt sau phiên/ }),
+      )
+      expect(await screen.findByText(timestamp)).toBeOnTheScreen()
+    },
+  )
+
+  it.each([
+    [true, /00:02 11\/10\/26/],
+    [false, /Có thể gửi đến 00:02 12\/10\/26/],
+  ])(
+    'renders specialist dispute dates in Vietnam time (existing dispute: %s)',
+    async (hasDispute, expected) => {
+      const get = hasDispute
+        ? jest
+            .fn()
+            .mockResolvedValue({
+              ...disputeFixture,
+              appointmentId: APPOINTMENT_ID,
+            })
+        : jest.fn().mockRejectedValue(
+            new ApiError({
+              code: 'APPOINTMENT_DISPUTE_NOT_FOUND',
+              status: 404,
+              message: 'synthetic',
+            }),
+          )
+
+      await renderDetail({
+        appointmentApi: appointmentApi({
+          listAssigned: jest.fn().mockResolvedValue(
+            makeAppointmentList(
+              [
+                makeAppointment({
+                  status: 'SESSION_ENDED',
+                  sessionOutcome: 'USER_NO_SHOW',
+                  sessionSettledAt: '2026-10-10T17:02:00Z',
+                  timezone: 'UTC',
+                }),
+              ],
+              '2026-10-10T18:00:00Z',
+            ),
+          ),
+        }),
+        disputeApi: { get, open: jest.fn() },
+      })
+
+      expect(await screen.findByText(expected)).toBeOnTheScreen()
+    },
+  )
+
+  it('reads the dispute for the settled appointment opened by the specialist', async () => {
+    const otherAppointmentId = '11111111-1111-4111-8111-111111111112'
+    const settled = makeAppointment({
+      status: 'SESSION_ENDED',
+      sessionOutcome: 'USER_NO_SHOW',
+      sessionSettledAt: '2030-10-15T03:00:00.000Z',
+    })
+    const get = jest.fn().mockResolvedValue({
+      ...disputeFixture,
+      appointmentId: otherAppointmentId,
+    })
+    await renderDetail({
+      appointmentId: otherAppointmentId,
+      appointmentApi: appointmentApi({
+        listAssigned: jest
+          .fn()
+          .mockResolvedValue(
+            makeAppointmentList([
+              settled,
+              { ...settled, id: otherAppointmentId },
+            ]),
+          ),
+      }),
+      disputeApi: { get, open: jest.fn() },
+    })
+
+    expect(await screen.findByText('Thân chủ vắng mặt')).toBeOnTheScreen()
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(1))
+    expect(get).toHaveBeenCalledWith(otherAppointmentId)
+  })
+
   it('loads only the authorized ConsultationBrief snapshot', async () => {
     const api = continuityApi()
     await renderDetail({ continuityApi: api })

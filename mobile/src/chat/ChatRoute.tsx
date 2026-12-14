@@ -82,11 +82,12 @@ function AccountChat({
     retry: false,
     queryFn: () => binding.discovery.detail(selected!.specialistAccountId, {}),
   })
-  if (binding.chat)
+  if (binding.chat && appointmentId)
     return (
       <ChatScreen
         session={binding.chat}
         subject={subject}
+        role={role}
         onBack={() => router.back()}
         counterpartName={
           role === 'USER'
@@ -101,18 +102,23 @@ function AccountChat({
                 .join(' · '),
             }
           : {})}
-        onViewAppointment={() =>
-          router.push({
-            pathname: './appointments',
-            params: { appointmentId: appointmentId! },
-          })
-        }
+        onViewAppointment={() => {
+          const params = { appointmentId }
+          router.push(
+            role === 'SPECIALIST'
+              ? {
+                  pathname: '/(specialist)/appointments/[appointmentId]',
+                  params,
+                }
+              : { pathname: '/(user)/appointments', params },
+          )
+        }}
         {...(role === 'USER'
           ? {
               onViewSummary: () =>
                 router.push({
                   pathname: '/(user)/appointments',
-                  params: { appointmentId: appointmentId! },
+                  params: { appointmentId },
                 }),
               onBook: () => router.push('/(user)/specialists'),
             }

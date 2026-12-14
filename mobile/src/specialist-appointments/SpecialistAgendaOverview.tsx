@@ -3,6 +3,7 @@ import { router } from 'expo-router'
 import { StyleSheet, Text, View } from 'react-native'
 import { Pressable } from '@/mam/Pressable'
 
+import { VIETNAM_TIME_ZONE } from '@/config/timezone'
 import { colors } from '@/theme/tokens'
 import { useDashboardFonts } from '@/theme/useDashboardFonts'
 
@@ -25,18 +26,12 @@ function openAvailability() {
   router.push('/(specialist)/availability')
 }
 
-function weekFor(data: SpecialistAppointmentList | undefined) {
-  let timezone = data?.items[0]?.timezone ?? 'Asia/Ho_Chi_Minh'
-  try {
-    new Intl.DateTimeFormat('en-CA', { timeZone: timezone })
-  } catch {
-    timezone = 'Asia/Ho_Chi_Minh'
-  }
+function weekFor(data: SpecialistAppointmentList) {
   const calendar = new Intl.DateTimeFormat('en-CA', {
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
-    timeZone: timezone,
+    timeZone: VIETNAM_TIME_ZONE,
   })
   function localDay(timestamp: string) {
     const parts = calendar.formatToParts(new Date(timestamp))
@@ -44,10 +39,10 @@ function weekFor(data: SpecialistAppointmentList | undefined) {
       Number(parts.find((entry) => entry.type === type)?.value)
     return Date.UTC(part('year'), part('month') - 1, part('day'))
   }
-  const today = localDay(data?.generatedAt ?? new Date().toISOString())
+  const today = localDay(data.generatedAt)
   const start = today - ((new Date(today).getUTCDay() + 6) % 7) * 86400000
   const marks = new Map<number, 'booked' | 'pending'>()
-  for (const appointment of data?.items ?? []) {
+  for (const appointment of data.items) {
     const day = localDay(appointment.scheduledStartAt)
     if (
       appointment.status === 'CONFIRMED' ||
@@ -67,19 +62,21 @@ function weekFor(data: SpecialistAppointmentList | undefined) {
 export function SpecialistAgendaHeader({
   data,
   next,
+  loading,
   refreshing,
   onRefresh,
   onSearch,
 }: {
   data: SpecialistAppointmentList | undefined
   next: SpecialistAppointment | undefined
+  loading: boolean
   refreshing: boolean
   onRefresh: () => void
   onSearch: () => void
 }) {
   const name = data?.items[0]?.specialistDisplayName
   const serif = useDashboardFonts() && s.serif
-  const week = weekFor(data)
+  const week = data ? weekFor(data) : undefined
   return (
     <View style={s.page}>
       <View style={s.header}>
@@ -167,7 +164,9 @@ export function SpecialistAgendaHeader({
             ? formatAppointmentRange(next)
             : data
               ? 'Chưa có phiên tư vấn sắp tới'
-              : 'Phiên tư vấn tiếp theo'}
+              : loading
+                ? 'Đang tải lịch hẹn…'
+                : 'Chưa tải được lịch hẹn'}
         </Text>
         <Text style={s.heroBody}>
           {next
@@ -176,7 +175,9 @@ export function SpecialistAgendaHeader({
               : 'Tư vấn qua trò chuyện'
             : data
               ? 'Một khoảng lặng giữa các phiên là cơ hội tái tạo năng lượng cho chuyên gia.'
-              : 'Thông tin sẽ hiển thị khi tải được lịch hẹn.'}
+              : loading
+                ? 'Thông tin phiên sẽ sớm hiển thị tại đây.'
+                : 'Hãy thử tải lại để xem phiên sắp tới.'}
         </Text>
         <View style={s.heroFooter}>
           <Pressable
@@ -212,11 +213,15 @@ export function SpecialistAgendaHeader({
                 Mật độ lịch tuần này
               </Text>
               <Text style={s.text}>
-                {labels.format(week[0]!.date)} – {labels.format(week[6]!.date)}
+                {week
+                  ? `${labels.format(week[0]!.date)} – ${labels.format(week[6]!.date)}`
+                  : loading
+                    ? 'Đang tải lịch tuần…'
+                    : 'Chưa tải được lịch tuần'}
               </Text>
             </View>
           </View>
-          {data && (
+          {week && (
             <Text style={s.badge}>
               {week.filter((day) => day.mark === 'booked').length} ngày có lịch
               hẹn
@@ -224,33 +229,41 @@ export function SpecialistAgendaHeader({
           )}
         </View>
         <View style={s.week}>
-          {week.map(({ label, date, current, mark }) => (
-            <View
-              key={label}
-              accessible
-              accessibilityLabel={`${label}, ${labels.format(date)}${current ? ', hôm nay' : ''}${mark === 'booked' ? ', có lịch đã xác nhận' : mark === 'pending' ? ', có yêu cầu chờ phản hồi' : ''}`}
-              style={[s.day, current && s.current]}
-            >
-              <Text style={[s.dayText, current && s.currentText]}>{label}</Text>
-              <Text style={[s.date, current && s.currentText]}>
-                {new Date(date).getUTCDate()}
-              </Text>
-              <View
-                style={[
-                  s.dot,
-                  mark === 'booked' && s.booked,
-                  mark === 'pending' && s.pending,
-                ]}
-              />
-            </View>
-          ))}
+          {week
+            ? week.map(({ label, date, current, mark }) => (
+                <View
+                  key={label}
+                  accessible
+                  accessibilityLabel={`${label}, ${labels.format(date)}${current ? ', hôm nay' : ''}${mark === 'booked' ? ', có lịch đã xác nhận' : mark === 'pending' ? ', có yêu cầu chờ phản hồi' : ''}`}
+                  style={[s.day, current && s.current]}
+                >
+                  <Text style={[s.dayText, current && s.currentText]}>
+                    {label}
+                  </Text>
+                  <Text style={[s.date, current && s.currentText]}>
+                    {new Date(date).getUTCDate()}
+                  </Text>
+                  <View
+                    style={[
+                      s.dot,
+                      mark === 'booked' && s.booked,
+                      mark === 'pending' && s.pending,
+                    ]}
+                  />
+                </View>
+              ))
+            : days.map((label) => (
+                <View key={label} style={s.day} aria-hidden>
+                  <Text style={s.dayText}>{label}</Text>
+                  <Text style={s.date}>—</Text>
+                  <View style={s.dot} />
+                </View>
+              ))}
         </View>
 
         <View style={s.spread}>
           <Text style={s.text}>
-            {data
-              ? '● Đã xác nhận · Chờ phản hồi'
-              : 'Chưa có dữ liệu lịch tuần'}
+            {data ? '● Đã xác nhận · Chờ phản hồi' : ' '}
           </Text>
           <Pressable
             accessibilityRole="link"
