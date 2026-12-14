@@ -311,6 +311,20 @@ export default function ProfilePage() {
     )
   }
 
+  // Identity owns the password, so it stays reachable while the Care profile cannot load.
+  const passwordSection = (
+    <section className="settings-danger">
+      <h2>Bảo mật tài khoản</h2>
+      <div className="settings-password-info">
+        <div>
+          <strong>Đổi mật khẩu</strong>
+          <small>Mật khẩu mới sẽ thu hồi mọi phiên đăng nhập hiện tại.</small>
+          <PasswordChangeForm />
+        </div>
+      </div>
+    </section>
+  )
+
   if (loadFailed) {
     return (
       <div className="settings-page">
@@ -335,6 +349,7 @@ export default function ProfilePage() {
             {retrying ? 'Đang tải lại…' : 'Thử lại'}
           </button>
         </section>
+        {passwordSection}
       </div>
     )
   }
@@ -631,16 +646,7 @@ export default function ProfilePage() {
 
       <AiConsentSection />
 
-      <section className="settings-danger">
-        <h2>Bảo mật tài khoản</h2>
-        <div className="settings-password-info">
-          <div>
-            <strong>Đổi mật khẩu</strong>
-            <small>Mật khẩu mới sẽ thu hồi mọi phiên đăng nhập hiện tại.</small>
-            <PasswordChangeForm />
-          </div>
-        </div>
-      </section>
+      {passwordSection}
 
       <section className="settings-danger">
         <h2>Quản lý dữ liệu</h2>

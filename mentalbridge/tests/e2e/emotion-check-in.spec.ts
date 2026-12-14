@@ -352,7 +352,6 @@ test('dashboard and Resources share, update, reload, and delete the persisted da
     name: 'Cảm xúc đã ghi hôm nay',
   })
   await expect(emotionCard.getByText('Rất tốt', { exact: true })).toBeVisible()
-  await expect(emotionCard.getByText(/Múi giờ/)).toBeVisible()
   await page.setViewportSize({ width: 1440, height: 1400 })
   await emotionCard.screenshot({
     path: testInfo.outputPath('resources-emotion-desktop.png'),

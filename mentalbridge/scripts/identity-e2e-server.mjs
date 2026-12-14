@@ -2186,6 +2186,22 @@ const server = createServer(async (request, response) => {
 
     if (
       request.method === 'GET' &&
+      url.pathname === '/api/v1/community/admin/operations/summary'
+    ) {
+      if (!communityAdminActor(request, response)) return
+      json(response, 200, {
+        source: 'COMMUNITY',
+        asOf: new Date().toISOString(),
+        openModerationCases: communityModerationCases.filter(
+          (item) => item.state !== 'RESOLVED',
+        ).length,
+        totalModerationCases: communityModerationCases.length,
+      })
+      return
+    }
+
+    if (
+      request.method === 'GET' &&
       url.pathname === '/api/v1/community/admin/moderation-cases'
     ) {
       if (!communityAdminActor(request, response)) return

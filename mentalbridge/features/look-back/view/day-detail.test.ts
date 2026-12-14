@@ -1,47 +1,50 @@
 import { describe, expect, it } from 'vitest'
 
-import type { SupportPlanOccurrence } from '@/features/support-plan/api/support-plan-contract'
+import type { ActionOccurrence } from '@/features/support-plan/api/support-plan-contract'
 import type { EmotionCheckIn } from '@/lib/emotion-check-in/contract'
 
-import { activitiesOf, timelineOf } from './day-detail'
+import { activitiesOf, clockOf, timelineOf } from './day-detail'
 
-const occurrence = (
-  over: Partial<SupportPlanOccurrence>,
-): SupportPlanOccurrence =>
+const occurrence = (over: Partial<ActionOccurrence>): ActionOccurrence =>
   ({
     occurrenceId: 'o1',
+    actionId: 'breathing',
     localDate: '2026-12-03',
-    localTime: '20:30:00',
+    scheduledAt: '2026-12-03T13:30:00Z',
     displayState: 'SCHEDULED',
-    hidden: false,
-    completedAt: null,
-    skippedAt: null,
-    helpfulness: null,
-    reflection: null,
-    source: { title: 'Thở 4-7-8' },
+    outcomeRecordedAt: null,
     ...over,
-  }) as SupportPlanOccurrence
+  }) as ActionOccurrence
 
 describe('activitiesOf', () => {
   it('keeps the visible activities of the day in clock order', () => {
     const list = activitiesOf(
       [
-        occurrence({ occurrenceId: 'late', localTime: '21:00' }),
+        occurrence({
+          occurrenceId: 'late',
+          displayState: 'OVERDUE',
+          scheduledAt: '2026-12-03T14:00:00Z',
+        }),
         occurrence({
           occurrenceId: 'done',
+          actionId: 'walk',
           displayState: 'COMPLETED',
-          completedAt: '2026-12-03T01:15:00Z',
-          source: { title: 'Đi bộ' } as SupportPlanOccurrence['source'],
+          outcomeRecordedAt: '2026-12-03T01:15:00Z',
         }),
         occurrence({ occurrenceId: 'hidden', hidden: true }),
         occurrence({ occurrenceId: 'cancelled', displayState: 'CANCELLED' }),
         occurrence({ occurrenceId: 'other', localDate: '2026-12-02' }),
       ],
       '2026-12-03',
+      new Map([['walk', 'Đi bộ']]),
     )
     expect(list.map((item) => item.id)).toEqual(['done', 'late'])
     expect(list[0]).toMatchObject({ title: 'Đi bộ', state: 'COMPLETED' })
-    expect(list[1].time).toBe('21:00')
+    expect(list[1]).toMatchObject({
+      title: 'Việc trong kế hoạch',
+      state: 'MISSED',
+      time: clockOf('2026-12-03T14:00:00Z'),
+    })
   })
 })
 

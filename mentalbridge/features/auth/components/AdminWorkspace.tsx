@@ -64,7 +64,7 @@ export const SECTIONS = {
     icon: BookOpen,
   },
   moderation: {
-    label: 'Kiểm duyệt Community',
+    label: 'Kiểm duyệt cộng đồng',
     icon: ShieldCheck,
   },
   appointments: {
@@ -310,13 +310,7 @@ export default function AdminWorkspace({
                 /
               </span>
               <span className="clinical-breadcrumb-current">
-                {section === 'accounts'
-                  ? 'Quản lý tài khoản'
-                  : section === 'dashboard'
-                    ? 'Tổng quan hệ thống'
-                    : section === 'appointments'
-                      ? 'Giám sát vòng đời lịch hẹn'
-                      : currentSectionLabel}
+                {currentSectionLabel}
               </span>
             </div>
           </div>

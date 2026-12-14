@@ -217,9 +217,9 @@ test.describe('Identity session delivery', () => {
     expect(passwordResponse.status(), await passwordResponse.text()).toBe(204)
 
     await expect(page).toHaveURL(/\/login\?credential=changed$/)
-    await expect(page.getByRole('status')).toContainText(
-      'Mật khẩu đã được thay đổi',
-    )
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Mật khẩu đã được thay đổi' }),
+    ).toBeVisible()
     await expectSessionCleared(context)
 
     const state = await fixtureState(request)

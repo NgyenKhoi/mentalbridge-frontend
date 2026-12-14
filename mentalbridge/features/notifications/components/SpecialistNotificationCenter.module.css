@@ -32,6 +32,8 @@
 }
 .tabs {
   display: flex;
+  /* globals.css spreads every nav to both ends. */
+  justify-content: flex-start;
   gap: 6px;
   border-bottom: 1px solid #d8e5e1;
   margin-bottom: 20px;

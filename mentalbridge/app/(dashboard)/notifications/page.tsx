@@ -3,7 +3,28 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { AnimatePresence, motion } from 'framer-motion'
-import { CheckCheck } from 'lucide-react'
+import {
+  Bell,
+  BookOpen,
+  CalendarClock,
+  CheckCheck,
+  ClipboardCheck,
+  CloudSun,
+  Flag,
+  Heart,
+  Lightbulb,
+  ListChecks,
+  Mail,
+  MessageCircle,
+  MessagesSquare,
+  PenLine,
+  Reply,
+  ShieldCheck,
+  Smartphone,
+  Sun,
+  UserPlus,
+  type LucideIcon,
+} from 'lucide-react'
 
 import { useFeedback } from '@/components/ui/FeedbackProvider'
 import { ApiError } from '@/lib/api/api-error'
@@ -28,54 +49,57 @@ import './notifications.css'
 type View = 'inbox' | 'settings'
 
 const typeMeta: Readonly<
-  Record<Notification['kind'], { label: string; icon: string; tone: string }>
+  Record<
+    Notification['kind'],
+    { label: string; icon: LucideIcon; tone: string }
+  >
 > = {
-  REMINDER: { label: 'Nhắc nhở', icon: '✎', tone: 'amber' },
-  MESSAGE: { label: 'Tin nhắn', icon: '◇', tone: 'teal' },
-  APPOINTMENT: { label: 'Lịch hẹn', icon: '◷', tone: 'lavender' },
-  SYSTEM_RESOURCE: { label: 'Tài nguyên', icon: '✦', tone: 'sage' },
+  REMINDER: { label: 'Nhắc nhở', icon: Bell, tone: 'amber' },
+  MESSAGE: { label: 'Tin nhắn', icon: MessageCircle, tone: 'teal' },
+  APPOINTMENT: { label: 'Lịch hẹn', icon: CalendarClock, tone: 'lavender' },
+  SYSTEM_RESOURCE: { label: 'Tài nguyên', icon: BookOpen, tone: 'sage' },
   ASSESSMENT_REASSESSMENT: {
     label: 'Sàng lọc',
-    icon: '✓',
+    icon: ClipboardCheck,
     tone: 'amber',
   },
-  STREAK_MILESTONE: { label: 'Cột mốc', icon: '↗', tone: 'terra' },
-  JOURNAL_REMINDER: { label: 'Nhật ký', icon: '✎', tone: 'amber' },
+  STREAK_MILESTONE: { label: 'Cột mốc', icon: Flag, tone: 'terra' },
+  JOURNAL_REMINDER: { label: 'Nhật ký', icon: PenLine, tone: 'amber' },
   EMOTION_CHECKIN_REMINDER: {
     label: 'Cảm xúc',
-    icon: '♡',
+    icon: CloudSun,
     tone: 'sage',
   },
   JOURNAL_STREAK_MILESTONE: {
     label: 'Cột mốc nhật ký',
-    icon: '↗',
+    icon: Flag,
     tone: 'terra',
   },
   EMOTION_STREAK_MILESTONE: {
     label: 'Cột mốc cảm xúc',
-    icon: '↗',
+    icon: Flag,
     tone: 'terra',
   },
-  COMMUNITY_COMMENT: { label: 'Cộng đồng', icon: '◇', tone: 'teal' },
-  COMMUNITY_REPLY: { label: 'Cộng đồng', icon: '↗', tone: 'sage' },
-  COMMUNITY_REACTION: { label: 'Cộng đồng', icon: '♡', tone: 'terra' },
-  COMMUNITY_MESSAGE: { label: 'Cộng đồng', icon: '◇', tone: 'teal' },
-  COMMUNITY_REQUEST: { label: 'Cộng đồng', icon: '◇', tone: 'teal' },
-  COMMUNITY_INVITATION: { label: 'Cộng đồng', icon: '◇', tone: 'teal' },
+  COMMUNITY_COMMENT: { label: 'Cộng đồng', icon: MessageCircle, tone: 'teal' },
+  COMMUNITY_REPLY: { label: 'Cộng đồng', icon: Reply, tone: 'sage' },
+  COMMUNITY_REACTION: { label: 'Cộng đồng', icon: Heart, tone: 'terra' },
+  COMMUNITY_MESSAGE: { label: 'Cộng đồng', icon: MessagesSquare, tone: 'teal' },
+  COMMUNITY_REQUEST: { label: 'Cộng đồng', icon: UserPlus, tone: 'teal' },
+  COMMUNITY_INVITATION: { label: 'Cộng đồng', icon: UserPlus, tone: 'teal' },
   ASSESSMENT_RESULT_AVAILABLE: {
     label: 'Sàng lọc',
-    icon: '✓',
+    icon: ClipboardCheck,
     tone: 'amber',
   },
   SUPPORT_GUIDE_AVAILABLE: {
     label: 'Hướng dẫn hỗ trợ',
-    icon: '◇',
+    icon: Lightbulb,
     tone: 'sage',
   },
-  ACCOUNT_STATUS: { label: 'Hệ thống', icon: '✓', tone: 'teal' },
+  ACCOUNT_STATUS: { label: 'Hệ thống', icon: ShieldCheck, tone: 'teal' },
   SUPPORT_PLAN_DAILY_REMINDER: {
     label: 'Kế hoạch hỗ trợ',
-    icon: '✓',
+    icon: ListChecks,
     tone: 'sage',
   },
 }
@@ -103,49 +127,49 @@ function notificationDisplayTime(item: Notification) {
 const groups = [
   [
     'journalReminder',
-    '✎',
+    PenLine,
     'Nhật ký và lời nhắc',
     'Nhắc nhẹ theo thói quen viết nhật ký bạn đã chọn.',
   ],
   [
     'emotionCheckIn',
-    '♡',
+    CloudSun,
     'Kiểm tra cảm xúc',
     'Nhắc bạn dừng lại và ghi nhận cảm xúc của mình.',
   ],
   [
     'streakMilestone',
-    '↗',
+    Flag,
     'Chuỗi hoạt động và cột mốc',
     'Cập nhật về những cột mốc sử dụng có ý nghĩa.',
   ],
   [
     'screeningReassessment',
-    '✓',
+    ClipboardCheck,
     'Sàng lọc và đánh giá lại',
     'Nhắc thời điểm phù hợp để xem lại tiến trình.',
   ],
   [
     'appointmentMessage',
-    '◇',
+    CalendarClock,
     'Lịch hẹn và tin nhắn',
     'Xác nhận, thay đổi lịch và tin nhắn từ chuyên gia.',
   ],
   [
     'resourceSystem',
-    '✦',
+    BookOpen,
     'Tài nguyên và hệ thống',
     'Nội dung mới và cập nhật quan trọng của tài khoản.',
   ],
   [
     'communityInteraction',
-    '♡',
+    Heart,
     'Tương tác cộng đồng',
     'Phản hồi và sự đồng cảm mới dành cho chia sẻ của bạn.',
   ],
   [
     'supportPlanReminder',
-    '✓',
+    ListChecks,
     'Kế hoạch hỗ trợ hôm nay',
     'Một lời nhắc khi kế hoạch có hoạt động trong ngày.',
   ],
@@ -504,12 +528,12 @@ export default function NotificationsPage() {
     const timeInvalid = !CLOCK_TIME.test(preferences.dailyReminderTime)
     return (
       <div className="notification-settings-layout">
-        <main
+        <div
           className={`notification-settings-main ${disabled ? 'is-paused' : ''}`}
         >
           <section className="notification-master">
             <div className="notification-master-icon" aria-hidden="true">
-              ◎
+              <Bell />
             </div>
             <div>
               <span>Cài đặt chung</span>
@@ -548,7 +572,7 @@ export default function NotificationsPage() {
                   [
                     'push',
                     'Thông báo đẩy',
-                    'Lưu lựa chọn cho ứng dụng di động trong tương lai',
+                    'Gửi tới ứng dụng MentalBridge trên điện thoại',
                   ],
                 ] as const
               ).map(([key, title, description]) => (
@@ -557,7 +581,13 @@ export default function NotificationsPage() {
                     className="notification-channel-icon"
                     aria-hidden="true"
                   >
-                    {key === 'email' ? '✉' : key === 'push' ? '▯' : '◉'}
+                    {key === 'email' ? (
+                      <Mail />
+                    ) : key === 'push' ? (
+                      <Smartphone />
+                    ) : (
+                      <Bell />
+                    )}
                   </span>
                   <div>
                     <strong>{title}</strong>
@@ -565,7 +595,7 @@ export default function NotificationsPage() {
                   </div>
                   <em>
                     {key === 'push'
-                      ? 'Chưa kích hoạt gửi push trên thiết bị'
+                      ? 'Cần cho phép thông báo trên điện thoại'
                       : 'Áp dụng cho tài khoản của bạn'}
                   </em>
                   <Toggle
@@ -596,9 +626,11 @@ export default function NotificationsPage() {
               <p>Mỗi nhóm được lưu độc lập.</p>
             </header>
             <div className="notification-category-list">
-              {groups.map(([key, icon, title, description]) => (
+              {groups.map(([key, Icon, title, description]) => (
                 <article key={key}>
-                  <span>{icon}</span>
+                  <span aria-hidden="true">
+                    <Icon size={18} />
+                  </span>
                   <div>
                     <strong>{title}</strong>
                     <small>{description}</small>
@@ -809,7 +841,9 @@ export default function NotificationsPage() {
                   the MB-517 backend is therefore safe (MB-517 rollout). */}
               {preferences.email.appointmentRemindersEnabled !== undefined && (
                 <article>
-                  <span>✉</span>
+                  <span aria-hidden="true">
+                    <Mail size={18} />
+                  </span>
                   <div>
                     <strong>Nhắc lịch hẹn qua email</strong>
                     <small>
@@ -861,7 +895,9 @@ export default function NotificationsPage() {
                 ] as const
               ).map(([key, title, description]) => (
                 <article key={key}>
-                  <span>✉</span>
+                  <span aria-hidden="true">
+                    <Mail size={18} />
+                  </span>
                   <div>
                     <strong>{title}</strong>
                     <small>{description}</small>
@@ -890,7 +926,9 @@ export default function NotificationsPage() {
             <section className="notification-digest-preview" aria-live="polite">
               <header>
                 <div>
-                  <span aria-hidden="true">☀</span>
+                  <span aria-hidden="true">
+                    <Sun size={20} />
+                  </span>
                   <div>
                     <strong>Bản xem trước tổng hợp hôm nay</strong>
                     <small>
@@ -930,7 +968,7 @@ export default function NotificationsPage() {
               )}
             </section>
           </section>
-        </main>
+        </div>
 
         <aside className="notification-settings-summary">
           <span className="notification-summary-kicker">Tóm tắt cài đặt</span>
@@ -972,60 +1010,67 @@ export default function NotificationsPage() {
           </div>
         </aside>
 
-        <footer
-          className={`notification-savebar ${dirty ? 'has-changes' : ''}`}
-        >
-          <div>
-            <strong>
-              {dirty ? '● Có thay đổi chưa lưu' : '✓ Cài đặt đã được lưu'}
-            </strong>
-            <AnimatePresence initial={false} mode="wait">
-              {timeNote ? (
-                <motion.small
-                  key="saved-time"
-                  role="status"
-                  {...reminderMotion}
-                  transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-                >
-                  {timeNote}
-                </motion.small>
-              ) : (
-                <motion.small
-                  key="scope"
-                  {...reminderMotion}
-                  transition={{ duration: 0.12, ease: [0.16, 1, 0.3, 1] }}
-                >
-                  Áp dụng cho tài khoản trên mọi thiết bị đã đăng nhập.
-                </motion.small>
+        {/* Shown only with something to save or report: it floats over the settings. */}
+        {(dirty || saving || error || timeNote) && (
+          <footer
+            className={`notification-savebar ${dirty ? 'has-changes' : ''}`}
+          >
+            <div>
+              <strong>
+                {dirty
+                  ? '● Có thay đổi chưa lưu'
+                  : error
+                    ? 'Chưa cập nhật được cài đặt'
+                    : '✓ Cài đặt đã được lưu'}
+              </strong>
+              <AnimatePresence initial={false} mode="wait">
+                {timeNote ? (
+                  <motion.small
+                    key="saved-time"
+                    role="status"
+                    {...reminderMotion}
+                    transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                  >
+                    {timeNote}
+                  </motion.small>
+                ) : (
+                  <motion.small
+                    key="scope"
+                    {...reminderMotion}
+                    transition={{ duration: 0.12, ease: [0.16, 1, 0.3, 1] }}
+                  >
+                    Áp dụng cho tài khoản trên mọi thiết bị đã đăng nhập.
+                  </motion.small>
+                )}
+              </AnimatePresence>
+              {error && <small role="alert">{error}</small>}
+            </div>
+            <div>
+              {error.includes('thiết bị khác') && (
+                <button type="button" onClick={() => void load()}>
+                  Tải lại
+                </button>
               )}
-            </AnimatePresence>
-            {error && <small role="alert">{error}</small>}
-          </div>
-          <div>
-            {error.includes('thiết bị khác') && (
-              <button type="button" onClick={() => void load()}>
-                Tải lại
+              <button
+                type="button"
+                disabled={!dirty || saving}
+                onClick={() => {
+                  setPreferences(saved)
+                  setError('')
+                }}
+              >
+                Hủy thay đổi
               </button>
-            )}
-            <button
-              type="button"
-              disabled={!dirty || saving}
-              onClick={() => {
-                setPreferences(saved)
-                setError('')
-              }}
-            >
-              Hủy thay đổi
-            </button>
-            <button
-              type="button"
-              disabled={!dirty || saving || timeInvalid}
-              onClick={() => void savePreferences()}
-            >
-              {saving ? 'Đang lưu…' : 'Lưu cài đặt'}
-            </button>
-          </div>
-        </footer>
+              <button
+                type="button"
+                disabled={!dirty || saving || timeInvalid}
+                onClick={() => void savePreferences()}
+              >
+                {saving ? 'Đang lưu…' : 'Lưu cài đặt'}
+              </button>
+            </div>
+          </footer>
+        )}
       </div>
     )
   }
@@ -1065,7 +1110,6 @@ export default function NotificationsPage() {
           }}
         >
           <span>Cài đặt</span>
-          <i>Điều chỉnh</i>
           <small>Kênh nhận và tần suất</small>
         </button>
       </nav>
@@ -1142,7 +1186,7 @@ export default function NotificationsPage() {
                           className={`notification-item-icon ${meta.tone}`}
                           aria-hidden="true"
                         >
-                          {meta.icon}
+                          <meta.icon size={20} />
                         </span>
                         <span className="notification-item-copy">
                           <span>

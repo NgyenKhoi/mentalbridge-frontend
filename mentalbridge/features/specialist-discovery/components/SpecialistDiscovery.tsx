@@ -416,7 +416,7 @@ export default function SpecialistDiscovery({
   }
 
   return (
-    <main className={styles.page} data-discovery-ui="">
+    <div className={styles.page} data-discovery-ui="">
       {returnSupportGuideId && (
         <Link
           className="btn btn-ghost"
@@ -905,6 +905,6 @@ export default function SpecialistDiscovery({
         }}
         originatingPlanActionId={originatingPlanActionId}
       />
-    </main>
+    </div>
   )
 }

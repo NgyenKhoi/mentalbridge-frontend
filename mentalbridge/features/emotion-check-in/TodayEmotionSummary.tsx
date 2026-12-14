@@ -10,6 +10,7 @@ import {
   localDateInTimeZone,
 } from '@/lib/emotion-check-in/presentation'
 import { getEmotionCheckIn } from './api/browser-emotion-check-in'
+import { MoodIcon } from './MoodIcon'
 import styles from './TodayEmotionSummary.module.css'
 
 type State =
@@ -84,7 +85,7 @@ export function TodayEmotionSummary() {
       ) : (
         <div className={styles.record}>
           <span className={styles.emoji} aria-hidden="true">
-            {emotionPresentation[state.checkIn.emotion].emoji}
+            <MoodIcon emotion={state.checkIn.emotion} size="1em" />
           </span>
           <div>
             <strong>{emotionPresentation[state.checkIn.emotion].label}</strong>

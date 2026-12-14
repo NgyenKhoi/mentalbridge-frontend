@@ -36,11 +36,13 @@ vi.mock('@/features/resources/api/browser-resources', () => ({
     .mockResolvedValue({ items: [], hasMore: false }),
 }))
 const day = vi.hoisted(() => ({
-  getSupportPlanOccurrences: vi.fn(),
+  getSupportPlanActionOccurrences: vi.fn(),
+  getCurrentSupportPlanActions: vi.fn(),
   getEmotionCheckIn: vi.fn(),
 }))
-vi.mock('@/features/support-plan/api/browser-support-plan', () => ({
-  getSupportPlanOccurrences: day.getSupportPlanOccurrences,
+vi.mock('@/features/support-plan/api/browser-support-plan-actions', () => ({
+  getSupportPlanActionOccurrences: day.getSupportPlanActionOccurrences,
+  getCurrentSupportPlanActions: day.getCurrentSupportPlanActions,
 }))
 vi.mock('@/features/emotion-check-in/api/browser-emotion-check-in', () => ({
   getEmotionCheckIn: day.getEmotionCheckIn,
@@ -133,7 +135,8 @@ beforeEach(() => {
   care.getCurrentReassessmentSelfReport.mockRejectedValue(new Error('none'))
   care.getReassessmentContext.mockResolvedValue(context)
   care.createReassessmentSelfReport.mockResolvedValue(report)
-  day.getSupportPlanOccurrences.mockResolvedValue({ occurrences: [] })
+  day.getSupportPlanActionOccurrences.mockResolvedValue({ occurrences: [] })
+  day.getCurrentSupportPlanActions.mockResolvedValue({ focuses: [] })
   day.getEmotionCheckIn.mockRejectedValue(new Error('none'))
 })
 
@@ -164,6 +167,32 @@ describe('LookBackPage', () => {
   it('opens the details of a day from the map, then the next day', async () => {
     const data = lookBack([summary()], 'IN_PROGRESS')
     api.getLookBack.mockResolvedValue(data)
+    day.getCurrentSupportPlanActions.mockResolvedValue({
+      focuses: [
+        {
+          actions: [
+            { actionId: 'a1', presentation: { title: 'Đi bộ 10 phút' } },
+          ],
+        },
+      ],
+    })
+    day.getSupportPlanActionOccurrences.mockImplementation(
+      async (from: string) => ({
+        occurrences:
+          from === '2026-11-09'
+            ? [
+                {
+                  occurrenceId: 'o1',
+                  actionId: 'a1',
+                  localDate: from,
+                  scheduledAt: `${from}T01:00:00Z`,
+                  displayState: 'COMPLETED',
+                  outcomeRecordedAt: `${from}T02:00:00Z`,
+                },
+              ]
+            : [],
+      }),
+    )
     render(<LookBackPage />)
     fireEvent.click(
       await screen.findByRole('button', {
@@ -172,16 +201,17 @@ describe('LookBackPage', () => {
     )
     const dialog = screen.getByRole('dialog', { name: 'Ngày 1 (09/11)' })
     expect(within(dialog).getByText(/Chặng 2 · Thứ Hai/)).toBeInTheDocument()
-    expect(
-      await within(dialog).findByText(
-        'Ngày này không có hoạt động nào trong kế hoạch.',
-      ),
-    ).toBeInTheDocument()
+    expect(await within(dialog).findByText('Đi bộ 10 phút')).toBeInTheDocument()
     expect(day.getEmotionCheckIn).toHaveBeenCalledWith('2026-11-09')
 
     fireEvent.click(within(dialog).getByRole('button', { name: /Ngày 2/ }))
     expect(
       screen.getByRole('dialog', { name: 'Ngày 2 (10/11)' }),
+    ).toBeInTheDocument()
+    expect(
+      await within(dialog).findByText(
+        'Chưa có hoạt động nào được đánh dấu xong vào ngày này.',
+      ),
     ).toBeInTheDocument()
   })
 

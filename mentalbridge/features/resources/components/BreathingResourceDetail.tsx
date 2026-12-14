@@ -128,7 +128,7 @@ export function BreathingResourceDetail({
   }
 
   return (
-    <main className={styles.page}>
+    <div className={styles.page}>
       <div className={styles.container}>
         <nav className={styles.breadcrumb} aria-label="Đường dẫn">
           <Link href={backHref}>← {backLabel}</Link>
@@ -540,6 +540,6 @@ export function BreathingResourceDetail({
           </div>
         </div>
       </Dialog>
-    </main>
+    </div>
   )
 }

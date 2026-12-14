@@ -115,6 +115,9 @@ describe('Care profile page', () => {
     expect(
       await screen.findByRole('heading', { name: 'Chưa tải được hồ sơ' }),
     ).toBeVisible()
+    expect(
+      screen.getByRole('heading', { name: 'Bảo mật tài khoản' }),
+    ).toBeVisible()
     expect(screen.queryByText('Bạn chưa có hồ sơ')).toBeNull()
     expect(screen.queryByLabelText(/Tên hiển thị/)).toBeNull()
 

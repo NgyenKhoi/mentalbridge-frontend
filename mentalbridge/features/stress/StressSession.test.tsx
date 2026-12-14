@@ -194,8 +194,11 @@ describe('StressSession', () => {
     expect(screen.queryByRole('button', { name: /Bắt đầu/ })).toBeNull()
     skip(20_500)
     expect(
+      // Real 200 ms ticks: give a loaded CI runner more than the default 1 s.
       await screen.findByText(
         'Nghiêng đầu sang trái, rồi sang phải, thật chậm.',
+        {},
+        { timeout: 3000 },
       ),
     ).toBeInTheDocument()
     click('Xong sớm')

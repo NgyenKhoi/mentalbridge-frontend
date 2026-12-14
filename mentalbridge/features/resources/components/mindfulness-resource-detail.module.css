@@ -54,6 +54,10 @@
   font-weight: 600;
 }
 
+.breadcrumb a svg {
+  flex: none;
+}
+
 .breadcrumb a {
   display: inline-flex;
   min-height: 44px;

@@ -535,6 +535,29 @@
   margin-bottom: 28px;
 }
 
+.oj-safety-result {
+  margin-bottom: 24px;
+  border-color: #e7cfa1;
+  background: #fff8ea;
+}
+
+.oj-safety-result h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.oj-safety-result .oj-callout-text {
+  color: #3d3320;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.oj-safety-result-link {
+  align-self: flex-start;
+  margin-top: 8px;
+  text-decoration: none;
+}
+
 .oj-callout-icon {
   width: 20px;
   height: 20px;
@@ -1077,6 +1100,7 @@
   align-items: center;
   gap: 6px;
   cursor: pointer;
+  min-height: 44px;
   padding: 6px 10px;
   border-radius: 8px;
   transition: all 0.15s;

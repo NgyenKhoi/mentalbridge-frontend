@@ -21,6 +21,7 @@ import {
   getEmotionCheckInProgress,
   listEmotionCheckIns,
 } from './api/browser-emotion-check-in'
+import { MoodIcon } from './MoodIcon'
 import styles from './EmotionProgressModal.module.css'
 
 type Props = Readonly<{
@@ -200,7 +201,9 @@ function SummaryCards({
         <p>Hôm nay</p>
         {current ? (
           <strong className={styles.currentEmotion}>
-            <span aria-hidden="true">{emotionCopy[current].emoji}</span>
+            <span aria-hidden="true">
+              <MoodIcon emotion={current} size="1em" />
+            </span>
             {emotionCopy[current].label}
           </strong>
         ) : (
@@ -334,7 +337,7 @@ function CalendarStrip({
             >
               <span className={styles.weekday}>{formatWeekday(localDate)}</span>
               <span className={styles.dayEmotion} aria-hidden="true">
-                {copy?.emoji ?? '—'}
+                {entry ? <MoodIcon emotion={entry.emotion} size="1em" /> : '—'}
               </span>
               <span className={styles.dayNumber}>{visualDate}</span>
               {entry ? <IntensityDots value={entry.intensity} /> : null}
@@ -347,8 +350,7 @@ function CalendarStrip({
                     <>
                       <b>{formatFullDate(localDate)}</b>
                       <span>
-                        {copy?.emoji} {copy?.label} · Mức cảm nhận{' '}
-                        {entry.intensity}/5
+                        {copy?.label} · Mức cảm nhận {entry.intensity}/5
                       </span>
                     </>
                   ) : (
@@ -367,7 +369,9 @@ function CalendarStrip({
       <div className={styles.legend} aria-label="Chú giải cảm xúc">
         {emotions.map((emotion) => (
           <span key={emotion}>
-            <i aria-hidden="true">{emotionCopy[emotion].emoji}</i>
+            <i aria-hidden="true">
+              <MoodIcon emotion={emotion} size="1em" />
+            </i>
             {emotionCopy[emotion].label}
           </span>
         ))}
@@ -440,7 +444,9 @@ function Distribution({ window }: Readonly<{ window: EmotionProgressWindow }>) {
             >
               <div className={styles.distributionLabel}>
                 <i aria-hidden="true" />
-                <span aria-hidden="true">{emotionCopy[emotion].emoji}</span>
+                <span aria-hidden="true">
+                  <MoodIcon emotion={emotion} size="1em" />
+                </span>
                 <b>{emotionCopy[emotion].label}</b>
               </div>
               <p>
@@ -493,7 +499,7 @@ function RecentHistory({ history }: Readonly<{ history: EmotionCheckIn[] }>) {
           return (
             <li key={entry.id} style={emotionStyle(entry.emotion)}>
               <span className={styles.historyEmoji} aria-hidden="true">
-                {copy.emoji}
+                <MoodIcon emotion={entry.emotion} size="1em" />
               </span>
               <p>
                 <time dateTime={entry.localDate}>

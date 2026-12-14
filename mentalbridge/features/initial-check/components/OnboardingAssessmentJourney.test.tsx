@@ -731,6 +731,27 @@ describe('OnboardingAssessmentJourney with Mầm (mam-v3)', () => {
     expect(moments).not.toContain('screening-half')
   })
 
+  it('puts the safety pathway on the result when item 9 is above zero', async () => {
+    tier('SELF_GUIDED_SUPPORT')
+    await reach(undefined, 'Vài ngày')
+
+    expect(
+      screen.getByRole('heading', { name: 'Có câu trả lời cần bạn lưu ý' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: 'Xem hỗ trợ trong khu vực đã chọn' }),
+    ).toHaveAttribute('href', '/safety-directory?trigger=positive-item-9')
+  })
+
+  it('shows no safety block when item 9 is zero', async () => {
+    tier('SELF_GUIDED_SUPPORT')
+    await reach()
+
+    expect(
+      screen.queryByRole('link', { name: 'Xem hỗ trợ trong khu vực đã chọn' }),
+    ).toBeNull()
+  })
+
   it('hides Mầm while the crisis panel is open', async () => {
     render(<OnboardingAssessmentJourney accountId={ACCOUNT} />)
     await screen.findByText(/Lưu thông tin & Bắt đầu bài sàng lọc đầu tiên/i)

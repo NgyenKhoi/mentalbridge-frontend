@@ -28,6 +28,7 @@ import {
   getMoodCategory,
 } from '@/features/journal/authoring'
 
+import { MoodIcon } from '@/features/emotion-check-in/MoodIcon'
 import { JournalDetail } from '@/features/journal/JournalDetail'
 import { dispatchMamEvent } from '@/features/mam/mam-events'
 import { dispatchMamGuide } from '@/features/mam/mam-guide'
@@ -1209,11 +1210,15 @@ export default function JournalPage() {
                                 className="journal-mood-icon"
                                 aria-hidden="true"
                               >
-                                {option.emoji}
+                                <MoodIcon
+                                  emotion={option.value}
+                                  size={32}
+                                  active={isSelected}
+                                />
                               </span>
-                              <strong className="journal-mood-name">
+                              <span className="journal-mood-name">
                                 {option.label}
-                              </strong>
+                              </span>
                             </label>
                           )
                         })}

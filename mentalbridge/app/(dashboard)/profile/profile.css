@@ -653,6 +653,10 @@
   .settings-safe article > button {
     width: 100%;
   }
+  /* The text keeps the row; a trailing label or button wraps below it. */
+  .settings-danger > div > div {
+    flex-basis: calc(100% - 64px);
+  }
   .settings-toast {
     left: 16px;
     right: 16px;

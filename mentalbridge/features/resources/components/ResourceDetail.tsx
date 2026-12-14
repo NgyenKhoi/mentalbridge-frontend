@@ -660,13 +660,13 @@ export default function ResourceDetail({
 
   if (loadState === 'loading') {
     return (
-      <main className={styles.page} aria-busy="true">
+      <div className={styles.page} aria-busy="true">
         <section className={styles.state} role="status">
           <span className={styles.loader} aria-hidden="true" />
           <h1>Đang chuẩn bị nội dung…</h1>
           <p>Một khoảng nhỏ dành cho bạn sắp sẵn sàng.</p>
         </section>
-      </main>
+      </div>
     )
   }
 
@@ -674,7 +674,7 @@ export default function ResourceDetail({
     const notFound = loadState === 'not-found'
     const fromGuide = Boolean(returnSupportGuideId)
     return (
-      <main className={styles.page}>
+      <div className={styles.page}>
         <section className={styles.state} role="alert">
           <span className={styles.stateIcon} aria-hidden="true">
             {notFound ? <CloudOff /> : <CircleAlert />}
@@ -712,7 +712,7 @@ export default function ResourceDetail({
             {backLabel}
           </Link>
         </section>
-      </main>
+      </div>
     )
   }
 
@@ -895,6 +895,7 @@ export default function ResourceDetail({
         resource={resource}
         date={date}
         backHref={backHref}
+        backLabel={backLabel}
         status={status}
         progressLoadState={progressLoadState}
         saving={saving}
@@ -922,6 +923,7 @@ export default function ResourceDetail({
         resource={resource}
         date={date}
         backHref={backHref}
+        backLabel={backLabel}
         embedUrl={embedUrl}
         status={status}
         progressLoadState={progressLoadState}
@@ -1103,7 +1105,7 @@ export default function ResourceDetail({
   }
 
   return (
-    <main className={styles.page}>
+    <div className={styles.page}>
       <article
         className={`${styles.article} ${isVideoResource(resource) ? styles.videoArticle : ''}`}
       >
@@ -1775,6 +1777,6 @@ export default function ResourceDetail({
           </button>
         </div>
       )}
-    </main>
+    </div>
   )
 }

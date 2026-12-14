@@ -38,10 +38,12 @@ const appointment: Appointment = {
 for (const role of ['USER', 'SPECIALIST'] as const) {
   test(`${role} appointment routes to a dedicated room and explicitly recovers token failure`, async ({
     page,
+    context,
   }) => {
     let accesses = 0
     const prefix = role === 'USER' ? '' : '/specialist'
-    await page.route(`**/api/consultation${prefix}/appointments`, (route) =>
+    // The call opens in its own window, so the mocks cover the whole context.
+    await context.route(`**/api/consultation${prefix}/appointments`, (route) =>
       route.fulfill({
         json: {
           items: [appointment],
@@ -60,7 +62,7 @@ for (const role of ['USER', 'SPECIALIST'] as const) {
         },
       }),
     )
-    await page.route(
+    await context.route(
       '**/api/consultation/appointments/*/video-session',
       (route) =>
         route.fulfill({
@@ -77,7 +79,7 @@ for (const role of ['USER', 'SPECIALIST'] as const) {
           },
         }),
     )
-    await page.route(
+    await context.route(
       '**/api/consultation/appointments/*/video-access',
       (route) => {
         accesses++
@@ -124,12 +126,15 @@ for (const role of ['USER', 'SPECIALIST'] as const) {
       page.getByRole('button', { name: 'Tham gia phiên tư vấn' }),
     ).toBeEnabled()
     expect(accesses).toBe(0)
+    const opened = context.waitForEvent('page')
     await page.getByRole('button', { name: 'Tham gia phiên tư vấn' }).click()
+    const call = await opened
     await expect(
-      page.getByRole('region', { name: 'Cuộc gọi tư vấn' }).getByRole('alert'),
-    ).toContainText('Chưa thể kết nối cuộc gọi')
+      call.getByRole('alert').filter({ hasText: 'Chưa thể kết nối cuộc gọi' }),
+    ).toBeVisible()
     expect(accesses).toBe(1)
-    await expect(page.getByText('private-fixture-detail')).toHaveCount(0)
+    await expect(call.getByText('private-fixture-detail')).toHaveCount(0)
+    await call.close()
     if (role === 'USER')
       await expect(
         page.getByRole('button', { name: 'Xác nhận kết thúc buổi tư vấn' }),

@@ -42,6 +42,7 @@ type Props = Readonly<{
   resource: PublicResourceDetail
   date: string
   backHref: string
+  backLabel: string
   embedUrl: string | null
   status: 'IN_PROGRESS' | 'COMPLETED'
   progressLoadState: 'loading' | 'ready' | 'error'
@@ -73,6 +74,7 @@ export function ProgressiveRelaxationResourceDetail({
   resource,
   date,
   backHref,
+  backLabel,
   status,
   progressLoadState,
   saving,
@@ -265,13 +267,13 @@ export function ProgressiveRelaxationResourceDetail({
   }
 
   return (
-    <main className={styles.page}>
+    <div className={styles.page}>
       <div className={styles.container}>
         <header className={styles.header}>
           <div className={styles.headerCopy}>
             <nav className={styles.breadcrumb} aria-label="Đường dẫn">
               <Link href={backHref}>
-                <ArrowLeft size={17} aria-hidden="true" /> Quay lại Tài nguyên
+                <ArrowLeft size={17} aria-hidden="true" /> {backLabel}
               </Link>
               <span aria-hidden="true">/</span>
               <span aria-current="page">
@@ -806,6 +808,6 @@ export function ProgressiveRelaxationResourceDetail({
           </button>
         </div>
       </Dialog>
-    </main>
+    </div>
   )
 }

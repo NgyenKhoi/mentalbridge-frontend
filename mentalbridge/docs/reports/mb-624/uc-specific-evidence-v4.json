@@ -286,7 +286,7 @@
         "scenario": "creates, refreshes, recovers from 412, revises, and tombstones on desktop",
         "assertions": [
           "page.getByRole('button', { name: 'Xem chi tiết' }).click()",
-          "page.getByRole('dialog')).toContainText('Bạn đã chọn: Tốt')"
+          "page.getByRole('dialog')).toContainText('Tốt')"
         ]
       },
       "mobile": {

@@ -3,11 +3,9 @@ import { emotionOptions } from '@/lib/emotion-check-in/presentation'
 
 export const JOURNAL_MOODS: ReadonlyArray<{
   value: JournalMood
-  emoji: string
   label: string
-}> = emotionOptions.map(({ value, emoji, label }) => ({
+}> = emotionOptions.map(({ value, label }) => ({
   value,
-  emoji,
   label,
 }))
 

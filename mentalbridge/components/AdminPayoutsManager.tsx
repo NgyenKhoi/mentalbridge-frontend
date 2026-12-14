@@ -494,11 +494,10 @@ export default function AdminPayoutsManager({
       {/* Page Heading */}
       <header className="apo-heading">
         <div>
-          <span>QUẢN TRỊ NỀN TẢNG &amp; TÀI CHÍNH Y TẾ</span>
           <h1>Đối soát chuyên gia</h1>
           <p>
-            Bố cục phân luồng cổng chi trả &amp; kiểm tra tự động các giao dịch
-            thù lao khám trực tuyến đã đủ điều kiện thanh quyết toán.
+            Theo dõi yêu cầu chi trả thù lao cho chuyên gia và kết quả chuyển
+            tiền qua cổng thanh toán.
           </p>
         </div>
         <div className="apo-heading-actions">
@@ -522,7 +521,7 @@ export default function AdminPayoutsManager({
             onClick={() => exportPayouts(items, names)}
           >
             <Download size={15} aria-hidden="true" />
-            Xuất bảng kê Payout
+            Xuất bảng kê chi trả
           </button>
         </div>
       </header>
@@ -554,7 +553,7 @@ export default function AdminPayoutsManager({
                 ? 'Tài khoản chờ xác nhận'
                 : id === 'ledger'
                   ? 'Yêu cầu chi trả'
-                  : 'Nhật ký Payout API'}
+                  : 'Nhật ký lệnh chi trả'}
               {id === 'queue' && queue.data && (
                 <b className="apo-count" aria-label={`${queueCount} tài khoản`}>
                   {queueCount}
@@ -748,7 +747,7 @@ export default function AdminPayoutsManager({
                         type="button"
                         onClick={() => setChosenTab('history')}
                       >
-                        Kiểm tra log cổng
+                        Xem nhật ký lệnh
                       </button>
                     </footer>
                   </article>

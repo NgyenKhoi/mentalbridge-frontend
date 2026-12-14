@@ -14,6 +14,12 @@
   gap: 20px;
 }
 
+@media (max-width: 640px) {
+  .page {
+    padding-inline: 0;
+  }
+}
+
 /* Header Section */
 .header {
   display: flex;
@@ -1574,7 +1580,13 @@
     flex-wrap: wrap;
   }
 
+  /* 56px date block + 16px gap beside the text; the actions take the next line. */
+  .rowContent {
+    flex-basis: calc(100% - 72px);
+  }
+
   .rowActions {
+    flex-basis: 100%;
     flex-wrap: wrap;
   }
 }
