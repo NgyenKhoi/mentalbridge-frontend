@@ -1404,6 +1404,38 @@ it('waits for owned terminal history and fails closed before choosing a represen
   expect(owner.propose).not.toHaveBeenCalled()
 })
 
+it('retains the native active plan and locks changes when its draft cannot be fetched', async () => {
+  const owner = api()
+  owner.getDraft.mockRejectedValueOnce(
+    new ApiError({
+      status: 503,
+      code: 'CARE_UNAVAILABLE',
+      message: 'Unavailable',
+    }),
+  )
+  await mount(
+    <SupportPlanActionWorkspace
+      api={owner}
+      legacyApi={legacy}
+      emotionApi={emotion}
+      origin={{ state: 'none' }}
+      now={now}
+    />,
+  )
+  await screen.findByText('Chưa cập nhật được kế hoạch hỗ trợ.')
+  await fireEvent.press(screen.getByRole('tab', { name: 'Kế hoạch' }))
+  const pause = await screen.findByRole('button', { name: 'Tạm dừng kế hoạch' })
+  expect(pause).toBeDisabled()
+  await fireEvent.press(pause)
+  expect(owner.changeStatus).not.toHaveBeenCalled()
+  await fireEvent.press(screen.getByRole('button', { name: 'Thử tải lại' }))
+  await waitFor(() =>
+    expect(
+      screen.getByRole('button', { name: 'Tạm dừng kế hoạch' }),
+    ).toBeEnabled(),
+  )
+})
+
 it('treats an unclassified proxy 404 as an API failure, with the plan heading still visible', async () => {
   const owner = api()
   owner.getCurrent.mockRejectedValue(
