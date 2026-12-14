@@ -507,42 +507,40 @@ export function ResourceDetailScreen({
 
   if (resource.interactionType === 'BREATHING_PACER') {
     return (
-      <>
-        {refreshNotice}
-        <BreathingResourceDetail
-          key={`${subject}:${resource.id}:${resource.contentVersion}:${localDate}`}
-          resource={resource}
-          completed={completed}
-          progressReady={progressQuery.isSuccess}
-          progressError={progressQuery.isError}
-          saving={saveMutation.isPending}
-          message={notice}
-          onRetryProgress={() => {
-            void progressQuery.refetch()
-          }}
-          onComplete={(update) => saveMutation.mutateAsync(update)}
-          onBack={onBack}
-          {...(onHome ? { onHome } : {})}
-          bookmarked={bookmarked}
-          bookmarkEnabled={
-            !bookmarkQuery.isPending && !bookmarkMutation.isPending
-          }
-          bookmarkUnavailable={bookmarkQuery.isError || bookmarkUncertain}
-          {...(rewardApi
-            ? {
-                onBookmark: () => {
-                  if (bookmarkQuery.isError || bookmarkUncertain) {
-                    void bookmarkQuery.refetch().then((result) => {
-                      if (result.isSuccess) setBookmarkUncertain(false)
-                    })
-                  } else {
-                    bookmarkMutation.mutate(bookmarked)
-                  }
-                },
-              }
-            : {})}
-        />
-      </>
+      <BreathingResourceDetail
+        key={`${subject}:${resource.id}:${resource.contentVersion}:${localDate}`}
+        resource={resource}
+        refreshNotice={refreshNotice}
+        completed={completed}
+        progressReady={progressQuery.isSuccess}
+        progressError={progressQuery.isError}
+        saving={saveMutation.isPending}
+        message={notice}
+        onRetryProgress={() => {
+          void progressQuery.refetch()
+        }}
+        onComplete={(update) => saveMutation.mutateAsync(update)}
+        onBack={onBack}
+        {...(onHome ? { onHome } : {})}
+        bookmarked={bookmarked}
+        bookmarkEnabled={
+          !bookmarkQuery.isPending && !bookmarkMutation.isPending
+        }
+        bookmarkUnavailable={bookmarkQuery.isError || bookmarkUncertain}
+        {...(rewardApi
+          ? {
+              onBookmark: () => {
+                if (bookmarkQuery.isError || bookmarkUncertain) {
+                  void bookmarkQuery.refetch().then((result) => {
+                    if (result.isSuccess) setBookmarkUncertain(false)
+                  })
+                } else {
+                  bookmarkMutation.mutate(bookmarked)
+                }
+              },
+            }
+          : {})}
+      />
     )
   }
 
