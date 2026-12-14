@@ -453,6 +453,40 @@ describe('SPECIALIST appointment workbench', () => {
     expect(decide).not.toHaveBeenCalled()
   })
 
+  it('shares one refresh across rapid retry presses and keeps decisions locked until it resolves', async () => {
+    const initialList = makeAppointmentList()
+    let finishRefresh: (value: SpecialistAppointmentList) => void = () => {}
+    const refresh = new Promise<SpecialistAppointmentList>((resolve) => {
+      finishRefresh = resolve
+    })
+    const listAssigned = jest
+      .fn()
+      .mockResolvedValueOnce(initialList)
+      .mockRejectedValueOnce(new Error('network unavailable'))
+      .mockReturnValue(refresh)
+    await renderScreen(
+      <SpecialistAppointmentsScreen api={makeApi({ listAssigned })} />,
+    )
+
+    const accept = await screen.findByRole('button', { name: 'Xác nhận' })
+    await waitFor(() => expect(accept).toBeEnabled())
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Làm mới lịch hẹn' }),
+    )
+    const retry = await screen.findByRole('button', { name: /Thử lại/ })
+    await act(async () => {
+      await fireEvent.press(retry)
+      await fireEvent.press(retry)
+    })
+
+    expect(listAssigned).toHaveBeenCalledTimes(3)
+    expect(accept).toBeDisabled()
+    await act(async () => {
+      finishRefresh(initialList)
+    })
+    await waitFor(() => expect(accept).toBeEnabled())
+  })
+
   it('fails closed for the wrong role or specialist', async () => {
     const decide = jest.fn()
     const api = makeApi({

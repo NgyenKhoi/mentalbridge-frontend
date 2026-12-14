@@ -85,6 +85,7 @@ export function SpecialistAppointmentsScreen({
   const [authorityRecovery, setAuthorityRecovery] =
     useState<AuthorityRecovery>('idle')
   const authorityLockedRef = useRef(false)
+  const authorityRefreshRef = useRef<Promise<boolean> | null>(null)
   const commandKeys = useRef(new Map<string, string>())
   const scrollRef = useRef<ScrollView>(null)
   const listOffset = useRef(0)
@@ -106,21 +107,31 @@ export function SpecialistAppointmentsScreen({
     }) => api.decide(input.appointment, input.decision, input.idempotencyKey),
   })
 
-  const reconcileAuthority = async () => {
+  const reconcileAuthority = () => {
+    if (authorityRefreshRef.current) return authorityRefreshRef.current
+
     authorityLockedRef.current = true
     setAuthorityRecovery('refreshing')
-    const result = await appointmentsQuery.refetch()
-    if (
-      result.isError ||
-      !result.data ||
-      result.data.items.some((item) => item.specialistAccountId !== subject)
-    ) {
-      setAuthorityRecovery('blocked')
-      return false
-    }
-    setAuthorityRecovery('idle')
-    authorityLockedRef.current = false
-    return true
+    const refresh = appointmentsQuery
+      .refetch()
+      .then((result) => {
+        if (
+          result.isError ||
+          !result.data ||
+          result.data.items.some((item) => item.specialistAccountId !== subject)
+        ) {
+          setAuthorityRecovery('blocked')
+          return false
+        }
+        setAuthorityRecovery('idle')
+        authorityLockedRef.current = false
+        return true
+      })
+      .finally(() => {
+        authorityRefreshRef.current = null
+      })
+    authorityRefreshRef.current = refresh
+    return refresh
   }
 
   const data = appointmentsQuery.data
@@ -201,6 +212,7 @@ export function SpecialistAppointmentsScreen({
         decision,
         idempotencyKey,
       })
+      await authorityRefreshRef.current
       queryClient.setQueryData<SpecialistAppointmentList>(
         queryKey,
         (current) =>
@@ -227,6 +239,7 @@ export function SpecialistAppointmentsScreen({
           error.status === 412 ||
           AUTHORITY_ERROR_CODES.has(error.code))
       if (authorityChanged) {
+        await authorityRefreshRef.current
         await reconcileAuthority()
       }
       if (
@@ -250,7 +263,7 @@ export function SpecialistAppointmentsScreen({
         data={agenda}
         next={agenda ? groups.upcoming[0] : undefined}
         loading={loading}
-        refreshing={appointmentsQuery.isFetching}
+        refreshing={appointmentsQuery.isFetching || decisionMutation.isPending}
         onRefresh={() => void reconcileAuthority()}
         onSearch={() => {
           if (searchOpen) updateSearch('')

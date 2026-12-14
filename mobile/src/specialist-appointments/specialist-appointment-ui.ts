@@ -17,7 +17,10 @@ const APPOINTMENT_STATUS_LABELS: Record<
   CANCELLED: 'Đã hủy',
 }
 
-const SESSION_OUTCOME_LABELS = {
+const SESSION_OUTCOME_LABELS: Record<
+  NonNullable<SpecialistAppointment['sessionOutcome']>,
+  string
+> = {
   COMPLETED: 'Đã hoàn thành',
   USER_NO_SHOW: 'Thân chủ vắng mặt',
   SPECIALIST_NO_SHOW: 'Bạn vắng mặt',

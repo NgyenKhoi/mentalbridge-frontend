@@ -1,11 +1,22 @@
 import { fireEvent, render, screen } from '@testing-library/react-native'
-import { Dimensions } from 'react-native'
+import { useWindowDimensions } from 'react-native'
 import { appointment } from '@/appointments/appointment-fixtures'
 import { ChatInbox } from './ChatInbox'
 
 jest.mock('@/resources/useResourceFonts', () => ({
   useResourceFonts: () => false,
 }))
+
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
+  __esModule: true,
+  default: jest.fn(),
+}))
+
+const windowDimensions = { width: 800, height: 800, scale: 1, fontScale: 1 }
+
+beforeEach(() => {
+  jest.mocked(useWindowDimensions).mockReturnValue(windowDimensions)
+})
 
 it.each([
   ['SPECIALIST', 'UTC', '00:30', '14/10/2030'],
@@ -84,39 +95,32 @@ it('filters real appointment rows and opens their exact conversation id', async 
 })
 
 it('lays out all four specialist filters with 44-point targets at 375 points', async () => {
-  const getDimensions = Dimensions.get.bind(Dimensions)
-  const dimensions = jest
-    .spyOn(Dimensions, 'get')
-    .mockImplementation((name) => ({
-      ...getDimensions(name),
-      width: 375,
-    }))
-  try {
-    await render(
-      <ChatInbox
-        items={[
-          { ...appointment, id: 'active', status: 'IN_PROGRESS' },
-          { ...appointment, id: 'completed', status: 'COMPLETED' },
-        ]}
-        loading={false}
-        failed={false}
-        role="SPECIALIST"
-        onBack={jest.fn()}
-        onRetry={jest.fn()}
-        onOpen={jest.fn()}
-      />,
-    )
-    const tabs = screen.getAllByRole('tab')
-    expect(tabs).toHaveLength(4)
-    for (const tab of tabs) {
-      expect(tab).toHaveStyle({ minHeight: 44, flex: 1 })
-    }
-    const ended = screen.getByRole('tab', { name: 'Đã kết thúc' })
-    await fireEvent.press(ended)
-    expect(ended).toBeSelected()
-    expect(screen.queryByText(/#active/)).toBeNull()
-    expect(screen.getByText(/#complete/)).toBeOnTheScreen()
-  } finally {
-    dimensions.mockRestore()
+  jest.mocked(useWindowDimensions).mockReturnValue({
+    ...windowDimensions,
+    width: 375,
+  })
+  await render(
+    <ChatInbox
+      items={[
+        { ...appointment, id: 'active', status: 'IN_PROGRESS' },
+        { ...appointment, id: 'completed', status: 'COMPLETED' },
+      ]}
+      loading={false}
+      failed={false}
+      role="SPECIALIST"
+      onBack={jest.fn()}
+      onRetry={jest.fn()}
+      onOpen={jest.fn()}
+    />,
+  )
+  const tabs = screen.getAllByRole('tab')
+  expect(tabs).toHaveLength(4)
+  for (const tab of tabs) {
+    expect(tab).toHaveStyle({ minHeight: 44, flex: 1 })
   }
+  const ended = screen.getByRole('tab', { name: 'Đã kết thúc' })
+  await fireEvent.press(ended)
+  expect(ended).toBeSelected()
+  expect(screen.queryByText(/#active/)).toBeNull()
+  expect(screen.getByText(/#complete/)).toBeOnTheScreen()
 })
