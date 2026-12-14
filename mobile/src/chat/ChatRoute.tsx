@@ -143,7 +143,7 @@ function AccountChat({
       role={role}
       onBack={() => router.back()}
       onRetry={() => {
-        void appointments.refetch()
+        void appointments.refetch({ cancelRefetch: false })
       }}
       onOpen={(id) =>
         router.push({ pathname: './messages', params: { appointmentId: id } })

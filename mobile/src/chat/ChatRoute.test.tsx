@@ -240,6 +240,43 @@ it('empty owner appointment list is explicit and does not grant a chat session',
   await value.view.unmount()
 })
 
+it('coalesces repeated inbox refreshes while one request is pending', async () => {
+  mockParams = {}
+  const item = { ...appointment, modality: 'IN_APP_CHAT', status: 'CONFIRMED' }
+  const loaded = {
+    items: [item],
+    count: 1,
+    generatedAt: eligibility.serverTime,
+  }
+  const updatedName = 'Chuyên gia sau khi tải lại'
+  let finishRefresh!: (value: typeof loaded) => void
+  mockList.mockResolvedValueOnce(loaded).mockReturnValue(
+    new Promise((resolve) => {
+      finishRefresh = resolve
+    }),
+  )
+  const { view } = await route()
+  await screen.findByRole('button', {
+    name: `Mở phiên trò chuyện với ${item.specialistDisplayName}`,
+  })
+  const refresh = screen.getByRole('button', { name: 'Tải lại lịch hẹn' })
+  await fireEvent.press(refresh)
+  await fireEvent.press(refresh)
+  expect(mockList).toHaveBeenCalledTimes(2)
+  await act(async () => {
+    finishRefresh({
+      ...loaded,
+      items: [{ ...item, specialistDisplayName: updatedName }],
+    })
+  })
+  expect(
+    await screen.findByRole('button', {
+      name: `Mở phiên trò chuyện với ${updatedName}`,
+    }),
+  ).toBeOnTheScreen()
+  await view.unmount()
+})
+
 it('keeps USER conversations on network refresh failure and clears them when access is lost', async () => {
   mockParams = {}
   const list = {
