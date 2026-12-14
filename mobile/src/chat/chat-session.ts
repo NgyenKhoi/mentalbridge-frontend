@@ -39,6 +39,21 @@ export const initialChatState: ChatState = {
   issue: null,
 }
 
+function isRetryableHistoryError(error: unknown): boolean {
+  if (!(error instanceof ApiError)) return false
+  if (
+    error.code === 'CHAT_CONTRACT_MISMATCH' ||
+    error.code === 'CHAT_HISTORY_RECOVERY_INCOMPLETE'
+  )
+    return false
+  if (isAccessLost(error)) return false
+  return (
+    error.code === 'NETWORK_ERROR' ||
+    error.code === 'REQUEST_TIMEOUT' ||
+    (error.status !== undefined && error.status >= 500 && error.status < 600)
+  )
+}
+
 // Appointment/account-bound, volatile only. Never an offline queue or lifecycle authority.
 export class ChatSession {
   private state: ChatState = initialChatState
@@ -607,7 +622,8 @@ export class ChatSession {
       await this.history(generation, true)
     } catch (error) {
       if (!this.alive(generation)) return
-      if (user && !isAccessLost(error)) this.patch({ olderFailed: true })
+      if (user && isRetryableHistoryError(error))
+        this.patch({ olderFailed: true })
       else this.failure(error)
     } finally {
       if (user && this.alive(generation)) this.patch({ loadingOlder: false })
