@@ -5,6 +5,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react-native'
 import type {
   DependencyList,
@@ -225,6 +226,61 @@ function mindfulnessDetail() {
     },
   })
 }
+
+it.each([
+  ['mindfulness', mindfulnessDetail()],
+  [
+    'breathing',
+    detail({
+      title: 'Thở chậm',
+      category: 'BREATHING',
+      interactionType: 'BREATHING_PACER',
+    }),
+  ],
+] as const)(
+  'keeps %s content and refresh retry inside the scrolling screen',
+  async (_kind, resource) => {
+    const refreshed = { ...resource, title: `${resource.title} đã cập nhật` }
+    const getResource = jest
+      .fn()
+      .mockResolvedValueOnce(resource)
+      .mockRejectedValueOnce(
+        new ApiError({
+          code: 'DEPENDENCY_UNAVAILABLE',
+          message: 'Unavailable',
+          status: 503,
+        }),
+      )
+      .mockResolvedValueOnce(refreshed)
+    const { client } = await renderDetail(
+      screenFor(api(resource, { getResource }), resource.id),
+    )
+    await screen.findByText(resource.title)
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: ['resource', resource.id] })
+    })
+    await screen.findByText('Chưa cập nhật được nội dung tài nguyên.')
+    let scroll = screen.getByText(resource.title).parent
+    while (scroll && !scroll.props.onScroll) scroll = scroll.parent
+    expect(scroll).not.toBeNull()
+    const content = within(scroll!)
+    expect(content.getByText(resource.title)).toBeOnTheScreen()
+    expect(
+      content.getByText('Chưa cập nhật được nội dung tài nguyên.'),
+    ).toBeOnTheScreen()
+    expect(
+      screen.getAllByText('Chưa cập nhật được nội dung tài nguyên.'),
+    ).toHaveLength(1)
+    await fireEvent.press(
+      content.getByRole('button', { name: 'Thử tải tài nguyên' }),
+    )
+    await screen.findByText(refreshed.title)
+    expect(getResource).toHaveBeenLastCalledWith(resource.id, 'vi-VN')
+    expect(
+      screen.queryByText('Chưa cập nhật được nội dung tài nguyên.'),
+    ).toBeNull()
+  },
+)
 
 describe('featured mindfulness parity with web', () => {
   beforeEach(() => {
