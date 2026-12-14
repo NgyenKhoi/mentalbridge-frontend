@@ -449,18 +449,108 @@ it('ignores an old inbox page that completes after marking all notifications rea
   expect(list.mock.calls).toEqual([[undefined], ['older'], [undefined]])
 })
 
-it('keeps the notification when deletion fails', async () => {
-  const deleteNotification = jest.fn().mockRejectedValue(new Error('offline'))
-  await mount(fixtureApi({ deleteNotification }))
-  await screen.findByText('Lời nhắc của bạn')
+it('treats a concurrently deleted notification as removed and keeps the other loaded pages', async () => {
+  const first = notification()
+  const remaining = notification({ id: targetId, title: 'Thông báo vẫn còn' })
+  const list = jest
+    .fn()
+    .mockResolvedValueOnce({ ...page([first], 'older'), unreadCount: 2 })
+    .mockResolvedValueOnce({ ...page([remaining]), unreadCount: 2 })
+    .mockResolvedValueOnce({ ...page([], 'older'), unreadCount: 1 })
+    .mockResolvedValueOnce({ ...page([remaining]), unreadCount: 1 })
+  const deleteNotification = jest.fn().mockRejectedValue(
+    new ApiError({
+      code: 'NOT_FOUND',
+      message: 'Already deleted',
+      status: 404,
+    }),
+  )
+  await mount(fixtureApi({ list, deleteNotification }))
+  await screen.findByText('2 thông báo chưa đọc')
+  await press('Xem thông báo cũ hơn')
+  await screen.findByText(remaining.title)
+
   await press('Xóa thông báo: Lời nhắc của bạn')
   await press('Xác nhận xóa')
-  expect(
-    await screen.findByText(/Chưa thể hoàn tất thao tác/),
-  ).toBeOnTheScreen()
-  expect(screen.getByText('Lời nhắc của bạn')).toBeOnTheScreen()
-  expect(screen.queryByText('Đã xóa thông báo.')).toBeNull()
+  await screen.findByText('Đã xóa thông báo.')
+  expect(screen.getByText(remaining.title)).toBeOnTheScreen()
+  expect(screen.queryByText(first.title)).toBeNull()
+  expect(screen.getByText('1 thông báo chưa đọc')).toBeOnTheScreen()
+  expect(deleteNotification).toHaveBeenCalledTimes(1)
+  expect(list.mock.calls).toEqual([
+    [undefined],
+    ['older'],
+    [undefined],
+    ['older'],
+  ])
 })
+
+it.each([401, 403])(
+  'hides the inbox after DELETE loses access with %s and a subsequent retry is offline',
+  async (status) => {
+    const list = jest
+      .fn()
+      .mockResolvedValueOnce(page())
+      .mockRejectedValue(new Error('offline'))
+    const deleteNotification = jest
+      .fn()
+      .mockRejectedValue(
+        new ApiError({ code: 'ACCESS_DENIED', message: 'Denied', status }),
+      )
+    await mount(fixtureApi({ list, deleteNotification }))
+    await screen.findByText('Lời nhắc của bạn')
+    await press('Xóa thông báo: Lời nhắc của bạn')
+    await press('Xác nhận xóa')
+    await waitFor(() =>
+      expect(screen.queryByText('Lời nhắc của bạn')).toBeNull(),
+    )
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Tải lại thông báo' }),
+      ).toBeEnabled(),
+    )
+    await press('Tải lại thông báo')
+    await screen.findByRole('alert')
+    expect(screen.queryByText('Lời nhắc của bạn')).toBeNull()
+    expect(screen.queryByText('Đã xóa thông báo.')).toBeNull()
+  },
+)
+
+it.each([
+  new ApiError({ code: 'NETWORK_ERROR', message: 'Offline' }),
+  new ApiError({
+    code: 'DEPENDENCY_UNAVAILABLE',
+    message: 'Unavailable',
+    status: 503,
+  }),
+])(
+  'keeps the notification and allows a new confirmation after deletion fails with $code',
+  async (error) => {
+    const deleteNotification = jest
+      .fn()
+      .mockRejectedValueOnce(error)
+      .mockResolvedValueOnce(undefined)
+    const list = jest
+      .fn()
+      .mockResolvedValueOnce(page())
+      .mockResolvedValueOnce(page([]))
+    await mount(fixtureApi({ deleteNotification, list }))
+    await screen.findByText('Lời nhắc của bạn')
+    await press('Xóa thông báo: Lời nhắc của bạn')
+    await press('Xác nhận xóa')
+    expect(
+      await screen.findByText(/Chưa thể hoàn tất thao tác/),
+    ).toBeOnTheScreen()
+    expect(screen.getByText('Lời nhắc của bạn')).toBeOnTheScreen()
+    expect(screen.queryByText('Đã xóa thông báo.')).toBeNull()
+    await press('Xóa thông báo: Lời nhắc của bạn')
+    expect(deleteNotification).toHaveBeenCalledTimes(1)
+    await press('Xác nhận xóa')
+    await screen.findByText('Đã xóa thông báo.')
+    expect(deleteNotification).toHaveBeenCalledTimes(2)
+    expect(screen.getByText('0 thông báo chưa đọc')).toBeOnTheScreen()
+  },
+)
 
 it('does not mark read optimistically after dependency failure', async () => {
   const api = fixtureApi({
