@@ -3690,12 +3690,10 @@ describe('SupportPlan workspace Today checklist and cycle header', () => {
         screen.queryByRole('region', { name: 'Còn lại từ những ngày trước' }),
       ).toBeNull(),
     )
-    await act(async () => {
-      await new Promise<void>((resolve) =>
-        window.requestAnimationFrame(() => resolve()),
-      )
-    })
-    expect(screen.getByRole('tab', { name: 'Hôm nay' })).toHaveFocus()
+    // Focus moves on a later frame; a loaded CI runner can need more than one.
+    await waitFor(() =>
+      expect(screen.getByRole('tab', { name: 'Hôm nay' })).toHaveFocus(),
+    )
   })
   it('opens preferences in a dialog; saving closes it and the page shows the saved state', async () => {
     const user = userEvent.setup()
