@@ -323,9 +323,19 @@ export function SupportPlanActionWorkspace({
     ),
   )
   const refresh = async () => {
-    const [a, b] = await Promise.all([current.refetch(), draft.refetch()])
+    const [a, b] = await Promise.all([
+      current.refetch({ cancelRefetch: false }),
+      draft.refetch({ cancelRefetch: false }),
+    ])
     if (a.isError || b.isError) throw new Error('Current plan unavailable')
   }
+  const [lastAccessError, setLastAccessError] = useState<Error | null>(null)
+  const accessError =
+    current.isSuccess && draft.isSuccess
+      ? null
+      : ([current.error, draft.error].find(isAccessLost) ?? lastAccessError)
+  if (accessError !== lastAccessError) setLastAccessError(accessError)
+
   if (!subject || current.isPending || draft.isPending)
     return (
       <Screen layout="dashboard" backgroundColor={planBackground}>
@@ -341,12 +351,7 @@ export function SupportPlanActionWorkspace({
       </Screen>
     )
   const loadError = current.isError || draft.isError
-  if (
-    isAccessLost(current.error) ||
-    isAccessLost(draft.error) ||
-    current.data === undefined ||
-    draft.data === undefined
-  )
+  if (accessError || (current.data === undefined && draft.data === undefined))
     return (
       <Screen layout="dashboard" backgroundColor={planBackground}>
         <SupportPlanHeader fontsLoaded={fontsLoaded} />
@@ -359,8 +364,9 @@ export function SupportPlanActionWorkspace({
         />
       </Screen>
     )
-  const needsHistory = !current.data && !draft.data
+  const needsHistory = current.data === null && draft.data === null
   const native =
+    (loadError && !current.data && !draft.data) ||
     current.data?.representationMode === 'NATIVE_V3' ||
     draft.data?.representationMode === 'NATIVE_V3' ||
     (needsHistory &&
@@ -370,11 +376,13 @@ export function SupportPlanActionWorkspace({
     return (
       <SupportPlanScreen
         api={legacyApi}
+        {...(loadError ? { retryWorkspaceAuthority: refresh } : {})}
         homeOrigin={homeOrigin}
         {...(proposalId ? { proposalId } : {})}
         nativeProposalEntry={
           <NativeProposalEntry
             api={api}
+            disabled={loadError}
             current={current.data ?? null}
             draft={draft.data ?? null}
             onChanged={refresh}
@@ -558,8 +566,9 @@ export function NativeSupportPlanScreen({
   const subject = session?.subject
   const queryClient = useQueryClient()
   const [notice, setNotice] = useState(''),
-    [busy, setBusy] = useState(false),
+    [mutating, setBusy] = useState(false),
     [dirty, setDirty] = useState(false)
+  const busy = mutating || loadError
   const [confirmation, setConfirmation] = useState<
     'PAUSED' | 'COMPLETED' | 'DISCARDED' | null
   >(null)
@@ -775,7 +784,7 @@ export function NativeSupportPlanScreen({
     return key.current.key
   }
   const run = async (operation: () => Promise<unknown>, success: string) => {
-    if (running.current || dirty) return
+    if (loadError || running.current || dirty) return
     running.current = true
     setBusy(true)
     setNotice('')
@@ -795,7 +804,7 @@ export function NativeSupportPlanScreen({
     }
   }
   const loadReview = async () => {
-    if (!current || !draft || running.current || dirty) return
+    if (loadError || !current || !draft || running.current || dirty) return
     running.current = true
     setBusy(true)
     setNotice('')
@@ -1196,7 +1205,7 @@ export function NativeSupportPlanScreen({
             {otherItems.map((item) => renderActivity(item, false, 'action'))}
           </View>
         ) : null}
-        {!current && historyReady ? (
+        {!current && historyReady && !loadError ? (
           <View style={styles.panel}>
             <Text style={styles.body}>
               {draft
@@ -1376,7 +1385,7 @@ export function NativeSupportPlanScreen({
             ) : null}
           </View>
         ) : null}
-        {!current && historyReady ? (
+        {!current && historyReady && !loadError ? (
           <View style={styles.panel}>
             <Text style={styles.body}>
               {draft

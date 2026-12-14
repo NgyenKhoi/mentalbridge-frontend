@@ -809,11 +809,13 @@ export function SupportPlanScreen({
   homeOrigin = noHomePlanOrigin,
   proposalId,
   nativeProposalEntry,
+  retryWorkspaceAuthority,
 }: Readonly<{
   api: SupportPlanApi
   homeOrigin?: HomePlanOriginInput
   proposalId?: string
   nativeProposalEntry?: ReactNode
+  retryWorkspaceAuthority?: () => Promise<void>
 }>) {
   const { session, signOut } = useSession()
   const subject = session?.subject
@@ -1105,8 +1107,17 @@ export function SupportPlanScreen({
     }
   }
 
+  const planReadsUnavailable =
+    !currentQuery.isSuccess ||
+    !draftQuery.isSuccess ||
+    Boolean(retryWorkspaceAuthority)
   const runGovernedMutation = (command: () => void) => {
-    if (!authorityLockedRef.current && !occurrenceAuthorityMismatch) command()
+    if (
+      !planReadsUnavailable &&
+      !authorityLockedRef.current &&
+      !occurrenceAuthorityMismatch
+    )
+      command()
   }
 
   const choiceMutation = useMutation({
@@ -1327,6 +1338,7 @@ export function SupportPlanScreen({
   })
 
   const busy =
+    planReadsUnavailable ||
     authorityRecovery !== 'idle' ||
     occurrenceAuthorityMismatch ||
     choiceMutation.isPending ||
@@ -1337,6 +1349,14 @@ export function SupportPlanScreen({
     proposalReviewMutation.isPending ||
     proposalDecisionMutation.isPending ||
     replacementMutation.isPending
+
+  const [lastAccessError, setLastAccessError] = useState<Error | null>(null)
+  const accessError =
+    currentQuery.isSuccess && draftQuery.isSuccess
+      ? null
+      : ([currentQuery.error, draftQuery.error].find(isAccessLost) ??
+        lastAccessError)
+  if (accessError !== lastAccessError) setLastAccessError(accessError)
 
   if (!subject) {
     return (
@@ -1373,13 +1393,11 @@ export function SupportPlanScreen({
     )
   }
 
-  const primaryError = currentQuery.error ?? draftQuery.error
+  const primaryError = accessError ?? currentQuery.error ?? draftQuery.error
   if (
     primaryError &&
-    (isAccessLost(currentQuery.error) ||
-      isAccessLost(draftQuery.error) ||
-      currentQuery.data === undefined ||
-      draftQuery.data === undefined)
+    (accessError ||
+      (currentQuery.data === undefined && draftQuery.data === undefined))
   ) {
     const unauthorized =
       primaryError instanceof ApiError && primaryError.status === 401
@@ -1453,14 +1471,19 @@ export function SupportPlanScreen({
       />
 
       {notice && <StateMessage notice={notice} />}
-      {primaryError && (
+      {(primaryError || retryWorkspaceAuthority) && (
         <View style={styles.partialError}>
           <StateMessage
             notice={{ message: loadErrorMessage(primaryError), tone: 'error' }}
           />
           <SecondaryButton
             label="Thử tải lại"
-            onPress={() => void refreshAuthority()}
+            disabled={currentQuery.isFetching || draftQuery.isFetching}
+            onPress={() => {
+              void retryWorkspaceAuthority?.().catch(() => undefined)
+              void currentQuery.refetch({ cancelRefetch: false })
+              void draftQuery.refetch({ cancelRefetch: false })
+            }}
           />
         </View>
       )}
@@ -1519,7 +1542,7 @@ export function SupportPlanScreen({
         />
       )}
 
-      {!activePlan && (
+      {!activePlan && !planReadsUnavailable && (
         <View style={styles.emptyPanel}>
           <Text style={styles.sectionTitle}>Chưa có kế hoạch hỗ trợ</Text>
           <Text style={styles.body}>
@@ -1612,7 +1635,7 @@ export function SupportPlanScreen({
               }
             : {})}
           busy={busy}
-          canActivate={!current}
+          canActivate={current === null}
           appointmentUnavailable={Boolean(
             draftProfessionalAction && draftAppointmentQuery.isError,
           )}
