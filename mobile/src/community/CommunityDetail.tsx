@@ -54,6 +54,7 @@ import {
   CommunityIcon,
   CommunityMessage,
   communityMessage,
+  communityTopicLabel,
   uniqueItems,
   communityText,
   IconButton,
@@ -650,7 +651,10 @@ export function CommunityDetail({
             <PostHeader
               author={post.author}
               publishedAt={post.publishedAt}
-              topics={post.topics.map((code) => topicLabels.get(code) ?? code)}
+              topics={post.topics.flatMap((code) => {
+                const label = communityTopicLabel(code, topicLabels)
+                return label ? [label] : []
+              })}
             />
             {post.author.state === 'ANONYMOUS' && (
               <Txt style={[communityText.meta, local.note]}>
