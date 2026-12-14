@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -49,8 +49,10 @@ const level = (value: number) =>
 const click = (name: string | RegExp) =>
   fireEvent.click(screen.getByRole('button', { name }))
 // The calm timer reads the clock on every 200 ms tick: moving the clock is enough to spend its minute.
+// Flush effects first so the timer has read its start time before the clock moves.
 let now = 1_700_000_000_000
-const skip = (ms: number) => {
+const skip = async (ms: number) => {
+  await act(async () => {})
   now += ms
 }
 
@@ -76,7 +78,7 @@ async function toRemeasure(start = 8) {
   click('Bỏ qua')
   await screen.findByRole('heading', { name: /Cho cơ thể chậm lại/ })
   click('Bắt đầu 1 phút')
-  skip(CALM_MS + 400)
+  await skip(CALM_MS + 400)
   await screen.findByRole('heading', { name: /việc nhỏ trong tầm tay/ })
   click('Để sau')
   await screen.findByRole('heading', { name: 'Giờ thì sao?' })
@@ -117,7 +119,7 @@ describe('StressSession', () => {
     click('Bắt đầu 1 phút')
     expect(await screen.findByText('Hít vào')).toBeInTheDocument()
     expect(screen.getByText(/còn 1:00|còn 0:5\d/)).toBeInTheDocument()
-    skip(CALM_MS + 400)
+    await skip(CALM_MS + 400)
 
     await screen.findByRole('heading', { name: /việc nhỏ trong tầm tay/ })
     fireEvent.click(screen.getByLabelText('Đi bộ một vòng'))
@@ -192,7 +194,7 @@ describe('StressSession', () => {
     await screen.findByText('Nhún vai lên sát tai, rồi thả rơi xuống.')
     expect(screen.getByText('2/3')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Bắt đầu/ })).toBeNull()
-    skip(20_500)
+    await skip(20_500)
     expect(
       // Real 200 ms ticks: give a loaded CI runner more than the default 1 s.
       await screen.findByText(
@@ -224,7 +226,7 @@ describe('StressSession', () => {
     click('Bỏ qua')
     await screen.findByRole('heading', { name: /Cho cơ thể chậm lại/ })
     click('Bắt đầu 1 phút')
-    skip(CALM_MS + 400)
+    await skip(CALM_MS + 400)
     await screen.findByRole('heading', { name: /việc nhỏ trong tầm tay/ })
     fireEvent.click(screen.getByLabelText('Nghỉ 10 phút thật sự'))
     click('Hẹn với Mầm')
@@ -283,7 +285,7 @@ describe('StressSession', () => {
     click('Bỏ qua')
     await screen.findByRole('heading', { name: /Cho cơ thể chậm lại/ })
     click('Bắt đầu 1 phút')
-    skip(CALM_MS + 400)
+    await skip(CALM_MS + 400)
     await screen.findByRole('heading', { name: /việc nhỏ trong tầm tay/ })
     click('Để sau')
     await screen.findByRole('heading', { name: 'Giờ thì sao?' })
