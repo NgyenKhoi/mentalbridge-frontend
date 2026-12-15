@@ -79,4 +79,42 @@ describe('CommunityMediaUploader', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('JPEG')
     expect(mocks.upload).not.toHaveBeenCalled()
   })
+
+  it('rejects a video longer than 10 minutes before requesting an upload', async () => {
+    // jsdom loads no media: report a 15-minute file once a source is set.
+    const src = Object.getOwnPropertyDescriptor(
+      HTMLMediaElement.prototype,
+      'src',
+    )
+    const duration = Object.getOwnPropertyDescriptor(
+      HTMLMediaElement.prototype,
+      'duration',
+    )
+    Object.defineProperty(HTMLMediaElement.prototype, 'duration', {
+      configurable: true,
+      get: () => 900,
+    })
+    Object.defineProperty(HTMLMediaElement.prototype, 'src', {
+      configurable: true,
+      set(this: HTMLMediaElement) {
+        setTimeout(() => this.dispatchEvent(new Event('loadedmetadata')))
+      },
+    })
+    try {
+      render(<CommunityMediaUploader onChange={vi.fn()} />)
+      fireEvent.change(screen.getByLabelText('Thêm tệp'), {
+        target: {
+          files: [new File(['video'], 'long.mp4', { type: 'video/mp4' })],
+        },
+      })
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Video dài tối đa 10 phút',
+      )
+      expect(mocks.upload).not.toHaveBeenCalled()
+    } finally {
+      if (src) Object.defineProperty(HTMLMediaElement.prototype, 'src', src)
+      if (duration)
+        Object.defineProperty(HTMLMediaElement.prototype, 'duration', duration)
+    }
+  })
 })

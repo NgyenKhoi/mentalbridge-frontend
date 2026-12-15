@@ -7,10 +7,8 @@ import {
   type MamOneShotCommand,
 } from '@/features/mam/MamCharacter'
 import { MAM_ONE_SHOT_MS, type MamOneShot } from '@/features/mam/mam-contract'
-import { useMamPreferences } from '@/features/mam/mam-preferences'
-import { useReactiveReducedMotion } from '@/lib/animations/use-reduced-motion'
 
-import { RiverScene } from './RiverScene'
+import { RiverMap, createRiver } from './RiverMap'
 import {
   DROWSY_MS,
   IDLE_FIRST_MS,
@@ -19,14 +17,11 @@ import {
   riverMamOneShot,
   type RiverMamEvent,
 } from './river-mam-cues'
+import { useRiverMotion, type RiverEvent } from './useRiverMotion'
 
 import './screening-river.css'
 
 export interface ScreeningRiverStageProps {
-  phase: 'PHQ9' | 'GAD7'
-  /** 0-based inside the phase. */
-  questionIndex: number
-  totalInPhase: number
   /** 0..15 across both questionnaires. */
   stepIndex: number
   /** Stations whose question has any answer. */
@@ -39,30 +34,31 @@ export interface ScreeningRiverStageProps {
   pickTick: number
   /** False while the crisis panel is open. */
   mamVisible: boolean
+  /** The reduced-motion preference or Mầm's own motion switch: the boat snaps and no animal moves. */
+  reducedMotion: boolean
+  /** GAD-7 is being sent: the boat sails into the harbor. */
+  finishing: boolean
+  /** Resumed at GAD-7 after a reload: reach 1 is done and the boat starts at the reach 2 dock. */
+  startAtDock: boolean
+  /** Mầm has crossed the bridge and reached the first GAD-7 station. */
+  onCrossed: () => void
 }
 
-const MAM_SIZE_DESKTOP = 96
-const MAM_SIZE_MOBILE = 72
-// How far her feet sit below the deck point, in px; tune with the hull in RiverScene.
-const FOOT_DROP = 12
+const MAM_SIZE = 96
+// How far her feet sit below the anchor point, in px at full size.
+const FOOT_DROP = 4
 
-function useNarrow() {
-  const [narrow, setNarrow] = useState(
-    () =>
-      typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(max-width: 640px)').matches,
-  )
-  useEffect(() => {
-    if (typeof window.matchMedia !== 'function') return
-    const query = window.matchMedia('(max-width: 640px)')
-    const update = () => setNarrow(query.matches)
-    update()
-    query.addEventListener('change', update)
-    return () => query.removeEventListener('change', update)
-  }, [])
-  return narrow
+// Said once each, in this order of arrival; never while calm. The crossing line is its own.
+const CHEERS: Record<number, string> = {
+  3: 'Cứ từ từ nhé, mình ở đây',
+  12: 'Cố lên, còn 4 câu nữa thôi',
+  15: 'Câu cuối rồi, sắp xong rồi!',
 }
+const CROSS_CHEER = 'Xong phần 1 rồi! Qua cầu nào'
+const BUBBLE_MS = 3000
+
+const clamp = (v: number, lo: number, hi: number) =>
+  Math.max(lo, Math.min(hi, v))
 
 /** Turns user actions into Mầm one-shots (see river-mam-cues.ts for what is allowed). */
 function useRiverMam({
@@ -157,9 +153,6 @@ function useRiverMam({
 }
 
 export function ScreeningRiverStage({
-  phase,
-  questionIndex,
-  totalInPhase,
   stepIndex,
   answered,
   calm,
@@ -167,80 +160,122 @@ export function ScreeningRiverStage({
   submitFailed,
   pickTick,
   mamVisible,
+  reducedMotion,
+  finishing,
+  startAtDock,
+  onCrossed,
 }: ScreeningRiverStageProps) {
-  const { motionOff } = useMamPreferences()
-  const reducedMotion = useReactiveReducedMotion() || motionOff
-  const narrow = useNarrow()
-  const size = narrow ? MAM_SIZE_MOBILE : MAM_SIZE_DESKTOP
-  const sizeRef = useRef(size)
+  const stageRef = useRef<HTMLDivElement>(null)
   const mamRef = useRef<HTMLDivElement>(null)
-  const [sceneFailed, setSceneFailed] = useState(false)
+  const bubbleRef = useRef<HTMLDivElement>(null)
+  const [river] = useState(createRiver)
   const oneShot = useRiverMam({ calm, submitting, stepIndex, pickTick })
-
+  const [bubble, setBubble] = useState<{ text: string; show: boolean }>({
+    text: '',
+    show: false,
+  })
+  const said = useRef(new Set<string>())
+  const bubbleTimer = useRef<number | null>(null)
+  const calmRef = useRef(calm)
+  const crossedRef = useRef(onCrossed)
   useEffect(() => {
-    sizeRef.current = size
-  }, [size])
+    calmRef.current = calm
+    crossedRef.current = onCrossed
+  })
 
-  // Written straight to the element: the boat moves every frame and React must not render for it.
+  const say = useCallback((line: string) => {
+    if (calmRef.current || said.current.has(line)) return
+    said.current.add(line)
+    setBubble({ text: line, show: true })
+    if (bubbleTimer.current !== null) window.clearTimeout(bubbleTimer.current)
+    bubbleTimer.current = window.setTimeout(
+      () => setBubble((b) => ({ ...b, show: false })),
+      BUBBLE_MS,
+    )
+  }, [])
+  useEffect(
+    () => () => {
+      if (bubbleTimer.current !== null) window.clearTimeout(bubbleTimer.current)
+    },
+    [],
+  )
+
+  // Written straight to the elements: the boat moves every frame and React must not render for it.
   const onBoat = useCallback(
     (x: number, y: number, tilt: number, zoom: number) => {
       const el = mamRef.current
       if (!el) return
-      const s = sizeRef.current * Math.min(1, zoom + 0.05)
-      el.style.transform = `translate3d(${(x - s / 2).toFixed(1)}px, ${(y - s + FOOT_DROP * zoom).toFixed(1)}px, 0) rotate(${tilt.toFixed(3)}rad)`
+      const k = clamp(zoom * 0.72, 0.4, 0.92)
+      el.style.transform = `translate3d(${(x - MAM_SIZE / 2).toFixed(1)}px, ${(y - MAM_SIZE * 0.9 + FOOT_DROP * k).toFixed(1)}px, 0) rotate(${tilt.toFixed(3)}rad) scale(${k.toFixed(3)})`
       el.dataset.placed = 'true'
+      const tip = bubbleRef.current
+      const stage = stageRef.current
+      if (tip && stage) {
+        const w = tip.offsetWidth
+        const left = clamp(x - w / 2, 8, Math.max(8, stage.clientWidth - w - 8))
+        tip.style.transform = `translate3d(${left.toFixed(1)}px, ${Math.max(8, y - MAM_SIZE * k - 18).toFixed(1)}px, 0)`
+        tip.style.setProperty(
+          '--tail',
+          `${clamp(x - left, 14, w - 14).toFixed(1)}px`,
+        )
+      }
     },
     [],
   )
-  const onUnavailable = useCallback(() => setSceneFailed(true), [])
 
-  const phaseNumber = phase === 'PHQ9' ? 1 : 2
-  const label = phase === 'PHQ9' ? 'PHQ-9' : 'GAD-7'
+  const onEvent = useCallback(
+    (event: RiverEvent) => {
+      if (event.type === 'walk') {
+        if (event.forward) say(CROSS_CHEER)
+        return
+      }
+      if (event.crossed) crossedRef.current()
+      if (typeof event.target === 'number' && CHEERS[event.target])
+        say(CHEERS[event.target])
+    },
+    [say],
+  )
+
+  useRiverMotion({
+    refs: river.refs,
+    stepIndex,
+    finishing,
+    reducedMotion,
+    startAtDock,
+    sparkles: !calm,
+    onBoat,
+    onEvent,
+  })
+
   const behavior = riverMamBehavior({ calm, submitting, submitFailed })
 
   return (
-    <div className="sr-stage" data-scene={sceneFailed ? 'plain' : 'canvas'}>
-      <RiverScene
-        stepIndex={stepIndex}
-        answered={answered}
-        reducedMotion={reducedMotion}
-        onBoat={onBoat}
-        onUnavailable={onUnavailable}
-      />
+    <div
+      ref={stageRef}
+      className="sr-stage"
+      data-motion={reducedMotion ? 'off' : 'on'}
+      aria-hidden="true"
+    >
+      <RiverMap stepIndex={stepIndex} answered={answered} bind={river.bind} />
       <div
         ref={mamRef}
         className="sr-mam"
-        aria-hidden="true"
-        style={{ width: size, height: size }}
+        style={{ width: MAM_SIZE, height: MAM_SIZE }}
       >
         <MamCharacter
-          size={size}
+          size={MAM_SIZE}
           behavior={behavior}
           oneShot={oneShot}
           reducedMotion={reducedMotion}
           visible={mamVisible}
         />
       </div>
-      <div className="sr-hud">
-        <div className="sr-hud-pill">
-          Bài {phaseNumber}/2 · {label} · Câu {questionIndex + 1} /{' '}
-          {totalInPhase}
-        </div>
-        <div
-          className="sr-progress"
-          role="progressbar"
-          aria-label="Tiến độ bài sàng lọc"
-          aria-valuemin={1}
-          aria-valuemax={totalInPhase}
-          aria-valuenow={questionIndex + 1}
-          aria-valuetext={`Câu ${questionIndex + 1} trên ${totalInPhase}`}
-        >
-          <i
-            style={{
-              transform: `scaleX(${(questionIndex + 1) / totalInPhase})`,
-            }}
-          />
-        </div>
+      <div
+        ref={bubbleRef}
+        className="sr-bubble"
+        data-show={bubble.show && !calm}
+      >
+        {bubble.text}
       </div>
     </div>
   )

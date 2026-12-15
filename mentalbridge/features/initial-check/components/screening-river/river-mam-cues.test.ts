@@ -36,7 +36,7 @@ describe('river Mầm cues', () => {
       riverMamOneShot({ type: 'sail', from, to: from + 1 }, false),
     )
     expect(new Set(forward)).toEqual(
-      new Set(['point', 'look_around', 'scratch', 'stretch', 'spin']),
+      new Set(['point', 'look_around', 'scratch', 'stretch']),
     )
     expect(riverMamOneShot({ type: 'sail', from: 8, to: 9 }, false)).toBe(
       'look_around',
@@ -49,10 +49,14 @@ describe('river Mầm cues', () => {
     )
   })
 
-  it('spins only when the boat does the eddy', () => {
-    expect(riverMamOneShot({ type: 'sail', from: 1, to: 2 }, false)).toBe(
-      'spin',
-    )
+  it('only looks around while she crosses the bridge between the parts', () => {
+    for (const [from, to] of [
+      [8, 9],
+      [9, 8],
+    ])
+      expect(riverMamOneShot({ type: 'sail', from, to }, false)).toBe(
+        'look_around',
+      )
   })
 
   it('calm mode allows nod and look_around only and loops gentle', () => {
