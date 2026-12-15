@@ -415,40 +415,37 @@ export default function ProfilePage() {
         </section>
       )}
 
-      <section className="settings-profile-summary">
-        <div className="settings-summary-left">
-          <div className="settings-avatar-wrap">
-            <div className="settings-avatar">
-              <AccountAvatar avatar={ownAvatar} fallback={initials} />
+      {profile && (
+        <section className="settings-profile-summary">
+          <div className="settings-summary-left">
+            <div className="settings-avatar-wrap">
+              <div className="settings-avatar">
+                <AccountAvatar avatar={ownAvatar} fallback={initials} />
+              </div>
+            </div>
+            <div>
+              <div className="settings-name-row">
+                <h2>{profile?.displayName ?? 'Chưa tạo hồ sơ'}</h2>
+              </div>
+              <p>
+                {profile
+                  ? `Cập nhật ${formatDateTimeVi(profile.updatedAt)}`
+                  : 'Thông tin bạn nhập chỉ được hiển thị ở biểu mẫu cho đến khi lưu.'}
+              </p>
+              <div className="settings-badges">
+                <span className="verified">
+                  {privacyGranted
+                    ? '✓ Đã đồng ý xử lý dữ liệu sàng lọc'
+                    : 'Chưa đồng ý xử lý dữ liệu sàng lọc'}
+                </span>
+              </div>
             </div>
           </div>
-          <div>
-            <div className="settings-name-row">
-              <h2>{profile?.displayName ?? 'Chưa tạo hồ sơ'}</h2>
-            </div>
-            <p>
-              {profile
-                ? `Cập nhật ${formatDateTimeVi(profile.updatedAt)}`
-                : 'Thông tin bạn nhập chỉ được hiển thị ở biểu mẫu cho đến khi lưu.'}
-            </p>
-            <div className="settings-badges">
-              <span className="verified">
-                {privacyGranted
-                  ? '✓ Đã đồng ý xử lý dữ liệu sàng lọc'
-                  : 'Chưa đồng ý xử lý dữ liệu sàng lọc'}
-              </span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <p className="settings-scope-note">
-        MentalBridge cung cấp công cụ hỗ trợ tự nhìn lại và sàng lọc, không thay
-        thế chẩn đoán y khoa.
-      </p>
+        </section>
+      )}
 
       <div className="settings-grid">
-        <section className="settings-group">
+        <section className="settings-group settings-avatar-group">
           <div className="settings-accordion open">
             <div className="settings-accordion-body">
               <div className="settings-avatar-body">
@@ -557,12 +554,12 @@ export default function ProfilePage() {
             </div>
           </div>
         </section>
-
-        <AccountStatusCard
-          profileSaved={Boolean(profile)}
-          screeningEnabled={privacyGranted}
-        />
       </div>
+
+      <AccountStatusCard
+        profileSaved={Boolean(profile)}
+        screeningEnabled={privacyGranted}
+      />
 
       <section className="settings-privacy-runtime">
         <p className="settings-group-label">Quyền riêng tư và xử lý dữ liệu</p>
@@ -662,6 +659,11 @@ export default function ProfilePage() {
           <span className="assessment-unavailable-label">Chưa khả dụng</span>
         </div>
       </section>
+
+      <p className="settings-scope-note">
+        MentalBridge cung cấp công cụ hỗ trợ tự nhìn lại và sàng lọc, không thay
+        thế chẩn đoán y khoa.
+      </p>
     </div>
   )
 }

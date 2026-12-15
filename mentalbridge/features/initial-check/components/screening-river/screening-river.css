@@ -38,6 +38,11 @@
 }
 
 /* Mầm on the boat: RiverScene writes the transform every frame. */
+/* The footbridge layer sits above Mầm (z 2) and below the HUD (z 3, later in the DOM). */
+.sr-canvas-front {
+  z-index: 3;
+  pointer-events: none;
+}
 .sr-mam {
   position: absolute;
   top: 0;

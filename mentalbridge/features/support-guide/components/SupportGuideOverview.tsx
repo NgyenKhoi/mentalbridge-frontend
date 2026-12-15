@@ -117,9 +117,6 @@ export default function SupportGuideOverview() {
   }, [load])
 
   const isCurrent = guide !== null && isCurrentJourneyGuide(journey, guide)
-  const resumeLabel = journey?.assessmentInProgress
-    ? 'Tiếp tục bài sàng lọc đang làm'
-    : 'Cập nhật sàng lọc mới'
 
   return (
     <div className={styles.page}>
@@ -154,7 +151,27 @@ export default function SupportGuideOverview() {
                   onRetry={() => void load()}
                 />
               )}
-              <div className={styles.contextRow}>
+              {journey?.assessmentInProgress && (
+                <div className={styles.contextRow}>
+                  <Link href="/initial-check">
+                    <RefreshCw aria-hidden="true" /> Tiếp tục bài sàng lọc đang
+                    làm
+                  </Link>
+                </div>
+              )}
+              <SupportGuideCard
+                guide={guide}
+                headingLevel="h1"
+                showOpenLink={false}
+                scorePair={scores}
+                meaning={meaning}
+                continuation={
+                  isCurrent && journey
+                    ? guideContinuation(journey, guide, planReviewDue)
+                    : undefined
+                }
+              />
+              <nav className={styles.linkRow} aria-label="Xem thêm">
                 <Link
                   href={
                     meaning
@@ -166,42 +183,32 @@ export default function SupportGuideOverview() {
                     ? 'Xem kết quả sàng lọc liên kết'
                     : 'Xem lịch sử sàng lọc'}
                 </Link>
-                <Link href="/initial-check">
-                  <RefreshCw aria-hidden="true" /> {resumeLabel}
-                </Link>
-              </div>
-              <SupportGuideCard
-                guide={guide}
-                headingLevel="h1"
-                scorePair={scores}
-                meaning={meaning}
-                continuation={
-                  isCurrent && journey
-                    ? guideContinuation(journey, guide, planReviewDue)
-                    : undefined
-                }
-              />
-              <Link
-                className={styles.historyLink}
-                href="/support-guides/history"
-              >
-                Lịch sử gợi ý hỗ trợ
-              </Link>
+                <Link href="/support-guides/history">Lịch sử gợi ý hỗ trợ</Link>
+              </nav>
             </>
           ) : (
             !error && (
-              <section className={styles.empty}>
-                <h1>Với kết quả của mình, bạn nên làm gì tiếp theo?</h1>
-                <p>
-                  Hoàn tất PHQ-9 và GAD-7 trong cùng lượt sàng lọc, gợi ý hỗ trợ
-                  sẽ xuất hiện ngay sau phần kết quả.
-                </p>
-                <Link href="/initial-check">
-                  {journey?.assessmentInProgress
-                    ? 'Tiếp tục bài sàng lọc'
-                    : 'Bắt đầu bài sàng lọc'}
-                </Link>
-              </section>
+              <>
+                <header data-user-page-header data-user-page-heading>
+                  <span data-user-page-kicker>Hành trình 14 ngày</span>
+                  <h1>Gợi ý hỗ trợ</h1>
+                  <p>
+                    Việc nên làm tiếp theo, dựa trên kết quả sàng lọc của bạn.
+                  </p>
+                </header>
+                <section className={styles.empty}>
+                  <h2>Với kết quả của mình, bạn nên làm gì tiếp theo?</h2>
+                  <p>
+                    Hoàn tất PHQ-9 và GAD-7 trong cùng lượt sàng lọc, gợi ý hỗ
+                    trợ sẽ xuất hiện ngay sau phần kết quả.
+                  </p>
+                  <Link href="/initial-check">
+                    {journey?.assessmentInProgress
+                      ? 'Tiếp tục bài sàng lọc'
+                      : 'Bắt đầu bài sàng lọc'}
+                  </Link>
+                </section>
+              </>
             )
           )}
         </>

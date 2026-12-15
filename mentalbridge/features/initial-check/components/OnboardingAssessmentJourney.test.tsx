@@ -1,6 +1,7 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 
+import { getCurrentConsents } from '@/features/assessment/api/browser-care'
 import {
   ensureCurrentSupportGuide,
   getGuidedJourney,
@@ -75,6 +76,7 @@ vi.mock('@/features/assessment/api/browser-care', () => ({
     title: 'Privacy Policy',
     content: 'Content',
   }),
+  getCurrentConsents: vi.fn().mockResolvedValue({ decisions: [] }),
   recordPrivacyDecision: vi.fn().mockResolvedValue({}),
   submitInitialCheckAssessment: vi.fn().mockResolvedValue({}),
   createInitialCheckEvaluation: vi.fn().mockResolvedValue({}),
@@ -181,6 +183,42 @@ describe('OnboardingAssessmentJourney', () => {
     expect(
       screen.getByText(/Lưu thông tin & Bắt đầu bài sàng lọc đầu tiên/i),
     ).toBeInTheDocument()
+  })
+
+  it('starts at the questionnaire when the profile and screening consent already exist', async () => {
+    vi.mocked(getCurrentConsents).mockResolvedValueOnce({
+      decisions: [{ policyVersion: 'privacy-capstone-v3', granted: true }],
+    } as unknown as Awaited<ReturnType<typeof getCurrentConsents>>)
+    render(<OnboardingAssessmentJourney />)
+
+    expect(
+      await screen.findByText('PHQ-9 — Sàng lọc triệu chứng'),
+    ).toBeInTheDocument()
+    expect(screen.queryByLabelText(/Tên gọi thân mật/i)).toBeNull()
+  })
+
+  it('keeps Step 1 when the profile exists but screening consent does not', async () => {
+    render(<OnboardingAssessmentJourney />)
+
+    expect(await screen.findByLabelText(/Tên gọi thân mật/i)).toHaveValue(
+      'Minh Khôi',
+    )
+  })
+
+  it('says the user must be 18 when the birth year is too recent', async () => {
+    render(<OnboardingAssessmentJourney />)
+    const yearInput = await screen.findByLabelText(/Năm sinh/i)
+    fireEvent.change(yearInput, {
+      target: { value: String(new Date().getFullYear() - 1) },
+    })
+    fireEvent.click(
+      screen.getByText(/Lưu thông tin & Bắt đầu bài sàng lọc đầu tiên/i),
+    )
+
+    expect(
+      await screen.findByText('Bạn cần đủ 18 tuổi để tạo hồ sơ.'),
+    ).toBeInTheDocument()
+    expect(saveCareProfile).not.toHaveBeenCalled()
   })
 
   it('allows filling Step 1 and progressing to Step 2 (PHQ-9 & GAD-7)', async () => {

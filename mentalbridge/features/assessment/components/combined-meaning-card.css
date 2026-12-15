@@ -75,6 +75,10 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-6);
 }
+/* One instrument (anonymous single result): use the whole card, not half of it. */
+.combined-meaning-scores:has(> :only-child) {
+  grid-template-columns: minmax(0, 1fr);
+}
 .combined-meaning-score {
   display: grid;
   min-width: 0;
