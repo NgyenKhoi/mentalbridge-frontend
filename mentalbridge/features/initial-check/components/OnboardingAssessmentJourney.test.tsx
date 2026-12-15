@@ -1,5 +1,5 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
-import { describe, expect, it, vi, beforeEach } from 'vitest'
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest'
 
 import { getCurrentConsents } from '@/features/assessment/api/browser-care'
 import {
@@ -14,6 +14,7 @@ import { getHomeNextStep } from '@/features/home/browser-home-next-step'
 import {
   createInitialCheckEvaluation,
   getCurrentQuestionnaire,
+  getInitialCheckState,
   saveCareProfile,
   submitInitialCheckAssessment,
 } from '@/features/assessment/api/browser-care'
@@ -84,6 +85,28 @@ vi.mock('@/features/assessment/api/browser-care', () => ({
 }))
 
 vi.mock('@/features/mam/mam-suppression', () => ({ useMamSuppress: vi.fn() }))
+
+// framer-motion keeps its own frame loop on the real clock; here entrances and exits are plain elements.
+vi.mock('framer-motion', async () => {
+  const { createElement } = await import('react')
+  const MOTION_PROPS = ['initial', 'animate', 'exit', 'transition']
+  const plain = (tag: string) => (props: Record<string, unknown>) =>
+    createElement(
+      tag,
+      Object.fromEntries(
+        Object.entries(props).filter(([key]) => !MOTION_PROPS.includes(key)),
+      ),
+    )
+  return {
+    AnimatePresence: ({ children }: { children?: React.ReactNode }) => children,
+    motion: {
+      section: plain('section'),
+      div: plain('div'),
+      circle: plain('circle'),
+      path: plain('path'),
+    },
+  }
+})
 
 // jsdom has no 2D canvas: the river scene falls back to its plain gradient.
 HTMLCanvasElement.prototype.getContext = (() =>
@@ -238,7 +261,7 @@ describe('OnboardingAssessmentJourney', () => {
     expect(
       await screen.findByText('PHQ-9 — Sàng lọc triệu chứng'),
     ).toBeInTheDocument()
-    expect(screen.getByText(/Câu 1 \/ 9/i)).toBeInTheDocument()
+    expect(screen.getByText(/Câu 1\/9/i)).toBeInTheDocument()
   })
 
   it('stays on the profile step with an error when saving the profile fails', async () => {
@@ -274,7 +297,7 @@ describe('OnboardingAssessmentJourney', () => {
     // Answer all 9 questions of PHQ-9
     for (let i = 0; i < 9; i++) {
       expect(
-        screen.getByText(new RegExp(`Câu ${i + 1} / 9`, 'i')),
+        screen.getByText(new RegExp(`Câu ${i + 1}/9`, 'i')),
       ).toBeInTheDocument()
 
       // Click option "Vài ngày"
@@ -297,7 +320,7 @@ describe('OnboardingAssessmentJourney', () => {
     expect(
       await screen.findByText('GAD-7 — Sàng lọc triệu chứng lo âu'),
     ).toBeInTheDocument()
-    expect(screen.getByText(/Câu 1 \/ 7/i)).toBeInTheDocument()
+    expect(screen.getByText(/Câu 1\/7/i)).toBeInTheDocument()
 
     // Verify user can go back to PHQ-9 if needed
     const prevBtn = screen.getByText('← Câu trước')
@@ -305,7 +328,7 @@ describe('OnboardingAssessmentJourney', () => {
     expect(
       await screen.findByText('PHQ-9 — Sàng lọc triệu chứng'),
     ).toBeInTheDocument()
-    expect(screen.getByText(/Câu 9 \/ 9/i)).toBeInTheDocument()
+    expect(screen.getByText(/Câu 9\/9/i)).toBeInTheDocument()
 
     // Return to GAD-7
     const backToGad7Btn = screen.getByText('Lưu PHQ-9 và tiếp tục sang GAD-7 →')
@@ -317,7 +340,7 @@ describe('OnboardingAssessmentJourney', () => {
     // Answer all 7 questions of GAD-7
     for (let j = 0; j < 7; j++) {
       expect(
-        screen.getByText(new RegExp(`Câu ${j + 1} / 7`, 'i')),
+        screen.getByText(new RegExp(`Câu ${j + 1}/7`, 'i')),
       ).toBeInTheDocument()
       const optionLabel = screen.getByText('Vài ngày')
       fireEvent.click(optionLabel)
@@ -386,7 +409,7 @@ describe('OnboardingAssessmentJourney', () => {
         title: 'Đã lưu bài PHQ-9. Tiếp tục làm bài GAD-7',
       }),
     )
-    expect(screen.getByText(/Câu 9 \/ 9/i)).toBeInTheDocument()
+    expect(screen.getByText(/Câu 9\/9/i)).toBeInTheDocument()
     expect(screen.queryByText('GAD-7 — Sàng lọc triệu chứng lo âu')).toBeNull()
 
     fireEvent.click(screen.getByText('Lưu PHQ-9 và tiếp tục sang GAD-7 →'))
@@ -896,15 +919,21 @@ describe('OnboardingAssessmentJourney river step', () => {
     boatMam.props.length = 0
   })
 
-  it('shows the river stage with the progress bar and no separate phase banner', async () => {
+  it('shows the river map, the two part cards with their progress bar and the question', async () => {
     await startScreening()
 
-    expect(screen.getByText('Bài 1/2 · PHQ-9 · Câu 1 / 9')).toBeInTheDocument()
+    expect(screen.getByText('Phần 1 · Tâm trạng · Câu 1/9')).toBeInTheDocument()
+    expect(screen.getByText('PHQ-9 · 9 câu')).toBeInTheDocument()
+    expect(screen.getByText('GAD-7 · 7 câu')).toBeInTheDocument()
     const bar = screen.getByRole('progressbar', {
       name: 'Tiến độ bài sàng lọc',
     })
     expect(bar).toHaveAttribute('aria-valuenow', '1')
     expect(bar).toHaveAttribute('aria-valuemax', '9')
+    expect(bar).toHaveAttribute('aria-valuetext', 'Câu 1 trên 9')
+    // Only the active part is a progress bar.
+    expect(screen.getAllByRole('progressbar')).toHaveLength(1)
+    expect(document.querySelectorAll('.sr-st')).toHaveLength(16)
     expect(screen.queryByText(/Đang thực hiện: Bài/)).toBeNull()
     expect(screen.getByRole('radio', { name: 'Vài ngày' })).toBeInTheDocument()
     expect(vi.mocked(useMamSuppress).mock.calls.at(-1)).toEqual([true, 'hide'])
@@ -936,5 +965,219 @@ describe('OnboardingAssessmentJourney river step', () => {
     await new Promise((resolve) => setTimeout(resolve, 100))
     fireEvent.click(screen.getByText('Không có gì'))
     expect(lastBoat()?.behavior).toBe('idle')
+  })
+})
+
+describe('OnboardingAssessmentJourney river crossing and resume', () => {
+  const lastBoat = () => boatMam.props.at(-1)
+  const consented = () =>
+    vi.mocked(getCurrentConsents).mockResolvedValue({
+      decisions: [{ policyVersion: 'privacy-capstone-v3', granted: true }],
+    } as unknown as Awaited<ReturnType<typeof getCurrentConsents>>)
+  const phq9Saved = (totalScore: number, safetyStatus: string) =>
+    ({
+      phase: 'GAD7',
+      phq9: { result: { totalScore, safetyStatus } },
+    }) as never
+
+  async function answerPhq9(item9Label = 'Không có gì') {
+    for (let i = 0; i < 9; i++) {
+      fireEvent.click(screen.getByText(i < 8 ? 'Vài ngày' : item9Label))
+      fireEvent.click(
+        screen.getByText(
+          i < 8 ? 'Câu tiếp theo →' : 'Lưu PHQ-9 và tiếp tục sang GAD-7 →',
+        ),
+      )
+    }
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    window.scrollTo = vi.fn()
+    boatMam.props.length = 0
+    vi.mocked(getCurrentConsents).mockResolvedValue({
+      decisions: [],
+    } as never)
+    vi.mocked(getInitialCheckState).mockResolvedValue({
+      phase: 'PHQ9',
+    } as never)
+  })
+
+  it('opens GAD-7 at once when motion is reduced, with focus on the question', async () => {
+    render(<OnboardingAssessmentJourney purpose="REASSESSMENT" />)
+    await screen.findByText('PHQ-9 — Sàng lọc triệu chứng')
+    await answerPhq9()
+
+    const prompt = await screen.findByRole('heading', {
+      name: GAD7_QUESTIONS[0].prompt,
+    })
+    expect(screen.queryByText('Xong phần 1 · Tâm trạng')).toBeNull()
+    expect(prompt).toHaveFocus()
+    expect(screen.getByText('Phần 2 · Lo âu · Câu 1/7')).toBeInTheDocument()
+    expect(document.querySelector('[data-part="1"]')).toHaveClass('done')
+    expect(document.querySelector('[data-part="2"]')).toHaveClass('active')
+  })
+
+  describe('with motion on', () => {
+    beforeEach(() => {
+      vi.useFakeTimers()
+      window.matchMedia = vi.fn().mockReturnValue({
+        matches: false,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })
+    })
+    afterEach(() => {
+      vi.useRealTimers()
+      // @ts-expect-error jsdom has no matchMedia: restore that
+      delete window.matchMedia
+    })
+    const advance = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+
+    it('shows the part change while Mầm crosses, then GAD-7 item 1 with focus on its question', async () => {
+      render(<OnboardingAssessmentJourney purpose="REASSESSMENT" />)
+      await advance(50)
+      expect(screen.getByText('PHQ-9 — Sàng lọc triệu chứng')).toBeTruthy()
+      await answerPhq9()
+      // The question card leaves first, then the panel comes in.
+      await advance(600)
+
+      expect(screen.getByText('Xong phần 1 · Tâm trạng')).toBeInTheDocument()
+      expect(screen.getByText('Bạn đã trả lời đủ 9 câu.')).toBeInTheDocument()
+      expect(document.querySelector('.sr-change')).toHaveTextContent(
+        'Phần 2 · Lo âu7 câu về cảm giác lo lắng',
+      )
+      expect(screen.queryByText('Câu tiếp theo →')).toBeNull()
+      expect(screen.queryByText(GAD7_QUESTIONS[0].prompt)).toBeNull()
+      expect(document.querySelector('[data-part="1"]')).toHaveClass('done')
+
+      await advance(1000)
+      expect(screen.getByText('Xong phần 1 · Tâm trạng')).toBeInTheDocument()
+
+      await advance(9000)
+      const prompt = screen.getByRole('heading', {
+        name: GAD7_QUESTIONS[0].prompt,
+      })
+      expect(screen.queryByText('Xong phần 1 · Tâm trạng')).toBeNull()
+      expect(prompt).toHaveFocus()
+      expect(screen.getByText('Phần 2 · Lo âu · Câu 1/7')).toBeInTheDocument()
+    })
+
+    it('shows no cheer while item 9 stands above zero, even across the bridge', async () => {
+      render(<OnboardingAssessmentJourney purpose="REASSESSMENT" />)
+      await advance(50)
+      await answerPhq9('Vài ngày')
+      await advance(10000)
+
+      expect(screen.queryByText(/Xong phần 1 rồi/)).toBeNull()
+      expect(document.querySelector('.sr-bubble')).toHaveAttribute(
+        'data-show',
+        'false',
+      )
+      expect(lastBoat()?.behavior).toBe('gentle')
+    })
+  })
+
+  it('resumes at GAD-7 item 1 when Care already holds the PHQ-9', async () => {
+    consented()
+    vi.mocked(getInitialCheckState).mockResolvedValue(
+      phq9Saved(9, 'POSITIVE_SAFETY_SCREEN'),
+    )
+    render(<OnboardingAssessmentJourney />)
+
+    expect(
+      await screen.findByText('GAD-7 — Sàng lọc triệu chứng lo âu'),
+    ).toBeInTheDocument()
+    expect(getInitialCheckState).toHaveBeenCalledWith('INITIAL_CHECK')
+    expect(screen.getByText('Phần 2 · Lo âu · Câu 1/7')).toBeInTheDocument()
+    expect(document.querySelector('[data-part="1"]')).toHaveClass('done')
+    expect(document.querySelectorAll('.sr-st.done')).toHaveLength(9)
+    // Care keeps the score, not the answers: there is nothing to go back to.
+    expect(screen.getByText('← Câu trước')).toBeDisabled()
+    // The saved item-9 safety status keeps Mầm calm.
+    expect(lastBoat()?.behavior).toBe('gentle')
+    expect(mockPush).not.toHaveBeenCalled()
+  })
+
+  it('finishes a resumed screening with the PHQ-9 score and safety path from Care', async () => {
+    consented()
+    vi.mocked(getInitialCheckState).mockResolvedValue(
+      phq9Saved(9, 'POSITIVE_SAFETY_SCREEN'),
+    )
+    render(<OnboardingAssessmentJourney />)
+    await screen.findByText('GAD-7 — Sàng lọc triệu chứng lo âu')
+    for (let j = 0; j < 7; j++) {
+      fireEvent.click(screen.getByText('Không bao giờ'))
+      fireEvent.click(
+        screen.getByText(
+          j < 6
+            ? 'Câu tiếp theo →'
+            : 'Nộp bài & Xem phân tích ý nghĩa kết quả →',
+        ),
+      )
+    }
+
+    expect(await screen.findByText(/^9 \/ 27 Điểm/)).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: 'Có câu trả lời cần bạn lưu ý' }),
+    ).toBeInTheDocument()
+  })
+
+  it('starts at PHQ-9 item 1 when Care holds nothing, and when it cannot be read', async () => {
+    consented()
+    const { unmount } = render(<OnboardingAssessmentJourney />)
+    expect(
+      await screen.findByText('PHQ-9 — Sàng lọc triệu chứng'),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Phần 1 · Tâm trạng · Câu 1/9')).toBeInTheDocument()
+    unmount()
+
+    vi.mocked(getInitialCheckState).mockRejectedValue(new Error('down'))
+    render(<OnboardingAssessmentJourney />)
+    expect(
+      await screen.findByText('PHQ-9 — Sàng lọc triệu chứng'),
+    ).toBeInTheDocument()
+  })
+
+  it('a reassessment resumes through the same state with its own purpose', async () => {
+    vi.mocked(getInitialCheckState).mockResolvedValue(
+      phq9Saved(4, 'NEGATIVE_SAFETY_SCREEN'),
+    )
+    render(<OnboardingAssessmentJourney purpose="REASSESSMENT" />)
+
+    expect(
+      await screen.findByText('GAD-7 — Sàng lọc triệu chứng lo âu'),
+    ).toBeInTheDocument()
+    expect(getInitialCheckState).toHaveBeenCalledWith('REASSESSMENT')
+    expect(lastBoat()?.behavior).toBe('idle')
+  })
+
+  it('asks before leaving only while the current questionnaire has unsaved answers', async () => {
+    const leave = () => {
+      const event = new Event('beforeunload', { cancelable: true })
+      window.dispatchEvent(event)
+      return event.defaultPrevented
+    }
+    render(<OnboardingAssessmentJourney purpose="REASSESSMENT" />)
+    await screen.findByText('PHQ-9 — Sàng lọc triệu chứng')
+    expect(leave()).toBe(false)
+
+    fireEvent.click(screen.getByText('Vài ngày'))
+    expect(leave()).toBe(true)
+
+    // PHQ-9 saved and GAD-7 not started: nothing is waiting to be saved.
+    fireEvent.click(screen.getByText('Câu tiếp theo →'))
+    for (let i = 1; i < 9; i++) {
+      fireEvent.click(screen.getByText('Vài ngày'))
+      fireEvent.click(
+        screen.getByText(
+          i < 8 ? 'Câu tiếp theo →' : 'Lưu PHQ-9 và tiếp tục sang GAD-7 →',
+        ),
+      )
+    }
+    await screen.findByText('GAD-7 — Sàng lọc triệu chứng lo âu')
+    expect(leave()).toBe(false)
+    fireEvent.click(screen.getByText('Vài ngày'))
+    expect(leave()).toBe(true)
   })
 })

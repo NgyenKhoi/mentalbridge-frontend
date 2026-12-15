@@ -228,6 +228,34 @@ test.describe('Care-backed PHQ-9 screening', () => {
     })
   })
 
+  test('loads the reassessment after the redirect from a finished initial check', async ({
+    context,
+    page,
+  }) => {
+    await context.addCookies([
+      {
+        name: 'mentalbridge_access',
+        value: careAccessToken,
+        domain: '127.0.0.1',
+        path: '/',
+        httpOnly: true,
+        sameSite: 'Lax',
+      },
+    ])
+    // A finished initial check: the page replaces itself with ?purpose=reassessment on the same route.
+    await page.route('**/api/care/guided-journey', (route) =>
+      route.fulfill({
+        json: { episodeId: 'episode-finished', assessmentInProgress: false },
+      }),
+    )
+    await page.goto('/initial-check')
+    await expect(page).toHaveURL(/purpose=reassessment/)
+    await expect(
+      page.getByRole('heading', { name: 'PHQ-9 — Sàng lọc triệu chứng' }),
+    ).toBeVisible({ timeout: 15_000 })
+    await expect(page.getByText('Đang tải bài sàng lọc…')).toHaveCount(0)
+  })
+
   test('completes an anonymous result without exposing its bearer credential', async ({
     context,
     page,
@@ -567,13 +595,22 @@ test.describe('Care-backed PHQ-9 screening', () => {
       'Lưu PHQ-9 và tiếp tục sang GAD-7 →',
       'docs/evidence/mb-272-phq9-to-gad7-cta.png',
     )
+    // The part-change panel shows while Mầm crosses the bridge; GAD-7 item 1 follows.
+    await expect(page.getByText('Xong phần 1 · Tâm trạng')).toBeVisible()
     await expect(
       page.getByRole('heading', {
         name: 'GAD-7 — Sàng lọc triệu chứng lo âu',
       }),
-    ).toBeVisible()
+    ).toBeVisible({ timeout: 20_000 })
 
-    // Reload and dashboard re-entry no longer resume at GAD-7: the journey restarts at the profile form.
+    // ADR 0023: a reload resumes at GAD-7 item 1 from Care's screening episode; the answers were never stored here.
+    await page.reload()
+    await expect(
+      page.getByRole('heading', {
+        name: 'GAD-7 — Sàng lọc triệu chứng lo âu',
+      }),
+    ).toBeVisible({ timeout: 20_000 })
+    await expect(page.getByText('Phần 2 · Lo âu · Câu 1/7')).toBeVisible()
 
     await page.route('**/api/resources?**', async (route) => {
       await route.fulfill({

@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import {
   ArrowRight,
   Headphones,
@@ -12,39 +12,13 @@ import {
   Plus,
   RefreshCw,
   ShieldCheck,
-  Wind,
   X,
 } from 'lucide-react'
 import { Dialog } from '@/components/ui/Dialog'
-import { getResourceCatalogue } from '@/features/resources/api/browser-resources'
 import type { CommunityPostDetail } from '../api/browser-community'
 import CommunityReelsViewer from './CommunityReelsViewer'
 import CommunityPresencePanel from '@/features/community-chat/components/CommunityPresencePanel'
 import styles from './CommunityDiscovery.module.css'
-import type { ReactNode } from 'react'
-
-export function CommunityResourceShortcut({
-  category,
-  children,
-}: {
-  category: 'BREATHING' | 'MEDITATION'
-  children: ReactNode
-}) {
-  const [href, setHref] = useState('/resources')
-  useEffect(() => {
-    const controller = new AbortController()
-    void getResourceCatalogue(controller.signal, 'vi-VN')
-      .then((catalogue) => {
-        const resource = catalogue.items.find(
-          (item) => item.category === category,
-        )
-        if (resource) setHref(`/resources/${resource.id}`)
-      })
-      .catch(() => undefined)
-    return () => controller.abort()
-  }, [category])
-  return <Link href={href}>{children}</Link>
-}
 
 type Story = Pick<
   CommunityPostDetail,
@@ -301,9 +275,6 @@ export function CommunityHelpCard() {
       <Link href="/safety-directory">
         Mở danh bạ hỗ trợ <ArrowRight size={14} />
       </Link>
-      <CommunityResourceShortcut category="BREATHING">
-        Một khoảng nghỉ với hơi thở <Wind size={14} />
-      </CommunityResourceShortcut>
     </section>
   )
 }

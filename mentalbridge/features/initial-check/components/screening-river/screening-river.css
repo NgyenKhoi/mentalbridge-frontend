@@ -1,8 +1,45 @@
-/* Step 2 of the initial check: the river scene above a solid, high-contrast question dock.
+/* Step 2 of the initial check: a river map on the left, the part progress and the question on the right.
    Class names avoid the -card / -panel / -summary endings the shell theme restyles with !important. */
 
+.oj-main-river {
+  max-width: min(100%, 1360px);
+  margin-bottom: 0;
+  padding: 0 24px;
+}
+
 .sr-flow {
-  padding-top: 12px;
+  display: grid;
+  gap: 14px;
+  padding: 12px 0 16px;
+}
+
+.sr-map-col {
+  position: relative;
+  height: min(46svh, 420px);
+  min-height: 220px;
+}
+
+.sr-side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  min-height: 0;
+}
+
+@media (min-width: 1100px) {
+  .sr-flow {
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    /* The map and the question fill the screen below the journey header; a long prompt may grow it. */
+    min-height: max(520px, calc(100svh - 68px));
+    padding: 14px 0 18px;
+  }
+
+  .sr-map-col {
+    height: auto;
+    min-height: 0;
+  }
 }
 
 /* Staggered entrance in reading order (UI rule 15); CSS so it runs before hydration. */
@@ -18,31 +55,27 @@
   }
 }
 
-.sr-stage {
-  position: relative;
-  height: clamp(200px, 34svh, 340px);
-  overflow: hidden;
-  isolation: isolate;
-  border-radius: 22px;
-  /* What shows when the canvas cannot draw: the same sky and bank, never a blocker. */
-  background: linear-gradient(180deg, #69c6ef 0%, #e4f7ee 55%, #c9e37e 100%);
-  box-shadow: var(--elevation-2);
-}
+/* ---------- the map ---------- */
 
-.sr-canvas {
+.sr-stage {
   position: absolute;
   inset: 0;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 24px;
+  /* What shows before the map draws, and the bank the map extends into. */
+  background: linear-gradient(180deg, #cfe9b0, #bfe08f);
+  box-shadow: inset 0 0 0 1px rgba(23, 48, 42, 0.06);
+}
+
+.sr-map {
   display: block;
   width: 100%;
   height: 100%;
+  overflow: visible;
 }
 
-/* Mầm on the boat: RiverScene writes the transform every frame. */
-/* The footbridge layer sits above Mầm (z 2) and below the HUD (z 3, later in the DOM). */
-.sr-canvas-front {
-  z-index: 3;
-  pointer-events: none;
-}
+/* Mầm on the boat: the motion loop writes the transform every frame. */
 .sr-mam {
   position: absolute;
   top: 0;
@@ -58,81 +91,333 @@
   visibility: visible;
 }
 
-.sr-stage[data-scene='plain'] .sr-mam {
-  visibility: visible;
-  top: 52%;
-  left: 40%;
-  transform: translate(-50%, -50%);
-}
-
-.sr-hud {
+.sr-bubble {
   position: absolute;
-  top: 12px;
-  left: 12px;
+  top: 0;
+  left: 0;
   z-index: 3;
-  display: grid;
-  gap: 8px;
-  width: min(260px, calc(100% - 24px));
-}
-
-.sr-hud-pill {
-  justify-self: start;
+  max-width: calc(100% - 16px);
   padding: 6px 12px;
-  border-radius: var(--radius-pill);
-  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #ffffff;
   color: var(--ink);
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.3;
-  box-shadow: 0 6px 16px -10px rgba(14, 50, 44, 0.5);
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--motion-medium) var(--ease-standard);
 }
 
-.sr-progress {
-  height: 6px;
-  overflow: hidden;
-  border-radius: var(--radius-pill);
-  background: rgba(255, 255, 255, 0.72);
+.sr-bubble::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: var(--tail, 50%);
+  width: 10px;
+  height: 10px;
+  background: inherit;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  transform: translate(-50%, -5px) rotate(45deg);
 }
 
-.sr-progress i {
-  display: block;
-  width: 100%;
-  height: 100%;
-  border-radius: inherit;
+.sr-bubble[data-show='true'] {
+  opacity: 1;
+}
+
+.sr-flow-water {
+  animation: sr-flow 2.6s linear infinite;
+}
+@keyframes sr-flow {
+  to {
+    stroke-dashoffset: -40;
+  }
+}
+
+.sr-sway {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: sr-sway 4.5s ease-in-out infinite;
+}
+@keyframes sr-sway {
+  50% {
+    transform: rotate(2.6deg);
+  }
+}
+
+.sr-bob {
+  animation: sr-bob 3s ease-in-out infinite;
+}
+@keyframes sr-bob {
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+.sr-drift {
+  animation: sr-drift 60s linear infinite;
+}
+@keyframes sr-drift {
+  from {
+    transform: translateX(-120px);
+  }
+  to {
+    transform: translateX(760px);
+  }
+}
+
+.sr-foam {
+  animation: sr-foam 1.6s ease-in-out infinite;
+}
+@keyframes sr-foam {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+.sr-sign text {
+  fill: #3a2410;
+  font:
+    700 10px/1 var(--font-be-vietnam-variable),
+    sans-serif;
+  text-anchor: middle;
+  dominant-baseline: middle;
+}
+
+/* A station: the number sits on the pad, the bloom covers it once answered, the ring marks the current one. */
+.sr-pad {
+  fill: #6fbf86;
+  opacity: 0.5;
+  transition: opacity 0.4s var(--ease-standard);
+}
+.sr-st.done .sr-pad,
+.sr-st.cur .sr-pad {
+  opacity: 1;
+}
+
+.sr-n {
+  fill: #ffffff;
+  font:
+    700 10.5px/1 var(--font-be-vietnam-variable),
+    sans-serif;
+  text-anchor: middle;
+  dominant-baseline: middle;
+}
+.sr-st.cur .sr-n {
+  font-size: 11.5px;
+}
+
+.sr-bloom {
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scale(0) rotate(-40deg);
+  transition: transform 0.6s var(--ease-emphasis);
+}
+.sr-st.done .sr-bloom {
+  transform: scale(1) rotate(0);
+}
+
+.sr-ring {
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 2.5;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.sr-st.cur .sr-ring {
+  opacity: 1;
+  animation: sr-pulse 1.5s ease-out infinite;
+}
+@keyframes sr-pulse {
+  from {
+    transform: scale(0.85);
+    opacity: 0.95;
+  }
+  to {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+
+/* The harbor lights up on the last items. */
+.sr-harbor .sr-glow {
+  opacity: 0;
+  transition: opacity 1s var(--ease-standard);
+}
+.sr-harbor.near .sr-glow {
+  opacity: 0.85;
+  animation: sr-glow 1.8s ease-in-out infinite;
+}
+@keyframes sr-glow {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.sr-flag {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  animation: sr-flag 1.8s ease-in-out infinite;
+}
+@keyframes sr-flag {
+  50% {
+    transform: rotate(7deg);
+  }
+}
+
+/* ---------- the right column ---------- */
+
+.sr-parts {
+  display: grid;
+  grid-template-columns: 9fr 7fr;
+  gap: 12px;
+}
+
+.sr-part {
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1.5px solid transparent;
+  border-radius: 16px;
+  background: #ffffff;
+  transition:
+    border-color 0.4s var(--ease-standard),
+    background-color 0.4s var(--ease-standard);
+}
+.sr-part.active {
+  border-color: var(--primary-strong);
+}
+.sr-part.done {
+  background: #eef6f2;
+}
+
+.sr-part-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.sr-part-meta {
+  color: var(--ink-soft);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.sr-num {
+  display: grid;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  border-radius: 50%;
+  background: #e3ebe8;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+  transition:
+    background-color 0.4s var(--ease-standard),
+    color 0.4s var(--ease-standard);
+}
+.sr-part.active .sr-num {
   background: var(--primary-strong);
-  transform-origin: left center;
-  transition: transform var(--motion-medium) var(--ease-standard);
+  color: #ffffff;
 }
 
-/* The dock: solid white, overlapping the scene. */
+.sr-check {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-left: auto;
+  opacity: 0;
+  transform: scale(0.4);
+  transition:
+    opacity 0.3s var(--ease-standard),
+    transform 0.5s var(--ease-emphasis);
+}
+.sr-part.done .sr-check {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.sr-ticks {
+  display: flex;
+  gap: 5px;
+  margin-top: 10px;
+}
+
+.sr-tick {
+  position: relative;
+  flex: 1;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: #e3ebe8;
+}
+.sr-tick::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: #ff8fb5;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.5s var(--ease-standard);
+}
+.sr-part[data-part='2'] .sr-tick::after {
+  background: #f2b84b;
+}
+.sr-tick.done::after {
+  transform: scaleX(1);
+}
+.sr-tick.cur {
+  overflow: visible;
+  box-shadow: 0 0 0 2px var(--primary-strong);
+}
+
+/* The question dock: solid white. */
 .sr-dock {
   position: relative;
-  z-index: 4;
-  width: min(100% - 32px, 1040px);
-  margin: -14px auto 0;
-  padding: clamp(16px, 2.4vw, 22px) clamp(18px, 3vw, 32px);
-  border: 1px solid var(--line);
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  /* Top-aligned so the answers and buttons stay put from one question to the next. */
+  justify-content: flex-start;
+  padding: clamp(16px, 2.2vw, 24px) clamp(18px, 2.6vw, 30px);
   border-radius: 22px;
   background: #ffffff;
   box-shadow: var(--elevation-2);
 }
 
-.sr-dock-head h1 {
-  margin: 0 0 2px;
+.sr-kicker {
+  margin-bottom: 4px;
   color: var(--primary-strong);
-  font-family: var(--font-body);
   font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.03em;
+  font-weight: 650;
   line-height: 1.4;
 }
 
-.sr-dock-head p {
-  max-width: 78ch;
-  margin: 0 0 12px;
+.sr-hint {
+  margin-bottom: 10px;
   color: var(--ink-soft);
-  font-size: 14px;
-  line-height: 1.5;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.sr-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .sr-question {
@@ -140,54 +425,52 @@
   margin: 0;
   padding: 0;
   border: 0;
-  animation: sr-enter var(--motion-base) var(--ease-standard) both;
+  animation: sr-enter var(--motion-slow) var(--ease-standard) both;
 }
 
 @keyframes sr-enter {
   from {
     opacity: 0;
-    transform: translateY(var(--motion-distance-md));
+    transform: translateX(18px);
   }
 }
 
 .sr-question legend {
-  display: grid;
-  gap: 4px;
   width: 100%;
   margin-bottom: 14px;
   padding: 0;
-  color: var(--ink);
-  font-family: var(--font-display);
-  font-size: clamp(21px, 2.1vw, 27px);
-  font-weight: 500;
-  line-height: 1.3;
 }
 
-.sr-question legend small {
-  color: var(--primary-strong);
-  font-family: var(--font-body);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+.sr-question legend h2 {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: clamp(20px, 1.9vw, 26px);
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.sr-question legend h2:focus-visible {
+  outline: 2px solid var(--primary-strong);
+  outline-offset: 4px;
+  border-radius: 6px;
 }
 
 .sr-options {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  gap: 6px;
 }
 
 .sr-option {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 14px;
-  min-height: 56px;
-  padding: 12px 18px;
-  border: 1.5px solid rgba(27, 42, 34, 0.2);
+  gap: 12px;
+  min-height: 44px;
+  padding: 9px 16px;
+  border: 1.5px solid #d8e3df;
   border-radius: 14px;
-  background: #fbfdfc;
+  background: #ffffff;
   color: var(--ink);
   font-size: 15px;
   font-weight: 500;
@@ -197,13 +480,12 @@
   transition:
     transform var(--motion-fast) var(--ease-standard),
     border-color var(--motion-fast) var(--ease-standard),
-    background-color var(--motion-fast) var(--ease-standard),
-    box-shadow var(--motion-fast) var(--ease-standard);
+    background-color var(--motion-fast) var(--ease-standard);
 }
 
 .sr-option:hover {
   transform: translateY(-1px);
-  border-color: var(--primary);
+  border-color: #9fb3ac;
 }
 
 .sr-option:active {
@@ -211,15 +493,13 @@
 }
 
 .sr-option.selected {
-  border-color: var(--primary);
-  background: rgba(50, 104, 93, 0.1);
-  box-shadow: 0 0 0 1px var(--primary);
+  border-color: var(--primary-strong);
+  background: #eef6f2;
 }
 
 .sr-option:has(input:focus-visible) {
-  outline: 2px solid var(--primary-strong);
+  outline: 3px solid #8fd1c0;
   outline-offset: 2px;
-  box-shadow: var(--focus-ring);
 }
 
 .sr-option input {
@@ -237,9 +517,9 @@
 .sr-option > i {
   position: relative;
   flex: none;
-  width: 20px;
-  height: 20px;
-  border: 2px solid #5f7a6d;
+  width: 18px;
+  height: 18px;
+  border: 2px solid #9fb3ac;
   border-radius: 50%;
   transition: border-color var(--motion-fast) var(--ease-standard);
 }
@@ -247,43 +527,105 @@
 .sr-option > i::after {
   content: '';
   position: absolute;
-  inset: 3px;
+  inset: 2px;
   border-radius: 50%;
-  background: var(--primary);
+  background: var(--primary-strong);
   transform: scale(0);
   transition: transform var(--motion-base) var(--ease-emphasis);
 }
 
 .sr-option.selected > i {
-  border-color: var(--primary);
+  border-color: var(--primary-strong);
 }
 
 .sr-option.selected > i::after {
   transform: scale(1);
 }
 
-.sr-actions {
-  margin-top: 16px;
+/* Beats the generic .care-question-actions rule (loaded earlier, same specificity otherwise). */
+.sr-dock .sr-actions {
+  margin-top: 12px;
   padding-top: 0;
   border-top: 0;
 }
 
+/* Part change: a check draws in, then the next part rises in (framer-motion drives the entrance). */
+.sr-change {
+  justify-content: center;
+  gap: 14px;
+}
+
+/* Below two columns the page scrolls: room under the dock so the floating helper button never covers it. */
+@media (max-width: 1099px) {
+  .sr-flow {
+    padding-bottom: 96px;
+  }
+}
+
+.sr-change-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.sr-change-row b {
+  display: block;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.sr-change-row div div {
+  margin-top: 2px;
+  color: var(--ink-soft);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.sr-change-line {
+  width: 2px;
+  height: 30px;
+  margin-left: 21px;
+  background: repeating-linear-gradient(#b7c9c2 0 5px, transparent 5px 10px);
+}
+
+.sr-numbig {
+  display: grid;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 50%;
+  background: #f2b84b;
+  color: #ffffff;
+  font-size: 20px;
+  font-weight: 700;
+}
+
 @media (max-width: 640px) {
-  .sr-stage {
-    height: 200px;
+  .oj-main-river {
+    padding: 0 12px;
   }
 
-  .sr-dock {
-    width: calc(100% - 16px);
-    padding: 16px 14px;
+  .sr-parts {
+    gap: 8px;
   }
 
-  .sr-question legend {
-    font-size: 21px;
+  .sr-part {
+    padding: 10px 10px;
   }
 
-  .sr-options {
-    grid-template-columns: 1fr;
+  .sr-part-head {
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    font-size: 13px;
+  }
+
+  .sr-part-meta {
+    flex-basis: 100%;
+    order: 3;
   }
 
   .sr-actions {
@@ -300,14 +642,31 @@
   }
 }
 
-/* The scene itself freezes in RiverScene; here only the entrances and the small feedback stop moving. */
+/* Reduced motion (the OS setting or Mầm's own switch): nothing on the map moves; the boat snaps. */
+.sr-stage[data-motion='off'] *,
+.sr-stage[data-motion='off'] *::before,
+.sr-stage[data-motion='off'] *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .sr-stage *,
+  .sr-stage *::before,
+  .sr-stage *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+
   .sr-rise,
   .sr-question {
     animation: none;
   }
 
-  .sr-progress i,
+  .sr-part,
+  .sr-num,
+  .sr-check,
+  .sr-tick::after,
   .sr-option,
   .sr-option > i,
   .sr-option > i::after {

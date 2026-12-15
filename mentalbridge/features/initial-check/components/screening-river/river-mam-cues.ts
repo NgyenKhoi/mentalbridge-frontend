@@ -3,7 +3,7 @@ import type {
   MamOneShot,
 } from '@/features/mam/mam-contract'
 
-import { getRiverActionForTransition } from './river-geometry'
+import { PHQ9_COUNT } from './river-map'
 
 // What Mầm does on the boat. Value-independent by design (ADR 0009): the only thing an answer changes is
 // calm mode, once PHQ-9 item 9 stands above "Không có gì". No celebration one-shot may ever appear here.
@@ -31,9 +31,13 @@ export function riverMamOneShot(
   if (event.type === 'pick') return 'nod'
   if (event.type === 'idle')
     return calm ? 'look_around' : IDLE_CYCLE[event.round % IDLE_CYCLE.length]
-  if (calm || event.to < event.from) return 'look_around'
-  if (getRiverActionForTransition(event.from, event.to) === 'spin_eddy')
-    return 'spin'
+  // Going back, or over the bridge between the parts: a quiet look, never a flourish.
+  if (
+    calm ||
+    event.to < event.from ||
+    (event.from < PHQ9_COUNT && event.to >= PHQ9_COUNT)
+  )
+    return 'look_around'
   return FORWARD_CYCLE[event.to % FORWARD_CYCLE.length]
 }
 
