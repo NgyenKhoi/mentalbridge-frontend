@@ -10,6 +10,7 @@ import {
 const MAX_MEDIA = 10
 const MAX_IMAGE_BYTES = 10_485_760
 const MAX_VIDEO_BYTES = 104_857_600
+const MAX_VIDEO_SECONDS = 600
 const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
 const ALLOWED_VIDEO_TYPES = new Set([
   'video/mp4',
@@ -41,6 +42,8 @@ export default function CommunityMediaUploader({
 }>) {
   const [items, setItems] = useState<UploadItem[]>([])
   const [message, setMessage] = useState('')
+  // True while video lengths are read: the picker stays off so a second pick cannot race the first.
+  const [checking, setChecking] = useState(false)
   const input = useRef<HTMLInputElement>(null)
   const controllers = useRef(new Map<string, AbortController>())
   const previewUrls = useRef(new Set<string>())
@@ -66,7 +69,7 @@ export default function CommunityMediaUploader({
     [],
   )
 
-  function selectFiles(files: FileList | null) {
+  async function selectFiles(files: FileList | null) {
     setMessage('')
     if (!files?.length) return
     const remaining = MAX_MEDIA - items.length
@@ -80,6 +83,20 @@ export default function CommunityMediaUploader({
       setMessage(
         'Chọn ảnh JPEG, PNG, WebP tối đa 10 MB hoặc video MP4, WebM, MOV tối đa 100 MB.',
       )
+      return
+    }
+    // Community rejects videos over 10 minutes after the upload; say so before it starts.
+    setChecking(true)
+    const lengths = await Promise.all(
+      selected.map((file) =>
+        ALLOWED_VIDEO_TYPES.has(file.type) ? videoSeconds(file) : null,
+      ),
+    ).finally(() => setChecking(false))
+    if (
+      lengths.some((seconds) => seconds !== null && seconds > MAX_VIDEO_SECONDS)
+    ) {
+      setMessage('Video dài tối đa 10 phút. Hãy cắt ngắn rồi chọn lại.')
+      if (input.current) input.current.value = ''
       return
     }
     const additions = selected.map<UploadItem>((file) => {
@@ -195,8 +212,8 @@ export default function CommunityMediaUploader({
             type="file"
             multiple
             accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime"
-            disabled={disabled || items.length >= MAX_MEDIA}
-            onChange={(event) => selectFiles(event.target.files)}
+            disabled={disabled || checking || items.length >= MAX_MEDIA}
+            onChange={(event) => void selectFiles(event.target.files)}
           />
         </label>
       </div>
@@ -235,6 +252,7 @@ export default function CommunityMediaUploader({
           ))}
         </ul>
       )}
+      {checking && <p aria-live="polite">Đang kiểm tra độ dài video…</p>}
       {message && (
         <p className="community-form-error" role="alert">
           {message}
@@ -247,6 +265,28 @@ export default function CommunityMediaUploader({
       )}
     </section>
   )
+}
+
+// Reads the length from the file's metadata; an unreadable file goes on and the server judges it.
+function videoSeconds(file: File) {
+  return new Promise<number | null>((resolve) => {
+    const video = document.createElement('video')
+    const url = URL.createObjectURL(file)
+    let settled = false
+    const done = (seconds: number | null) => {
+      if (settled) return
+      settled = true
+      URL.revokeObjectURL(url)
+      video.removeAttribute('src')
+      resolve(seconds)
+    }
+    video.preload = 'metadata'
+    video.onloadedmetadata = () =>
+      done(Number.isFinite(video.duration) ? video.duration : null)
+    video.onerror = () => done(null)
+    setTimeout(() => done(null), 4000)
+    video.src = url
+  })
 }
 
 function validFile(file: File) {

@@ -6,13 +6,10 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ArrowLeft,
   Check,
-  Clock,
   FileText,
   Heart,
-  Headphones,
   MessageSquare,
   MoreHorizontal,
-  Play,
   Share2,
   ShieldCheck,
   Sprout,
@@ -36,11 +33,6 @@ import {
 } from '../api/browser-community'
 import type { MemberProfile } from '../api/community-social'
 import { useCommunityFriends } from './useCommunityFriends'
-import {
-  getResourceCatalogue,
-  type PublicResourceSummary,
-} from '@/features/resources/api/browser-resources'
-import { localDate } from '@/features/resources/model/resource-experience'
 import CommunityAuthorLink from './CommunityAuthorLink'
 import CommunityAvatar from './CommunityAvatar'
 import CommunityCommentsDialog from './CommunityCommentsDialog'
@@ -59,19 +51,6 @@ const COVER_GRADIENTS: Record<string, string> = {
 }
 
 type TabFilter = 'ALL' | 'VIDEO' | 'REFLECTION' | 'QUOTES'
-
-function renderResourceCategoryIcon(category: string) {
-  switch (category) {
-    case 'BREATHING':
-      return <Clock size={16} />
-    case 'MEDITATION':
-      return <Sprout size={16} />
-    case 'JOURNALING':
-      return <FileText size={16} />
-    default:
-      return <Heart size={16} />
-  }
-}
 
 function readStoredCustomProfile(id: string): CustomProfileMetadata | null {
   if (typeof window === 'undefined' || !id) return null
@@ -96,29 +75,6 @@ export default function CommunityMemberProfile({
 
   // Real friends data
   const friends = useCommunityFriends('accepted')
-
-  // Real resources data
-  const [resources, setResources] = useState<PublicResourceSummary[]>([])
-  const [resourcesLoading, setResourcesLoading] = useState(true)
-
-  useEffect(() => {
-    let active = true
-    const controller = new AbortController()
-    getResourceCatalogue(controller.signal)
-      .then((catalogue) => {
-        if (active) {
-          setResources(catalogue.items)
-          setResourcesLoading(false)
-        }
-      })
-      .catch(() => {
-        if (active) setResourcesLoading(false)
-      })
-    return () => {
-      active = false
-      controller.abort()
-    }
-  }, [])
 
   // Filter & tab bar state
   const [activeTab, setActiveTab] = useState<TabFilter>('ALL')
@@ -391,10 +347,6 @@ export default function CommunityMemberProfile({
         new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime()
       )
     })
-
-  const audioResource = resources.find(
-    (r) => r.category === 'MEDITATION' || r.category === 'BREATHING',
-  )
 
   // Handle slug for display
   const userSlug = (profile?.member.displayName ?? 'khoi')
@@ -893,53 +845,6 @@ export default function CommunityMemberProfile({
               className={styles.sidebarWidgetsColumn}
               aria-label="Gắn kết đồng hành"
             >
-              {/* Widget 1: Shared connection items from REAL RESOURCES */}
-              <div className={styles.profileWidgetCard}>
-                <div className={styles.widgetHeader}>
-                  <div className={styles.widgetTitle}>
-                    <Sprout size={16} style={{ color: '#2a9d8f' }} />
-                    <span>Gắn kết & Tài nguyên thực hành</span>
-                  </div>
-                  <span className={styles.widgetBadge}>
-                    {resources.length > 0
-                      ? `${Math.min(resources.length, 3)} tài nguyên`
-                      : 'Tài nguyên'}
-                  </span>
-                </div>
-
-                {resourcesLoading ? (
-                  <div className={styles.emptyWidgetState}>
-                    <span>Đang tải tài nguyên đồng hành…</span>
-                  </div>
-                ) : resources.length > 0 ? (
-                  <div className={styles.connectionItemsList}>
-                    {resources.slice(0, 3).map((res) => (
-                      <Link
-                        key={res.id}
-                        href={`/resources/${res.id}`}
-                        className={`${styles.connectionItem} ${styles.connectionItemLink}`}
-                        title={`Thực hành: ${res.title}`}
-                      >
-                        <div className={styles.connectionItemIcon}>
-                          {renderResourceCategoryIcon(res.category)}
-                        </div>
-                        <div className={styles.connectionItemText}>
-                          <strong>{res.title}</strong>
-                          <span>{res.summary}</span>
-                        </div>
-                      </Link>
-                    ))}
-                  </div>
-                ) : (
-                  <div className={styles.emptyWidgetState}>
-                    <span>Chưa có tài nguyên để gợi ý lúc này.</span>
-                    <Link href="/resources" className={styles.widgetLink}>
-                      Mở Tài nguyên
-                    </Link>
-                  </div>
-                )}
-              </div>
-
               {/* Widget 2: Companions List from REAL FRIENDS */}
               <div className={styles.profileWidgetCard}>
                 <div className={styles.widgetHeader}>
@@ -1024,37 +929,6 @@ export default function CommunityMemberProfile({
                   </div>
                 )}
               </div>
-
-              {/* Widget 3: resource card from REAL RESOURCE */}
-              {audioResource && (
-                <div className={styles.audioPlayerCard}>
-                  <div className={styles.audioHeader}>
-                    <div className={styles.audioHeaderTitle}>
-                      <Headphones size={14} />
-                      <span>BÀI THƯ GIÃN GỢI Ý</span>
-                    </div>
-                    {audioResource.expectedDurationMinutes && (
-                      <span className={styles.audioTimeBadge}>
-                        {audioResource.expectedDurationMinutes} phút
-                      </span>
-                    )}
-                  </div>
-
-                  <h3 className={styles.audioTrackTitle}>
-                    {audioResource.title}
-                  </h3>
-                  <p className={styles.audioTrackSubtitle}>
-                    {audioResource.summary}
-                  </p>
-
-                  <Link
-                    className={styles.audioListenLink}
-                    href={`/resources/${audioResource.id}?from=resources&date=${localDate()}`}
-                  >
-                    <Play size={15} fill="currentColor" /> Nghe trong Tài nguyên
-                  </Link>
-                </div>
-              )}
             </aside>
           </div>
         </>

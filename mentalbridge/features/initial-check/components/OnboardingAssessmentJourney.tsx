@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import { AnimatePresence, motion } from 'framer-motion'
 import {
   Shield,
   User,
@@ -28,6 +29,7 @@ import {
   recordPrivacyDecision,
   submitInitialCheckAssessment,
   createInitialCheckEvaluation,
+  getInitialCheckState,
 } from '@/features/assessment/api/browser-care'
 import type { SupportTier } from '@/features/assessment/api/care-contract'
 import { ReassessmentReview } from '@/features/assessment/components/ReassessmentReview'
@@ -35,12 +37,14 @@ import { getHomeNextStep } from '@/features/home/browser-home-next-step'
 import { localToday } from '@/features/mam/companion-copy'
 import { dispatchMamGuide } from '@/features/mam/mam-guide'
 import { dispatchMamMoment } from '@/features/mam/mam-moments'
+import { useMamPreferences } from '@/features/mam/mam-preferences'
 import { useMamSuppress } from '@/features/mam/mam-suppression'
 import { MamFocusPicker } from '@/features/mam/MamFocusPicker'
 import {
   ensureCurrentSupportGuide,
   getGuidedJourney,
 } from '@/features/support-guide/api/browser-support-guide'
+import { useReactiveReducedMotion } from '@/lib/animations/use-reduced-motion'
 
 import { isCalmMode } from './screening-river/river-mam-cues'
 import { ScreeningRiverStage } from './screening-river/ScreeningRiverStage'
@@ -175,6 +179,26 @@ export const GAD7_OPTIONS = [
   { value: 3, label: 'Gần như hàng ngày' },
 ]
 
+// The two parts of the screening as the step shows them; `first` is the part's first station on the river.
+const SCREENING_PARTS = [
+  {
+    number: 1,
+    phase: 'PHQ9',
+    title: 'Tâm trạng',
+    label: 'PHQ-9',
+    count: PHQ9_QUESTIONS.length,
+    first: 0,
+  },
+  {
+    number: 2,
+    phase: 'GAD7',
+    title: 'Lo âu',
+    label: 'GAD-7',
+    count: GAD7_QUESTIONS.length,
+    first: PHQ9_QUESTIONS.length,
+  },
+] as const
+
 export default function OnboardingAssessmentJourney({
   accountId,
   purpose = 'INITIAL_CHECK',
@@ -251,6 +275,18 @@ export default function OnboardingAssessmentJourney({
   const [showReviewModal, setShowReviewModal] = useState(false)
   const [reviewTab, setReviewTab] = useState<'PHQ9' | 'GAD7'>('PHQ9')
 
+  // Resumed at GAD-7 after a reload: Care keeps the saved PHQ-9 (score and item-9 safety status), never the
+  // answers, and nothing is stored in the browser.
+  const [resumedPhq9, setResumedPhq9] = useState<{
+    score: number
+    item9Positive: boolean
+  } | null>(null)
+  // Part change: PHQ-9 is saved and Mầm is crossing the bridge to GAD-7.
+  const [crossing, setCrossing] = useState(false)
+  const { motionOff } = useMamPreferences()
+  const reducedMotion = useReactiveReducedMotion() || motionOff
+  const focusQuestionRef = useRef(false)
+
   // Load profile & initial check status
   useEffect(() => {
     let active = true
@@ -314,13 +350,25 @@ export default function OnboardingAssessmentJourney({
                 decision.policyVersion === policyVersion && decision.granted,
             ),
           )
-        if (
-          !isReassessment &&
-          profile?.displayName &&
-          profile.dateOfBirth &&
-          consented
-        )
-          setCurrentStep(2)
+        const startsAtQuestions =
+          isReassessment ||
+          Boolean(profile?.displayName && profile.dateOfBirth && consented)
+        if (!isReassessment && startsAtQuestions) setCurrentStep(2)
+
+        // Care's screening episode decides where the questions resume: a saved PHQ-9 means GAD-7 item 1.
+        if (startsAtQuestions) {
+          const state = await getInitialCheckState(purpose).catch(() => null)
+          if (!active) return
+          if (state?.phase === 'GAD7') {
+            setResumedPhq9({
+              score: state.phq9.result.totalScore,
+              item9Positive:
+                state.phq9.result.safetyStatus === 'POSITIVE_SAFETY_SCREEN',
+            })
+            setAssessmentPhase('GAD7')
+            setQuestionIndex(0)
+          }
+        }
       } catch {
         // Fallback to defaults
       } finally {
@@ -418,8 +466,8 @@ export default function OnboardingAssessmentJourney({
     if (questionIndex > 0) {
       setQuestionIndex((prev) => prev - 1)
       window.scrollTo({ top: 0, behavior: 'smooth' })
-    } else if (assessmentPhase === 'GAD7') {
-      // Allow returning to PHQ-9 question 9 to review/change!
+    } else if (assessmentPhase === 'GAD7' && !resumedPhq9) {
+      // Allow returning to PHQ-9 question 9 to review/change! After a reload only Care holds the PHQ-9.
       setAssessmentPhase('PHQ9')
       setQuestionIndex(PHQ9_QUESTIONS.length - 1)
       window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -466,10 +514,12 @@ export default function OnboardingAssessmentJourney({
         purpose,
       )
 
-      showActionToast({
-        title: 'Đã lưu bài PHQ-9. Tiếp tục làm bài GAD-7',
-        tone: 'success',
-      })
+      // The part-change panel says this while Mầm crosses; the toast speaks only when there is no panel.
+      if (reducedMotion)
+        showActionToast({
+          title: 'Đã lưu bài PHQ-9. Tiếp tục làm bài GAD-7',
+          tone: 'success',
+        })
       // Halfway through: Mầm says so once a day (a story bubble, no buttons), but never after an answer to
       // item 9 (thoughts of self-harm): that screening goes on without a cheerful word.
       if ((phq9Answers.phq9_9 ?? 0) === 0)
@@ -479,6 +529,9 @@ export default function OnboardingAssessmentJourney({
         })
       setAssessmentPhase('GAD7')
       setQuestionIndex(0)
+      // The part-change panel shows while Mầm crosses the bridge; under reduced motion GAD-7 opens at once.
+      setCrossing(!reducedMotion)
+      focusQuestionRef.current = true
       window.scrollTo({ top: 0, behavior: 'smooth' })
     } catch {
       showSubmitFailed()
@@ -556,8 +609,11 @@ export default function OnboardingAssessmentJourney({
 
   // Calculate scores for Step 3
   const phq9Score = useMemo(() => {
-    return Object.values(phq9Answers).reduce((acc, curr) => acc + curr, 0)
-  }, [phq9Answers])
+    return (
+      resumedPhq9?.score ??
+      Object.values(phq9Answers).reduce((acc, curr) => acc + curr, 0)
+    )
+  }, [phq9Answers, resumedPhq9])
 
   const gad7Score = useMemo(() => {
     return Object.values(gad7Answers).reduce((acc, curr) => acc + curr, 0)
@@ -566,13 +622,38 @@ export default function OnboardingAssessmentJourney({
   // Stations that have any answer (the river never shows which value).
   const answeredStations = useMemo(
     () => [
-      ...PHQ9_QUESTIONS.flatMap((q, i) => (q.id in phq9Answers ? [i] : [])),
+      ...PHQ9_QUESTIONS.flatMap((q, i) =>
+        resumedPhq9 || q.id in phq9Answers ? [i] : [],
+      ),
       ...GAD7_QUESTIONS.flatMap((q, i) =>
         q.id in gad7Answers ? [PHQ9_QUESTIONS.length + i] : [],
       ),
     ],
-    [phq9Answers, gad7Answers],
+    [phq9Answers, gad7Answers, resumedPhq9],
   )
+
+  // Leaving with answers that are not saved yet asks first; a saved questionnaire or a send in flight does not.
+  const hasUnsavedAnswers =
+    currentStep === 2 &&
+    !submitting &&
+    Object.keys(assessmentPhase === 'PHQ9' ? phq9Answers : gad7Answers).length >
+      0
+  useEffect(() => {
+    if (!hasUnsavedAnswers) return
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [hasUnsavedAnswers])
+
+  // The panel never outlasts the crossing: if the map cannot report (hidden tab, no animation frames), GAD-7 opens anyway.
+  useEffect(() => {
+    if (!crossing) return
+    const timer = window.setTimeout(() => setCrossing(false), 12000)
+    return () => window.clearTimeout(timer)
+  }, [crossing])
 
   const phq9LevelInfo = useMemo(() => {
     if (phq9Score <= 4) {
@@ -670,6 +751,7 @@ export default function OnboardingAssessmentJourney({
   const handleRetakeAssessment = () => {
     setPhq9Answers({})
     setGad7Answers({})
+    setResumedPhq9(null)
     setAssessmentPhase('PHQ9')
     setQuestionIndex(0)
     setCurrentStep(2)
@@ -778,6 +860,13 @@ export default function OnboardingAssessmentJourney({
     ? activeAnswers[activeQuestion.id]
     : undefined
   const isLastQuestionOfCurrent = questionIndex === activeQuestions.length - 1
+  const activePart = SCREENING_PARTS[assessmentPhase === 'PHQ9' ? 0 : 1]
+  const stepIndex =
+    assessmentPhase === 'PHQ9'
+      ? questionIndex
+      : PHQ9_QUESTIONS.length + questionIndex
+  // Resumed after a reload: item 9 is known only through Care's safety status.
+  const calmFromCare = resumedPhq9?.item9Positive === true
 
   return (
     <div className="onboarding-journey-container">
@@ -870,7 +959,7 @@ export default function OnboardingAssessmentJourney({
       </header>
 
       {/* Main Content Body */}
-      <main className="oj-main">
+      <main className={`oj-main${currentStep === 2 ? ' oj-main-river' : ''}`}>
         {/* ================================================================= */}
         {/* STEP 1: HOÀN THIỆN HỒ SƠ                                         */}
         {/* ================================================================= */}
@@ -1022,134 +1111,302 @@ export default function OnboardingAssessmentJourney({
         {/* STEP 2: BÀI SÀNG LỌC CHUẨN HÓA (PHQ-9 & GAD-7 GIAO DIỆN GỐC)      */}
         {/* ================================================================= */}
         {currentStep === 2 && activeQuestion && (
-          <div className="oj-container-narrow sr-flow">
-            {/* River scene: the boat sails one station per question; Mầm rides along. Its HUD carries the progress. */}
+          <div className="sr-flow">
+            {/* River map: the boat sails one station per question and Mầm rides along. */}
             <div
-              className="sr-rise"
+              className="sr-map-col sr-rise"
               style={{ '--sr-i': 0 } as React.CSSProperties}
             >
               <ScreeningRiverStage
-                phase={assessmentPhase}
-                questionIndex={questionIndex}
-                totalInPhase={activeQuestions.length}
-                stepIndex={
-                  assessmentPhase === 'PHQ9'
-                    ? questionIndex
-                    : PHQ9_QUESTIONS.length + questionIndex
-                }
+                stepIndex={stepIndex}
                 answered={answeredStations}
-                calm={isCalmMode(phq9Answers.phq9_9)}
+                calm={isCalmMode(phq9Answers.phq9_9) || calmFromCare}
                 submitting={submitting}
                 submitFailed={submitFailed}
                 pickTick={pickTick}
                 mamVisible={!showSafetyModal}
+                reducedMotion={reducedMotion}
+                finishing={
+                  submitting &&
+                  assessmentPhase === 'GAD7' &&
+                  isLastQuestionOfCurrent
+                }
+                startAtDock={resumedPhq9 !== null}
+                onCrossed={() => setCrossing(false)}
               />
             </div>
 
-            <section
-              className="sr-dock sr-rise"
-              style={{ '--sr-i': 1 } as React.CSSProperties}
-              aria-labelledby="care-questionnaire-title"
-            >
-              <header className="sr-dock-head">
-                <h1 id="care-questionnaire-title">
-                  {assessmentPhase === 'PHQ9'
-                    ? 'PHQ-9 — Sàng lọc triệu chứng'
-                    : 'GAD-7 — Sàng lọc triệu chứng lo âu'}
-                </h1>
-                <p>
-                  Hãy chọn câu trả lời đúng với trải nghiệm trong 14 ngày gần
-                  đây. Bạn có thể tự do bấm đổi đáp án bất kỳ lúc nào trước khi
-                  nộp.
-                </p>
-              </header>
-
-              <fieldset className="sr-question" key={activeQuestion.id}>
-                <legend>
-                  <small>Câu {activeQuestion.itemNumber}</small>
-                  {activeQuestion.prompt}
-                </legend>
-                <div className="sr-options">
-                  {activeOptions.map((option) => {
-                    const isSelected = activeAnswer === option.value
-                    return (
-                      <label
-                        key={option.value}
-                        className={`sr-option${isSelected ? ' selected' : ''}`}
-                        onClick={() => handleSelectCurrentAnswer(option.value)}
-                      >
-                        <input
-                          type="radio"
-                          name={`question-${activeQuestion.id}`}
-                          value={option.value}
-                          checked={isSelected}
-                          onChange={() =>
-                            handleSelectCurrentAnswer(option.value)
-                          }
-                        />
-                        <i aria-hidden="true" />
-                        <span>{option.label}</span>
-                      </label>
-                    )
-                  })}
-                </div>
-              </fieldset>
-
-              {submitFailed && isLastQuestionOfCurrent && (
-                <div className="oj-plan-error oj-submit-error" role="alert">
-                  Chưa gửi được câu trả lời. Câu trả lời của bạn vẫn còn đây,
-                  hãy bấm lại để thử.
-                </div>
-              )}
-              <footer className="care-question-actions sr-actions">
-                <button
-                  className="btn btn-ghost"
-                  type="button"
-                  disabled={
-                    (assessmentPhase === 'PHQ9' && questionIndex === 0) ||
-                    submitting
-                  }
-                  onClick={handlePreviousQuestion}
-                >
-                  ← Câu trước
-                </button>
-
-                {isLastQuestionOfCurrent ? (
-                  assessmentPhase === 'PHQ9' ? (
-                    <button
-                      className="btn btn-primary"
-                      type="button"
-                      disabled={activeAnswer === undefined || submitting}
-                      onClick={handleCompletePhq9AndStartGad7}
-                    >
-                      {submitting
-                        ? 'Đang chuẩn bị GAD-7…'
-                        : 'Lưu PHQ-9 và tiếp tục sang GAD-7 →'}
-                    </button>
-                  ) : (
-                    <button
-                      className="btn btn-primary"
-                      type="button"
-                      disabled={activeAnswer === undefined || submitting}
-                      onClick={handleSubmitAllAssessments}
-                    >
-                      {submitting
-                        ? 'Đang tổng hợp kết quả…'
-                        : 'Nộp bài & Xem phân tích ý nghĩa kết quả →'}
-                    </button>
+            <div className="sr-side">
+              <div
+                className="sr-parts sr-rise"
+                style={{ '--sr-i': 1 } as React.CSSProperties}
+              >
+                {SCREENING_PARTS.map((part) => {
+                  const active = assessmentPhase === part.phase
+                  const stations = Array.from(
+                    { length: part.count },
+                    (_, i) => part.first + i,
                   )
-                ) : (
-                  <button
-                    className="btn btn-primary"
-                    type="button"
-                    disabled={activeAnswer === undefined}
-                    onClick={handleNextQuestion}
+                  const done =
+                    !active &&
+                    stations.every((station) =>
+                      answeredStations.includes(station),
+                    )
+                  return (
+                    <div
+                      key={part.phase}
+                      className={`sr-part${active ? ' active' : ''}${done ? ' done' : ''}`}
+                      data-part={part.number}
+                    >
+                      <div className="sr-part-head">
+                        <div className="sr-num">{part.number}</div>
+                        <div>{part.title}</div>
+                        <div className="sr-part-meta">
+                          {part.label} · {part.count} câu
+                        </div>
+                        <svg
+                          className="sr-check"
+                          viewBox="0 0 20 20"
+                          aria-hidden="true"
+                        >
+                          <circle cx="10" cy="10" r="10" fill="#1e5b47" />
+                          <path
+                            d="M5.5 10.5l3 3 6-6.5"
+                            stroke="#fff"
+                            strokeWidth="2.2"
+                            fill="none"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          />
+                        </svg>
+                      </div>
+                      <div
+                        className="sr-ticks"
+                        {...(active
+                          ? {
+                              role: 'progressbar',
+                              'aria-label': 'Tiến độ bài sàng lọc',
+                              'aria-valuemin': 1,
+                              'aria-valuemax': part.count,
+                              'aria-valuenow': questionIndex + 1,
+                              'aria-valuetext': `Câu ${questionIndex + 1} trên ${part.count}`,
+                            }
+                          : { 'aria-hidden': true })}
+                      >
+                        {stations.map((station) => (
+                          <div
+                            key={station}
+                            className={`sr-tick${answeredStations.includes(station) ? ' done' : ''}${!crossing && station === stepIndex ? ' cur' : ''}`}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+
+              <AnimatePresence mode="wait" initial={false}>
+                {crossing ? (
+                  <motion.section
+                    key="change"
+                    className="sr-dock sr-change"
+                    role="status"
+                    initial={{ opacity: 0, y: 14 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -8 }}
+                    transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
                   >
-                    Câu tiếp theo →
-                  </button>
+                    <div className="sr-change-row">
+                      <svg
+                        width="44"
+                        height="44"
+                        viewBox="0 0 44 44"
+                        fill="none"
+                        stroke="#1e5b47"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                      >
+                        <motion.circle
+                          cx="22"
+                          cy="22"
+                          r="19"
+                          strokeWidth="3"
+                          initial={{ pathLength: 0 }}
+                          animate={{ pathLength: 1 }}
+                          transition={{
+                            duration: 0.6,
+                            ease: [0.16, 1, 0.3, 1],
+                          }}
+                        />
+                        <motion.path
+                          d="M13 23l6 6 12-13"
+                          strokeWidth="3.2"
+                          initial={{ pathLength: 0 }}
+                          animate={{ pathLength: 1 }}
+                          transition={{
+                            duration: 0.4,
+                            delay: 0.45,
+                            ease: [0.16, 1, 0.3, 1],
+                          }}
+                        />
+                      </svg>
+                      <div>
+                        <b>Xong phần 1 · Tâm trạng</b>
+                        <div>Bạn đã trả lời đủ 9 câu.</div>
+                      </div>
+                    </div>
+                    <div className="sr-change-line" aria-hidden="true" />
+                    <motion.div
+                      className="sr-change-row"
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{
+                        duration: 0.5,
+                        delay: 0.9,
+                        ease: [0.16, 1, 0.3, 1],
+                      }}
+                    >
+                      <div className="sr-numbig">2</div>
+                      <div>
+                        <b>Phần 2 · Lo âu</b>
+                        <div>
+                          7 câu về cảm giác lo lắng, bồn chồn trong 14 ngày gần
+                          đây.
+                        </div>
+                      </div>
+                    </motion.div>
+                  </motion.section>
+                ) : (
+                  <motion.section
+                    key="question"
+                    className="sr-dock"
+                    aria-labelledby="care-questionnaire-title"
+                    initial={{ opacity: 0, y: 14 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -8 }}
+                    transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+                  >
+                    <h1 id="care-questionnaire-title" className="sr-sr">
+                      {assessmentPhase === 'PHQ9'
+                        ? 'PHQ-9 — Sàng lọc triệu chứng'
+                        : 'GAD-7 — Sàng lọc triệu chứng lo âu'}
+                    </h1>
+                    <div className="sr-kicker">
+                      Phần {activePart.number} · {activePart.title} · Câu{' '}
+                      {questionIndex + 1}/{activePart.count}
+                    </div>
+                    <div className="sr-hint">
+                      Chọn theo trải nghiệm 14 ngày gần đây. Bạn đổi được đáp án
+                      trước khi nộp.
+                    </div>
+
+                    <fieldset className="sr-question" key={activeQuestion.id}>
+                      <legend>
+                        <h2
+                          tabIndex={-1}
+                          ref={(heading) => {
+                            if (heading && focusQuestionRef.current) {
+                              focusQuestionRef.current = false
+                              heading.focus({ preventScroll: true })
+                            }
+                          }}
+                        >
+                          {activeQuestion.prompt}
+                        </h2>
+                      </legend>
+                      <div className="sr-options">
+                        {activeOptions.map((option) => {
+                          const isSelected = activeAnswer === option.value
+                          return (
+                            <label
+                              key={option.value}
+                              className={`sr-option${isSelected ? ' selected' : ''}`}
+                              onClick={() =>
+                                handleSelectCurrentAnswer(option.value)
+                              }
+                            >
+                              <input
+                                type="radio"
+                                name={`question-${activeQuestion.id}`}
+                                value={option.value}
+                                checked={isSelected}
+                                onChange={() =>
+                                  handleSelectCurrentAnswer(option.value)
+                                }
+                              />
+                              <i aria-hidden="true" />
+                              <span>{option.label}</span>
+                            </label>
+                          )
+                        })}
+                      </div>
+                    </fieldset>
+
+                    {submitFailed && isLastQuestionOfCurrent && (
+                      <div
+                        className="oj-plan-error oj-submit-error"
+                        role="alert"
+                      >
+                        Chưa gửi được câu trả lời. Câu trả lời của bạn vẫn còn
+                        đây, hãy bấm lại để thử.
+                      </div>
+                    )}
+                    <footer className="care-question-actions sr-actions">
+                      <button
+                        className="btn btn-ghost"
+                        type="button"
+                        disabled={
+                          (assessmentPhase === 'PHQ9' && questionIndex === 0) ||
+                          (assessmentPhase === 'GAD7' &&
+                            questionIndex === 0 &&
+                            resumedPhq9 !== null) ||
+                          submitting
+                        }
+                        onClick={handlePreviousQuestion}
+                      >
+                        ← Câu trước
+                      </button>
+
+                      {isLastQuestionOfCurrent ? (
+                        assessmentPhase === 'PHQ9' ? (
+                          <button
+                            className="btn btn-primary"
+                            type="button"
+                            disabled={activeAnswer === undefined || submitting}
+                            onClick={handleCompletePhq9AndStartGad7}
+                          >
+                            {submitting
+                              ? 'Đang chuẩn bị GAD-7…'
+                              : 'Lưu PHQ-9 và tiếp tục sang GAD-7 →'}
+                          </button>
+                        ) : (
+                          <button
+                            className="btn btn-primary"
+                            type="button"
+                            disabled={activeAnswer === undefined || submitting}
+                            onClick={handleSubmitAllAssessments}
+                          >
+                            {submitting
+                              ? 'Đang tổng hợp kết quả…'
+                              : 'Nộp bài & Xem phân tích ý nghĩa kết quả →'}
+                          </button>
+                        )
+                      ) : (
+                        <button
+                          className="btn btn-primary"
+                          type="button"
+                          disabled={activeAnswer === undefined}
+                          onClick={handleNextQuestion}
+                        >
+                          Câu tiếp theo →
+                        </button>
+                      )}
+                    </footer>
+                  </motion.section>
                 )}
-              </footer>
-            </section>
+              </AnimatePresence>
+            </div>
           </div>
         )}
 
@@ -1173,6 +1430,7 @@ export default function OnboardingAssessmentJourney({
 
             {/* Item 9 answered above zero: the safety pathway comes first (phq9 safety policy). */}
             {((phq9Answers.phq9_9 ?? 0) > 0 ||
+              resumedPhq9?.item9Positive ||
               resultTier === 'SAFETY_FOLLOW_UP_RECOMMENDED') && (
               <section
                 className="oj-callout oj-safety-result"

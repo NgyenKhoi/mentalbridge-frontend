@@ -10,12 +10,9 @@ import {
   Flower2,
   Home,
   MessageSquare,
-  NotebookPen,
   PlaySquare,
   Search,
   ShieldCheck,
-  Sprout,
-  Wind,
   Users,
 } from 'lucide-react'
 import {
@@ -25,7 +22,6 @@ import {
 } from '../api/browser-community'
 import CommunityAvatar from './CommunityAvatar'
 import NotificationBell from '@/components/NotificationBell'
-import { CommunityResourceShortcut } from './CommunityDiscovery'
 import styles from './CommunityShell.module.css'
 import { useCommunityInbox } from '@/features/community-chat/components/CommunityInboxProvider'
 
@@ -179,7 +175,7 @@ export default function CommunityShell({
           </Link>
           <Link
             href="/community/reels"
-            aria-label="Khoảnh khắc và Reels"
+            aria-label="Khoảnh khắc & Reels"
             aria-current={pathname === '/community/reels' ? 'page' : undefined}
           >
             <PlaySquare size={21} />
@@ -198,9 +194,6 @@ export default function CommunityShell({
                 {unreadLabel}
               </span>
             )}
-          </Link>
-          <Link href="/resources" aria-label="Kho tài nguyên">
-            <Sprout size={21} />
           </Link>
         </nav>
         <div className={styles.headerActions}>
@@ -236,10 +229,6 @@ export default function CommunityShell({
       </header>
       <div className={styles.frame}>
         <aside className={styles.leftRail} aria-label="Không gian cộng đồng">
-          <Link className={styles.sideDashboardLink} href="/dashboard">
-            <ArrowLeft size={16} />
-            <span>Về trang Tổng quan</span>
-          </Link>
           <Link
             className={styles.identity}
             href={
@@ -307,9 +296,6 @@ export default function CommunityShell({
             >
               <Users size={18} /> Nhóm cộng đồng riêng
             </Link>
-            <Link href="/resources">
-              <Sprout size={18} /> Kho tài nguyên & Bài tập thở
-            </Link>
             <Link
               href="/community/profile"
               aria-current={isActive('/community/profile') ? 'page' : undefined}
@@ -317,30 +303,6 @@ export default function CommunityShell({
               <ShieldCheck size={18} /> Danh tính & Quyền riêng tư
             </Link>
           </nav>
-          <section
-            className={styles.quietLinks}
-            aria-labelledby="community-quiet-title"
-          >
-            <h2 id="community-quiet-title">Lối tắt không gian ấm</h2>
-            <Link href="/journal">
-              <span>
-                <NotebookPen size={17} />
-              </span>{' '}
-              Góc ghi lại điều nhỏ bé
-            </Link>
-            <CommunityResourceShortcut category="BREATHING">
-              <span>
-                <Wind size={17} />
-              </span>{' '}
-              Một khoảng nghỉ với hơi thở
-            </CommunityResourceShortcut>
-            <CommunityResourceShortcut category="MEDITATION">
-              <span>
-                <Flower2 size={17} />
-              </span>{' '}
-              Thả lỏng & Lắng nghe mình
-            </CommunityResourceShortcut>
-          </section>
           <footer className={styles.footer}>
             <p>MentalBridge · Cộng đồng sẻ chia</p>
             <div>
@@ -348,9 +310,6 @@ export default function CommunityShell({
               <span>·</span>
               <Link href="/terms">Quy tắc cộng đồng</Link>
             </div>
-            <Link className={styles.dashboard} href="/dashboard">
-              <ArrowLeft size={15} /> Trang cá nhân
-            </Link>
           </footer>
         </aside>
         <main

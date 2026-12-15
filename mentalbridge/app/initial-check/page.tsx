@@ -13,7 +13,9 @@ export default async function InitialCheckPage({
     params.purpose === 'reassessment' ? 'REASSESSMENT' : 'INITIAL_CHECK'
   return (
     <>
+      {/* Keyed by purpose: the redirect to ?purpose=reassessment stays on this route, so it must remount to load again. */}
       <OnboardingAssessmentJourney
+        key={purpose}
         accountId={account.accountId}
         purpose={purpose}
         planReview={params.returnTo === 'plan-review'}

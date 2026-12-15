@@ -171,30 +171,13 @@ describe('CommunityMemberProfile actions', () => {
     expect(screen.queryByText('Chặn thành viên này')).not.toBeInTheDocument()
   })
 
-  it('shows an honest resource card without a fake player', async () => {
-    render(<CommunityMemberProfile profileId={profileId} />)
-    const link = await screen.findByRole('link', {
-      name: /Nghe trong Tài nguyên/,
-    })
-    expect(link.getAttribute('href')).toMatch(
-      new RegExp(`^/resources/${resourceId}`),
-    )
-    expect(screen.queryByText('03:20')).not.toBeInTheDocument()
-    expect(screen.queryByText(/Đã tua/)).not.toBeInTheDocument()
-    expect(screen.queryByText(/phút/)).not.toBeInTheDocument()
-  })
-
-  it('hides the resource card without a meditation or breathing resource', async () => {
-    mocks.catalogue.mockResolvedValue({
-      items: [
-        { id: resourceId, category: 'ARTICLE', title: 'Bài đọc', summary: 'x' },
-      ],
-      hasMore: false,
-    })
+  it('keeps the profile inside the community with no resource links', async () => {
     render(<CommunityMemberProfile profileId={profileId} />)
     await screen.findByRole('link', { name: /Nhắn tin an lành/ })
-    expect(
-      screen.queryByRole('link', { name: /Nghe trong Tài nguyên/ }),
-    ).not.toBeInTheDocument()
+    const resourceLinks = screen
+      .queryAllByRole('link')
+      .filter((link) => link.getAttribute('href')?.startsWith('/resources'))
+    expect(resourceLinks).toHaveLength(0)
+    expect(mocks.catalogue).not.toHaveBeenCalled()
   })
 })
