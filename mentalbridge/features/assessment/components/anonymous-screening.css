@@ -23,6 +23,7 @@
   gap: var(--space-3);
 }
 .anonymous-screening-meaning {
+  max-width: 68ch;
   margin: 0;
   color: var(--ink-soft);
   line-height: 1.7;

@@ -109,7 +109,7 @@ export function getRiverActionDurationSec(
   const distBoost = Math.min(0.28, Math.max(0, stepDistance - 1) * 0.08)
   switch (style) {
     case 'fork_bridge_glide':
-      return 1.08 + distBoost
+      return 1.6 + distBoost
     case 'spin_eddy':
       return 0.88 + distBoost
     case 'lean_carve':
