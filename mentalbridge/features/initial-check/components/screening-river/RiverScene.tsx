@@ -230,42 +230,93 @@ function drawCloud(ctx: Ctx) {
   ctx.fill()
 }
 
-function drawBridge(ctx: Ctx) {
-  ctx.fillStyle = '#e6dcc4'
-  ctx.fillRect(-58, -10, 18, 22)
-  ctx.fillRect(40, -10, 18, 22)
-  ctx.lineCap = 'round'
-  ctx.strokeStyle = '#a8663a'
-  ctx.lineWidth = 10
-  ctx.beginPath()
-  ctx.moveTo(-48, -6)
-  ctx.quadraticCurveTo(0, -44, 48, -6)
-  ctx.stroke()
-  ctx.strokeStyle = '#d69b62'
-  ctx.lineWidth = 5
-  ctx.beginPath()
-  ctx.moveTo(-47, -8)
-  ctx.quadraticCurveTo(0, -46, 47, -8)
-  ctx.stroke()
-  ctx.strokeStyle = '#c0392b'
-  ctx.lineWidth = 3
-  ctx.beginPath()
-  ctx.moveTo(-44, -22)
-  ctx.quadraticCurveTo(0, -60, 44, -22)
-  ctx.stroke()
-  ;[-34, 0, 34].forEach((px) => {
-    const top = px === 0 ? -42 : -27
+/**
+ * Wooden footbridge across the main river, seen from above: the deck runs from the far bank to the near one.
+ * It is drawn on the front canvas, above Mầm, so the boat passes under it between PHQ-9 and GAD-7.
+ */
+function drawDeckBridge(ctx: Ctx, cx: number, cy: number) {
+  const half = 30
+  const top = cy - 112
+  const bottom = cy + 112
+  // the deck bows out a little mid-river, so it reads as an arch
+  const edge = (side: -1 | 1, y: number) =>
+    cx + side * (half + Math.sin(((y - top) / (bottom - top)) * Math.PI) * 7)
+  const outline = () => {
     ctx.beginPath()
-    ctx.moveTo(px, top + 14)
-    ctx.lineTo(px, top)
+    for (let y = top; y <= bottom; y += 8) ctx.lineTo(edge(-1, y), y)
+    for (let y = bottom; y >= top; y -= 8) ctx.lineTo(edge(1, y), y)
+    ctx.closePath()
+  }
+  ctx.fillStyle = '#b97b45'
+  outline()
+  ctx.fill()
+  ctx.save()
+  outline()
+  ctx.clip()
+  // planks, lighter at the crown of the arch
+  for (let y = top + 6; y < bottom; y += 10) {
+    const crown = Math.sin(((y - top) / (bottom - top)) * Math.PI)
+    ctx.fillStyle = lerpColor('#c8935e', '#e2b583', crown * 0.8)
+    ctx.fillRect(cx - half - 8, y - 4, half * 2 + 16, 8)
+  }
+  ctx.restore()
+  // rails and posts on both sides
+  ;([-1, 1] as const).forEach((side) => {
+    ctx.strokeStyle = '#7a4a26'
+    ctx.lineWidth = 3
+    for (let y = top + 4; y <= bottom - 4; y += 26) {
+      const x = edge(side, y)
+      ctx.beginPath()
+      ctx.moveTo(x, y)
+      ctx.lineTo(x + side * 3, y - 9)
+      ctx.stroke()
+    }
+    ctx.strokeStyle = '#a8663a'
+    ctx.lineWidth = 4
+    ctx.lineCap = 'round'
+    ctx.beginPath()
+    for (let y = top; y <= bottom; y += 8)
+      ctx.lineTo(edge(side, y) + side * 3, y - 9)
     ctx.stroke()
+    // red lanterns at both ends of the rail
+    ;[top + 4, bottom - 4].forEach((y) => {
+      ctx.fillStyle = '#ee4638'
+      ctx.beginPath()
+      ctx.arc(edge(side, y) + side * 3, y - 14, 5, 0, Math.PI * 2)
+      ctx.fill()
+    })
   })
-  ;[-34, 34].forEach((lx) => {
-    ctx.fillStyle = '#ee4638'
+}
+
+function balloonPainter(stripeA: string, stripeB: string) {
+  return (ctx: Ctx) => {
+    // ropes and basket
+    ctx.strokeStyle = 'rgba(92, 64, 40, 0.8)'
+    ctx.lineWidth = 1
+    ;[-7, 7].forEach((dx) => {
+      ctx.beginPath()
+      ctx.moveTo(dx * 1.4, 4)
+      ctx.lineTo(dx * 0.6, 18)
+      ctx.stroke()
+    })
+    ctx.fillStyle = '#8c5a30'
+    ctx.fillRect(-6, 17, 12, 8)
+    // striped envelope
+    ctx.save()
     ctx.beginPath()
-    ctx.arc(lx, -18, 5.5, 0, Math.PI * 2)
-    ctx.fill()
-  })
+    ctx.moveTo(-10, 4)
+    ctx.bezierCurveTo(-26, -8, -22, -38, 0, -38)
+    ctx.bezierCurveTo(22, -38, 26, -8, 10, 4)
+    ctx.closePath()
+    ctx.clip()
+    for (let k = -3; k <= 3; k++) {
+      ctx.fillStyle = k % 2 === 0 ? stripeA : stripeB
+      ctx.fillRect(k * 7 - 3.5, -40, 7, 46)
+    }
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.22)'
+    ctx.fillRect(-24, -40, 14, 46)
+    ctx.restore()
+  }
 }
 
 function drawPier(ctx: Ctx) {
@@ -353,6 +404,7 @@ export function RiverScene({
   onUnavailable,
 }: RiverSceneProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
+  const frontRef = useRef<HTMLCanvasElement | null>(null)
   const propsRef = useRef({ stepIndex, answered, reducedMotion })
   const callbacksRef = useRef({ onBoat, onUnavailable })
   const controlRef = useRef<{
@@ -381,6 +433,8 @@ export function RiverScene({
       return
     }
     const parent = canvas.parentElement
+    const frontCanvas = frontRef.current
+    const front = frontCanvas?.getContext('2d') ?? null
     const dprCap = Math.min(window.devicePixelRatio || 1, 2)
 
     const waypoints = buildRiver2DWaypoints()
@@ -445,6 +499,18 @@ export function RiverScene({
       s: 0.75 + (i % 2) * 0.3,
       v: 4 + i * 1.1,
     }))
+    // Hot-air balloons drift high above the far bank: the bright thing to look up at.
+    const balloons = [
+      { x: 420, y: 0.04, s: 1.2, v: 3.2, ph: 0.4, k: 0 },
+      { x: 860, y: 0.12, s: 0.85, v: 2.4, ph: 2.1, k: 1 },
+      { x: 1280, y: 0.02, s: 1, v: 2.8, ph: 4.2, k: 2 },
+    ]
+    // The footbridge spans the main river between the last PHQ-9 and the first GAD-7 station.
+    const gadStart = waypoints.findIndex((w) => w.instrument === 'GAD7')
+    const bridgeX =
+      gadStart > 0
+        ? (waypoints[gadStart - 1].x + waypoints[gadStart].x) / 2
+        : -1
     const bankProps: {
       x: number
       y: number
@@ -469,7 +535,32 @@ export function RiverScene({
       bamboo: makeSprite(70, 118, 35, 108, spriteScale, drawBamboo),
       lantern: makeSprite(40, 56, 20, 50, spriteScale, drawStoneLantern),
       cloud: makeSprite(100, 44, 50, 26, spriteScale, drawCloud),
-      bridge: makeSprite(120, 80, 60, 64, spriteScale, drawBridge),
+      balloons: [
+        makeSprite(
+          56,
+          70,
+          28,
+          44,
+          spriteScale,
+          balloonPainter('#ee6b4d', '#ffd45c'),
+        ),
+        makeSprite(
+          56,
+          70,
+          28,
+          44,
+          spriteScale,
+          balloonPainter('#1fa3b8', '#ffffff'),
+        ),
+        makeSprite(
+          56,
+          70,
+          28,
+          44,
+          spriteScale,
+          balloonPainter('#ff8fb5', '#fff1f5'),
+        ),
+      ],
       pier: makeSprite(124, 56, 62, 18, spriteScale, drawPier),
       boathouse: makeSprite(150, 150, 36, 118, spriteScale, drawBoathouse),
     }
@@ -512,7 +603,7 @@ export function RiverScene({
     const camera = () => {
       const narrow = width < 600
       return {
-        midY: height * (narrow ? 0.66 : 0.64),
+        midY: height * (narrow ? 0.7 : 0.68),
         anchorX: width * (narrow ? 0.38 : 0.4),
         zoom: narrow ? 0.8 : 1,
       }
@@ -542,6 +633,12 @@ export function RiverScene({
       canvas.height = Math.round(height * dpr)
       canvas.style.width = `${width}px`
       canvas.style.height = `${height}px`
+      if (frontCanvas) {
+        frontCanvas.width = canvas.width
+        frontCanvas.height = canvas.height
+        frontCanvas.style.width = canvas.style.width
+        frontCanvas.style.height = canvas.style.height
+      }
       if (!running) draw(0, 0, true)
     }
 
@@ -947,8 +1044,42 @@ export function RiverScene({
         if (f.x > width + 80) anim.flock = null
       }
 
-      // hills
+      // distant mountains, then the balloons in front of them
       const horizon = midY - 88 * z
+      ;[
+        {
+          speed: 0.05,
+          base: horizon - 64 * z,
+          amp: 46,
+          freq: 0.0036,
+          mix: 0.42,
+        },
+        {
+          speed: 0.09,
+          base: horizon - 40 * z,
+          amp: 30,
+          freq: 0.0058,
+          mix: 0.6,
+        },
+      ].forEach((m) => {
+        ctx.fillStyle = lerpColor(pal.skyHex, '#6f9cc4', m.mix)
+        ctx.beginPath()
+        ctx.moveTo(0, height)
+        for (let x = 0; x <= width + 16; x += 16) {
+          const w = (x + anim.camX * m.speed) * m.freq
+          const peak = Math.pow(Math.abs(Math.sin(w)), 0.7)
+          ctx.lineTo(
+            x,
+            m.base -
+              (peak * 0.75 + Math.abs(Math.sin(w * 2.3)) * 0.25) * m.amp * z,
+          )
+        }
+        ctx.lineTo(width, height)
+        ctx.closePath()
+        ctx.fill()
+      })
+
+      // hills
       ;[
         {
           speed: 0.16,
@@ -980,6 +1111,16 @@ export function RiverScene({
         ctx.lineTo(width, height)
         ctx.closePath()
         ctx.fill()
+      })
+      // balloons float over the hills so they stay in view on a short stage;
+      // two on a narrow stage, so the progress pill stays clear
+      balloons.slice(0, width < 600 ? 2 : 3).forEach((b) => {
+        const span = width + 160
+        const bx =
+          ((((b.x + t * b.v - anim.camX * 0.06) % span) + span) % span) - 80
+        const by =
+          height * b.y + 40 + (reduced ? 0 : Math.sin(t * 0.6 + b.ph) * 4)
+        blit(ctx, sprites.balloons[b.k], bx, by, b.s * (width < 600 ? 0.8 : 1))
       })
 
       // world space
@@ -1054,6 +1195,16 @@ export function RiverScene({
       ctx.stroke()
       ctx.setLineDash([])
 
+      // the footbridge's shadow on the water
+      if (bridgeX > left && bridgeX < right) {
+        const by = riverY(bridgeX)
+        // soft-edged: a wide faint pass under a narrow darker one
+        ctx.fillStyle = 'rgba(8, 60, 72, 0.1)'
+        ctx.fillRect(bridgeX - 30, by - 100, 72, 216)
+        ctx.fillStyle = 'rgba(8, 60, 72, 0.14)'
+        ctx.fillRect(bridgeX - 22, by - 92, 56, 200)
+      }
+
       // bank props
       bankProps.forEach((bp) => {
         if (bp.x < left - 60 || bp.x > right + 60) return
@@ -1076,7 +1227,6 @@ export function RiverScene({
       blit(ctx, sprites.boathouse, harborX, last.y + 4)
       // fork bridge
       if (forkPts.length >= 3) {
-        blit(ctx, sprites.bridge, forkPts[1].x + 26, forkPts[1].y - 6)
         blit(ctx, sprites.lantern, forkPts[2].x + 18, forkPts[2].y - 34, 0.9)
       }
 
@@ -1246,6 +1396,20 @@ export function RiverScene({
 
       ctx.restore() // world
 
+      // front layer: only the footbridge, above Mầm
+      if (front) {
+        front.setTransform(dpr, 0, 0, dpr, 0, 0)
+        front.clearRect(0, 0, width, height)
+        if (bridgeX > left && bridgeX < right) {
+          front.save()
+          front.translate(anchorX, midY)
+          front.scale(z, z)
+          front.translate(-anim.camX, 0)
+          drawDeckBridge(front, bridgeX, riverY(bridgeX))
+          front.restore()
+        }
+      }
+
       // boat deck in scene pixels for the Mầm overlay
       const deckX = anchorX + (anim.boat.x - anim.camX) * z
       const deckY =
@@ -1346,11 +1510,18 @@ export function RiverScene({
   }, [])
 
   return (
-    <canvas
-      ref={canvasRef}
-      className="sr-canvas"
-      aria-hidden="true"
-      data-testid="river-canvas"
-    />
+    <>
+      <canvas
+        ref={canvasRef}
+        className="sr-canvas"
+        aria-hidden="true"
+        data-testid="river-canvas"
+      />
+      <canvas
+        ref={frontRef}
+        className="sr-canvas sr-canvas-front"
+        aria-hidden="true"
+      />
+    </>
   )
 }

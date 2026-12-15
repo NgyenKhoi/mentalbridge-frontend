@@ -21,6 +21,7 @@ import {
 import { useFeedback } from '@/components/ui/FeedbackProvider'
 import {
   getCareProfile,
+  getCurrentConsents,
   saveCareProfile,
   getCurrentQuestionnaire,
   getPrivacyDisclosure,
@@ -256,11 +257,12 @@ export default function OnboardingAssessmentJourney({
     let redirecting = false
     async function init() {
       try {
-        const [profileRes, disclosureRes, journeyRes] =
+        const [profileRes, disclosureRes, journeyRes, consentRes] =
           await Promise.allSettled([
             getCareProfile(),
             getPrivacyDisclosure(),
             isReassessment ? Promise.resolve(null) : getGuidedJourney(),
+            isReassessment ? Promise.resolve(null) : getCurrentConsents(),
           ])
 
         if (!active) return
@@ -296,6 +298,29 @@ export default function OnboardingAssessmentJourney({
             setPrivacyPolicyVersion(disclosureRes.value.version)
           }
         }
+
+        // A profile made on /profile, with screening consent for the current policy, skips step 1.
+        const profile =
+          profileRes.status === 'fulfilled' ? profileRes.value : null
+        const policyVersion =
+          disclosureRes.status === 'fulfilled'
+            ? disclosureRes.value?.version
+            : undefined
+        const consented =
+          consentRes.status === 'fulfilled' &&
+          Boolean(
+            consentRes.value?.decisions.some(
+              (decision) =>
+                decision.policyVersion === policyVersion && decision.granted,
+            ),
+          )
+        if (
+          !isReassessment &&
+          profile?.displayName &&
+          profile.dateOfBirth &&
+          consented
+        )
+          setCurrentStep(2)
       } catch {
         // Fallback to defaults
       } finally {
@@ -318,13 +343,11 @@ export default function OnboardingAssessmentJourney({
     }
     const yearNum = parseInt(birthYear, 10)
     const currentYear = new Date().getFullYear()
-    if (
-      !birthYear.trim() ||
-      isNaN(yearNum) ||
-      yearNum < 1920 ||
-      yearNum > currentYear - 13
-    ) {
-      errors.birthYear = 'Năm sinh không hợp lệ (từ 1920 đến hiện tại).'
+    if (!birthYear.trim() || isNaN(yearNum) || yearNum < 1920) {
+      errors.birthYear = 'Năm sinh không hợp lệ.'
+    } else if (yearNum > currentYear - 18) {
+      // Same 18+ rule as /profile (MINIMUM_AGE_NOT_MET); the year is saved as 1 January.
+      errors.birthYear = 'Bạn cần đủ 18 tuổi để tạo hồ sơ.'
     }
 
     if (Object.keys(errors).length > 0) {
@@ -922,7 +945,7 @@ export default function OnboardingAssessmentJourney({
                         value={birthYear}
                         onChange={(e) => setBirthYear(e.target.value)}
                         min={1920}
-                        max={new Date().getFullYear() - 13}
+                        max={new Date().getFullYear() - 18}
                         required
                       />
                     </div>

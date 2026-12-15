@@ -221,7 +221,12 @@ export function LookBackView({
   if (loadState === 'error' && !data) {
     return (
       <div className={styles.page}>
-        <header className={styles.pageHeader}>
+        <header
+          className={styles.pageHeader}
+          data-user-page-header
+          data-user-page-heading
+        >
+          <span data-user-page-kicker>Hành trình 14 ngày</span>
           <h1 className={styles.pageTitle}>Nhìn lại</h1>
         </header>
         <section className={styles.errorCard} role="alert">
@@ -249,7 +254,12 @@ export function LookBackView({
         aria-busy="true"
         aria-label="Đang tải trang Nhìn lại"
       >
-        <header className={styles.pageHeader}>
+        <header
+          className={styles.pageHeader}
+          data-user-page-header
+          data-user-page-heading
+        >
+          <span data-user-page-kicker>Hành trình 14 ngày</span>
           <h1 className={styles.pageTitle}>Nhìn lại</h1>
           <p className={styles.pageSubtitle}>{PAGE_INTRO}</p>
         </header>
@@ -544,7 +554,12 @@ export function LookBackView({
   const due = data.reviewDue
   return (
     <div className={styles.page}>
-      <header className={styles.pageHeader}>
+      <header
+        className={styles.pageHeader}
+        data-user-page-header
+        data-user-page-heading
+      >
+        <span data-user-page-kicker>Hành trình 14 ngày</span>
         <h1 className={styles.pageTitle}>Nhìn lại</h1>
         <p className={styles.pageSubtitle}>{PAGE_INTRO}</p>
       </header>

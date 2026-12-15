@@ -1,5 +1,5 @@
 import { http, HttpResponse } from 'msw'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 
@@ -103,9 +103,16 @@ describe('SupportGuideOverview', () => {
       '/assessments/results/20000000-0000-4000-8000-000000000668',
     )
     expect(screen.queryByRole('button', { name: /Tạo gợi ý/ })).toBeNull()
+    const more = screen.getByRole('navigation', { name: 'Xem thêm' })
     expect(
-      screen.getByRole('link', { name: 'Lịch sử gợi ý hỗ trợ' }),
+      within(more).getByRole('link', { name: 'Lịch sử gợi ý hỗ trợ' }),
     ).toHaveAttribute('href', '/support-guides/history')
+    expect(within(more).getAllByRole('link')).toHaveLength(2)
+    // The guide is on this page already, and a new screening starts from Home, not here.
+    expect(
+      screen.queryByRole('link', { name: 'Mở lại hướng dẫn này' }),
+    ).toBeNull()
+    expect(screen.queryByText('Cập nhật sàng lọc mới')).toBeNull()
   })
 
   it('continues into the plan review when the current plan review is due', async () => {
