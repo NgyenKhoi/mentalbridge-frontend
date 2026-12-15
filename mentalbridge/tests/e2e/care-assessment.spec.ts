@@ -228,6 +228,34 @@ test.describe('Care-backed PHQ-9 screening', () => {
     })
   })
 
+  test('loads the reassessment after the redirect from a finished initial check', async ({
+    context,
+    page,
+  }) => {
+    await context.addCookies([
+      {
+        name: 'mentalbridge_access',
+        value: careAccessToken,
+        domain: '127.0.0.1',
+        path: '/',
+        httpOnly: true,
+        sameSite: 'Lax',
+      },
+    ])
+    // A finished initial check: the page replaces itself with ?purpose=reassessment on the same route.
+    await page.route('**/api/care/guided-journey', (route) =>
+      route.fulfill({
+        json: { episodeId: 'episode-finished', assessmentInProgress: false },
+      }),
+    )
+    await page.goto('/initial-check')
+    await expect(page).toHaveURL(/purpose=reassessment/)
+    await expect(
+      page.getByRole('heading', { name: 'PHQ-9 — Sàng lọc triệu chứng' }),
+    ).toBeVisible({ timeout: 15_000 })
+    await expect(page.getByText('Đang tải bài sàng lọc…')).toHaveCount(0)
+  })
+
   test('completes an anonymous result without exposing its bearer credential', async ({
     context,
     page,
