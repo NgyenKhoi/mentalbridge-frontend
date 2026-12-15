@@ -845,12 +845,17 @@ export function SpecialistProfileScreen({
               onPress={submitForReview}
               style={({ pressed }) => [
                 styles.outlineButton,
-                (formLocked || dirty) && styles.disabled,
+                (formLocked || dirty) && styles.submitDisabled,
                 pressed && styles.pressed,
               ]}
               testID="specialist-profile-submit"
             >
-              <Text style={styles.outlineLabel}>
+              <Text
+                style={[
+                  styles.outlineLabel,
+                  (formLocked || dirty) && styles.submitDisabledLabel,
+                ]}
+              >
                 {state === 'REJECTED'
                   ? 'Gửi lại để xét duyệt'
                   : 'Gửi xét duyệt'}
@@ -1233,6 +1238,11 @@ const styles = StyleSheet.create({
   disabled: {
     opacity: 0.5,
   },
+  submitDisabled: {
+    backgroundColor: colors.surfaceSoft,
+    borderColor: colors.line,
+  },
+  submitDisabledLabel: { color: colors.ink },
   pressed: {
     opacity: 0.65,
   },

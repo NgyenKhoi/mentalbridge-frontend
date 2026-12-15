@@ -1,7 +1,6 @@
 import { useMemo } from 'react'
 
 import { createApiClient } from '@/api/api-client'
-import { createAppointmentDisputeApi } from '@/appointment-dispute/appointment-dispute-api'
 import { useSession } from '@/auth/session-context'
 import { useRuntimeConfig } from '@/config/runtime-config-context'
 import { secureCredentialStore } from '@/security/credential-store'
@@ -23,7 +22,6 @@ export function SpecialistAppointmentsRoute() {
       appointment: createSpecialistAppointmentApi(client),
       continuity: createSpecialistContinuityApi(client),
       summary: createSpecialistSummaryApi(client, session?.subject ?? ''),
-      dispute: createAppointmentDisputeApi(client, 'SPECIALIST'),
     }
   }, [runtimeConfig, session?.subject])
 
@@ -32,7 +30,6 @@ export function SpecialistAppointmentsRoute() {
       api={apis.appointment}
       continuityApi={apis.continuity}
       summaryApi={apis.summary}
-      disputeApi={apis.dispute}
     />
   )
 }

@@ -1,8 +1,9 @@
 import { router } from 'expo-router'
-import type { ReactNode } from 'react'
+import type { ReactNode, Ref } from 'react'
 import {
   ActivityIndicator,
   StyleSheet,
+  type ScrollView,
   Text,
   TextInput,
   View,
@@ -43,15 +44,25 @@ export function FeatureScreen({
   description,
   children,
   actions,
+  scrollRef,
+  contentRef,
 }: {
   title: string
   description?: string
   children: ReactNode
   actions?: ReactNode
+  scrollRef?: Ref<ScrollView>
+  contentRef?: Ref<View>
 }) {
   const fontsLoaded = useDashboardFonts()
   return (
-    <Screen layout="dashboard" clearSafetyButton backgroundColor="#F5F9F6">
+    <Screen
+      layout="dashboard"
+      clearSafetyButton
+      backgroundColor="#F5F9F6"
+      {...(scrollRef ? { scrollRef } : {})}
+      {...(contentRef ? { contentRef } : {})}
+    >
       <View style={s.header}>
         <Action label="‹ Quay lại" quiet onPress={() => router.back()} />
         {actions}

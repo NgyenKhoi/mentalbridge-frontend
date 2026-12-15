@@ -6,6 +6,7 @@ import {
 
 import { appointment, credits } from '@/appointments/appointment-fixtures'
 
+import { nativePlan } from './native-plan-test-fixtures'
 import { createSupportPlanApi } from './support-plan-api'
 import {
   makeOccurrence,
@@ -71,6 +72,66 @@ function makeScheduleProjection(version = 3) {
 }
 
 describe('Care mobile SupportPlan API contract', () => {
+  it('reviews and applies saved preferences with the current version and a command key only on apply', async () => {
+    const plan = nativePlan()
+    const revision = 4
+    const input = {
+      supportPlanId: plan.supportPlanId,
+      version: plan.version,
+      revision,
+    }
+    const preview = {
+      outcome: 'CHANGES_AVAILABLE',
+      effectiveFrom: '2026-12-14',
+      timeZone: 'Asia/Ho_Chi_Minh',
+      endedActions: [],
+      addedActions: [],
+      rescheduledActions: [],
+      keptActions: [],
+    }
+    const requests: InternalAxiosRequestConfig[] = []
+    const adapter: AxiosAdapter = async (config) => {
+      requests.push(config)
+      return {
+        config,
+        status: 200,
+        statusText: 'OK',
+        headers: {},
+        data: config.url?.endsWith('-review')
+          ? preview
+          : { ...plan, version: plan.version + 1 },
+      }
+    }
+    const api = createSupportPlanApi(create({ adapter }))
+    await expect(api.reviewPreferenceRefresh(input)).resolves.toEqual(preview)
+    const idempotencyKey = 'support-plan-preferences-confirm'
+    await api.applyPreferenceRefresh(input, idempotencyKey)
+    expect(
+      requests.map((request) => ({
+        method: request.method,
+        path: request.url,
+        version: request.headers.get('If-Match'),
+        key: request.headers.get('Idempotency-Key'),
+        body: JSON.parse(request.data),
+      })),
+    ).toEqual([
+      {
+        method: 'post',
+        path: `/api/v2/support-plans/${plan.supportPlanId}/preference-refresh-review`,
+        version: '"1"',
+        key: undefined,
+        body: { personalizationRevision: revision },
+      },
+      {
+        method: 'post',
+        path: `/api/v2/support-plans/${plan.supportPlanId}/preference-refresh`,
+        version: '"1"',
+        key: idempotencyKey,
+        body: { personalizationRevision: revision },
+      },
+    ])
+  })
+
   it('reads and replaces personalization with the same strong ETag authority', async () => {
     const requests: InternalAxiosRequestConfig[] = []
     const value = {

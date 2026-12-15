@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -45,7 +46,7 @@ async function mount(social: CommunitySocialApi) {
       <CommunityGroupsScreen {...props} />
     </QueryClientProvider>,
   )
-  return props
+  return { ...props, client }
 }
 const press = (name: string | RegExp) =>
   fireEvent.press(screen.getByRole('button', { name }))
@@ -179,5 +180,33 @@ describe('CommunityGroupsScreen', () => {
     expect(screen.getByLabelText('Tên nhóm').props.value).toBe('Nhóm mới')
     await press('Đóng tạo nhóm')
     await screen.findByText('Buổi sáng dịu nhẹ')
+  })
+
+  it('keeps revoked circles hidden after follow-up network error', async () => {
+    const circles = jest
+      .fn()
+      .mockResolvedValueOnce(page([circle()]))
+      .mockRejectedValueOnce(
+        new ApiError({ code: 'FORBIDDEN', message: 'denied', status: 403 }),
+      )
+      .mockRejectedValueOnce(new Error('offline'))
+    const props = await mount(api({ circles }))
+    await screen.findByText('Buổi sáng dịu nhẹ')
+    await act(async () => {
+      await props.client.invalidateQueries({
+        queryKey: ['community-social', props.subject, 'circles'],
+      })
+    })
+    await waitFor(() =>
+      expect(screen.queryByText('Buổi sáng dịu nhẹ')).toBeNull(),
+    )
+    await act(async () => {
+      await props.client.invalidateQueries({
+        queryKey: ['community-social', props.subject, 'circles'],
+      })
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    expect(circles).toHaveBeenCalledTimes(3)
+    expect(screen.queryByText('Buổi sáng dịu nhẹ')).toBeNull()
   })
 })

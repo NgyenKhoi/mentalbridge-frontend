@@ -4,8 +4,10 @@ import { router, useLocalSearchParams } from 'expo-router'
 import { useEffect, useState } from 'react'
 import { Text } from 'react-native'
 import { z } from 'zod'
+import { isAccessLost } from '@/api/api-error'
 import { createApiClient } from '@/api/api-client'
 import { useSession } from '@/auth/session-context'
+import { withAccessLossClear } from '@/query/access-loss'
 import { PrimaryButton } from '@/components/PrimaryButton'
 import { Screen } from '@/components/Screen'
 import type { RuntimeConfig } from '@/config/runtime-config'
@@ -69,24 +71,32 @@ function AccountChat({
   )
   const appointments = useQuery({
     queryKey: ['chat-appointments', subject, role],
-    queryFn: () => binding.appointments.list(),
+    queryFn: withAccessLossClear(() => binding.appointments.list()),
     retry: false,
     staleTime: 0,
+    ...(role === 'USER' ? { gcTime: 0 } : {}),
   })
-  const selected = !appointments.isError
-    ? appointments.data?.items.find((item) => item.id === appointmentId)
-    : undefined
+  const appointmentItems =
+    !appointments.isError ||
+    (role === 'USER' && !isAccessLost(appointments.error))
+      ? (appointments.data?.items ?? [])
+      : []
+  const selected = appointmentItems.find((item) => item.id === appointmentId)
   const specialist = useQuery({
     queryKey: ['chat-specialist', subject, selected?.specialistAccountId],
     enabled: role === 'USER' && Boolean(selected),
     retry: false,
-    queryFn: () => binding.discovery.detail(selected!.specialistAccountId, {}),
+    queryFn: withAccessLossClear(() =>
+      binding.discovery.detail(selected!.specialistAccountId, {}),
+    ),
   })
-  if (binding.chat)
+  if (binding.chat && appointmentId)
     return (
       <ChatScreen
         session={binding.chat}
+        userView={role === 'USER'}
         subject={subject}
+        role={role}
         onBack={() => router.back()}
         counterpartName={
           role === 'USER'
@@ -101,18 +111,23 @@ function AccountChat({
                 .join(' · '),
             }
           : {})}
-        onViewAppointment={() =>
-          router.push({
-            pathname: './appointments',
-            params: { appointmentId: appointmentId! },
-          })
-        }
+        onViewAppointment={() => {
+          const params = { appointmentId }
+          router.push(
+            role === 'SPECIALIST'
+              ? {
+                  pathname: '/(specialist)/appointments/[appointmentId]',
+                  params,
+                }
+              : { pathname: '/(user)/appointments', params },
+          )
+        }}
         {...(role === 'USER'
           ? {
               onViewSummary: () =>
                 router.push({
                   pathname: '/(user)/appointments',
-                  params: { appointmentId: appointmentId! },
+                  params: { appointmentId },
                 }),
               onBook: () => router.push('/(user)/specialists'),
             }
@@ -121,13 +136,14 @@ function AccountChat({
     )
   return (
     <ChatInbox
-      items={appointments.isError ? [] : (appointments.data?.items ?? [])}
+      items={appointmentItems}
+      refreshing={role === 'USER' && appointments.isRefetching}
       loading={appointments.isPending}
       failed={appointments.isError}
       role={role}
       onBack={() => router.back()}
       onRetry={() => {
-        void appointments.refetch()
+        void appointments.refetch({ cancelRefetch: false })
       }}
       onOpen={(id) =>
         router.push({ pathname: './messages', params: { appointmentId: id } })

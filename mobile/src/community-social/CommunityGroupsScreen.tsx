@@ -1,3 +1,5 @@
+import { isAccessLost } from '@/api/api-error'
+import { runWithAccessLossClear } from '@/query/access-loss'
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { StyleSheet, TextInput, View } from 'react-native'
@@ -18,6 +20,7 @@ import {
   StateCard,
   useCommandKey,
   useCommunityAction,
+  uniqueItems,
 } from '@/community/community-ui'
 import { communityColors } from '@/community/community-theme'
 
@@ -126,7 +129,10 @@ function CreateCircle({
   const friends = useInfiniteQuery({
     queryKey: socialKey(subject, 'friends', 'accepted'),
     initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam }) => api.friends('accepted', pageParam),
+    queryFn: (context) =>
+      runWithAccessLossClear(context, () =>
+        api.friends('accepted', context.pageParam),
+      ),
     getNextPageParam: (page) => page.nextCursor ?? undefined,
   })
   useBackOverride(true, onClose)
@@ -281,7 +287,8 @@ export function CommunityGroupsScreen({
   const query = useInfiniteQuery({
     queryKey: socialKey(subject, 'circles'),
     initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam }) => api.circles(pageParam),
+    queryFn: (context) =>
+      runWithAccessLossClear(context, () => api.circles(context.pageParam)),
     getNextPageParam: (page) => page.nextCursor ?? undefined,
   })
   if (creating)
@@ -296,7 +303,12 @@ export function CommunityGroupsScreen({
         }}
       />
     )
-  const all = query.data?.pages.flatMap((page) => page.items) ?? []
+  const all = isAccessLost(query.error)
+    ? []
+    : uniqueItems(
+        query.data?.pages.flatMap((page) => page.items) ?? [],
+        (group) => group.id,
+      )
   const invitations = all.filter((group) => group.membership === 'PENDING')
   const joined = all.filter((group) => group.membership === 'ACTIVE')
   const decide = (group: Circle, decision: 'ACCEPT' | 'DECLINE') =>
@@ -326,17 +338,25 @@ export function CommunityGroupsScreen({
       {action.error ? (
         <CommunityMessage>{action.error}</CommunityMessage>
       ) : null}
-      {query.isPending ? (
-        <SocialSkeleton label="Đang tải nhóm…" />
-      ) : query.isError ? (
+      {query.isPending ? <SocialSkeleton label="Đang tải nhóm…" /> : null}
+      {query.isError && (
         <LoadFailure
           error={query.error}
           unavailableTitle="Nhóm cộng đồng hiện chưa khả dụng"
-          failureTitle="Chưa tải được nhóm."
-          onRetry={() => void query.refetch()}
+          failureTitle={
+            query.isFetchNextPageError
+              ? 'Chưa tải được các nhóm tiếp theo.'
+              : 'Chưa tải được nhóm.'
+          }
+          onRetry={() => {
+            if (query.isFetchNextPageError && !isAccessLost(query.error))
+              void query.fetchNextPage({ cancelRefetch: false })
+            else void query.refetch({ cancelRefetch: false })
+          }}
           onBack={onBack}
         />
-      ) : (
+      )}
+      {(query.isSuccess || all.length > 0) && (
         <>
           {invitations.length > 0 && (
             <Reveal step={0}>
@@ -357,7 +377,9 @@ export function CommunityGroupsScreen({
               <Band />
             </Reveal>
           )}
-          {joined.length === 0 && invitations.length === 0 ? (
+          {query.isSuccess &&
+          joined.length === 0 &&
+          invitations.length === 0 ? (
             <StateCard
               icon="account-group-outline"
               title="Một nơi để cùng chia sẻ"
@@ -375,11 +397,11 @@ export function CommunityGroupsScreen({
               />
             ))
           )}
-          {query.hasNextPage && (
+          {query.hasNextPage && !query.isError && (
             <LoadMore
               label="Xem thêm nhóm"
-              loading={query.isFetchingNextPage}
-              onPress={() => void query.fetchNextPage()}
+              loading={query.isFetching}
+              onPress={() => void query.fetchNextPage({ cancelRefetch: false })}
             />
           )}
         </>

@@ -1,4 +1,9 @@
 import { useDashboardFonts } from '@/theme/useDashboardFonts'
+import { isAccessLost } from '@/api/api-error'
+import {
+  runWithAccessLossClear,
+  withAccessLossClear,
+} from '@/query/access-loss'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ActivityIndicator, Alert, BackHandler, Text, View } from 'react-native'
@@ -95,10 +100,11 @@ function JournalContent({
   const originContext = useQuery({
     queryKey: ['journal', subject, 'plan-origin', requestedOrigin],
     enabled: requestedOrigin.state === 'valid' && Boolean(planApi),
-    queryFn: () =>
+    queryFn: withAccessLossClear(async () =>
       requestedOrigin.state === 'valid' && planApi
         ? resolveJournalPlanOrigin(planApi, requestedOrigin.value, now())
         : null,
+    ),
     retry: false,
     refetchOnMount: 'always',
     gcTime: 0,
@@ -145,7 +151,8 @@ function JournalContent({
   const list = useInfiniteQuery({
     queryKey: ['journal', subject, 'list'],
     initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam }) => api.list(pageParam),
+    queryFn: (context) =>
+      runWithAccessLossClear(context, () => api.list(context.pageParam)),
     getNextPageParam: (page) =>
       page.page.hasMore ? page.page.nextCursor : undefined,
     refetchOnMount: 'always',
@@ -155,7 +162,7 @@ function JournalContent({
   const detail = useQuery({
     queryKey: ['journal', subject, 'detail', selected],
     enabled: Boolean(selected && selected !== 'new'),
-    queryFn: () => api.detail(selected!),
+    queryFn: withAccessLossClear(() => api.detail(selected!)),
     refetchOnMount: 'always',
     retry: false,
     gcTime: 0,
@@ -314,9 +321,11 @@ function JournalContent({
         ) : null}
       </View>
     ) : null
-  const currentEntry = selected !== 'new' ? detail.data : undefined
+  const canViewList = !isAccessLost(list.error)
+  const currentEntry =
+    selected !== 'new' && !isAccessLost(detail.error) ? detail.data : undefined
   if (selected === 'new' || (selected && currentEntry)) {
-    const previous = list.data?.pages
+    const previous = (canViewList ? list.data : undefined)?.pages
       .flatMap((page) => page.items)
       .find(
         (item) =>
@@ -345,6 +354,7 @@ function JournalContent({
           ? { placeholder: GUIDE_PLACEHOLDER }
           : {})}
         staleEntry={detail.isError}
+        onRetryEntry={() => void detail.refetch({ cancelRefetch: false })}
       />
     )
   }
@@ -384,17 +394,27 @@ function JournalContent({
       ) : (
         <>
           <JournalOverview
-            entries={list.data?.pages.flatMap((page) => page.items) ?? []}
+            entries={
+              canViewList
+                ? (list.data?.pages.flatMap((page) => page.items) ?? [])
+                : []
+            }
             now={now()}
             pending={list.isPending}
             error={list.isError ? journalError(list.error) : undefined}
             complete={list.hasNextPage === false}
-            hasMore={list.hasNextPage}
+            hasMore={canViewList && list.hasNextPage}
+            refreshing={list.isRefetching}
+            failedMore={canViewList && list.isFetchNextPageError}
             fetchingMore={list.isFetchingNextPage}
             fonts={fonts}
             onEntry={setSelected}
-            onRetry={() => void list.refetch()}
-            onMore={() => void list.fetchNextPage()}
+            onRetry={() => {
+              if (list.isFetchNextPageError && canViewList)
+                void list.fetchNextPage({ cancelRefetch: false })
+              else void list.refetch({ cancelRefetch: false })
+            }}
+            onMore={() => void list.fetchNextPage({ cancelRefetch: false })}
             onReflection={() => setComparison((value) => !value)}
             onNew={() => {
               setSaveNotice('')

@@ -675,6 +675,52 @@ describe('mobile Community peer-support journey', () => {
       screen.getAllByRole('button', { name: 'Trả lời Bạn cùng cộng đồng' }),
     ).toHaveLength(1)
   })
+  it('shows the server alias and credits the author only when the server confirms it', async () => {
+    const alias = {
+      ...fixturePost.author,
+      state: 'ANONYMOUS' as const,
+      displayName: 'Mây Ban Mai',
+      communityProfileId: null,
+    }
+    const root: CommunityComment = {
+      commentId: '44444444-4444-4444-8444-444444444444',
+      postId: fixturePostId,
+      parentCommentId: null,
+      author: alias,
+      content: 'Bình luận của người viết bài',
+      postAuthor: true,
+      state: 'ACTIVE',
+      version: 0,
+      createdAt: fixtureDate,
+      updatedAt: fixtureDate,
+    }
+    await mount(
+      api({
+        detail: jest.fn().mockResolvedValue({
+          post: { ...fixturePost, author: alias },
+          etag: null,
+        }),
+        comments: jest.fn().mockResolvedValue({
+          items: [
+            root,
+            {
+              ...root,
+              commentId: '55555555-5555-4555-8555-555555555555',
+              postAuthor: false,
+              content: 'Một bình luận khác',
+            },
+          ],
+          nextCursor: null,
+          hasMore: false,
+        }),
+      }),
+      fixturePostId,
+    )
+    await screen.findByText(root.content)
+    expect(screen.getAllByText(/Tác giả/)).toHaveLength(1)
+    expect(screen.getAllByText(/Mây Ban Mai/).length).toBeGreaterThanOrEqual(2)
+  })
+
   describe('comment reactions', () => {
     const commentId = '44444444-4444-4444-8444-444444444444'
     const comment: CommunityComment = {
@@ -1115,6 +1161,39 @@ describe('mobile Community peer-support journey', () => {
     )
     expect(card.props.accessibilityHint).toBe('0 bình luận, 0 lời động viên')
   })
+  it('shows the Vietnamese topic while the catalogue is loading and prefers the server label when it arrives', async () => {
+    let finishTopics!: (topics: typeof fixtureTopics) => void
+    const topics = jest.fn().mockReturnValue(
+      new Promise((resolve) => {
+        finishTopics = resolve
+      }),
+    )
+    await mount(api({ topics }))
+    await screen.findByText(fixturePost.content)
+    expect(screen.getByText(/· Bước tiến nhỏ/)).toBeOnTheScreen()
+    await act(async () => finishTopics(fixtureTopics))
+    expect(await screen.findByText(/· Bước nhỏ/)).toBeOnTheScreen()
+    expect(screen.queryByText(/· Bước tiến nhỏ/)).toBeNull()
+  })
+
+  it('keeps the published fallback label visible when the topic catalogue fails', async () => {
+    await mount(api({ topics: jest.fn().mockRejectedValue(unavailable()) }))
+    await screen.findByText('Chưa thể tải danh sách chủ đề.')
+    expect(screen.getByText(/· Bước tiến nhỏ/)).toBeOnTheScreen()
+    expect(screen.queryByText(/SMALL_MILESTONE/)).toBeNull()
+  })
+
+  it('omits the chip when an unknown topic has no localized label', async () => {
+    const unknown = '99999999-9999-4999-8999-999999999999'
+    const post = {
+      ...fixtureSummary,
+      topics: [unknown as (typeof fixtureSummary.topics)[number]],
+    }
+    await mount(api({ feed: jest.fn().mockResolvedValue(page([post])) }))
+    await screen.findByText(post.contentPreview)
+    expect(screen.queryByText(new RegExp(unknown))).toBeNull()
+  })
+
   it('shows the composer with identity rows, counter, topic chips and a sticky save button', async () => {
     await mount(api())
     await screen.findByText(fixturePost.content)
@@ -1238,5 +1317,79 @@ describe('mobile Community peer-support journey', () => {
     ).toBeOnTheScreen()
     await press('Quay lại cộng đồng')
     expect(await screen.findByText(fixturePost.content)).toBeOnTheScreen()
+  })
+
+  it('keeps revoked community feed posts hidden after follow-up network error', async () => {
+    const feed = jest
+      .fn()
+      .mockResolvedValueOnce({
+        items: [fixtureSummary],
+        nextCursor: null,
+        hasMore: false,
+      })
+      .mockRejectedValueOnce(
+        new ApiError({ code: 'FORBIDDEN', status: 403, message: 'denied' }),
+      )
+      .mockRejectedValueOnce(new Error('offline'))
+    const mounted = await mount(api({ feed }))
+    await screen.findByText(fixturePost.content)
+    await act(async () => {
+      await mounted.client.invalidateQueries({
+        queryKey: ['community', mockSession!.subject, 'feed'],
+      })
+    })
+    await waitFor(() =>
+      expect(screen.queryByText(fixturePost.content)).toBeNull(),
+    )
+    await press('Thử lại')
+    await waitFor(() => expect(feed).toHaveBeenCalledTimes(3))
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    expect(screen.queryByText(fixturePost.content)).toBeNull()
+  })
+
+  it('keeps revoked post comments hidden after follow-up network error', async () => {
+    const comment: CommunityComment = {
+      commentId: '44444444-4444-4444-8444-444444444444',
+      postId: fixturePostId,
+      parentCommentId: null,
+      author: fixturePost.author,
+      content: 'Bình luận riêng đã tải',
+      state: 'ACTIVE',
+      version: 0,
+      createdAt: fixtureDate,
+      updatedAt: fixtureDate,
+    }
+    const comments = jest
+      .fn()
+      .mockResolvedValueOnce({
+        items: [comment],
+        nextCursor: null,
+        hasMore: false,
+      })
+      .mockRejectedValueOnce(
+        new ApiError({ code: 'FORBIDDEN', status: 403, message: 'denied' }),
+      )
+      .mockRejectedValueOnce(new Error('offline'))
+    const mounted = await mount(api({ comments }), fixturePostId)
+    await screen.findByText(comment.content)
+    await act(async () => {
+      await mounted.client.invalidateQueries({
+        queryKey: [
+          'community',
+          mockSession!.subject,
+          'comments',
+          fixturePostId,
+        ],
+      })
+    })
+    await waitFor(() => expect(screen.queryByText(comment.content)).toBeNull())
+    await press('Tải lại bình luận')
+    await waitFor(() => expect(comments).toHaveBeenCalledTimes(3))
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    expect(screen.queryByText(comment.content)).toBeNull()
   })
 })

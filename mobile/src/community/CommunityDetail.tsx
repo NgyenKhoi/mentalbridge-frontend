@@ -3,13 +3,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
-import {
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-  type RefObject,
-} from 'react'
+import { useRef, useState, type ReactNode, type RefObject } from 'react'
 import {
   KeyboardAvoidingView,
   Platform,
@@ -19,7 +13,11 @@ import {
   View,
 } from 'react-native'
 
-import { ApiError } from '@/api/api-error'
+import { ApiError, isAccessLost } from '@/api/api-error'
+import {
+  runWithAccessLossClear,
+  withAccessLossClear,
+} from '@/query/access-loss'
 import { PressableScale } from '@/components/PressableScale'
 import { Screen } from '@/components/Screen'
 import { Txt } from '@/theme/dashboard'
@@ -56,6 +54,8 @@ import {
   CommunityIcon,
   CommunityMessage,
   communityMessage,
+  communityTopicLabel,
+  uniqueItems,
   communityText,
   IconButton,
   OfflineBanner,
@@ -95,16 +95,18 @@ function useComments({
     queryKey: ['community', subject, 'comments', postId],
     enabled,
     initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam }) => api.comments(postId, pageParam),
+    queryFn: (context) =>
+      runWithAccessLossClear(context, () =>
+        api.comments(postId, context.pageParam),
+      ),
     getNextPageParam: (page) => (page.hasMore ? page.nextCursor : undefined),
   })
-  const comments = useMemo(
-    () =>
-      query.isError
-        ? []
-        : (query.data?.pages.flatMap((page) => page.items) ?? []),
-    [query.isError, query.data],
-  )
+  const comments = isAccessLost(query.error)
+    ? []
+    : uniqueItems(
+        query.data?.pages.flatMap((page) => page.items) ?? [],
+        (comment) => comment.commentId,
+      )
   const send = () =>
     action.run(async () => {
       const body = {
@@ -185,12 +187,17 @@ function CommentItem({
       <View style={local.commentBody}>
         {active ? (
           <>
-            <Txt numberOfLines={1} style={local.commentName}>
-              {name}
+            <View style={local.commentHeading}>
+              <Txt style={local.commentName}>{name}</Txt>
+              {comment.postAuthor === true && (
+                <View style={local.authorBadge}>
+                  <Txt style={local.authorBadgeLabel}>Tác giả</Txt>
+                </View>
+              )}
               <Txt style={local.commentTime}>
-                {`  ${relativeTime(comment.createdAt)}`}
+                {relativeTime(comment.createdAt)}
               </Txt>
-            </Txt>
+            </View>
             <Txt style={local.commentText}>{comment.content}</Txt>
             <View style={local.commentActions}>
               {comment.parentCommentId === null && (
@@ -337,8 +344,16 @@ function CommentList({
           icon="comment-alert-outline"
           title="Chưa tải được bình luận."
           body={communityMessage(query.error)}
-          actionLabel="Tải lại bình luận"
-          onAction={() => void query.refetch()}
+          actionLabel={
+            query.isFetchNextPageError && !isAccessLost(query.error)
+              ? 'Thử tải lại bình luận cũ'
+              : 'Tải lại bình luận'
+          }
+          onAction={() => {
+            if (query.isFetchNextPageError && !isAccessLost(query.error))
+              void query.fetchNextPage({ cancelRefetch: false })
+            else void query.refetch({ cancelRefetch: false })
+          }}
         />
       )}
       {query.isSuccess && comments.length === 0 && (
@@ -348,7 +363,7 @@ function CommentList({
           body="Bạn có thể là người đầu tiên gửi một lời đồng hành."
         />
       )}
-      {query.isSuccess && (
+      {comments.length > 0 && (
         <CommentRows
           api={api}
           comments={comments}
@@ -358,12 +373,12 @@ function CommentList({
           onHelp={onHelp}
         />
       )}
-      {query.hasNextPage && (
+      {query.hasNextPage && !query.isError && (
         <View style={local.pad}>
           <CommunityButton
             label="Tải thêm bình luận"
-            disabled={query.isFetchingNextPage}
-            onPress={() => void query.fetchNextPage()}
+            disabled={query.isFetching}
+            onPress={() => void query.fetchNextPage({ cancelRefetch: false })}
           />
         </View>
       )}
@@ -504,7 +519,7 @@ export function CommunityDetail({
   const inputRef = useRef<TextInput>(null)
   const query = useQuery({
     queryKey: ['community', subject, 'post', postId],
-    queryFn: () => api.detail(postId),
+    queryFn: withAccessLossClear(() => api.detail(postId)),
     staleTime: 0,
   })
   const topicQuery = useQuery({
@@ -636,7 +651,10 @@ export function CommunityDetail({
             <PostHeader
               author={post.author}
               publishedAt={post.publishedAt}
-              topics={post.topics.map((code) => topicLabels.get(code) ?? code)}
+              topics={post.topics.flatMap((code) => {
+                const label = communityTopicLabel(code, topicLabels)
+                return label ? [label] : []
+              })}
             />
             {post.author.state === 'ANONYMOUS' && (
               <Txt style={[communityText.meta, local.note]}>
@@ -771,7 +789,24 @@ const local = StyleSheet.create({
   },
   reply: { paddingLeft: 40 + spacing.md },
   commentBody: { flex: 1, gap: 2 },
+  commentHeading: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  authorBadge: {
+    borderRadius: radii.pill,
+    backgroundColor: communityColors.soft,
+    paddingHorizontal: spacing.xs,
+  },
+  authorBadgeLabel: {
+    color: communityColors.primaryDeep,
+    fontSize: 11,
+    fontWeight: '700',
+  },
   commentName: {
+    flexShrink: 1,
     color: communityColors.ink,
     fontSize: 13.5,
     fontWeight: '700',

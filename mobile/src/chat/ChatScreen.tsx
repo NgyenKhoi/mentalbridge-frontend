@@ -66,7 +66,12 @@ export function ChatScreen({
 }> &
   Pick<
     AppointmentChatViewProps,
-    'specialty' | 'onViewAppointment' | 'onViewSummary' | 'onBook'
+    | 'role'
+    | 'specialty'
+    | 'onViewAppointment'
+    | 'onViewSummary'
+    | 'onBook'
+    | 'userView'
   >) {
   const state = useSyncExternalStore(session.subscribe, session.snapshot)
   const [draft, setDraft] = useState('')
@@ -89,6 +94,7 @@ export function ChatScreen({
   )
   const canSend =
     state.phase === 'ready' && state.eligibility?.sendAllowed === true
+  if (state.accessLost && draft) setDraft('')
   useEffect(() => {
     if (!canSend && composerFocused.current) {
       composerFocused.current = false
@@ -162,7 +168,7 @@ export function ChatScreen({
       {...presentation}
       state={state}
       subject={subject}
-      draft={draft}
+      draft={state.accessLost ? '' : draft}
       busy={busy}
       canSend={canSend}
       counterpartName={name}

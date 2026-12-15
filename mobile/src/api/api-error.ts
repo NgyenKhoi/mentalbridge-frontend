@@ -27,6 +27,12 @@ export class ApiError extends Error {
   }
 }
 
+export function isAccessLost(error: unknown): boolean {
+  return (
+    error instanceof ApiError && [401, 403, 404].includes(error.status ?? 0)
+  )
+}
+
 export function toApiError(error: unknown): ApiError {
   if (error instanceof ApiError) return error
 

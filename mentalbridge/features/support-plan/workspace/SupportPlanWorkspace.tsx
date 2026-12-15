@@ -736,25 +736,29 @@ export default function SupportPlanWorkspace({
       const note = await run()
       if (note) setAnnouncement(note)
       // The pressed control leaves with its row state (after its exit motion); keep focus on the row.
-      window.requestAnimationFrame(() => {
-        const active = document.activeElement
-        const row = document.getElementById(`activity-${id}`)
-        if (
-          !active ||
-          active === document.body ||
-          !active.isConnected ||
-          row?.contains(active)
-        )
-          // An Earlier row can leave an empty review-due day: its Today tab is always available.
-          (
-            row ??
-            fallbackIds
-              .map((value) => document.getElementById(value))
-              .find(Boolean) ??
-            document.getElementById('mbw-day-title') ??
-            document.getElementById('tab-today')
-          )?.focus()
-      })
+      // A frame can run before the row unmounts: while it is still there, check again on the next frames.
+      const placeFocus = (framesLeft: number) =>
+        window.requestAnimationFrame(() => {
+          const active = document.activeElement
+          const row = document.getElementById(`activity-${id}`)
+          if (
+            !active ||
+            active === document.body ||
+            !active.isConnected ||
+            row?.contains(active)
+          )
+            // An Earlier row can leave an empty review-due day: its Today tab is always available.
+            (
+              row ??
+              fallbackIds
+                .map((value) => document.getElementById(value))
+                .find(Boolean) ??
+              document.getElementById('mbw-day-title') ??
+              document.getElementById('tab-today')
+            )?.focus()
+          if (row && framesLeft > 0) placeFocus(framesLeft - 1)
+        })
+      placeFocus(3)
     } catch (error) {
       setRowMessages((values) => ({ ...values, [id]: errorMessage(error) }))
     } finally {

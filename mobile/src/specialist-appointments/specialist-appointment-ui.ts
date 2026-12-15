@@ -1,8 +1,9 @@
 import { ApiError } from '@/api/api-error'
+import { VIETNAM_TIME_ZONE } from '@/config/timezone'
 
 import type { SpecialistAppointment } from './specialist-appointment-contract'
 
-export const APPOINTMENT_STATUS_LABELS: Record<
+const APPOINTMENT_STATUS_LABELS: Record<
   SpecialistAppointment['status'],
   string
 > = {
@@ -14,6 +15,28 @@ export const APPOINTMENT_STATUS_LABELS: Record<
   REJECTED: 'Đã từ chối',
   EXPIRED: 'Đã hết hạn',
   CANCELLED: 'Đã hủy',
+}
+
+const SESSION_OUTCOME_LABELS: Record<
+  NonNullable<SpecialistAppointment['sessionOutcome']>,
+  string
+> = {
+  COMPLETED: 'Đã hoàn thành',
+  USER_NO_SHOW: 'Thân chủ vắng mặt',
+  SPECIALIST_NO_SHOW: 'Bạn vắng mặt',
+  BOTH_NO_SHOW: 'Cả hai vắng mặt',
+  INSUFFICIENT_EVIDENCE: 'Chưa đủ dữ liệu xác nhận',
+  EVIDENCE_REVIEW: 'Đang xem xét',
+}
+
+export function appointmentStatusLabel(appointment: SpecialistAppointment) {
+  if (appointment.status === 'SESSION_ENDED') {
+    if (appointment.sessionOutcome) {
+      return SESSION_OUTCOME_LABELS[appointment.sessionOutcome]
+    }
+    if (appointment.sessionSettledAt) return 'Đã quyết toán'
+  }
+  return APPOINTMENT_STATUS_LABELS[appointment.status]
 }
 
 export const APPOINTMENT_CREDIT_LABELS: Record<
@@ -28,7 +51,7 @@ export const APPOINTMENT_CREDIT_LABELS: Record<
 
 export function formatAppointmentRange(appointment: SpecialistAppointment) {
   const start = new Intl.DateTimeFormat('vi-VN', {
-    timeZone: appointment.timezone,
+    timeZone: VIETNAM_TIME_ZONE,
     weekday: 'short',
     day: '2-digit',
     month: '2-digit',
@@ -38,7 +61,7 @@ export function formatAppointmentRange(appointment: SpecialistAppointment) {
     hourCycle: 'h23',
   }).format(new Date(appointment.scheduledStartAt))
   const end = new Intl.DateTimeFormat('vi-VN', {
-    timeZone: appointment.timezone,
+    timeZone: VIETNAM_TIME_ZONE,
     hour: '2-digit',
     minute: '2-digit',
     hourCycle: 'h23',

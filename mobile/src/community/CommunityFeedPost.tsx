@@ -14,7 +14,7 @@ import {
   PostMedia,
   SensitiveBlock,
 } from './CommunityPostBlock'
-import { Band, Reveal } from './community-ui'
+import { Band, communityTopicLabel, Reveal } from './community-ui'
 
 /** One edge-to-edge post of the feed, followed by its band. */
 export function CommunityFeedPost({
@@ -39,14 +39,14 @@ export function CommunityFeedPost({
   useEffect(() => onEntered(), [onEntered])
   const sensitive = post.sensitiveContentWarning === 'SENSITIVE_CONTENT'
   const name = post.author.displayName
-  const topic = post.topics[0]
+  const topic = communityTopicLabel(post.topics[0] ?? '', topicLabels)
   return (
     <Reveal step={step} enabled={animate}>
       <View style={styles.block}>
         <PostHeader
           author={post.author}
           publishedAt={post.publishedAt}
-          topics={topic ? [topicLabels.get(topic) ?? topic] : []}
+          topics={topic ? [topic] : []}
           menuLabel="An toàn cho bài viết"
           onMenu={onMenu}
         />

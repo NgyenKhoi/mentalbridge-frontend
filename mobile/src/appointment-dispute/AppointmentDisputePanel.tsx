@@ -114,6 +114,7 @@ function ActionButton({
 export function AppointmentDisputePanel({
   api,
   appointment,
+  timeZone = appointment.timezone,
   serverNow,
   subject,
 }: Readonly<{
@@ -122,6 +123,7 @@ export function AppointmentDisputePanel({
     Appointment,
     'id' | 'sessionOutcome' | 'sessionSettledAt' | 'status' | 'timezone'
   >
+  timeZone?: string
   serverNow: string
   subject: string
 }>) {
@@ -322,8 +324,8 @@ export function AppointmentDisputePanel({
             <>
               <Text style={styles.hint}>
                 Yêu cầu do máy chủ xác nhận lúc{' '}
-                {dateLabel(dispute.openedAt, appointment.timezone)}. Kết quả sẽ
-                xuất hiện tại đây sau khi hoàn tất rà soát.
+                {dateLabel(dispute.openedAt, timeZone)}. Kết quả sẽ xuất hiện
+                tại đây sau khi hoàn tất rà soát.
               </Text>
               <ActionButton
                 disabled={busy}
@@ -428,7 +430,7 @@ export function AppointmentDisputePanel({
         <View style={styles.form}>
           {eligibleUntil ? (
             <Text style={styles.deadline}>
-              Có thể gửi đến {dateLabel(eligibleUntil, appointment.timezone)}
+              Có thể gửi đến {dateLabel(eligibleUntil, timeZone)}
             </Text>
           ) : null}
           <Text style={styles.label}>Chọn lý do phù hợp nhất</Text>

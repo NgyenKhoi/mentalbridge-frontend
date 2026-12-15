@@ -6,6 +6,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native'
+import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { ApiError } from '@/api/api-error'
 import type { AppSession } from '@/auth/session'
 import { NotificationInboxScreen } from './NotificationInboxScreen'
@@ -42,12 +43,19 @@ async function mount(
     onPreferences = jest.fn()
   const tree = () => (
     <QueryClientProvider client={client}>
-      <NotificationInboxScreen
-        api={api}
-        onOpen={onOpen}
-        onBack={onBack}
-        onPreferences={onPreferences}
-      />
+      <SafeAreaProvider
+        initialMetrics={{
+          frame: { x: 0, y: 0, width: 375, height: 812 },
+          insets: { top: 0, left: 0, right: 0, bottom: 0 },
+        }}
+      >
+        <NotificationInboxScreen
+          api={api}
+          onOpen={onOpen}
+          onBack={onBack}
+          onPreferences={onPreferences}
+        />
+      </SafeAreaProvider>
     </QueryClientProvider>
   )
   return {
@@ -254,7 +262,7 @@ it('keeps malformed links inert while still supporting mark-read', async () => {
   ).toBeNull()
   expect(value.onOpen).not.toHaveBeenCalled()
 })
-it.each([401, 403, 503])(
+it.each([401, 403])(
   'hides cached inbox after authoritative failure %s and allows safe retry',
   async (status) => {
     const client = new QueryClient({
@@ -264,21 +272,286 @@ it.each([401, 403, 503])(
       pages: [page()],
       pageParams: [undefined],
     })
-    const api = fixtureApi({
-      list: jest
-        .fn()
-        .mockRejectedValueOnce(
-          new ApiError({ code: 'FAILED', status, message: 'failure' }),
-        )
-        .mockResolvedValueOnce(page([])),
-    })
+    const list = jest
+      .fn()
+      .mockRejectedValueOnce(
+        new ApiError({ code: 'FAILED', status, message: 'failure' }),
+      )
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockRejectedValueOnce(
+        new ApiError({ code: 'SERVER_ERROR', status: 500, message: 'down' }),
+      )
+      .mockRejectedValueOnce(
+        new ApiError({ code: 'SERVER_ERROR', status: 500, message: 'down' }),
+      )
+      .mockResolvedValueOnce(page([]))
+    const api = fixtureApi({ list })
     await mount(api, client)
     await screen.findByRole('alert')
     expect(screen.queryByText('Lời nhắc của bạn')).toBeNull()
     await press('Tải lại thông báo')
+    await waitFor(() => expect(list).toHaveBeenCalledTimes(3))
+    await screen.findByRole('alert')
+    expect(screen.queryByText('Lời nhắc của bạn')).toBeNull()
+    await press('Tải lại thông báo')
+    await waitFor(() => expect(list).toHaveBeenCalledTimes(5))
+    await screen.findByRole('alert')
+    expect(screen.queryByText('Lời nhắc của bạn')).toBeNull()
+    await press('Tải lại thông báo')
     expect(await screen.findByText(/Chưa có thông báo/)).toBeOnTheScreen()
+    expect(screen.queryByText('Lời nhắc của bạn')).toBeNull()
   },
 )
+
+it('keeps revoked notifications hidden across remount and offline retry, then renders only fresh data', async () => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: Infinity } },
+  })
+  const fresh = notification({
+    id: targetId,
+    title: 'Thông báo mới sau cấp lại quyền',
+  })
+  const list = jest
+    .fn()
+    .mockResolvedValueOnce(page())
+    .mockRejectedValueOnce(
+      new ApiError({ code: 'FORBIDDEN', status: 403, message: 'denied' }),
+    )
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce(page([fresh]))
+  const api = fixtureApi({ list })
+  const firstMount = await mount(api, client)
+  await screen.findByText('Lời nhắc của bạn')
+  await press('Tải lại thông báo')
+  await screen.findByRole('alert')
+  expect(screen.queryByText('Lời nhắc của bạn')).toBeNull()
+  await firstMount.view.unmount()
+
+  const secondMount = await mount(api, client)
+  await waitFor(() => expect(list).toHaveBeenCalledTimes(4))
+  await screen.findByRole('alert')
+  expect(screen.queryByText('Lời nhắc của bạn')).toBeNull()
+  await press('Tải lại thông báo')
+  expect(
+    await screen.findByText('Thông báo mới sau cấp lại quyền'),
+  ).toBeOnTheScreen()
+  expect(screen.queryByText('Lời nhắc của bạn')).toBeNull()
+  await secondMount.view.unmount()
+})
+
+it('preserves pagination cursor on network error but resets to page 1 and hides page 1 after 403 on next page', async () => {
+  const olderItem = notification({ id: targetId, title: 'Cập nhật trang 2' })
+  const list = jest
+    .fn()
+    .mockResolvedValueOnce(page([notification()], 'cursor_2'))
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce(page([olderItem], 'cursor_3'))
+    .mockRejectedValueOnce(
+      new ApiError({ code: 'FORBIDDEN', status: 403, message: 'denied' }),
+    )
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce(
+      page([notification({ id: targetId, title: 'Trang 1 mới' })]),
+    )
+  const api = fixtureApi({ list })
+  await mount(api)
+  await screen.findByText('Lời nhắc của bạn')
+
+  // Page 2 network failure keeps page 1 and retries with exact cursor_2
+  await press('Xem thông báo cũ hơn')
+  await waitFor(() => expect(list).toHaveBeenCalledTimes(3))
+  await screen.findByRole('alert')
+  expect(screen.getByText('Lời nhắc của bạn')).toBeOnTheScreen()
+  await press('Tải lại thông báo')
+  expect(await screen.findByText('Cập nhật trang 2')).toBeOnTheScreen()
+  expect(list).toHaveBeenNthCalledWith(4, 'cursor_2')
+
+  // Page 3 gets 403 -> clears cached pages and follow-up offline retry stays hidden
+  await press('Xem thông báo cũ hơn')
+  await waitFor(() => expect(list).toHaveBeenCalledTimes(5))
+  expect(list).toHaveBeenNthCalledWith(5, 'cursor_3')
+  await screen.findByRole('alert')
+  expect(screen.queryByText('Lời nhắc của bạn')).toBeNull()
+  expect(screen.queryByText('Cập nhật trang 2')).toBeNull()
+
+  await press('Tải lại thông báo')
+  await waitFor(() => expect(list).toHaveBeenCalledTimes(7))
+  expect(list).toHaveBeenNthCalledWith(6, undefined)
+  await screen.findByRole('alert')
+  expect(screen.queryByText('Lời nhắc của bạn')).toBeNull()
+
+  await press('Tải lại thông báo')
+  expect(await screen.findByText('Trang 1 mới')).toBeOnTheScreen()
+  expect(list).toHaveBeenNthCalledWith(8, undefined)
+  expect(screen.queryByText('Lời nhắc của bạn')).toBeNull()
+})
+it('recovers an initial temporary load failure automatically without showing empty', async () => {
+  const list = jest
+    .fn()
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValue(page())
+  await mount(fixtureApi({ list }))
+  expect(screen.queryByText(/Chưa có thông báo/)).toBeNull()
+  expect(await screen.findByText('Lời nhắc của bạn')).toBeOnTheScreen()
+  expect(list).toHaveBeenCalledTimes(2)
+})
+
+it('cancels without deleting and confirms once before refreshing unread count', async () => {
+  const list = jest
+    .fn()
+    .mockResolvedValueOnce(page())
+    .mockResolvedValue(page([]))
+  const deleteNotification = jest.fn().mockResolvedValue(undefined)
+  await mount(fixtureApi({ list, deleteNotification }))
+  await screen.findByText('1 thông báo chưa đọc')
+  await press('Xóa thông báo: Lời nhắc của bạn')
+  await press('Hủy')
+  expect(deleteNotification).not.toHaveBeenCalled()
+  await press('Xóa thông báo: Lời nhắc của bạn')
+  await press('Xác nhận xóa')
+  await screen.findByText('Đã xóa thông báo.')
+  expect(deleteNotification).toHaveBeenCalledTimes(1)
+  expect(deleteNotification).toHaveBeenCalledWith(notificationId)
+  expect(screen.getByText('0 thông báo chưa đọc')).toBeOnTheScreen()
+  expect(screen.queryByText('Lời nhắc của bạn')).toBeNull()
+})
+
+it('ignores an old inbox page that completes after marking all notifications read', async () => {
+  let finishOlder!: (value: ReturnType<typeof page>) => void
+  const older = new Promise<ReturnType<typeof page>>((resolve) => {
+    finishOlder = resolve
+  })
+  const first = notification()
+  const list = jest
+    .fn()
+    .mockResolvedValueOnce(page([first], 'older'))
+    .mockReturnValueOnce(older)
+    .mockResolvedValueOnce(page([{ ...first, read: true, readAt: date }]))
+  const api = fixtureApi({ list })
+  await mount(api)
+  await screen.findByText('1 thông báo chưa đọc')
+  await press('Xem thông báo cũ hơn')
+  await waitFor(() => expect(list).toHaveBeenLastCalledWith('older'))
+  await press('Đánh dấu tất cả đã đọc')
+  await screen.findByText('0 thông báo chưa đọc')
+  await act(async () => {
+    finishOlder(
+      page([notification({ id: targetId, title: 'Kết quả đến muộn' })]),
+    )
+    await older
+  })
+  expect(screen.queryByText('Kết quả đến muộn')).toBeNull()
+  expect(screen.getByText('0 thông báo chưa đọc')).toBeOnTheScreen()
+  expect(list.mock.calls).toEqual([[undefined], ['older'], [undefined]])
+})
+
+it('treats a concurrently deleted notification as removed and keeps the other loaded pages', async () => {
+  const first = notification()
+  const remaining = notification({ id: targetId, title: 'Thông báo vẫn còn' })
+  const list = jest
+    .fn()
+    .mockResolvedValueOnce({ ...page([first], 'older'), unreadCount: 2 })
+    .mockResolvedValueOnce({ ...page([remaining]), unreadCount: 2 })
+    .mockResolvedValueOnce({ ...page([], 'older'), unreadCount: 1 })
+    .mockResolvedValueOnce({ ...page([remaining]), unreadCount: 1 })
+  const deleteNotification = jest.fn().mockRejectedValue(
+    new ApiError({
+      code: 'NOT_FOUND',
+      message: 'Already deleted',
+      status: 404,
+    }),
+  )
+  await mount(fixtureApi({ list, deleteNotification }))
+  await screen.findByText('2 thông báo chưa đọc')
+  await press('Xem thông báo cũ hơn')
+  await screen.findByText(remaining.title)
+
+  await press('Xóa thông báo: Lời nhắc của bạn')
+  await press('Xác nhận xóa')
+  await screen.findByText('Đã xóa thông báo.')
+  expect(screen.getByText(remaining.title)).toBeOnTheScreen()
+  expect(screen.queryByText(first.title)).toBeNull()
+  expect(screen.getByText('1 thông báo chưa đọc')).toBeOnTheScreen()
+  expect(deleteNotification).toHaveBeenCalledTimes(1)
+  expect(list.mock.calls).toEqual([
+    [undefined],
+    ['older'],
+    [undefined],
+    ['older'],
+  ])
+})
+
+it.each([401, 403])(
+  'hides the inbox after DELETE loses access with %s and a subsequent retry is offline',
+  async (status) => {
+    const list = jest
+      .fn()
+      .mockResolvedValueOnce(page())
+      .mockRejectedValue(new Error('offline'))
+    const deleteNotification = jest
+      .fn()
+      .mockRejectedValue(
+        new ApiError({ code: 'ACCESS_DENIED', message: 'Denied', status }),
+      )
+    await mount(fixtureApi({ list, deleteNotification }))
+    await screen.findByText('Lời nhắc của bạn')
+    await press('Xóa thông báo: Lời nhắc của bạn')
+    await press('Xác nhận xóa')
+    await waitFor(() =>
+      expect(screen.queryByText('Lời nhắc của bạn')).toBeNull(),
+    )
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Tải lại thông báo' }),
+      ).toBeEnabled(),
+    )
+    await press('Tải lại thông báo')
+    await screen.findByRole('alert')
+    expect(screen.queryByText('Lời nhắc của bạn')).toBeNull()
+    expect(screen.queryByText('Đã xóa thông báo.')).toBeNull()
+  },
+)
+
+it.each([
+  new ApiError({ code: 'NETWORK_ERROR', message: 'Offline' }),
+  new ApiError({
+    code: 'DEPENDENCY_UNAVAILABLE',
+    message: 'Unavailable',
+    status: 503,
+  }),
+])(
+  'keeps the notification and allows a new confirmation after deletion fails with $code',
+  async (error) => {
+    const deleteNotification = jest
+      .fn()
+      .mockRejectedValueOnce(error)
+      .mockResolvedValueOnce(undefined)
+    const list = jest
+      .fn()
+      .mockResolvedValueOnce(page())
+      .mockResolvedValueOnce(page([]))
+    await mount(fixtureApi({ deleteNotification, list }))
+    await screen.findByText('Lời nhắc của bạn')
+    await press('Xóa thông báo: Lời nhắc của bạn')
+    await press('Xác nhận xóa')
+    expect(
+      await screen.findByText(/Chưa thể hoàn tất thao tác/),
+    ).toBeOnTheScreen()
+    expect(screen.getByText('Lời nhắc của bạn')).toBeOnTheScreen()
+    expect(screen.queryByText('Đã xóa thông báo.')).toBeNull()
+    await press('Xóa thông báo: Lời nhắc của bạn')
+    expect(deleteNotification).toHaveBeenCalledTimes(1)
+    await press('Xác nhận xóa')
+    await screen.findByText('Đã xóa thông báo.')
+    expect(deleteNotification).toHaveBeenCalledTimes(2)
+    expect(screen.getByText('0 thông báo chưa đọc')).toBeOnTheScreen()
+  },
+)
+
 it('does not mark read optimistically after dependency failure', async () => {
   const api = fixtureApi({
     markAllRead: jest.fn().mockRejectedValue(new Error('down')),

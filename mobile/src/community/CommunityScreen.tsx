@@ -6,7 +6,11 @@ import {
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { BackHandler, ScrollView, StyleSheet, View } from 'react-native'
 
-import { ApiError } from '@/api/api-error'
+import { ApiError, isAccessLost } from '@/api/api-error'
+import {
+  runWithAccessLossClear,
+  withAccessLossClear,
+} from '@/query/access-loss'
 import type { AssessmentApi } from '@/assessment/assessment-api'
 import { HelpNowPanel } from '@/assessment/AssessmentJourneyScreen'
 import { useSession } from '@/auth/session-context'
@@ -44,6 +48,7 @@ import {
   communityMessage,
   communityStyles as styles,
   communityText,
+  uniqueItems,
   IconButton,
   OfflineBanner,
   Reveal,
@@ -143,14 +148,17 @@ function AccountCommunityScreen({
   // Same key as the profile editor: its saves invalidate this avatar too.
   const profileQuery = useQuery({
     queryKey: ['community', subject, 'profile'],
-    queryFn: () => api.profile(),
+    queryFn: withAccessLossClear(() => api.profile()),
     enabled: browsing,
   })
   const query = useInfiniteQuery({
     queryKey: ['community', subject, 'feed', topics],
     enabled: browsing,
     initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam }) => api.feed(topics, pageParam),
+    queryFn: (context) =>
+      runWithAccessLossClear(context, () =>
+        api.feed(topics, context.pageParam),
+      ),
     getNextPageParam: (page) => (page.hasMore ? page.nextCursor : undefined),
     staleTime: 0,
   })
@@ -210,8 +218,20 @@ function AccountCommunityScreen({
   const tabBar = (active: Exclude<CommunityTab, 'compose' | 'chat'>) => (
     <CommunityTabBar active={active} onSelect={selectTab} />
   )
-  const profile = profileQuery.data?.profile
-  const posts = query.data?.pages.flatMap((page) => page.items) ?? []
+  const profile = isAccessLost(profileQuery.error)
+    ? undefined
+    : profileQuery.data?.profile
+  const posts = isAccessLost(query.error)
+    ? []
+    : uniqueItems(
+        query.data?.pages.flatMap((page) => page.items) ?? [],
+        (post) => post.postId,
+      )
+  const retryFeed = () => {
+    if (query.isFetchNextPageError && !isAccessLost(query.error))
+      void query.fetchNextPage({ cancelRefetch: false })
+    else void query.refetch({ cancelRefetch: false })
+  }
   const moments = momentsOf(posts)
   const reels = moments.flatMap((post) =>
     post.media
@@ -318,8 +338,8 @@ function AccountCommunityScreen({
         failed={query.isError}
         hasMore={query.hasNextPage}
         loadingMore={query.isFetchingNextPage}
-        onRetry={() => void query.refetch()}
-        onMore={() => void query.fetchNextPage()}
+        onRetry={retryFeed}
+        onMore={() => void query.fetchNextPage({ cancelRefetch: false })}
         onOpen={setViewer}
         onCreate={compose}
         footer={tabBar('moments')}
@@ -336,7 +356,7 @@ function AccountCommunityScreen({
         profileState={
           profileQuery.isPending
             ? 'loading'
-            : profileQuery.isError && !profileQuery.data
+            : profileQuery.isError && !profile
               ? 'error'
               : !profile
                 ? 'missing'
@@ -344,7 +364,7 @@ function AccountCommunityScreen({
                   ? 'deleted'
                   : 'ready'
         }
-        profileStale={profileQuery.isError && Boolean(profileQuery.data)}
+        profileStale={profileQuery.isError && Boolean(profile)}
         onReloadProfile={() => void profileQuery.refetch()}
         onEditProfile={() => setPanel('profile')}
         onHelp={() => setPanel('help')}
@@ -354,8 +374,7 @@ function AccountCommunityScreen({
   const topicLabels = new Map<string, string>(
     topicQuery.data?.map((topic) => [topic.code, topic.label]),
   )
-  const loading =
-    query.isPending || (query.isFetching && !query.isFetchingNextPage)
+  const loading = query.isPending
   return withViewer(
     <Screen
       key="feed"
@@ -455,11 +474,16 @@ function AccountCommunityScreen({
           <SkeletonPost />
           <SkeletonPost />
         </SkeletonGroup>
-      ) : query.isError ? (
+      ) : null}
+      {query.isError && (
         <StateCard
           tone="error"
           icon="alert-circle-outline"
-          title="Bảng tin cộng đồng tạm thời chưa tải được."
+          title={
+            query.isFetchNextPageError
+              ? 'Chưa tải được các chia sẻ cũ hơn.'
+              : 'Bảng tin cộng đồng tạm thời chưa tải được.'
+          }
           body={
             query.error instanceof ApiError &&
             [401, 403].includes(query.error.status ?? 0)
@@ -467,9 +491,10 @@ function AccountCommunityScreen({
               : undefined
           }
           actionLabel="Thử lại"
-          onAction={() => void query.refetch()}
+          onAction={retryFeed}
         />
-      ) : (
+      )}
+      {(query.isSuccess || posts.length > 0) && (
         <View>
           {posts.map((post, index) => (
             <CommunityFeedPost
@@ -484,7 +509,7 @@ function AccountCommunityScreen({
               onOpen={() => openPost(post.postId)}
             />
           ))}
-          {posts.length === 0 && (
+          {query.isSuccess && posts.length === 0 && (
             <StateCard
               icon="text-box-outline"
               title="Chưa có chia sẻ hiển thị cho chủ đề này."
@@ -497,11 +522,13 @@ function AccountCommunityScreen({
             />
           )}
           <View style={local.pad}>
-            {query.hasNextPage && (
+            {query.hasNextPage && !query.isError && (
               <CommunityButton
                 label="Xem thêm chia sẻ"
-                disabled={query.isFetchingNextPage}
-                onPress={() => void query.fetchNextPage()}
+                disabled={query.isFetching}
+                onPress={() =>
+                  void query.fetchNextPage({ cancelRefetch: false })
+                }
               />
             )}
             <CommunityButton

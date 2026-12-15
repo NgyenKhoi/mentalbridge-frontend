@@ -11,7 +11,7 @@ import { AppIcon, type AppIconName } from '@/components/AppIcon'
 import { PushInviteCard } from '@/home/PushInviteCard'
 import { colors } from '@/theme/tokens'
 import type { InboxNotification } from './notification-contract'
-import { NotificationIconButton } from './notification-ui'
+import { NotificationButton, NotificationIconButton } from './notification-ui'
 
 type Filter = 'all' | 'unread' | 'appointments' | 'emotion'
 
@@ -88,6 +88,7 @@ export function NotificationPanelInbox({
   onReadAll,
   onOpen,
   onLoadMore,
+  onDelete,
   canOpen,
 }: Readonly<{
   items: readonly InboxNotification[]
@@ -108,6 +109,7 @@ export function NotificationPanelInbox({
   onReadAll: () => void
   onOpen: (id: string) => void
   onLoadMore: () => void
+  onDelete?: (item: InboxNotification) => void
   canOpen: (item: InboxNotification) => boolean
 }>) {
   const [filter, setFilter] = useState<Filter>(
@@ -299,6 +301,13 @@ export function NotificationPanelInbox({
                   }).format(new Date(item.createdAt))}
                 </Text>
               </View>
+              {onDelete ? (
+                <NotificationButton
+                  label={`Xóa thông báo: ${item.title}`}
+                  disabled={!ready}
+                  onPress={() => onDelete(item)}
+                />
+              ) : null}
               {!item.read || canOpen(item) ? (
                 <View style={s.cardFooter}>
                   {!item.read ? (
@@ -343,7 +352,7 @@ export function NotificationPanelInbox({
         {hasMore ? (
           <Pressable
             accessibilityRole="button"
-            disabled={!ready || refreshing}
+            disabled={loading || busy || refreshing}
             onPress={onLoadMore}
             style={s.loadMore}
           >

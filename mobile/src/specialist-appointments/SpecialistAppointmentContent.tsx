@@ -2,8 +2,6 @@ import { useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import { Pressable } from '@/mam/Pressable'
 
-import type { AppointmentDisputeApi } from '@/appointment-dispute/appointment-dispute-api'
-import { AppointmentDisputePanel } from '@/appointment-dispute/AppointmentDisputePanel'
 import type { SpecialistContinuityApi } from '@/specialist-continuity/specialist-continuity-api'
 import { SpecialistContinuityPanel } from '@/specialist-continuity/SpecialistContinuityPanel'
 import type { SpecialistSummaryApi } from '@/specialist-summary/specialist-summary-api'
@@ -16,22 +14,16 @@ import { canPublishSummary } from './specialist-appointment-model'
 export type SpecialistAppointmentContentApis = {
   continuityApi?: SpecialistContinuityApi | undefined
   summaryApi?: SpecialistSummaryApi | undefined
-  disputeApi?: AppointmentDisputeApi | undefined
 }
 
 export function SpecialistAppointmentContent({
   appointment,
-  subject,
-  serverNow,
   authorityConfirmed,
   refreshAuthority,
   continuityApi,
   summaryApi,
-  disputeApi,
 }: SpecialistAppointmentContentApis & {
   appointment: SpecialistAppointment
-  subject: string
-  serverNow: string
   authorityConfirmed: boolean
   refreshAuthority: () => Promise<boolean>
 }) {
@@ -81,21 +73,10 @@ export function SpecialistAppointmentContent({
               appointmentId={appointment.id}
               appointmentAuthorityConfirmed={authorityConfirmed}
               refreshAppointmentAuthority={refreshAuthority}
-              timezone={appointment.timezone}
             />
           )}
         </>
       )}
-      {disputeApi &&
-        appointment.sessionSettledAt &&
-        ['SESSION_ENDED', 'COMPLETED'].includes(appointment.status) && (
-          <AppointmentDisputePanel
-            api={disputeApi}
-            appointment={appointment}
-            serverNow={serverNow}
-            subject={subject}
-          />
-        )}
     </View>
   )
 }

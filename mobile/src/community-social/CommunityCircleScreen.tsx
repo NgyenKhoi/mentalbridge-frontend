@@ -1,3 +1,8 @@
+import { isAccessLost } from '@/api/api-error'
+import {
+  runWithAccessLossClear,
+  withAccessLossClear,
+} from '@/query/access-loss'
 import {
   useInfiniteQuery,
   useQuery,
@@ -27,6 +32,7 @@ import {
   StateCard,
   useCommandKey,
   useCommunityAction,
+  uniqueItems,
   type AvatarAuthor,
 } from '@/community/community-ui'
 import { communityColors } from '@/community/community-theme'
@@ -170,10 +176,18 @@ function EntryComments({
   const query = useInfiniteQuery({
     queryKey,
     initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam }) => api.comments(circleId, entry.id, pageParam),
+    queryFn: (context) =>
+      runWithAccessLossClear(context, () =>
+        api.comments(circleId, entry.id, context.pageParam),
+      ),
     getNextPageParam: (page) => page.nextCursor ?? undefined,
   })
-  const comments = query.data?.pages.flatMap((page) => page.items) ?? []
+  const comments = isAccessLost(query.error)
+    ? []
+    : uniqueItems(
+        query.data?.pages.flatMap((page) => page.items) ?? [],
+        (comment) => comment.id,
+      )
   const send = () =>
     action.run(async () => {
       const value = text.trim()
@@ -212,37 +226,47 @@ function EntryComments({
             <SkeletonRow size={30} />
           </SkeletonGroup>
         </View>
-      ) : query.isError ? (
+      ) : null}
+      {query.isError && (
         <View style={styles.pad}>
           <CommunityMessage>{communityMessage(query.error)}</CommunityMessage>
           <CommunityButton
             variant="quiet"
             label="Thử lại"
-            onPress={() => void query.refetch()}
+            onPress={() => {
+              if (query.isFetchNextPageError && !isAccessLost(query.error))
+                void query.fetchNextPage({ cancelRefetch: false })
+              else void query.refetch({ cancelRefetch: false })
+            }}
           />
         </View>
-      ) : comments.length === 0 ? (
+      )}
+      {query.isSuccess && comments.length === 0 ? (
         <Txt style={[communityText.meta, styles.pad]}>
           Chưa có bình luận. Bạn có thể bắt đầu bằng một lời đồng hành.
         </Txt>
       ) : (
-        <>
-          {comments.map((comment, index) => (
-            <Reveal key={comment.id} step={Math.min(index + 1, 5)}>
-              <CommentRow
-                comment={comment}
-                onMenu={() => onRemove(comment.id)}
+        comments.length > 0 && (
+          <>
+            {comments.map((comment, index) => (
+              <Reveal key={comment.id} step={Math.min(index + 1, 5)}>
+                <CommentRow
+                  comment={comment}
+                  onMenu={() => onRemove(comment.id)}
+                />
+              </Reveal>
+            ))}
+            {query.hasNextPage && !query.isError && (
+              <LoadMore
+                label="Xem bình luận trước"
+                loading={query.isFetching}
+                onPress={() =>
+                  void query.fetchNextPage({ cancelRefetch: false })
+                }
               />
-            </Reveal>
-          ))}
-          {query.hasNextPage && (
-            <LoadMore
-              label="Xem bình luận trước"
-              loading={query.isFetchingNextPage}
-              onPress={() => void query.fetchNextPage()}
-            />
-          )}
-        </>
+            )}
+          </>
+        )
       )}
     </SocialFrame>
   )
@@ -275,7 +299,10 @@ function Members({
     queryKey: socialKey(subject, 'friends', 'accepted'),
     enabled: owner,
     initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam }) => api.friends('accepted', pageParam),
+    queryFn: (context) =>
+      runWithAccessLossClear(context, () =>
+        api.friends('accepted', context.pageParam),
+      ),
     getNextPageParam: (page) => page.nextCursor ?? undefined,
   })
   const refresh = () =>
@@ -429,19 +456,22 @@ export function CommunityCircleScreen({
   useBackOverride(panel.kind !== 'feed', toFeed)
   const detail = useQuery({
     queryKey: socialKey(subject, 'circle', circleId),
-    queryFn: () => api.circle(circleId),
+    queryFn: withAccessLossClear(() => api.circle(circleId)),
   })
   const entriesKey = socialKey(subject, 'circle', circleId, 'entries')
   const entries = useInfiniteQuery({
     queryKey: entriesKey,
     initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam }) => api.entries(circleId, pageParam),
+    queryFn: (context) =>
+      runWithAccessLossClear(context, () =>
+        api.entries(circleId, context.pageParam),
+      ),
     getNextPageParam: (page) => page.nextCursor ?? undefined,
   })
   // Same key as the Community screen, so the profile is usually cached already.
   const profile = useQuery({
     queryKey: ['community', subject, 'profile'],
-    queryFn: () => community.profile(),
+    queryFn: withAccessLossClear(() => community.profile()),
   })
   const ownId =
     profile.data?.profile.status === 'ACTIVE'
@@ -582,7 +612,12 @@ export function CommunityCircleScreen({
       </>
     )
 
-  const list = entries.data?.pages.flatMap((page) => page.items) ?? []
+  const list = isAccessLost(entries.error)
+    ? []
+    : uniqueItems(
+        entries.data?.pages.flatMap((page) => page.items) ?? [],
+        (entry) => entry.id,
+      )
   return (
     <SocialFrame
       title={group.name}
@@ -624,42 +659,52 @@ export function CommunityCircleScreen({
           size={38}
           rows={3}
         />
-      ) : entries.isError ? (
+      ) : null}
+      {entries.isError && (
         <LoadFailure
           error={entries.error}
           unavailableTitle="Nhóm hoặc nội dung này không còn khả dụng với bạn."
           failureTitle="Chưa tải được bài viết."
-          onRetry={() => void entries.refetch()}
+          onRetry={() => {
+            if (entries.isFetchNextPageError && !isAccessLost(entries.error))
+              void entries.fetchNextPage({ cancelRefetch: false })
+            else void entries.refetch({ cancelRefetch: false })
+          }}
           onBack={onBack}
         />
-      ) : list.length === 0 ? (
+      )}
+      {entries.isSuccess && list.length === 0 ? (
         <StateCard
           icon="message-text-outline"
           title="Bắt đầu câu chuyện đầu tiên"
           body="Một lời chào cũng có thể mở đầu một kết nối."
         />
       ) : (
-        <>
-          {list.map((entry, index) => (
-            <Reveal key={entry.id} step={Math.min(index + 1, 5)}>
-              <EntryBlock
-                entry={entry}
-                onMenu={() =>
-                  setRemoval({ id: entry.id, kind: 'post', open: true })
+        list.length > 0 && (
+          <>
+            {list.map((entry, index) => (
+              <Reveal key={entry.id} step={Math.min(index + 1, 5)}>
+                <EntryBlock
+                  entry={entry}
+                  onMenu={() =>
+                    setRemoval({ id: entry.id, kind: 'post', open: true })
+                  }
+                  onComments={() => setPanel({ kind: 'entry', entry })}
+                />
+                <Band />
+              </Reveal>
+            ))}
+            {entries.hasNextPage && !entries.isError && (
+              <LoadMore
+                label="Xem bài viết trước"
+                loading={entries.isFetching}
+                onPress={() =>
+                  void entries.fetchNextPage({ cancelRefetch: false })
                 }
-                onComments={() => setPanel({ kind: 'entry', entry })}
               />
-              <Band />
-            </Reveal>
-          ))}
-          {entries.hasNextPage && (
-            <LoadMore
-              label="Xem bài viết trước"
-              loading={entries.isFetchingNextPage}
-              onPress={() => void entries.fetchNextPage()}
-            />
-          )}
-        </>
+            )}
+          </>
+        )
       )}
       <ActionSheet
         visible={menu}

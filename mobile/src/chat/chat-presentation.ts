@@ -1,5 +1,6 @@
 import type { Appointment } from '@/appointments/appointment-contract'
-import type { Eligibility } from './chat-contract'
+import { VIETNAM_TIME_ZONE } from '@/config/timezone'
+import type { ChatRole, Eligibility } from './chat-contract'
 
 export const chatPhaseLabels: Record<Eligibility['phase'], string> = {
   NOT_AVAILABLE: 'Chưa mở',
@@ -54,6 +55,13 @@ export function sortedConversations(items: readonly Appointment[]) {
     )
   })
 }
+export function chatDisplayTimeZone(
+  role: ChatRole,
+  appointmentTimeZone = VIETNAM_TIME_ZONE,
+) {
+  return role === 'SPECIALIST' ? VIETNAM_TIME_ZONE : appointmentTimeZone
+}
+
 export function chatTime(value: string, timeZone: string) {
   return new Intl.DateTimeFormat('vi-VN', {
     hour: '2-digit',

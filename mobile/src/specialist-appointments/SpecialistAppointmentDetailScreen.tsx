@@ -7,6 +7,7 @@ import { useSession } from '@/auth/session-context'
 import type { AppointmentDisputeApi } from '@/appointment-dispute/appointment-dispute-api'
 import { AppointmentDisputePanel } from '@/appointment-dispute/AppointmentDisputePanel'
 import { Screen } from '@/components/Screen'
+import { VIETNAM_TIME_ZONE } from '@/config/timezone'
 import { SpecialistOverviewTabBar } from '@/navigation/SpecialistOverviewTabBar'
 import type { SpecialistContinuityApi } from '@/specialist-continuity/specialist-continuity-api'
 import { SpecialistContinuityPanel } from '@/specialist-continuity/SpecialistContinuityPanel'
@@ -22,7 +23,7 @@ import {
   canReadContinuity,
 } from './specialist-appointment-model'
 import {
-  APPOINTMENT_STATUS_LABELS,
+  appointmentStatusLabel,
   APPOINTMENT_CREDIT_LABELS,
   appointmentErrorMessage,
   formatAppointmentRange,
@@ -142,7 +143,7 @@ export function SpecialistAppointmentDetailScreen({
               {formatAppointmentRange(appointment)}
             </Text>
             <Text style={styles.badge}>
-              {APPOINTMENT_STATUS_LABELS[appointment.status]}
+              {appointmentStatusLabel(appointment)}
             </Text>
             <Text style={[styles.copy, { color: colors.white }]}>
               {appointment.modality === 'IN_APP_CHAT'
@@ -207,7 +208,6 @@ export function SpecialistAppointmentDetailScreen({
               appointmentAuthorityConfirmed={authorityConfirmed}
               appointmentId={appointment.id}
               refreshAppointmentAuthority={refreshAuthority}
-              timezone={appointment.timezone}
             />
           ) : authorityConfirmed ? (
             <View style={styles.readOnlyPanel}>
@@ -227,6 +227,7 @@ export function SpecialistAppointmentDetailScreen({
               <AppointmentDisputePanel
                 api={disputeApi}
                 appointment={appointment}
+                timeZone={VIETNAM_TIME_ZONE}
                 serverNow={appointmentsQuery.data!.generatedAt}
                 subject={session!.subject}
               />
@@ -248,7 +249,7 @@ export function SpecialistAppointmentDetailScreen({
                     {new Intl.DateTimeFormat('vi-VN', {
                       dateStyle: 'short',
                       timeStyle: 'short',
-                      timeZone: appointment.timezone,
+                      timeZone: VIETNAM_TIME_ZONE,
                     }).format(new Date(event.occurredAt))}
                   </Text>
                 </View>

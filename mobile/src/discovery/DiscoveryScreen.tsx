@@ -91,6 +91,12 @@ function Secondary({
   )
 }
 
+const packageLabels = {
+  FREE: 'Gói Miễn phí',
+  PLUS: 'Gói Plus',
+  PREMIUM: 'Gói Premium',
+}
+
 const emergencyContact = CRISIS_SUPPORT_CONTENT.contacts[0]
 
 function callEmergency() {
@@ -466,7 +472,7 @@ function AccountDiscoveryScreen({
                   <Text style={styles.planShield}>🛡</Text>
                   <Text style={styles.planBadgeText}>
                     {currentPackageCode
-                      ? `GÓI ${currentPackageCode}`
+                      ? packageLabels[currentPackageCode]
                       : 'QUYỀN LỢI'}
                   </Text>
                 </View>
@@ -846,7 +852,6 @@ function AccountDiscoveryScreen({
                     <View style={styles.cardInfoCol}>
                       <View style={styles.nameBadgeRow}>
                         <Text
-                          numberOfLines={1}
                           style={[
                             styles.specialistNameText,
                             fontsLoaded && styles.serif,
@@ -1331,6 +1336,8 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   filterChip: {
+    minHeight: 44,
+    justifyContent: 'center',
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 999,
@@ -1448,18 +1455,20 @@ const styles = StyleSheet.create({
   },
   cardInfoCol: {
     flex: 1,
+    minWidth: 0,
   },
   nameBadgeRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    alignItems: 'flex-start',
     gap: 6,
   },
   specialistNameText: {
     fontSize: 16,
     fontWeight: '800',
     color: '#1A1C1E',
-    flex: 1,
+    flexShrink: 1,
+    minWidth: 0,
   },
   verifiedPill: {
     flexDirection: 'row',

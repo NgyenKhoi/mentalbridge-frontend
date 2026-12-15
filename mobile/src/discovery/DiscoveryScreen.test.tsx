@@ -142,7 +142,7 @@ describe('MB-629 daily-current public discovery', () => {
     ).toEqual([fixtureSpecialist.displayName, second.displayName])
     expect(screen.queryByText(/cần gói Plus/i)).toBeNull()
     expect(screen.getAllByText('Chưa có đánh giá tổng hợp.')).toHaveLength(2)
-    expect(screen.getByText('GÓI FREE')).toBeTruthy()
+    expect(screen.getByText('Gói Miễn phí')).toBeOnTheScreen()
     expect(screen.queryByText('phiên còn lại')).toBeNull()
     expect(screen.queryByText('Liệu pháp CBT')).toBeNull()
   })

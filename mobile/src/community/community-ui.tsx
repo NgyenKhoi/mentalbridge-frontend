@@ -15,6 +15,38 @@ export * from './community-skeleton'
 export { BottomSheet } from './CommunityBottomSheet'
 export { CommunityTabBar, type CommunityTab } from './CommunityTabBar'
 
+// Default Vietnamese labels from the published Community topic catalogue
+// (Community migration 0012). Live catalogue labels take precedence.
+const defaultTopicLabels = new Map([
+  ['MY_STORY', 'Câu chuyện của tôi'],
+  ['SMALL_MILESTONE', 'Bước tiến nhỏ'],
+  ['HELPFUL_REFLECTION', 'Điều mình nhận ra'],
+  ['PEER_QUESTION', 'Hỏi cộng đồng'],
+  ['EXPERIENCE_SHARING', 'Chia sẻ trải nghiệm'],
+  ['HELPFUL_RESOURCE', 'Tài nguyên hữu ích'],
+])
+
+export function communityTopicLabel(
+  topic: string,
+  labels: ReadonlyMap<string, string>,
+) {
+  const label = labels.get(topic)?.trim()
+  return label && label !== topic ? label : defaultTopicLabels.get(topic)
+}
+
+export function uniqueItems<T>(
+  items: readonly T[],
+  id: (item: T) => string,
+): T[] {
+  const seen = new Set<string>()
+  return items.filter((item) => {
+    const key = id(item)
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+}
+
 export function communityMessage(error: unknown) {
   if (error instanceof ApiError) {
     if (error.status === 401)

@@ -142,6 +142,8 @@ export const commentSchema = z.strictObject({
   commentId: id,
   postId: id,
   parentCommentId: id.nullable(),
+  postAuthor: z.boolean().optional(),
+  viewerIsAuthor: z.boolean().optional(),
   author: authorSchema,
   content: text(1, 2000),
   state: z.enum([

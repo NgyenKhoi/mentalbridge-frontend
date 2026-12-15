@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -10,6 +11,7 @@ import type { ReactElement } from 'react'
 import { ApiError } from '@/api/api-error'
 
 import type { SupportPlanApi } from './support-plan-api'
+import { PlanPreferenceRefresh } from './PlanPreferenceRefresh'
 import { SupportPlanPersonalizationCard } from './SupportPlanPersonalizationCard'
 
 const notProvided = {
@@ -50,12 +52,90 @@ async function renderCard(ui: ReactElement) {
       mutations: { retry: false, gcTime: Infinity },
     },
   })
-  return await render(
+  const view = await render(
     <QueryClientProvider client={client}>{ui}</QueryClientProvider>,
   )
+  return { ...view, client }
 }
 
 describe('mobile SupportPlan personalization', () => {
+  it('shows the effective date from the server and applies the saved revision only after confirmation', async () => {
+    const supportPlanId = '10000000-0000-4000-8000-000000000638'
+    const value = {
+      ...notProvided.value,
+      revision: 7,
+      planReview: {
+        required: true,
+        supportPlanId,
+        supportPlanVersion: 3,
+        reasonCode: 'PREFERENCES_CHANGED_AFTER_PLAN_ACTIVATION',
+      },
+    }
+    const reviewPreferenceRefresh = jest.fn().mockResolvedValue({
+      outcome: 'CHANGES_AVAILABLE',
+      effectiveFrom: '2026-12-14',
+      timeZone: 'Asia/Ho_Chi_Minh',
+      addedActions: [{ title: 'Đọc một bài ngắn' }],
+      endedActions: [],
+      rescheduledActions: [],
+      keptActions: [],
+    })
+    const applyPreferenceRefresh = jest
+      .fn()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce(undefined)
+    const applied = jest.fn().mockResolvedValue(undefined)
+    const api = makeApi({
+      getPersonalization: jest.fn().mockResolvedValue({ value, etag: '"7"' }),
+      reviewPreferenceRefresh,
+      applyPreferenceRefresh,
+    })
+    await renderCard(
+      <SupportPlanPersonalizationCard
+        api={api}
+        subject="user-1"
+        onReviewPlan={jest.fn()}
+        renderPreferenceRefresh={(revision) => (
+          <PlanPreferenceRefresh
+            api={api}
+            subject="user-1"
+            supportPlanId={supportPlanId}
+            version={3}
+            revision={revision}
+            disabled={false}
+            onApplied={applied}
+            onReload={jest.fn()}
+          />
+        )}
+      />,
+    )
+    await screen.findByText('Áp dụng từ ngày mai (14/12/2026)')
+    expect(screen.getByText('Thêm Đọc một bài ngắn')).toBeOnTheScreen()
+    expect(reviewPreferenceRefresh).toHaveBeenCalledWith({
+      supportPlanId,
+      version: 3,
+      revision: 7,
+    })
+    expect(applyPreferenceRefresh).not.toHaveBeenCalled()
+    const confirm = () =>
+      fireEvent.press(
+        screen.getByRole('button', { name: 'Áp dụng từ ngày mai' }),
+      )
+    await confirm()
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Chưa áp dụng được tùy chọn. Hãy thử lại.',
+    )
+    expect(applied).not.toHaveBeenCalled()
+    await confirm()
+    expect(
+      await screen.findByText('Đã áp dụng tùy chọn mới cho kế hoạch.'),
+    ).toBeOnTheScreen()
+    expect(applied).toHaveBeenCalledTimes(1)
+    expect(applyPreferenceRefresh.mock.calls[1]).toEqual(
+      applyPreferenceRefresh.mock.calls[0],
+    )
+  })
+
   it('renders the absent fallback with every field optional', async () => {
     const api = makeApi()
     await renderCard(
@@ -227,5 +307,42 @@ describe('mobile SupportPlan personalization', () => {
       screen.getByRole('button', { name: 'Tải lựa chọn mới nhất' }),
     )
     await waitFor(() => expect(api.getPersonalization).toHaveBeenCalledTimes(2))
+  })
+
+  it('keeps revoked personalization preferences hidden after follow-up network retry failure', async () => {
+    const getPersonalization = jest
+      .fn()
+      .mockResolvedValueOnce(notProvided)
+      .mockRejectedValueOnce(
+        new ApiError({ code: 'FORBIDDEN', message: 'Denied', status: 403 }),
+      )
+      .mockRejectedValueOnce(new Error('offline'))
+    const api = makeApi({ getPersonalization })
+    const { client } = await renderCard(
+      <SupportPlanPersonalizationCard
+        api={api}
+        subject="user-1"
+        onReviewPlan={jest.fn()}
+      />,
+    )
+    await screen.findByRole('button', { name: 'Chỉnh tùy chọn của bạn' })
+    await act(async () => {
+      await client.invalidateQueries({
+        queryKey: ['support-plan', 'user-1', 'personalization'],
+      })
+    })
+    await screen.findByText('Bạn chưa có quyền xem tùy chọn này.')
+    expect(
+      screen.queryByRole('button', { name: 'Chỉnh tùy chọn của bạn' }),
+    ).toBeNull()
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Thử tải lại' }))
+    await waitFor(() => expect(getPersonalization).toHaveBeenCalledTimes(3))
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    expect(
+      screen.queryByRole('button', { name: 'Chỉnh tùy chọn của bạn' }),
+    ).toBeNull()
   })
 })

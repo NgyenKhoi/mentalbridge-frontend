@@ -144,6 +144,146 @@ describe('SPECIALIST appointment workbench', () => {
     expect(screen.getByText('Đã hoàn thành')).toBeOnTheScreen()
   })
 
+  it('includes pending results and settled sessions once in the history count and list', async () => {
+    const items = [
+      makeAppointment({ status: 'SESSION_ENDED' }),
+      makeAppointment({
+        id: '11111111-1111-4111-8111-111111111112',
+        status: 'SESSION_ENDED',
+        sessionOutcome: 'EVIDENCE_REVIEW',
+      }),
+      makeAppointment({
+        id: '11111111-1111-4111-8111-111111111113',
+        status: 'SESSION_ENDED',
+        sessionOutcome: 'USER_NO_SHOW',
+        sessionSettledAt: '2030-10-15T03:00:00.000Z',
+      }),
+      makeAppointment({ id: '11111111-1111-4111-8111-111111111114' }),
+    ]
+    const api = makeApi({
+      listAssigned: jest
+        .fn()
+        .mockResolvedValue(
+          makeAppointmentList(items, '2030-10-15T04:00:00.000Z'),
+        ),
+    })
+    await renderScreen(<SpecialistAppointmentsScreen api={api} />)
+
+    expect(
+      await screen.findByRole('tab', { name: 'Tất cả · 4' }),
+    ).toBeOnTheScreen()
+    await fireEvent.press(screen.getByRole('tab', { name: 'Lịch sử · 3' }))
+    expect(screen.getByText('Đang tổng hợp kết quả')).toBeOnTheScreen()
+    expect(screen.getByText('Đang xem xét')).toBeOnTheScreen()
+    expect(screen.getByText('Thân chủ vắng mặt')).toBeOnTheScreen()
+    expect(screen.queryByText('Chờ phản hồi')).toBeNull()
+  })
+
+  it('uses Vietnam time across the Monday boundary even when the first appointment uses UTC', async () => {
+    const appointment = makeAppointment({
+      timezone: 'UTC',
+      status: 'CONFIRMED',
+      scheduledStartAt: '2030-10-13T17:30:00.000Z',
+      scheduledEndAt: '2030-10-13T18:30:00.000Z',
+    })
+    const api = makeApi({
+      listAssigned: jest
+        .fn()
+        .mockResolvedValue(
+          makeAppointmentList([appointment], '2030-10-13T17:05:00.000Z'),
+        ),
+    })
+    await renderScreen(<SpecialistAppointmentsScreen api={api} />)
+
+    expect(
+      await screen.findByLabelText('T2, 14/10, hôm nay, có lịch đã xác nhận'),
+    ).toBeOnTheScreen()
+    expect(screen.getAllByText(/00:30.*01:30/)).toHaveLength(2)
+  })
+
+  it('paginates after filtering and resets to the first page when searching', async () => {
+    const items = Array.from({ length: 11 }, (_, index) =>
+      makeAppointment({
+        id: `11111111-1111-4111-8111-${String(index).padStart(12, '0')}`,
+        status: index === 10 ? 'COMPLETED' : 'CANCELLED',
+      }),
+    )
+    await renderScreen(
+      <SpecialistAppointmentsScreen
+        api={makeApi({
+          listAssigned: jest.fn().mockResolvedValue(makeAppointmentList(items)),
+        })}
+      />,
+    )
+
+    expect(await screen.findByText('Trang 1/2')).toBeOnTheScreen()
+    expect(screen.getByRole('button', { name: 'Trang trước' })).toBeDisabled()
+    expect(
+      screen.getAllByRole('button', { name: 'Xem chi tiết' }),
+    ).toHaveLength(10)
+    await fireEvent.press(screen.getByRole('button', { name: 'Trang sau' }))
+    expect(screen.getByText('Trang 2/2')).toBeOnTheScreen()
+    expect(screen.getByRole('button', { name: 'Trang sau' })).toBeDisabled()
+    expect(screen.getByText('Đã hoàn thành')).toBeOnTheScreen()
+
+    await fireEvent.press(screen.getByRole('tab', { name: 'Lịch sử · 11' }))
+    expect(screen.getByText('Trang 1/2')).toBeOnTheScreen()
+    await fireEvent.press(screen.getByRole('button', { name: 'Trang sau' }))
+    await fireEvent.press(screen.getByRole('button', { name: 'Tìm lịch hẹn' }))
+    await fireEvent.changeText(
+      screen.getByLabelText('Tìm theo ngày giờ, trạng thái hoặc mã lịch'),
+      'Đã hủy',
+    )
+    expect(
+      screen.getAllByRole('button', { name: 'Xem chi tiết' }),
+    ).toHaveLength(10)
+    expect(screen.queryByRole('button', { name: 'Trang sau' })).toBeNull()
+  })
+
+  it('shows the alert only for loaded requests and distinguishes errors from empty results', async () => {
+    const listAssigned = jest
+      .fn()
+      .mockRejectedValueOnce(new Error('network unavailable'))
+      .mockResolvedValueOnce(
+        makeAppointmentList([], '2030-10-13T17:05:00.000Z'),
+      )
+      .mockResolvedValueOnce(makeAppointmentList())
+    await renderScreen(
+      <SpecialistAppointmentsScreen api={makeApi({ listAssigned })} />,
+    )
+
+    const retry = await screen.findByRole('button', { name: /Thử lại/ })
+    expect(screen.getByRole('tab', { name: 'Chờ xác nhận' })).toBeOnTheScreen()
+    expect(
+      screen.queryByTestId('specialist-pending-alert', {
+        includeHiddenElements: true,
+      }),
+    ).toBeNull()
+    expect(screen.queryByText('Chưa có lịch hẹn trong nhóm này')).toBeNull()
+    await fireEvent.press(retry)
+
+    expect(
+      await screen.findByText('Chưa có lịch hẹn trong nhóm này'),
+    ).toBeOnTheScreen()
+    expect(screen.getByLabelText('T2, 14/10, hôm nay')).toBeOnTheScreen()
+    expect(
+      screen.getByRole('tab', { name: 'Chờ xác nhận · 0' }),
+    ).toBeOnTheScreen()
+    expect(
+      screen.queryByTestId('specialist-pending-alert', {
+        includeHiddenElements: true,
+      }),
+    ).toBeNull()
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Làm mới lịch hẹn' }),
+    )
+    expect(
+      await screen.findByTestId('specialist-pending-alert', {
+        includeHiddenElements: true,
+      }),
+    ).toBeOnTheScreen()
+  })
+
   it.each([
     ['accept', 'Xác nhận', 'Đã xác nhận lịch hẹn theo trạng thái mới nhất.'],
     ['reject', 'Từ chối', 'Đã từ chối yêu cầu lịch hẹn.'],
@@ -311,6 +451,40 @@ describe('SPECIALIST appointment workbench', () => {
     expect(accept).toBeDisabled()
     await fireEvent.press(accept)
     expect(decide).not.toHaveBeenCalled()
+  })
+
+  it('shares one refresh across rapid retry presses and keeps decisions locked until it resolves', async () => {
+    const initialList = makeAppointmentList()
+    let finishRefresh: (value: SpecialistAppointmentList) => void = () => {}
+    const refresh = new Promise<SpecialistAppointmentList>((resolve) => {
+      finishRefresh = resolve
+    })
+    const listAssigned = jest
+      .fn()
+      .mockResolvedValueOnce(initialList)
+      .mockRejectedValueOnce(new Error('network unavailable'))
+      .mockReturnValue(refresh)
+    await renderScreen(
+      <SpecialistAppointmentsScreen api={makeApi({ listAssigned })} />,
+    )
+
+    const accept = await screen.findByRole('button', { name: 'Xác nhận' })
+    await waitFor(() => expect(accept).toBeEnabled())
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Làm mới lịch hẹn' }),
+    )
+    const retry = await screen.findByRole('button', { name: /Thử lại/ })
+    await act(async () => {
+      await fireEvent.press(retry)
+      await fireEvent.press(retry)
+    })
+
+    expect(listAssigned).toHaveBeenCalledTimes(3)
+    expect(accept).toBeDisabled()
+    await act(async () => {
+      finishRefresh(initialList)
+    })
+    await waitFor(() => expect(accept).toBeEnabled())
   })
 
   it('fails closed for the wrong role or specialist', async () => {
