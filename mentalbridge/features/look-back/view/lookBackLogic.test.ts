@@ -18,6 +18,7 @@ import {
   LOOK_BACK_MOCK_DATA,
   LOOK_BACK_NO_CLOSED_MOCK,
 } from './look-back-view-fixture'
+import type { ChapterDayEntry } from './look-back-view-model'
 
 test('mock data populates 14 full days per closed chapter and validates closed status', () => {
   assert.equal(LOOK_BACK_MOCK_DATA.chapters[0].days.length, 14)
@@ -59,6 +60,26 @@ test('week sections keep the extra day of a longer chặng and the days to come 
       [3, 4],
       [0, 7],
     ],
+  )
+})
+
+test('a running week names its whole span, not only the days up to today', () => {
+  const day = (localDate: string): ChapterDayEntry => ({
+    localDate,
+    emotionLevel: 3,
+  })
+  const dayEight = ['09', '10', '11', '12', '13', '14', '15', '16'].map((d) =>
+    day(`2026-12-${d}`),
+  )
+  assert.deepEqual(
+    buildWeekSections(1, dayEight, { lengthDays: 14 }).map((s) => s.label),
+    ['Tuần 1 (09/12 - 15/12)', 'Tuần 2 (16/12 - 22/12)'],
+  )
+  assert.deepEqual(
+    buildWeekSections(1, [day('2026-12-30')], { lengthDays: 14 }).map(
+      (s) => s.label,
+    ),
+    ['Tuần 1 (30/12 - 05/01)', 'Tuần 2 (06/01 - 12/01)'],
   )
 })
 

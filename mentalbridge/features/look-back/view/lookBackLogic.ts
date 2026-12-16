@@ -47,6 +47,13 @@ export function formatPaddedDate(isoDate: string): string {
   return `${parts[2]}/${parts[1]}`
 }
 
+/** Calendar arithmetic on a local `YYYY-MM-DD` date (UTC midnight, so no timezone shift). */
+function addIsoDays(isoDate: string, days: number): string {
+  const date = new Date(`${isoDate}T00:00:00Z`)
+  date.setUTCDate(date.getUTCDate() + days)
+  return date.toISOString().slice(0, 10)
+}
+
 export function formatChapterDateRange(
   startIso: string,
   endIso: string,
@@ -106,21 +113,31 @@ export function buildWeekSections(
     weekDays: ChapterDayEntry[],
     futureDays: number,
     mood?: string,
-  ): MapSection => ({
-    key: `week-${index}`,
-    label: [
-      `Tuần ${index}`,
-      weekDays.length > 0 &&
-        ` (${formatPaddedDate(weekDays[0].localDate)} - ${formatPaddedDate(weekDays[weekDays.length - 1].localDate)})`,
-      mood && `, thường ở mức ${mood}`,
-    ]
-      .filter(Boolean)
-      .join(''),
-    chapterNumber,
-    firstDay: index === 1 ? 1 : 8,
-    days: weekDays,
-    futureDays,
-  })
+  ): MapSection => {
+    // The range covers the days to come too: a running week shows its whole span, not just up to today.
+    const start =
+      weekDays[0]?.localDate ??
+      (days[0] && addIsoDays(days[0].localDate, (index - 1) * 7))
+    const end = weekDays.length
+      ? addIsoDays(weekDays[weekDays.length - 1].localDate, futureDays)
+      : start && addIsoDays(start, futureDays - 1)
+    return {
+      key: `week-${index}`,
+      label: [
+        `Tuần ${index}`,
+        start &&
+          end &&
+          ` (${formatPaddedDate(start)} - ${formatPaddedDate(end)})`,
+        mood && `, thường ở mức ${mood}`,
+      ]
+        .filter(Boolean)
+        .join(''),
+      chapterNumber,
+      firstDay: index === 1 ? 1 : 8,
+      days: weekDays,
+      futureDays,
+    }
+  }
   const first = days.slice(0, 7)
   const firstFuture = Math.min(future, 7 - first.length)
   return [
