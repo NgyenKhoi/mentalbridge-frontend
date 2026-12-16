@@ -201,6 +201,12 @@ test.describe('MB-895 Mầm route surface matrix', () => {
             mode,
           )
           await expect(dock(page), route).toBeVisible()
+          // /specialists asks "Tìm lịch trống giúp bạn nhé?" on its own; an asking Mầm stays clickable by design
+          // (MamDockHost talkShown), so answer "Để sau" before checking that she yields to the page.
+          if (route === '/specialists')
+            await page
+              .getByRole('button', { name: 'Để sau', exact: true })
+              .click()
           // Bottom-left controls: Mầm yields or stays clear, never covers one (ADR layering).
           await expectPageActionsClickable(page)
           await expectNothingCoveredAtBottom(page)
@@ -325,7 +331,7 @@ test.describe('MB-895 Mầm route surface matrix', () => {
       )
       await page.goto('/appointments')
       await expect(
-        page.getByRole('button', {
+        page.getByRole('link', {
           name: /Xem chi tiết lịch hẹn với Chuyên gia Nguyễn An/,
         }),
       ).toBeVisible()
@@ -334,6 +340,8 @@ test.describe('MB-895 Mầm route surface matrix', () => {
       await page.goto(`/appointments/${appointment.id}`)
       await expect(page.getByText('Chuyên gia Nguyễn An').first()).toBeVisible()
       await expect(dockRoot(page)).toHaveAttribute('data-mam-mode', 'quiet')
+      // The detail asks "Muốn đổi giờ…?" on its own; answer it as on /specialists (an asking Mầm does not yield).
+      await page.getByRole('button', { name: 'Để sau', exact: true }).click()
       await clear('/appointments/[id]')
 
       // The achievements gallery with earned and unearned items (FULL).
@@ -360,7 +368,10 @@ test.describe('MB-895 Mầm route surface matrix', () => {
       await expect(
         page.getByRole('heading', { name: 'Dấu mốc của bạn' }),
       ).toBeVisible()
-      await expect(dockRoot(page)).toHaveAttribute('data-mam-mode', 'full')
+      // The 3D garden holds the main thread while it loads, so Mầm can mount a few seconds after the heading.
+      await expect(dockRoot(page)).toHaveAttribute('data-mam-mode', 'full', {
+        timeout: 15_000,
+      })
       await clear('/achievements')
     })
 

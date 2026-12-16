@@ -1,10 +1,18 @@
 /* Step 2 of the initial check: a river map on the left, the part progress and the question on the right.
    Class names avoid the -card / -panel / -summary endings the shell theme restyles with !important. */
 
-.oj-main-river {
-  max-width: min(100%, 1360px);
+/* Full width, edges on the journey header's own 32 px gutter (owner 2026-12-16: the river fills the screen).
+   Two classes: onboarding-assessment.css loads later and caps .oj-main at 1200 px. */
+.oj-main.oj-main-river {
+  max-width: none;
   margin-bottom: 0;
-  padding: 0 24px;
+  padding: 0 32px;
+}
+
+@media (max-width: 960px) {
+  .oj-main.oj-main-river {
+    padding: 0 16px;
+  }
 }
 
 .sr-flow {
@@ -605,7 +613,7 @@
 }
 
 @media (max-width: 640px) {
-  .oj-main-river {
+  .oj-main.oj-main-river {
     padding: 0 12px;
   }
 
