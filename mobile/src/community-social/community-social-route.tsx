@@ -13,7 +13,6 @@ import { StateCard } from '@/community/community-ui'
 import type { RuntimeConfig } from '@/config/runtime-config'
 import { useRuntimeConfig } from '@/config/runtime-config-context'
 import { secureCredentialStore } from '@/security/credential-store'
-import { DashboardFontProvider } from '@/theme/dashboard-fonts'
 
 import {
   createCommunitySocialApi,
@@ -81,7 +80,7 @@ export function SocialRoute({
   const config = useRuntimeConfig()
   const { session } = useSession()
   return (
-    <DashboardFontProvider>
+    <>
       {!session || invalidLink ? (
         <Screen backgroundColor={communityColors.background}>
           <StateCard
@@ -100,6 +99,6 @@ export function SocialRoute({
           {children}
         </Account>
       )}
-    </DashboardFontProvider>
+    </>
   )
 }

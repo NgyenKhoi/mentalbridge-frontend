@@ -6,10 +6,10 @@ import {
   AppState,
   Easing,
   StyleSheet,
-  Text,
   useAnimatedValue,
   View,
 } from 'react-native'
+import { Text } from '@/components/Text'
 
 function useAuthMotion(orbits = true) {
   const breath = useAnimatedValue(0)
@@ -92,13 +92,7 @@ export function AuthPulseIcon({ glyph }: { glyph: string }) {
   )
 }
 
-export function SignInBreathing({
-  fonts,
-  compactSize,
-}: {
-  fonts: boolean
-  compactSize?: number
-}) {
+export function SignInBreathing({ compactSize }: { compactSize?: number }) {
   const { scale, clockwise, counterclockwise } = useAuthMotion()
   const compact = compactSize !== undefined
   return (
@@ -148,7 +142,7 @@ export function SignInBreathing({
         <Animated.View style={[s.orb, { transform: [{ scale }] }]}>
           <Text
             maxFontSizeMultiplier={compact ? 1.15 : undefined}
-            style={[s.inhale, compact && s.compactInhale, fonts && s.italic]}
+            style={[s.inhale, compact && s.compactInhale, s.italic]}
           >
             Hít vào…
           </Text>
@@ -179,7 +173,7 @@ export function SignInBreathing({
       </View>
       {!compact && (
         <>
-          <Text style={[s.quote, fonts && s.italic]}>
+          <Text style={[s.quote, s.italic]}>
             “Bước đầu tiên không cần phải lớn, chỉ cần bạn dám bắt đầu.”
           </Text>
           <Text style={s.credit}>— MentalBridge</Text>

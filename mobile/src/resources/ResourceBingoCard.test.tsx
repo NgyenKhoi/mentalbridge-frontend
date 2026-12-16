@@ -59,9 +59,11 @@ async function mount({
         subject="owner"
         today="2026-11-03"
         timezone="Asia/Ho_Chi_Minh"
-        fontsLoaded={false}
       />
     </QueryClientProvider>,
+  )
+  await fireEvent.press(
+    await screen.findByRole('button', { name: 'Mở bảng Bingo' }),
   )
   return { syncBingo, setBingoSelfConfirmation }
 }
@@ -163,4 +165,31 @@ it('renders a partially populated board without duplicate keys and marks the cor
   } finally {
     error.mockRestore()
   }
+})
+
+it('shows the plan Bingo as a banner with the week and count before the board opens', async () => {
+  const syncBingo = jest.fn().mockResolvedValue({
+    board: { ...bingo, unavailableActions: [] },
+    etag: '"5"',
+  })
+  await render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ResourceBingoCard
+        api={{ syncBingo } as unknown as RewardApi}
+        planApi={
+          {
+            getCurrent: jest.fn().mockResolvedValue(nativePlan()),
+          } as unknown as SupportPlanActionApi
+        }
+        subject="owner"
+        today="2026-11-03"
+        timezone="Asia/Ho_Chi_Minh"
+      />
+    </QueryClientProvider>,
+  )
+  expect(
+    await screen.findByText('Bingo hoạt động trong kế hoạch'),
+  ).toBeOnTheScreen()
+  expect(screen.getByText(/ô hoàn thành/)).toBeOnTheScreen()
+  expect(screen.queryByRole('checkbox')).toBeNull()
 })

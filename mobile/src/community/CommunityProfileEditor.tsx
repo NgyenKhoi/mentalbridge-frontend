@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { StyleSheet, TextInput, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
+import { TextInput } from '@/components/Text'
 
 import { PressableScale } from '@/components/PressableScale'
 import { Screen } from '@/components/Screen'

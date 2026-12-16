@@ -5,10 +5,10 @@ import {
   Modal,
   ScrollView,
   StyleSheet,
-  Text,
   View,
   useWindowDimensions,
 } from 'react-native'
+import { Text } from '@/components/Text'
 import { Pressable } from '@/mam/Pressable'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
@@ -126,17 +126,10 @@ export function CrisisSupportWidget({
       >
         <Text
           accessibilityElementsHidden
-          style={bottomOffset > 0 ? styles.sosBadge : styles.triggerIcon}
+          importantForAccessibility="no"
+          style={styles.triggerText}
         >
-          {bottomOffset > 0 ? 'SOS' : '♡'}
-        </Text>
-        <Text
-          style={[
-            styles.triggerText,
-            bottomOffset > 0 && styles.dashboardTriggerText,
-          ]}
-        >
-          Cần hỗ trợ ngay
+          SOS
         </Text>
       </Pressable>
 
@@ -270,13 +263,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: '#9B352D',
     borderColor: '#7D2B25',
-    borderRadius: radii.pill,
+    borderRadius: 26,
     borderWidth: 1,
     elevation: 6,
-    flexDirection: 'row',
-    gap: spacing.sm,
-    minHeight: 52,
-    paddingHorizontal: spacing.lg,
+    height: 52,
+    justifyContent: 'center',
+    width: 52,
     position: 'absolute',
     right: spacing.lg,
     shadowColor: colors.ink,
@@ -288,28 +280,12 @@ const styles = StyleSheet.create({
   dashboardTrigger: {
     backgroundColor: '#A91C20',
     borderColor: '#8D1418',
-    minHeight: 46,
-    paddingHorizontal: spacing.md,
-  },
-  sosBadge: {
-    color: colors.white,
-    backgroundColor: '#C94445',
-    borderRadius: 6,
-    overflow: 'hidden',
-    padding: spacing.xs,
-    fontWeight: '800',
-    fontSize: 11,
-  },
-  dashboardTriggerText: { fontSize: 12, textTransform: 'uppercase' },
-  triggerIcon: {
-    color: colors.white,
-    fontSize: 22,
-    fontWeight: '800',
   },
   triggerText: {
     color: colors.white,
     fontSize: 15,
     fontWeight: '800',
+    letterSpacing: 0.5,
   },
   sheet: {
     backgroundColor: colors.surface,

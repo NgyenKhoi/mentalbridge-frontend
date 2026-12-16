@@ -1,22 +1,10 @@
+import type { PlanResourceAction } from './resource-hub-api'
 import type {
   ResourceCategory,
   ResourceDetail,
   ResourceProgressItem,
   ResourceSummary,
 } from './resource-contract'
-
-export const resourceCategories: readonly {
-  value: ResourceCategory | 'ALL'
-  label: string
-}[] = [
-  { value: 'ALL', label: 'Tất cả' },
-  { value: 'BREATHING', label: 'Thở' },
-  { value: 'MEDITATION', label: 'Thư giãn' },
-  { value: 'ARTICLE', label: 'Bài đọc' },
-  { value: 'VIDEO', label: 'Video' },
-  { value: 'JOURNALING', label: 'Viết và suy ngẫm' },
-  { value: 'COMMUNITY', label: 'Vận động' },
-]
 
 export function resourceFormat(resource: ResourceSummary) {
   if (resource.interactionType === 'VIDEO_TRANSCRIPT') return 'Video'
@@ -209,4 +197,138 @@ export function progressFor(
   return progress.find(
     (item) => item.resourceId === resourceId && item.localDate === localDate,
   )
+}
+
+export type DifficultyFilter = 'all' | 'short' | 'medium' | 'challenge'
+export type ResourceDifficulty = 'GENTLE' | 'BALANCED' | 'CHALLENGE'
+
+// Web `resourcePresentation`: difficulty follows the category, minutes the published duration.
+const difficultyByCategory: Readonly<
+  Record<ResourceCategory, ResourceDifficulty>
+> = {
+  BREATHING: 'GENTLE',
+  MEDITATION: 'BALANCED',
+  ARTICLE: 'GENTLE',
+  VIDEO: 'BALANCED',
+  JOURNALING: 'CHALLENGE',
+  COMMUNITY: 'CHALLENGE',
+}
+
+export const difficultyFilters: readonly {
+  value: DifficultyFilter
+  label: string
+}[] = [
+  { value: 'all', label: 'Tất cả kho báu' },
+  { value: 'short', label: 'Dễ chịu (<5p)' },
+  { value: 'medium', label: 'Vừa sức (5–10p)' },
+  { value: 'challenge', label: 'Thử thách nhẹ' },
+]
+
+export const difficultyPills: Readonly<
+  Record<ResourceDifficulty, { label: string; background: string; ink: string }>
+> = {
+  GENTLE: { label: 'Dễ chịu', background: '#E3F6EE', ink: '#127A58' },
+  BALANCED: { label: 'Vừa sức', background: '#FFF2D6', ink: '#9A6200' },
+  CHALLENGE: { label: 'Thử thách nhẹ', background: '#FFF0E3', ink: '#8C4F20' },
+}
+
+export function resourceDifficulty(resource: ResourceSummary) {
+  return difficultyByCategory[resource.category]
+}
+
+export function matchesDifficultyFilter(
+  resource: ResourceSummary,
+  filter: DifficultyFilter,
+) {
+  const minutes = resource.expectedDurationMinutes
+  if (filter === 'short') return minutes < 5
+  if (filter === 'medium') return minutes >= 5 && minutes <= 10
+  if (filter === 'challenge')
+    return resourceDifficulty(resource) === 'CHALLENGE'
+  return true
+}
+
+const typeBadges: Readonly<Record<ResourceCategory, string>> = {
+  VIDEO: 'XEM & NGHE',
+  ARTICLE: 'BÀI ĐỌC',
+  BREATHING: 'HƠI THỞ',
+  COMMUNITY: 'VẬN ĐỘNG NHẸ',
+  MEDITATION: 'THỰC HÀNH',
+  JOURNALING: 'THỰC HÀNH',
+}
+export const resourceTypeBadge = (resource: ResourceSummary) =>
+  typeBadges[resource.category]
+
+/** Web hub: the highlighted practice, else the first practice, else the first resource. */
+export function pickFeature(resources: readonly ResourceSummary[]) {
+  return (
+    resources.find((resource) =>
+      resource.title
+        .toLocaleLowerCase('vi-VN')
+        .includes('ba phút nhận biết hiện tại'),
+    ) ??
+    resources.find((resource) => resource.resourceKind === 'PRACTICE') ??
+    resources[0]
+  )
+}
+
+export function heroTitle(resource: ResourceSummary) {
+  return resource.title === 'Ba phút nhận biết hiện tại'
+    ? 'Ba phút nhận biết hiện tại: Đón năng lượng an yên'
+    : resource.title
+}
+
+/** One breathing, meditation, community, article and video first, then the rest, without repeats. */
+export function curateResources(resources: readonly ResourceSummary[]) {
+  const first = (category: ResourceCategory) =>
+    resources.filter((resource) => resource.category === category).slice(0, 1)
+  return [
+    ...first('BREATHING'),
+    ...first('MEDITATION'),
+    ...first('COMMUNITY'),
+    ...first('ARTICLE'),
+    ...first('VIDEO'),
+    ...resources,
+  ].filter(
+    (resource, index, all) =>
+      all.findIndex((entry) => entry.id === resource.id) === index,
+  )
+}
+
+export function heroDateLabel(localDate: string) {
+  return new Intl.DateTimeFormat('vi-VN', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    timeZone: 'UTC',
+  }).format(new Date(`${localDate}T12:00:00.000Z`))
+}
+
+export function weekdayShort(localDate: string) {
+  return new Intl.DateTimeFormat('vi-VN', {
+    weekday: 'short',
+    timeZone: 'UTC',
+  }).format(new Date(`${localDate}T12:00:00.000Z`))
+}
+
+export function planResourceStatus(action: PlanResourceAction) {
+  if (!action.today) return 'Không có lịch hôm nay'
+  if (action.today.displayState === 'SKIPPED') return 'Để hôm khác'
+  return action.today.displayState === 'COMPLETED' ? 'Đã ghi nhận' : 'Chưa làm'
+}
+
+export function planResourceSchedule(action: PlanResourceAction) {
+  if (action.today) return 'Hôm nay'
+  const schedule = action.schedule
+  if (!schedule) return 'Không có lịch hôm nay'
+  if (schedule.recurrenceType === 'DAILY') return 'Hằng ngày'
+  if (schedule.recurrenceType === 'WEEKLY')
+    return schedule.daysOfWeek
+      .map((day) => (day === 7 ? 'Chủ nhật' : `Thứ ${day + 1}`))
+      .join(', ')
+  return new Intl.DateTimeFormat('vi-VN', {
+    day: 'numeric',
+    month: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(`${schedule.effectiveFrom}T12:00:00Z`))
 }

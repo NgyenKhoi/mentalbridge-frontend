@@ -5,7 +5,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native'
-import { Text } from 'react-native'
+import { Text } from '@/components/Text'
 import { ApiError } from '@/api/api-error'
 import { fixtureProfile, fixturePostId } from '@/community/community-fixtures'
 import type { VersionedProfile } from '@/community/community-contract'

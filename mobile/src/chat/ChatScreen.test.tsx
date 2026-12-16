@@ -21,9 +21,6 @@ import {
   uuid,
 } from './chat-fixtures'
 
-jest.mock('@/resources/useResourceFonts', () => ({
-  useResourceFonts: () => false,
-}))
 jest.mock('expo-router', () => ({
   useFocusEffect: (effect: EffectCallback) => {
     const React = jest.requireActual<{

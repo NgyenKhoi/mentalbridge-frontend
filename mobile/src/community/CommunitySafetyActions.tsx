@@ -1,5 +1,6 @@
 import { useState, type ComponentProps } from 'react'
-import { TextInput, View } from 'react-native'
+import { View } from 'react-native'
+import { TextInput } from '@/components/Text'
 
 import { ApiError } from '@/api/api-error'
 import { Txt } from '@/theme/dashboard'

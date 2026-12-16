@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
-import { StyleSheet, Text } from 'react-native'
+import { StyleSheet } from 'react-native'
+import { Text } from '@/components/Text'
 
 import { useSafetyButtonLift } from '@/crisis-support/safety-button-lift'
 import { MAM_DOCK_SPACE, MamDockSpace } from '@/mam/mam-dock-space'

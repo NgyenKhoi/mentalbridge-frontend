@@ -22,6 +22,7 @@ export function UserProfileRoute() {
       account: createIdentityApi(client),
       avatar: createProfileAvatarApi(client),
       privacy: createAssessmentApi(client),
+      client,
     }
   })
 
@@ -31,6 +32,7 @@ export function UserProfileRoute() {
       accountApi={apis.account}
       avatarApi={apis.avatar}
       privacyApi={apis.privacy}
+      consentClient={apis.client}
     />
   )
 }

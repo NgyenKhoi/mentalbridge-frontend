@@ -1,7 +1,8 @@
 import { NotificationBell } from '@/notifications/NotificationBell'
 import { useState } from 'react'
 import { router } from 'expo-router'
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+import { ScrollView, StyleSheet, View } from 'react-native'
+import { Text, TextInput } from '@/components/Text'
 import { Pressable } from '@/mam/Pressable'
 
 import { PrimaryButton } from '@/components/PrimaryButton'
@@ -34,7 +35,6 @@ export function JournalOverview({
   refreshing = false,
   failedMore = false,
   onReflection,
-  fonts,
 }: {
   entries: JournalSummary[]
   now: Date
@@ -50,7 +50,6 @@ export function JournalOverview({
   refreshing?: boolean
   failedMore?: boolean
   onReflection: () => void
-  fonts: boolean
 }) {
   const today = localDateInTimeZone(now, zone)
   const [month, setMonth] = useState(today.slice(0, 7))
@@ -60,8 +59,8 @@ export function JournalOverview({
   const [tag, setTag] = useState<string | null>(null)
   const [search, setSearch] = useState('')
   const [showSearch, setShowSearch] = useState(false)
-  const sans = fonts ? s.sans : undefined
-  const serif = fonts ? s.serif : s.serifFallback
+  const sans = s.sans
+  const serif = s.serif
   const labelDate = new Intl.DateTimeFormat('vi-VN', {
     timeZone: zone,
     weekday: 'short',
@@ -544,7 +543,6 @@ const primary = '#174A3F'
 const s = StyleSheet.create({
   sans: { fontFamily: 'DashboardSans' },
   serif: { fontFamily: 'DashboardSerif' },
-  serifFallback: { fontFamily: 'serif' },
   stack: { gap: spacing.lg },
   topBar: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   flex: { flex: 1, minWidth: 0 },

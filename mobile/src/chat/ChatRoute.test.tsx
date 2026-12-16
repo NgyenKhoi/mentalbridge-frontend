@@ -50,9 +50,6 @@ jest.mock('expo-router', () => ({
     React.useEffect(effect, [effect])
   },
 }))
-jest.mock('@/resources/useResourceFonts', () => ({
-  useResourceFonts: () => false,
-}))
 jest.mock('@/auth/session-context', () => ({
   useSession: () => ({
     session: mockSession,

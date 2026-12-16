@@ -55,9 +55,11 @@ export function MomentTile({
           {formatVideoDuration(video.durationSeconds)}
         </Txt>
       ) : null}
-      <Txt numberOfLines={2} style={tile.caption}>
-        {moment.contentPreview.replace(/\s+/g, ' ')}
-      </Txt>
+      {moment.contentPreview !== '' && (
+        <Txt numberOfLines={2} style={tile.caption}>
+          {moment.contentPreview.replace(/\s+/g, ' ')}
+        </Txt>
+      )}
     </PressableScale>
   )
 }
@@ -113,6 +115,9 @@ const tile = StyleSheet.create({
   },
 })
 
+// Each poster is a native player (expo-video has no thumbnail source without one, and no expo-image to show it).
+const POSTER_TILES = 6
+
 /** Horizontal strip on top of the feed: "Tạo" first, then one tile per moment. */
 export function CommunityMomentsStrip({
   moments,
@@ -147,7 +152,7 @@ export function CommunityMomentsStrip({
           moment={moment}
           width={86}
           height={128}
-          poster={index < 6}
+          poster={index < POSTER_TILES}
           onPress={() => onOpen(index)}
         />
       ))}

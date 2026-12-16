@@ -1,5 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { Image, StyleSheet, View } from 'react-native'
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
+import { AppState, Image, StyleSheet, View } from 'react-native'
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -14,6 +21,7 @@ import {
 } from './core/mam-contract'
 import { createMamControls, type MamControls } from './core/mam-controls'
 import type { MamGazeSource } from './core/mam-gaze'
+import { subscribeMamTouch } from './mam-input'
 import { assertMamViewModel, createRivePort } from './rive-port'
 import { useReactiveReducedMotion } from './use-reduced-motion'
 import type { MamOneShotCommand } from './use-mam-shot'
@@ -58,19 +66,44 @@ const FADE_MS = 200
 // The rig is drawn this much larger than its box and shrunk back by a transform: a raster view scaled UP (the airplane's
 // 1.3x seat, an expressive look's 1.15x) is a stretched bitmap, blurred; scaled down from here it stays crisp.
 const OVERSAMPLE = 1.5
+// Rive draws at the display's rate by default (120 Hz on the owner's phone: ~190 % CPU at rest). 30 fps still reads smooth for her.
+const FRAME_RATE = 30
+// After this long with no touch, reaction, one-shot, travel or look, a calm Mầm stops rendering until something wakes her.
+export const MAM_QUIET_MS = 8000
+const QUIET_BEHAVIORS: readonly MamLoopingBehavior[] = ['idle', 'sleep']
+
+/** Whether Mầm may stop rendering after a quiet spell: hidden, or settled in a calm pose with no one-shot. */
+export const mamQuietEligible = (
+  behavior: MamLoopingBehavior,
+  oneShot: MamOneShotCommand | null,
+  visible: boolean,
+) => !visible || (!oneShot && QUIET_BEHAVIORS.includes(behavior))
+
+function useAppActive() {
+  return useSyncExternalStore(
+    (listener) => {
+      const subscription = AppState.addEventListener('change', listener)
+      return () => subscription.remove()
+    },
+    () => !['background', 'inactive'].includes(AppState.currentState),
+    () => true,
+  )
+}
 
 /**
  * Decorative Mầm renderer (Rive, Nitro runtime, data-bound view model). The host supplies every word the user needs,
  * so the character is hidden from assistive technology. Any load or runtime failure keeps the static pose and never
  * blocks the screen.
  */
-export function MamCharacter(props: Readonly<MamCharacterProps>) {
+export const MamCharacter = memo(function MamCharacter(
+  props: Readonly<MamCharacterProps>,
+) {
   return rive ? (
     <RiveCharacter rive={rive} {...props} />
   ) : (
     <Failed {...props} reason="missing" />
   )
-}
+})
 
 function Failed({
   size,
@@ -274,6 +307,52 @@ function RiveCharacter({
   }, [ready, reduced, fade])
   const fadeStyle = useAnimatedStyle(() => ({ opacity: fade.value }))
 
+  // Rendering stops while the app is not in the foreground and after a quiet spell. Anything that touches her (a new
+  // behavior, attention, one-shot, visibility, the app returning, a touch) changes `wakeKey` in the same render that
+  // carries it, so the view is running again before the view model is written.
+  const appActive = useAppActive()
+  const [touches, setTouches] = useState(0)
+  const [quietKey, setQuietKey] = useState<string | null>(null)
+  const lastActivity = useRef(0)
+  const wakeKey = [
+    status,
+    behavior,
+    attention,
+    oneShot?.key ?? '',
+    visible,
+    reduced,
+    size,
+    appActive,
+    touches,
+  ].join('|')
+  const quietOk =
+    status === 'ready' && mamQuietEligible(behavior, oneShot, visible)
+  const paused = !appActive || (quietOk && quietKey === wakeKey)
+  const pausedRef = useRef(paused)
+  useEffect(() => {
+    pausedRef.current = paused
+  })
+  useEffect(
+    () =>
+      subscribeMamTouch(() => {
+        lastActivity.current = Date.now()
+        if (pausedRef.current) setTouches((count) => count + 1)
+      }),
+    [],
+  )
+  useEffect(() => {
+    if (!quietOk) return
+    lastActivity.current = Date.now()
+    let timer: ReturnType<typeof setTimeout>
+    const tick = () => {
+      const left = MAM_QUIET_MS - (Date.now() - lastActivity.current)
+      if (left > 0) timer = setTimeout(tick, left)
+      else setQuietKey(wakeKey)
+    }
+    timer = setTimeout(tick, MAM_QUIET_MS)
+    return () => clearTimeout(timer)
+  }, [wakeKey, quietOk])
+
   return (
     <View
       accessible={false}
@@ -310,6 +389,8 @@ function RiveCharacter({
               stateMachineName={MAM_ASSET.stateMachine}
               dataBind={instance}
               autoPlay
+              frameRate={FRAME_RATE}
+              paused={paused}
               fit={Fit.Contain}
               alignment={Alignment.Center}
               style={styles.fill}

@@ -22,12 +22,12 @@ const server = createServer(async (request, response) => {
     (['/api/v1/appointments', '/api/v1/specialist/appointments'].includes(
       url.pathname,
     ) ||
-      /^\/internal\/v1\/appointments\/[0-9a-f-]{36}\/chat-eligibility$/i.test(
+      /^\/api\/v1\/appointments\/[0-9a-f-]{36}\/chat-eligibility$/i.test(
         url.pathname,
       ))
   const realtime =
     (request.method === 'POST' &&
-      url.pathname === '/internal/v1/socket-credentials') ||
+      url.pathname === '/api/v1/socket-credentials') ||
     (request.method === 'GET' &&
       /^\/api\/v1\/conversations\/[0-9a-f-]{36}\/messages$/i.test(url.pathname))
   if (!identity && !consultation && !realtime) {

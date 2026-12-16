@@ -1,6 +1,7 @@
 // Ported from mentalbridge/features/ai-companion/components/ChatCommitmentOffer.tsx; keep in sync.
 import { useEffect, useState } from 'react'
-import { Text, View } from 'react-native'
+import { View } from 'react-native'
+import { Text } from '@/components/Text'
 
 import { PressableScale } from '@/components/PressableScale'
 import type { CompanionCommitmentKind } from '@/mam/core/companion-contract'

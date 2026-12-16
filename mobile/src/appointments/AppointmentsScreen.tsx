@@ -2,7 +2,8 @@ import { useQuery } from '@tanstack/react-query'
 import { randomUUID } from 'expo-crypto'
 import { router } from 'expo-router'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import { AppState, StyleSheet, Text, View } from 'react-native'
+import { AppState, StyleSheet, View } from 'react-native'
+import { Text } from '@/components/Text'
 import { Pressable } from '@/mam/Pressable'
 
 import { ApiError } from '@/api/api-error'
@@ -15,7 +16,6 @@ import { Screen } from '@/components/Screen'
 import { appointmentMoments, dispatchMamMoment } from '@/mam/core/mam-moments'
 import { useAppointmentAssist } from '@/mam/assist/use-appointment-assist'
 import { AppIcon } from '@/components/AppIcon'
-import { useDashboardFonts } from '@/theme/useDashboardFonts'
 import type { ConsultationBriefApi } from '@/consultation-brief/consultation-brief-api'
 import { ConsultationBriefPanel } from '@/consultation-brief/ConsultationBriefPanel'
 import type { DiscoveryApi } from '@/discovery/discovery-api'
@@ -158,7 +158,6 @@ function AccountAppointmentsScreen({
   videoApi,
   subject,
 }: Props & { subject: string }) {
-  const fontsLoaded = useDashboardFonts()
   const list = useQuery({
     queryKey: ['appointments', subject],
     queryFn: () => api.list(),
@@ -522,10 +521,7 @@ function AccountAppointmentsScreen({
           </View>
         </View>
         <View style={styles.heading}>
-          <Text
-            accessibilityRole="header"
-            style={[styles.title, fontsLoaded && styles.serif]}
-          >
+          <Text accessibilityRole="header" style={[styles.title, styles.serif]}>
             Lịch hẹn của bạn
           </Text>
           <Text style={styles.description}>

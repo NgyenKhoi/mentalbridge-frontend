@@ -4,7 +4,8 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
-import { Text, View } from 'react-native'
+import { View } from 'react-native'
+import { Text } from '@/components/Text'
 import { ApiError, isAccessLost } from '@/api/api-error'
 import {
   isAuthAccessLost,

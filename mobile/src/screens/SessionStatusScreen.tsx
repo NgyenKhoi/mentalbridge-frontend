@@ -1,4 +1,5 @@
-import { ActivityIndicator, StyleSheet, Text } from 'react-native'
+import { ActivityIndicator, StyleSheet } from 'react-native'
+import { Text } from '@/components/Text'
 
 import { PrimaryButton } from '@/components/PrimaryButton'
 import { Screen } from '@/components/Screen'

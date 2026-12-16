@@ -4,14 +4,8 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import { useRef, useState, type ReactNode, type RefObject } from 'react'
-import {
-  KeyboardAvoidingView,
-  Platform,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native'
+import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native'
+import { Text, TextInput } from '@/components/Text'
 
 import { ApiError, isAccessLost } from '@/api/api-error'
 import {
@@ -669,9 +663,11 @@ export function CommunityDetail({
               />
             ) : (
               <>
-                <View style={local.body}>
-                  <PostBody>{post.content}</PostBody>
-                </View>
+                {post.content !== '' && (
+                  <View style={local.body}>
+                    <PostBody>{post.content}</PostBody>
+                  </View>
+                )}
                 {post.media.some((item) => item.type === 'VIDEO') ? (
                   // A video keeps its own controls: no double-tap layer over it.
                   <View style={local.media}>

@@ -15,9 +15,9 @@ import {
   Modal,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from 'react-native'
+import { Text } from '@/components/Text'
 import { Pressable } from '@/mam/Pressable'
 import Svg, { Circle } from 'react-native-svg'
 
@@ -31,7 +31,6 @@ import type {
   ResourceProgressUpdate,
 } from './resource-contract'
 import { resourceActions } from './resource-model'
-import { useResourceFonts } from './useResourceFonts'
 
 type Props = Readonly<{
   resource: ResourceDetail
@@ -70,8 +69,7 @@ export function MindfulnessResourceDetail({
   bookmarkUnavailable,
   onBookmark,
 }: Props) {
-  const fonts = useResourceFonts()
-  const serif = fonts ? styles.serif : undefined
+  const serif = styles.serif
   const stages = useMemo(() => mindfulnessStages(resource), [resource])
   const [remaining, setRemaining] = useState(mindfulnessDuration)
   const [running, setRunning] = useState(false)

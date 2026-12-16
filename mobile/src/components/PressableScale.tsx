@@ -1,4 +1,4 @@
-import { useContext, useRef, type Ref } from 'react'
+import { useCallback, useContext, useRef, type Ref } from 'react'
 import {
   Pressable,
   type PressableProps,
@@ -37,6 +37,15 @@ export function PressableScale({
   // Mầm yields to the house button when she is over it.
   const ref = useRef<View>(null)
   useMamPageAction(ref)
+  const setRef = useCallback(
+    (node: View | null) => {
+      ref.current = node
+      if (typeof forwarded === 'function') return forwarded(node)
+      if (forwarded) forwarded.current = node
+      return undefined
+    },
+    [forwarded],
+  )
   // Inside a Mầm card, a tap control with no long-press of its own summons her on a long-press.
   const cardSummon = useContext(MamCardSummon)
   const summons =
@@ -54,12 +63,7 @@ export function PressableScale({
       {...(summons
         ? { onLongPress: cardSummon, delayLongPress: MAM_LONG_PRESS_MS }
         : {})}
-      ref={(node: View | null) => {
-        ref.current = node
-        if (typeof forwarded === 'function') return forwarded(node)
-        if (forwarded) forwarded.current = node
-        return undefined
-      }}
+      ref={setRef}
       style={[style, animated]}
       onPressIn={(event) => {
         to(scaleTo)

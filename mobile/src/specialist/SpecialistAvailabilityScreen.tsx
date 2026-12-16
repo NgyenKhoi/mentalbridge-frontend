@@ -3,13 +3,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { randomUUID } from 'expo-crypto'
 import { router } from 'expo-router'
 import { useEffect, useRef, useState } from 'react'
-import {
-  ActivityIndicator,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native'
+import { ActivityIndicator, StyleSheet, View } from 'react-native'
+import { Text, TextInput } from '@/components/Text'
 import { Pressable } from '@/mam/Pressable'
 
 import { ApiError } from '@/api/api-error'
@@ -18,7 +13,6 @@ import { PrimaryButton } from '@/components/PrimaryButton'
 import { Screen } from '@/components/Screen'
 import { SpecialistOverviewTabBar } from '@/navigation/SpecialistOverviewTabBar'
 import { colors, radii, spacing, typography } from '@/theme/tokens'
-import { useDashboardFonts } from '@/theme/useDashboardFonts'
 
 import {
   AvailabilityMonth,
@@ -211,7 +205,7 @@ export function SpecialistAvailabilityScreen({
   const [today] = useState(() => availabilityDay(new Date(), defaultTimezone()))
   const [selectedDay, setSelectedDay] = useState<string | null>(null)
   const [calendar, setCalendar] = useState(true)
-  const serif = useDashboardFonts() && styles.serif
+  const serif = styles.serif
   const [formOpen, setFormOpen] = useState(false)
   const [expandedSlot, setExpandedSlot] = useState<string | null>(null)
   const availabilityKey = anchor

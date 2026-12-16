@@ -1,12 +1,7 @@
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
-import {
-  BackHandler,
-  ScrollView,
-  StyleSheet,
-  TextInput,
-  View,
-} from 'react-native'
+import { BackHandler, ScrollView, StyleSheet, View } from 'react-native'
+import { TextInput } from '@/components/Text'
 
 import { isAccessLost } from '@/api/api-error'
 import { runWithAccessLossClear } from '@/query/access-loss'

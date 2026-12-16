@@ -26,11 +26,12 @@ import {
 } from '@/support-plan/native-plan-test-fixtures'
 
 const mockBack = jest.fn()
+const mockPush = jest.fn()
 const mockSignOut = jest.fn()
 let mockSubject: string | null = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 
 jest.mock('expo-router', () => ({
-  router: { back: () => mockBack() },
+  router: { back: () => mockBack(), push: (href: string) => mockPush(href) },
 }))
 
 jest.mock('@/auth/session-context', () => ({
@@ -237,7 +238,7 @@ describe('mobile daily emotion check-in journey', () => {
     expect(await screen.findByText('Đã ghi nhận: Tốt')).toBeOnTheScreen()
   })
 
-  it('records the first check-in and refreshes authoritative history and progress', async () => {
+  it('records the first check-in and and notifies Mầm', async () => {
     const api = emotionApi({
       getCheckIn: jest
         .fn()
@@ -263,7 +264,9 @@ describe('mobile daily emotion check-in journey', () => {
       await screen.findByText('Hôm nay bạn chưa ghi nhận cảm xúc.'),
     ).toBeOnTheScreen()
     expect(heard).toEqual([])
+    expect(screen.getByText('Chọn một cảm xúc để lưu.')).toBeOnTheScreen()
     await fireEvent.press(screen.getByRole('radio', { name: 'Tốt' }))
+    expect(screen.queryByText('Chọn một cảm xúc để lưu.')).toBeNull()
     await fireEvent.press(screen.getByRole('radio', { name: 'Mức cảm nhận 4' }))
     await fireEvent.press(screen.getByRole('button', { name: 'Lưu ghi nhận' }))
 
@@ -295,8 +298,9 @@ describe('mobile daily emotion check-in journey', () => {
     ])
     stopListening()
     setMamAccountId(null)
-    await waitFor(() => expect(api.listCheckIns).toHaveBeenCalledTimes(2))
-    expect(api.getProgress).toHaveBeenCalledTimes(2)
+    // History and progress live in Nhìn lại, not on this screen.
+    expect(api.listCheckIns).not.toHaveBeenCalled()
+    expect(api.getProgress).not.toHaveBeenCalled()
   })
 
   it('updates the same-day revision and reloads persisted server state on remount', async () => {
@@ -559,80 +563,44 @@ describe('mobile daily emotion check-in journey', () => {
     },
   )
 
-  it('shows sparse history as missing data and only authoritative 7/14/30 periods', async () => {
-    const api = emotionApi({
-      getProgress: jest.fn().mockResolvedValue(progress([2, 4, 6])),
-    })
-    await renderEmotion(screenFor(api))
-
-    expect(await screen.findByText('Đã ghi nhận 2/7 ngày')).toBeOnTheScreen()
-    expect(screen.getByText('07/10/2026')).toBeOnTheScreen()
-    expect(screen.getByText('05/10/2026')).toBeOnTheScreen()
-    expect(
-      screen.getByText(/Những ngày không có ghi nhận được để trống/),
-    ).toBeOnTheScreen()
-    await fireEvent.press(screen.getByRole('button', { name: '14 ngày' }))
-    expect(screen.getByText('Đã ghi nhận 4/14 ngày')).toBeOnTheScreen()
-    await fireEvent.press(screen.getByRole('button', { name: '30 ngày' }))
-    expect(screen.getByText('Đã ghi nhận 6/30 ngày')).toBeOnTheScreen()
-    expect(
-      screen.queryByRole('button', { name: '90 ngày' }),
-    ).not.toBeOnTheScreen()
-    expect(screen.queryByText(/trung bình/i)).not.toBeOnTheScreen()
-    expect(screen.queryByText(/hồi phục tốt/i)).not.toBeOnTheScreen()
-  })
-
-  it('renders truthful no-history state without inventing a default emotion', async () => {
+  it('has no progress or history panel and links past days to Nhìn lại', async () => {
     const api = emotionApi({
       getCheckIn: jest
         .fn()
         .mockRejectedValue(
           new ApiError({ code: 'NOT_FOUND', message: 'Missing', status: 404 }),
         ),
-      listCheckIns: jest.fn().mockResolvedValue(emptyList),
-      getProgress: jest.fn().mockResolvedValue(progress()),
     })
     await renderEmotion(screenFor(api))
 
     expect(
-      await screen.findByText('Lịch sử sẽ xuất hiện sau lần lưu đầu tiên.'),
+      await screen.findByText('Hôm nay bạn chưa ghi nhận cảm xúc.'),
     ).toBeOnTheScreen()
-    expect(screen.getByText('Đã ghi nhận 0/7 ngày')).toBeOnTheScreen()
+    expect(screen.queryByText('Tiến độ ghi nhận')).not.toBeOnTheScreen()
+    expect(screen.queryByText('Lịch sử gần đây')).not.toBeOnTheScreen()
     expect(screen.queryByRole('radio', { checked: true })).not.toBeOnTheScreen()
-  })
-
-  it('deletes an owned check-in and removes it from cached history', async () => {
-    const api = emotionApi({
-      listCheckIns: jest
-        .fn()
-        .mockResolvedValueOnce({ ...emptyList, items: [today] })
-        .mockResolvedValue(emptyList),
-      getProgress: jest
-        .fn()
-        .mockResolvedValueOnce(progress([1, 1, 1]))
-        .mockResolvedValue(progress()),
-    })
-    await renderEmotion(screenFor(api))
-
+    expect(api.listCheckIns).not.toHaveBeenCalled()
+    expect(api.getProgress).not.toHaveBeenCalled()
     await fireEvent.press(
-      await screen.findByRole('button', {
-        name: 'Xóa ghi nhận ngày 07/10/2026',
+      screen.getByRole('link', {
+        name: 'Xem lại các ngày trước trong Nhìn lại',
       }),
     )
-    await fireEvent.press(screen.getByRole('button', { name: 'Xác nhận xóa' }))
+    expect(mockPush).toHaveBeenCalledWith('/(user)/look-back')
+  })
 
-    await waitFor(() =>
-      expect(api.deleteCheckIn).toHaveBeenCalledWith(
-        '2026-10-07',
-        '11111111-1111-4111-8111-111111111111',
-      ),
+  it('offers the web mood set in the web order', async () => {
+    await renderEmotion(screenFor(emotionApi()))
+
+    await screen.findByText(
+      'Bạn có thể điều chỉnh lựa chọn đã lưu trong hôm nay.',
     )
     expect(
-      await screen.findByText('Đã xóa ghi nhận đã chọn.'),
-    ).toBeOnTheScreen()
-    expect(
-      await screen.findByText('Lịch sử sẽ xuất hiện sau lần lưu đầu tiên.'),
-    ).toBeOnTheScreen()
+      screen
+        .getAllByRole('radio')
+        .slice(0, 5)
+        .map((node) => node.props.accessibilityLabel),
+    ).toEqual(['Rất tốt', 'Tốt', 'Bình thường', 'Không tốt', 'Rất không tốt'])
   })
 
   it('never queries or exposes an actor selector without an authenticated subject', async () => {
@@ -670,12 +638,6 @@ describe('mobile daily emotion check-in journey', () => {
     ).toBeOnTheScreen()
     expect(
       screen.getByRole('button', { name: 'Thử tải lại' }),
-    ).toBeOnTheScreen()
-    expect(
-      screen.getByRole('button', { name: 'Thử tải tiến độ' }),
-    ).toBeOnTheScreen()
-    expect(
-      screen.getByRole('button', { name: 'Thử tải lịch sử' }),
     ).toBeOnTheScreen()
   })
 })

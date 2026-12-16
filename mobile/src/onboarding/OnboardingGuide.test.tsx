@@ -16,7 +16,7 @@ let mockAccount = {
 }
 let accountCounter = 0
 jest.mock('expo-router', () => ({
-  router: { replace: (...args: unknown[]) => mockReplace(...args) },
+  router: { navigate: (...args: unknown[]) => mockReplace(...args) },
   usePathname: () => mockPath,
 }))
 jest.mock('@/auth/session-context', () => ({ useSession: () => mockAccount }))

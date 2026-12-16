@@ -1,5 +1,6 @@
 import { router } from 'expo-router'
-import { ScrollView, StyleSheet, Text, View } from 'react-native'
+import { ScrollView, StyleSheet, View } from 'react-native'
+import { Text } from '@/components/Text'
 import { Pressable } from '@/mam/Pressable'
 import { z } from 'zod'
 
@@ -49,14 +50,12 @@ export function SupportPlanHeader({
   status,
   tab,
   onTab,
-  fontsLoaded,
   compact = false,
 }: Readonly<{
   cycle?: ReturnType<typeof readPlanCycle> | undefined
   status?: string | undefined
   tab?: PlanTab
   onTab?: (tab: PlanTab) => void
-  fontsLoaded: boolean
   compact?: boolean
 }>) {
   const day = cycle?.currentDay && Math.min(cycle.currentDay, cycle.lengthDays)
@@ -78,9 +77,7 @@ export function SupportPlanHeader({
             <Text style={styles.brandMarkText}>✿</Text>
           </View>
           <View style={compactStyles.brandCopy}>
-            <Text style={[compactStyles.brand, fontsLoaded && styles.sans]}>
-              MentalBridge
-            </Text>
+            <Text style={[compactStyles.brand, styles.sans]}>MentalBridge</Text>
             <Text style={compactStyles.tagline}>AN TÂM TRỊ LIỆU</Text>
           </View>
           {onTab && (
@@ -194,7 +191,7 @@ export function SupportPlanHeader({
                   <Text
                     style={[
                       compactStyles.tabLabel,
-                      fontsLoaded && styles.sans,
+                      styles.sans,
                       tab === value && styles.selectedLabel,
                     ]}
                   >
@@ -218,12 +215,8 @@ export function SupportPlanHeader({
           <Text style={styles.brandMarkText}>✿</Text>
         </View>
         <View style={styles.brandCopy}>
-          <Text style={[styles.brand, fontsLoaded && styles.serif]}>
-            MentalBridge
-          </Text>
-          <Text style={[styles.small, fontsLoaded && styles.sans]}>
-            An tâm trị liệu
-          </Text>
+          <Text style={[styles.brand, styles.serif]}>MentalBridge</Text>
+          <Text style={[styles.small, styles.sans]}>An tâm trị liệu</Text>
         </View>
         <Pressable
           accessibilityLabel="Mở hồ sơ cá nhân"
@@ -238,13 +231,8 @@ export function SupportPlanHeader({
       </View>
       <View style={styles.headingRow}>
         <View style={styles.brandCopy}>
-          <Text style={[styles.eyebrow, fontsLoaded && styles.sans]}>
-            KHÔNG GIAN CỦA BẠN
-          </Text>
-          <Text
-            accessibilityRole="header"
-            style={[styles.title, fontsLoaded && styles.serif]}
-          >
+          <Text style={[styles.eyebrow, styles.sans]}>KHÔNG GIAN CỦA BẠN</Text>
+          <Text accessibilityRole="header" style={[styles.title, styles.serif]}>
             Kế hoạch của bạn
           </Text>
         </View>
@@ -259,7 +247,7 @@ export function SupportPlanHeader({
       </View>
       {cycleStatus ? (
         <View style={styles.cycleRow}>
-          <Text style={[styles.cycleLabel, fontsLoaded && styles.sans]}>
+          <Text style={[styles.cycleLabel, styles.sans]}>
             {cycle ? `Chu kỳ ${cycle.cycleNumber}  ·  ` : null}
             <Text style={styles.cycleStatus}>{cycleStatus}</Text>
           </Text>
@@ -296,7 +284,7 @@ export function SupportPlanHeader({
               <Text
                 style={[
                   styles.tabLabel,
-                  fontsLoaded && styles.sans,
+                  styles.sans,
                   tab === value && styles.selectedLabel,
                 ]}
               >

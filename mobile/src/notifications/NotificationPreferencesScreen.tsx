@@ -5,10 +5,9 @@ import {
   Linking,
   StyleSheet,
   Switch,
-  Text,
-  TextInput,
   View,
 } from 'react-native'
+import { Text, TextInput } from '@/components/Text'
 import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated'
 import { ApiError } from '@/api/api-error'
 import type { MobileRole } from '@/auth/session'

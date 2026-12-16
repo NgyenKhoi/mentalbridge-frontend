@@ -1,7 +1,7 @@
-import { StyleSheet, Text, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
+import { Text } from '@/components/Text'
 import { Pressable } from '@/mam/Pressable'
 
-import { useResourceFonts } from '@/resources/useResourceFonts'
 import { colors, radii, spacing } from '@/theme/tokens'
 
 import type { Questionnaire } from './assessment-contract'
@@ -19,7 +19,6 @@ export function ScreeningQuestion({
   busy: boolean
   onSelect: (value: number) => void
 }>) {
-  const fonts = useResourceFonts()
   const question = questionnaire.questions[step]!
   const count = questionnaire.questions.length
   const position = step + 1
@@ -42,7 +41,7 @@ export function ScreeningQuestion({
       >
         <View style={[s.fill, { width: `${(position / count) * 100}%` }]} />
       </View>
-      <Text accessibilityRole="header" style={[s.prompt, fonts && s.serif]}>
+      <Text accessibilityRole="header" style={[s.prompt, s.serif]}>
         {question.prompt}
       </Text>
       <Text style={s.caption}>

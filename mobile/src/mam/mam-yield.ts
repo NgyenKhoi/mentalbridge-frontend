@@ -6,7 +6,11 @@
 import { createContext, useContext, useEffect, type RefObject } from 'react'
 import type { View } from 'react-native'
 
-import { useScreenFocused } from './use-screen-focused'
+import {
+  isScreenFocused,
+  subscribeScreenFocus,
+  useScreenNavigation,
+} from './use-screen-focused'
 
 export type MamRect = Readonly<{
   x: number
@@ -16,7 +20,12 @@ export type MamRect = Readonly<{
 }>
 
 type ActionRef = RefObject<View | null>
-const actions = new Set<ActionRef>()
+type ScreenNavigation = ReturnType<typeof useScreenNavigation>
+// Every mounted control of every mounted screen, with the screen's navigation: focus is read when she looks, so a tab
+// switch re-renders no control.
+const actions = new Map<ActionRef, ScreenNavigation>()
+const onScreen = () =>
+  [...actions].filter(([, navigation]) => isScreenFocused(navigation))
 const listeners = new Set<() => void>()
 
 /** The host hears that a page control appeared or went (a screen, a list row): time to look again. */
@@ -27,26 +36,29 @@ export function subscribeMamActions(listener: () => void) {
   }
 }
 const changed = () => listeners.forEach((listener) => listener())
+// One look when the focused screen changes (the navigators' `screenListeners`), not one per control.
+subscribeScreenFocus(changed)
 
 /** Mầm's own menu and bubbles are not page actions: their subtree turns registration off. */
 export const MamYieldIgnore = createContext(false)
 
 /**
- * Registers a page control for as long as it is mounted and its screen is the focused one: a screen stays attached
- * under the one pushed over it, and its controls must not make her yield over the screen the user sees.
+ * Registers a page control for as long as it is mounted. Only a control on the focused screen counts when she looks: a
+ * screen stays attached under the one pushed over it, and its controls must not make her yield over the screen the
+ * user sees.
  */
 export function useMamPageAction(ref: ActionRef, enabled = true) {
   const ignored = useContext(MamYieldIgnore)
-  const focused = useScreenFocused()
+  const navigation = useScreenNavigation()
   useEffect(() => {
-    if (ignored || !enabled || !focused) return
-    actions.add(ref)
+    if (ignored || !enabled) return
+    actions.set(ref, navigation)
     changed()
     return () => {
       actions.delete(ref)
       changed()
     }
-  }, [ref, ignored, enabled, focused])
+  }, [ref, ignored, enabled, navigation])
 }
 
 /** Where a view is in the window now; null when it is detached, empty or does not answer. */
@@ -85,7 +97,7 @@ export async function mamActionHit(
   screen: Readonly<{ width: number; height: number }>,
 ): Promise<MamRect | null> {
   const rects = await Promise.all(
-    [...actions].map((ref) => measureMamRect(ref.current)),
+    onScreen().map(([ref]) => measureMamRect(ref.current)),
   )
   return (
     rects.find(
@@ -100,7 +112,7 @@ export async function mamActionHit(
   )
 }
 
-export const registeredMamActionCount = () => actions.size
+export const registeredMamActionCount = () => onScreen().length
 
 /** Her drawn body inside the dock box: the box's transparent margin (sides and top) is not under any control. */
 export const MAM_BODY_INSET = { x: 0.12, top: 0.15 } as const

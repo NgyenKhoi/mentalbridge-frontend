@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -13,9 +14,16 @@ import { AiCompanionScreen } from './AiCompanionScreen'
 import type { createCompanionApi } from './companion-api'
 
 let mockParams: Record<string, string> = {}
+const mockPush = jest.fn()
+// A real navigator re-runs the focus callback each time the screen is shown again; the test calls it by hand.
+let mockRefocus: (() => void) | undefined
 jest.mock('expo-router', () => ({
-  router: { push: jest.fn(), back: jest.fn() },
+  router: { push: (href: unknown) => mockPush(href), back: jest.fn() },
   useLocalSearchParams: () => mockParams,
+  usePathname: () => '/ai-companion',
+  useFocusEffect: (callback: () => void) => {
+    mockRefocus = callback
+  },
 }))
 
 const SUBJECT = 'user-chat'
@@ -28,7 +36,9 @@ const conversation = (messages: unknown[] = []) => ({
   messages,
 })
 
-async function setup() {
+async function setup(
+  authorize: jest.Mock = jest.fn().mockResolvedValue({ authorized: true }),
+) {
   const api = {
     list: jest.fn().mockResolvedValue([]),
     create: jest.fn().mockResolvedValue(conversation()),
@@ -49,9 +59,7 @@ async function setup() {
     }),
   }
   const consentApi = {
-    authorization: jest.fn().mockResolvedValue({ authorized: true }),
-    disclosure: jest.fn(),
-    consent: jest.fn(),
+    authorization: authorize,
   }
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -65,7 +73,7 @@ async function setup() {
       />
     </QueryClientProvider>,
   )
-  return { api, view }
+  return { api, view, consentApi }
 }
 
 describe('AiCompanionScreen and the Mầm guide', () => {
@@ -101,6 +109,31 @@ describe('AiCompanionScreen and the Mầm guide', () => {
     const { api } = await setup()
     await waitFor(() => expect(api.create).toHaveBeenCalledWith('FROM_JOURNAL'))
     expect(api.create).toHaveBeenCalledTimes(1)
+  })
+
+  it('without the AI level it links to the profile instead of asking here, and opens once it is on', async () => {
+    const authorize = jest
+      .fn()
+      .mockResolvedValueOnce({ authorized: false })
+      .mockResolvedValue({ authorized: true })
+    await setup(authorize)
+    expect(
+      await screen.findByText('Bật “AI trò chuyện” để Mầm trả lời'),
+    ).toBeTruthy()
+    expect(screen.queryByText('Đồng ý xử lý bằng AI')).toBeNull()
+    await fireEvent.press(screen.getByTestId('ai-consent-link'))
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/(user)/profile',
+      params: { section: 'ai-consent', returnTo: '/ai-companion' },
+    })
+    // Back from the profile the screen reads the level again; no restart.
+    await act(async () => mockRefocus?.()) // the first focus, on mount
+    await act(async () => mockRefocus?.()) // back from the profile
+    await waitFor(() =>
+      expect(
+        screen.queryByText('Bật “AI trò chuyện” để Mầm trả lời'),
+      ).toBeNull(),
+    )
   })
 
   it('an ordinary visit creates nothing until the user sends', async () => {

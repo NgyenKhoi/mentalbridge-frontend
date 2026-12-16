@@ -7,10 +7,9 @@ import {
   ActivityIndicator,
   Linking,
   StyleSheet,
-  Text,
-  TextInput,
   View,
 } from 'react-native'
+import { Text, TextInput } from '@/components/Text'
 import { Pressable } from '@/mam/Pressable'
 import type { ScrollView } from 'react-native'
 import { z } from 'zod'
@@ -22,7 +21,6 @@ import { useSession } from '@/auth/session-context'
 import { PrimaryButton } from '@/components/PrimaryButton'
 import { Screen } from '@/components/Screen'
 import { colors, radii, spacing, typography } from '@/theme/tokens'
-import { useDashboardFonts } from '@/theme/useDashboardFonts'
 
 import type { SupportPlanApi } from './support-plan-api'
 import {
@@ -223,19 +221,13 @@ function SecondaryButton({
   onPress,
 }: Readonly<{ disabled?: boolean; label: string; onPress: () => void }>) {
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ disabled }}
+    <PrimaryButton
+      tone="outline"
+      size="secondary"
       disabled={disabled}
+      label={label}
       onPress={onPress}
-      style={({ pressed }) => [
-        styles.secondaryButton,
-        disabled && styles.disabled,
-        pressed && styles.pressed,
-      ]}
-    >
-      <Text style={styles.secondaryLabel}>{label}</Text>
-    </Pressable>
+    />
   )
 }
 
@@ -355,6 +347,7 @@ function PlanCard({
           </Text>
           {professionalAction && (
             <PrimaryButton
+              size="primary"
               disabled={busy}
               label="Tìm chuyên gia phù hợp"
               onPress={() =>
@@ -494,6 +487,7 @@ function PlanCard({
           <>
             {canActivate && (
               <PrimaryButton
+                size="primary"
                 disabled={busy || scheduleDirty}
                 label={busy ? 'Đang xử lý…' : 'Bắt đầu kế hoạch'}
                 onPress={onActivate}
@@ -514,6 +508,7 @@ function PlanCard({
         {plan.status === 'ACTIVE' && (
           <>
             <PrimaryButton
+              size="secondary"
               disabled={busy}
               label="Tạm dừng kế hoạch"
               onPress={() => onStatus('PAUSED')}
@@ -528,6 +523,7 @@ function PlanCard({
         {plan.status === 'PAUSED' && (
           <>
             <PrimaryButton
+              size="primary"
               disabled={busy}
               label="Tiếp tục kế hoạch"
               onPress={() => onStatus('ACTIVE')}
@@ -565,6 +561,7 @@ function ProposalCard({
             Kiểm tra đề xuất bằng dữ liệu hiện tại trước khi bạn quyết định.
           </Text>
           <PrimaryButton
+            size="primary"
             disabled={busy}
             label={busy ? 'Đang kiểm tra…' : 'Xem đề xuất'}
             onPress={onReview}
@@ -579,6 +576,7 @@ function ProposalCard({
           {request.status === 'READY_FOR_REVIEW' ? (
             <View style={styles.actions}>
               <PrimaryButton
+                size="primary"
                 disabled={busy}
                 label="Chấp nhận đề xuất"
                 onPress={() => onDecision('ACCEPT')}
@@ -700,6 +698,7 @@ function OccurrenceCard({
         <PrimaryButton
           label="Mở nội dung"
           tone="darkPill"
+          size="primary"
           onPress={() => {
             const { resourceId } = occurrence.source
             if (resourceId) {
@@ -819,7 +818,6 @@ export function SupportPlanScreen({
 }>) {
   const { session, signOut } = useSession()
   const subject = session?.subject
-  const fontsLoaded = useDashboardFonts()
   const queryClient = useQueryClient()
   const [notice, setNotice] = useState<Notice | null>(null)
   const [authorityRecovery, setAuthorityRecovery] =
@@ -1371,7 +1369,11 @@ export function SupportPlanScreen({
             tone: 'error',
           }}
         />
-        <PrimaryButton label="Đăng nhập lại" onPress={() => void signOut()} />
+        <PrimaryButton
+          size="primary"
+          label="Đăng nhập lại"
+          onPress={() => void signOut()}
+        />
       </Screen>
     )
   }
@@ -1411,6 +1413,7 @@ export function SupportPlanScreen({
           notice={{ message: loadErrorMessage(primaryError), tone: 'error' }}
         />
         <PrimaryButton
+          size="primary"
           label={unauthorized ? 'Đăng nhập lại' : 'Thử lại'}
           onPress={() => {
             if (unauthorized) void signOut()
@@ -1467,7 +1470,6 @@ export function SupportPlanScreen({
     >
       <SupportPlanHeader
         status={activePlan ? statusLabels[activePlan.status] : undefined}
-        fontsLoaded={fontsLoaded}
       />
 
       {notice && <StateMessage notice={notice} />}
@@ -1550,6 +1552,7 @@ export function SupportPlanScreen({
             với quyền lợi hiện tại.
           </Text>
           <PrimaryButton
+            size="primary"
             label="Đi đến sàng lọc"
             onPress={() => router.push('./assessment')}
           />
@@ -1709,6 +1712,7 @@ export function SupportPlanScreen({
             sẽ được lưu trong lịch sử.
           </Text>
           <PrimaryButton
+            size="primary"
             disabled={busy}
             label="Dùng phương án mới"
             onPress={() =>
@@ -2004,17 +2008,6 @@ const styles = StyleSheet.create({
   },
   choiceLabel: { color: colors.ink, fontSize: typography.body },
   actions: { alignItems: 'flex-start', gap: spacing.sm },
-  secondaryButton: {
-    alignSelf: 'flex-start',
-    borderColor: colors.tealDeep,
-    borderRadius: radii.control,
-    borderWidth: 1,
-    justifyContent: 'center',
-    minHeight: 44,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-  },
-  secondaryLabel: { color: colors.tealDeep, fontSize: 15, fontWeight: '700' },
   disabled: { opacity: 0.5 },
   pressed: { opacity: 0.68 },
   rowBetween: {

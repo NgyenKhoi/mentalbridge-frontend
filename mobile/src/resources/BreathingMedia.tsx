@@ -7,9 +7,9 @@ import {
   AppState,
   ImageBackground,
   StyleSheet,
-  Text,
   View,
 } from 'react-native'
+import { Text } from '@/components/Text'
 import { Pressable } from '@/mam/Pressable'
 
 import { colors, radii, spacing } from '@/theme/tokens'
@@ -26,14 +26,12 @@ export function BreathingMedia({
   resource,
   onVideoPlaying,
   children,
-  fontsLoaded,
 }: Readonly<{
   resource: ResourceDetail
   onVideoPlaying: () => void
   children?: ReactNode
-  fontsLoaded: boolean
 }>) {
-  const font = fontsLoaded ? { fontFamily: 'ResourceSans' } : undefined
+  const font = { fontFamily: 'ResourceSans' }
   const sound = useVideoPlayer(null, (player) => {
     player.loop = true
     player.volume = 0.45

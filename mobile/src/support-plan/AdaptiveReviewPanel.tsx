@@ -1,6 +1,7 @@
 import { randomUUID } from 'expo-crypto'
 import { useImperativeHandle, useRef, useState, type Ref } from 'react'
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native'
+import { ActivityIndicator, StyleSheet, View } from 'react-native'
+import { Text } from '@/components/Text'
 import { Pressable } from '@/mam/Pressable'
 
 import { ApiError } from '@/api/api-error'
@@ -365,6 +366,7 @@ export function AdaptiveReviewPanel({
       </Text>
       {!review && (
         <PrimaryButton
+          size="primary"
           disabled={loading || disabled}
           label={
             loading ? 'Đang tải phần xem lại…' : 'Xem tiến độ và các lựa chọn'
@@ -401,6 +403,7 @@ export function AdaptiveReviewPanel({
           ))}
           {review.reassessment.state !== 'AVAILABLE' && (
             <PrimaryButton
+              size="secondary"
               label="Làm hoặc cập nhật đánh giá lại"
               onPress={onReassessment}
             />
@@ -451,6 +454,7 @@ export function AdaptiveReviewPanel({
                     option={selected}
                   />
                   <PrimaryButton
+                    size="secondary"
                     disabled={loading}
                     label={
                       acknowledged
@@ -461,6 +465,7 @@ export function AdaptiveReviewPanel({
                     testID="adaptive-review-acknowledge"
                   />
                   <PrimaryButton
+                    size="primary"
                     disabled={
                       loading ||
                       disabled ||
@@ -489,6 +494,7 @@ export function AdaptiveReviewPanel({
                     nhận.
                   </Text>
                   <PrimaryButton
+                    size="primary"
                     disabled={loading || disabled || foreignDraft}
                     label={
                       selected.executionKind === 'NAVIGATE_PROFESSIONAL_SUPPORT'

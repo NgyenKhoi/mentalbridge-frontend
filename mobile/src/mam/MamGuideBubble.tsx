@@ -2,7 +2,8 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons'
 import type { AxiosInstance } from 'axios'
 import { useEffect, useState, type ReactNode, type RefObject } from 'react'
-import { AccessibilityInfo, StyleSheet, Text, View } from 'react-native'
+import { AccessibilityInfo, StyleSheet, View } from 'react-native'
+import { Text } from '@/components/Text'
 
 import { PressableScale } from '@/components/PressableScale'
 import { colors, radii } from '@/theme/tokens'

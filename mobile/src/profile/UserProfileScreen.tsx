@@ -1,15 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { router } from 'expo-router'
+import { router, useLocalSearchParams } from 'expo-router'
 import { useEffect, useRef, useState } from 'react'
 import { AccountFeatures } from '@/parity/AccountFeatures'
 import { GuideReplayButton } from '@/onboarding/OnboardingGuide'
+import type { AxiosInstance } from 'axios'
 import {
   ActivityIndicator,
   StyleSheet,
-  Text,
-  TextInput,
   View,
+  type ScrollView,
 } from 'react-native'
+import { Text, TextInput } from '@/components/Text'
 import { Pressable } from '@/mam/Pressable'
 
 import { ApiError } from '@/api/api-error'
@@ -22,8 +23,9 @@ import { PrimaryButton } from '@/components/PrimaryButton'
 import { Screen } from '@/components/Screen'
 import { ChangePasswordScreen } from '@/password/ChangePasswordScreen'
 import { colors, radii, spacing, typography } from '@/theme/tokens'
-import { useDashboardFonts } from '@/theme/useDashboardFonts'
 
+import { AI_CONSENT_SECTION } from './AiConsentLink'
+import { AiConsentSection } from './AiConsentSection'
 import { loadCareProfile, type CareProfileApi } from './profile-api'
 import type { CareProfile } from './profile-contract'
 import type { ProfileAvatarApi } from './avatar-api'
@@ -108,11 +110,14 @@ export function UserProfileScreen({
   accountApi,
   avatarApi,
   privacyApi,
+  consentClient,
 }: Readonly<{
   api: CareProfileApi
   accountApi?: Pick<IdentityApi, 'getCurrentAccount'>
   avatarApi?: ProfileAvatarApi
   privacyApi?: ProfilePrivacyApi
+  /** Reads and records the AI levels; the AI consent section shows only with it. */
+  consentClient?: AxiosInstance
 }>) {
   const { session, signOut } = useSession()
   const queryClient = useQueryClient()
@@ -127,8 +132,11 @@ export function UserProfileScreen({
   const [passwordSheetOwner, setPasswordSheetOwner] = useState<string | null>(
     null,
   )
-  const fontsLoaded = useDashboardFonts()
   const staleRecoveryRef = useRef(false)
+  // AiConsentLink opens this screen with `section=ai-consent` (+ `returnTo`): scroll to the section once it has a place.
+  const params = useLocalSearchParams<{ returnTo?: string; section?: string }>()
+  const scrollRef = useRef<ScrollView>(null)
+  const toAiConsent = params.section === AI_CONSENT_SECTION
 
   useEffect(() => {
     activeSubjectRef.current = subject
@@ -375,7 +383,7 @@ export function UserProfileScreen({
       <Text
         accessibilityRole="header"
         numberOfLines={2}
-        style={[styles.profileName, fontsLoaded && styles.serif]}
+        style={[styles.profileName, styles.serif]}
       >
         {profile?.displayName ?? 'Hồ sơ cá nhân'}
       </Text>
@@ -385,25 +393,25 @@ export function UserProfileScreen({
   )
 
   return (
-    <Screen layout="dashboard" backgroundColor="#F8FAF8" clearSafetyButton>
+    <Screen
+      layout="dashboard"
+      backgroundColor="#F8FAF8"
+      clearSafetyButton
+      scrollRef={scrollRef}
+    >
       <View style={styles.masthead}>
         <View style={styles.brandIcon}>
           <AppIcon name="user" size={20} color={colors.white} />
         </View>
         <View style={styles.fieldGrow}>
-          <Text style={[styles.brand, fontsLoaded && styles.serif]}>
-            MentalBridge
-          </Text>
+          <Text style={[styles.brand, styles.serif]}>MentalBridge</Text>
           <Text style={styles.caption}>Tài khoản cá nhân</Text>
         </View>
         <NotificationBell />
       </View>
       <View style={styles.pageHeading}>
         <Text style={styles.eyebrow}>KHÔNG GIAN CỦA BẠN</Text>
-        <Text
-          accessibilityRole="header"
-          style={[styles.title, fontsLoaded && styles.serif]}
-        >
+        <Text accessibilityRole="header" style={[styles.title, styles.serif]}>
           Cá nhân
         </Text>
         <Text style={styles.securityDescription}>
@@ -683,6 +691,23 @@ export function UserProfileScreen({
           <AppIcon name="chevron" size={18} />
         </Pressable>
       </View>
+      {consentClient ? (
+        <AiConsentSection
+          anchored={toAiConsent}
+          client={consentClient}
+          onLayout={
+            toAiConsent
+              ? (event) =>
+                  scrollRef.current?.scrollTo({
+                    y: event.nativeEvent.layout.y,
+                    animated: false,
+                  })
+              : undefined
+          }
+          returnTo={params.returnTo}
+          subject={subject}
+        />
+      ) : null}
       <View style={styles.card}>
         <View style={styles.cardHeading}>
           <View style={styles.cardIcon}>

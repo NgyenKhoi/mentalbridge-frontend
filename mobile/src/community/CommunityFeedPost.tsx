@@ -58,19 +58,21 @@ export function CommunityFeedPost({
           />
         ) : (
           <>
-            <PressableScale
-              accessibilityRole="button"
-              accessibilityLabel={`Mở chia sẻ của ${name}`}
-              accessibilityHint={`${post.counts.comments} bình luận, ${post.counts.reactions} lời động viên${post.viewerState.bookmarked ? ', đã lưu' : ''}`}
-              scaleTo={0.99}
-              testID={`community-open-${post.postId}`}
-              onPress={onOpen}
-              style={styles.body}
-            >
-              <PostBody numberOfLines={6}>
-                {post.contentPreview.replace(/\n{2,}/g, '\n')}
-              </PostBody>
-            </PressableScale>
+            {post.contentPreview !== '' && (
+              <PressableScale
+                accessibilityRole="button"
+                accessibilityLabel={`Mở chia sẻ của ${name}`}
+                accessibilityHint={`${post.counts.comments} bình luận, ${post.counts.reactions} lời động viên${post.viewerState.bookmarked ? ', đã lưu' : ''}`}
+                scaleTo={0.99}
+                testID={`community-open-${post.postId}`}
+                onPress={onOpen}
+                style={styles.body}
+              >
+                <PostBody numberOfLines={6}>
+                  {post.contentPreview.replace(/\n{2,}/g, '\n')}
+                </PostBody>
+              </PressableScale>
+            )}
             {post.media.length > 0 && (
               <PostMedia onDoubleTap={() => void setSupport(post, commands)}>
                 <CommunityMediaPreview flush media={post.media} />

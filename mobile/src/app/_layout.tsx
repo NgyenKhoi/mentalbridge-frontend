@@ -13,8 +13,10 @@ import { getRouteGuards } from '@/navigation/route-policy'
 import { AppProviders } from '@/providers/AppProviders'
 import { SessionStatusScreen } from '@/screens/SessionStatusScreen'
 import { OnboardingGuideProvider } from '@/onboarding/OnboardingGuide'
+import { useAppFontsReady } from '@/theme/fonts'
 
 const runtimeConfig = readRuntimeConfig()
+const STACK_OPTIONS = { animation: 'none', headerShown: false } as const
 
 export function RootNavigator() {
   const { retryRestore, session, status } = useSession()
@@ -36,7 +38,7 @@ export function RootNavigator() {
     const guards = getRouteGuards(session)
 
     content = (
-      <Stack screenOptions={{ animation: 'none', headerShown: false }}>
+      <Stack screenOptions={STACK_OPTIONS}>
         <Stack.Protected guard={guards.public}>
           <Stack.Screen name="(public)" />
         </Stack.Protected>
@@ -93,10 +95,12 @@ export function RootNavigator() {
 }
 
 export default function RootLayout() {
+  // Providers (session restore) start at once; screens wait for the fonts or a short timeout.
+  const fontsReady = useAppFontsReady()
   return (
     <AppProviders runtimeConfig={runtimeConfig}>
       <OnboardingGuideProvider>
-        <RootNavigator />
+        {fontsReady ? <RootNavigator /> : null}
       </OnboardingGuideProvider>
     </AppProviders>
   )

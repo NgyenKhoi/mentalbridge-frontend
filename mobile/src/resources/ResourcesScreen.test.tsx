@@ -17,6 +17,7 @@ import type {
   ResourceProgressItem,
   ResourceSummary,
 } from './resource-contract'
+import type { PlanResourceActions, ResourceHubApi } from './resource-hub-api'
 import { ResourcesScreen } from './ResourcesScreen'
 
 let mockSession: AppSession | null = {
@@ -24,7 +25,6 @@ let mockSession: AppSession | null = {
   role: 'USER',
 }
 const mockSignOut = jest.fn()
-jest.mock('./useResourceFonts', () => ({ useResourceFonts: () => false }))
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn() },
   useFocusEffect: (callback: () => void) => {
@@ -110,15 +110,59 @@ async function renderResources(ui: ReactElement, client = queryClient()) {
   return { ...view, client }
 }
 
-const props = (resourceApi: ResourceApi, onOpenResource = jest.fn()) => ({
+const props = (
+  resourceApi: ResourceApi,
+  onOpenResource = jest.fn(),
+  hubApi?: ResourceHubApi,
+) => ({
   api: resourceApi,
+  ...(hubApi ? { hubApi } : {}),
   now: () => new Date('2026-10-07T03:00:00.000Z'),
   timezone: 'Asia/Ho_Chi_Minh',
   onBack: jest.fn(),
   onOpenResource,
 })
 
-describe('mobile reviewed resource catalogue', () => {
+const many = Array.from({ length: 7 }, (_, index) => ({
+  ...article,
+  id: `0000000${index}-0000-4000-8000-000000000000`,
+  title: `Tài nguyên số ${index}`,
+}))
+const activePlan: PlanResourceActions = {
+  planState: 'ACTIVE',
+  supportPlanId: '44444444-4444-4444-8444-444444444444',
+  supportPlanVersion: 3,
+  timeZone: 'Asia/Ho_Chi_Minh',
+  targetDomains: ['DEPRESSIVE_SYMPTOMS'],
+  activatedAt: '2026-10-01T00:00:00.000Z',
+  localDate: '2026-10-07',
+  actions: [
+    {
+      actionId: 'action-1',
+      title: 'Thở chậm buổi sáng',
+      resource: { resourceId: article.id, resourceVersion: '4' },
+      schedule: null,
+      today: {
+        occurrenceId: '55555555-5555-4555-8555-555555555555',
+        displayState: 'SCHEDULED',
+      },
+    },
+  ],
+}
+function hub(plan: PlanResourceActions = activePlan): ResourceHubApi {
+  return {
+    getPlanActions: jest.fn().mockResolvedValue(plan),
+    getJourney: jest.fn(async (localDate: string) => ({
+      localDate,
+      progress: {
+        dailyCompleted: localDate === '2026-10-07' ? 1 : 0,
+        practiceStreakDays: 3,
+      },
+    })),
+  }
+}
+
+describe('mobile resources hub', () => {
   beforeEach(() => {
     jest.clearAllMocks()
     mockSession = {
@@ -127,90 +171,175 @@ describe('mobile reviewed resource catalogue', () => {
     }
   })
 
-  it('paginates, filters through the contract, and keeps day/filter context for detail navigation', async () => {
-    const listResources = jest.fn(async (request) => {
-      if (request.category === 'ARTICLE') return page([article])
-      if (request.cursor) return page([video])
-      return page([article], {
-        nextCursor: '33333333-3333-4333-8333-333333333333',
-      })
-    })
-    const resourceApi = api({ listResources })
+  it('shows the web hero and catalogue copy, status pill and opens a card with day context', async () => {
     const onOpenResource = jest.fn()
-    await renderResources(
-      <ResourcesScreen {...props(resourceApi, onOpenResource)} />,
-    )
+    await renderResources(<ResourcesScreen {...props(api(), onOpenResource)} />)
 
     expect(
-      await screen.findByRole('button', {
-        name: 'Mở Hiểu các dấu hiệu thường gặp',
-      }),
+      await screen.findByText('● Hoạt động gợi ý hôm nay'),
     ).toBeOnTheScreen()
-    expect(screen.getByText('Đã hoàn thành')).toBeOnTheScreen()
+    expect(screen.getByText(/NUÔI DƯỠNG TÂM TRÍ/)).toBeOnTheScreen()
+    expect(screen.getByText('Hộp Quà Nuôi Dưỡng Tâm Trí')).toBeOnTheScreen()
+    expect(await screen.findByText('Đã hoàn thành')).toBeOnTheScreen()
     await fireEvent.press(
-      screen.getByRole('button', { name: 'Tải thêm tài nguyên' }),
-    )
-    expect(
-      await screen.findByRole('button', { name: 'Mở Video thở nhẹ' }),
-    ).toBeOnTheScreen()
-    expect(listResources).toHaveBeenCalledWith(
-      expect.objectContaining({
-        cursor: '33333333-3333-4333-8333-333333333333',
+      screen.getByRole('button', {
+        name: 'Bắt đầu bài tập hôm nay · 7 phút',
       }),
     )
-    await fireEvent.press(
-      screen.getByRole('button', { name: 'Xem nội dung nghe nhìn' }),
-    )
-    expect(onOpenResource).toHaveBeenCalledWith(video.id, '2026-10-07', 'ALL')
-
-    await fireEvent.press(screen.getByRole('radio', { name: 'Bài đọc' }))
-    await waitFor(() =>
-      expect(listResources).toHaveBeenCalledWith(
-        expect.objectContaining({ category: 'ARTICLE' }),
-      ),
-    )
-    await fireEvent.press(
-      await screen.findByRole('button', {
-        name: 'Mở Hiểu các dấu hiệu thường gặp',
-      }),
-    )
-    expect(onOpenResource).toHaveBeenCalledWith(
+    expect(onOpenResource).toHaveBeenLastCalledWith(
       article.id,
       '2026-10-07',
-      'ARTICLE',
+      'ALL',
     )
+    await fireEvent.press(
+      screen.getByRole('button', {
+        name: 'Khám phá Hiểu các dấu hiệu thường gặp',
+      }),
+    )
+    expect(onOpenResource).toHaveBeenCalledTimes(2)
   })
 
-  it('distinguishes authoritative unavailable from a genuine filtered empty state', async () => {
-    const resourceApi = api({
-      listResources: jest
-        .fn()
-        .mockResolvedValueOnce(
-          page([], {
-            fallback: 'unavailable',
-            message: 'Tài nguyên hỗ trợ tạm thời chưa khả dụng.',
+  it('loads every page and filters by difficulty, keeping the choice for the session', async () => {
+    const listResources = jest.fn(async (request) =>
+      request.cursor
+        ? page([video])
+        : page([article], {
+            nextCursor: '33333333-3333-4333-8333-333333333333',
           }),
-        )
-        .mockResolvedValue(page([])),
+    )
+    const client = queryClient()
+    const first = await renderResources(
+      <ResourcesScreen {...props(api({ listResources }))} />,
+      client,
+    )
+    expect(
+      await screen.findByRole('button', { name: 'Khám phá Video thở nhẹ' }),
+    ).toBeOnTheScreen()
+
+    await fireEvent.press(screen.getByRole('radio', { name: 'Thử thách nhẹ' }))
+    expect(
+      await screen.findByText(
+        'Nhóm này chưa có hoạt động. Hãy thử bộ lọc khác nhé.',
+      ),
+    ).toBeOnTheScreen()
+    await first.unmount()
+
+    await renderResources(
+      <ResourcesScreen {...props(api({ listResources }))} />,
+      client,
+    )
+    expect(
+      await screen.findByText(
+        'Nhóm này chưa có hoạt động. Hãy thử bộ lọc khác nhé.',
+      ),
+    ).toBeOnTheScreen()
+    expect(
+      screen.getByRole('radio', { name: 'Thử thách nhẹ', checked: true }),
+    ).toBeOnTheScreen()
+  })
+
+  it('shows five cards then expands to all', async () => {
+    const resourceApi = api({
+      listResources: jest.fn().mockResolvedValue(page(many)),
     })
     await renderResources(<ResourcesScreen {...props(resourceApi)} />)
 
+    const more = await screen.findByRole('button', {
+      name: /Xem tất cả 7 tài nguyên/,
+    })
+    expect(screen.queryByTestId(`resource-card-${many[5]!.id}`)).toBeNull()
+    await fireEvent.press(more)
+    expect(screen.getByTestId(`resource-card-${many[6]!.id}`)).toBeOnTheScreen()
     expect(
-      await screen.findByText('Tài nguyên hỗ trợ tạm thời chưa khả dụng.'),
-    ).toBeOnTheScreen()
-    expect(
-      screen.queryByText('Chưa có tài nguyên đã rà soát phù hợp để hiển thị.'),
-    ).not.toBeOnTheScreen()
-
-    await fireEvent.press(screen.getByRole('radio', { name: 'Video' }))
-    expect(
-      await screen.findByText(
-        'Nhóm này chưa có tài nguyên phù hợp. Hãy chọn nhóm khác.',
-      ),
+      screen.getByRole('button', { name: /Thu gọn kho tài nguyên/ }),
     ).toBeOnTheScreen()
   })
 
-  it('keeps catalogue usable when owner progress dependency fails', async () => {
+  it('stacks the plan section, streak and today progress for an ACTIVE plan', async () => {
+    const hubApi = hub()
+    await renderResources(
+      <ResourcesScreen {...props(api(), jest.fn(), hubApi)} />,
+    )
+
+    expect(await screen.findByText('Trong kế hoạch của tôi')).toBeOnTheScreen()
+    expect(await screen.findByText('Thở chậm buổi sáng')).toBeOnTheScreen()
+    expect(
+      await screen.findByText('0/1 hoạt động hôm nay đã ghi nhận'),
+    ).toBeOnTheScreen()
+    expect(await screen.findByText('3 ngày đã lưu')).toBeOnTheScreen()
+    expect(hubApi.getJourney).toHaveBeenCalledTimes(7)
+    expect(screen.getByLabelText('Hôm nay: đã ghi nhận')).toBeOnTheScreen()
+  })
+
+  it('does not ask for a journey without an ACTIVE plan and says so in the plan section', async () => {
+    const hubApi = hub({
+      planState: 'NONE',
+      localDate: '2026-10-07',
+      actions: [],
+    })
+    await renderResources(
+      <ResourcesScreen {...props(api(), jest.fn(), hubApi)} />,
+    )
+
+    expect(
+      await screen.findByText('Bạn chưa có kế hoạch hỗ trợ.'),
+    ).toBeOnTheScreen()
+    expect(hubApi.getJourney).not.toHaveBeenCalled()
+  })
+
+  it('keeps the catalogue usable when the plan request fails', async () => {
+    const hubApi: ResourceHubApi = {
+      getPlanActions: jest.fn().mockRejectedValue(new Error('offline')),
+      getJourney: jest.fn(),
+    }
+    await renderResources(
+      <ResourcesScreen {...props(api(), jest.fn(), hubApi)} />,
+    )
+
+    expect(
+      await screen.findByText(
+        'Chưa tải được kế hoạch của bạn. Danh mục bên dưới vẫn dùng được.',
+      ),
+    ).toBeOnTheScreen()
+    expect(
+      screen.getByRole('button', {
+        name: 'Khám phá Hiểu các dấu hiệu thường gặp',
+      }),
+    ).toBeOnTheScreen()
+  })
+
+  it('shows the sticker error state for an unavailable catalogue and retries', async () => {
+    const listResources = jest
+      .fn()
+      .mockResolvedValueOnce(page([], { fallback: 'unavailable' }))
+      .mockResolvedValue(page([article]))
+    await renderResources(
+      <ResourcesScreen {...props(api({ listResources }))} />,
+    )
+
+    expect(
+      await screen.findByText('Góc tài nguyên đang nghỉ một chút'),
+    ).toBeOnTheScreen()
+    await fireEvent.press(screen.getByRole('button', { name: 'Thử tải lại' }))
+    expect(
+      await screen.findByRole('button', {
+        name: 'Khám phá Hiểu các dấu hiệu thường gặp',
+      }),
+    ).toBeOnTheScreen()
+  })
+
+  it('shows the empty sticker state when nothing is published', async () => {
+    await renderResources(
+      <ResourcesScreen
+        {...props(
+          api({ listResources: jest.fn().mockResolvedValue(page([])) }),
+        )}
+      />,
+    )
+    expect(await screen.findByText('Chưa có tài nguyên')).toBeOnTheScreen()
+  })
+
+  it('keeps the catalogue usable when the progress dependency fails and offers a retry', async () => {
     const resourceApi = api({
       listProgress: jest.fn().mockRejectedValue(
         new ApiError({
@@ -224,18 +353,28 @@ describe('mobile reviewed resource catalogue', () => {
 
     expect(
       await screen.findByRole('button', {
-        name: 'Mở Hiểu các dấu hiệu thường gặp',
+        name: 'Khám phá Hiểu các dấu hiệu thường gặp',
       }),
     ).toBeOnTheScreen()
-    expect(screen.getByText(/Chưa thể tải tiến độ/)).toBeOnTheScreen()
+    expect(
+      await screen.findByText('Chưa tải được lịch sử hoạt động.'),
+    ).toBeOnTheScreen()
+  })
+
+  it('lists recent saved activities from the last 14 days', async () => {
+    const resourceApi = api()
+    await renderResources(<ResourcesScreen {...props(resourceApi)} />)
+    await screen.findByText('Hoạt động đã lưu gần đây')
+    expect(resourceApi.listProgress).toHaveBeenCalledWith(
+      '2026-09-23',
+      '2026-10-07',
+    )
+    expect(await screen.findByText('Đã lưu · bản 4')).toBeOnTheScreen()
   })
 
   it('returns directly home through the provided action', async () => {
     const onHome = jest.fn()
-    const resourceApi = api()
-    await renderResources(
-      <ResourcesScreen {...props(resourceApi)} onHome={onHome} />,
-    )
+    await renderResources(<ResourcesScreen {...props(api())} onHome={onHome} />)
     await fireEvent.press(screen.getByRole('button', { name: 'Về trang chủ' }))
     expect(onHome).toHaveBeenCalledTimes(1)
   })
@@ -246,7 +385,10 @@ describe('mobile reviewed resource catalogue', () => {
       role: 'SPECIALIST',
     }
     const resourceApi = api()
-    await renderResources(<ResourcesScreen {...props(resourceApi)} />)
+    const hubApi = hub()
+    await renderResources(
+      <ResourcesScreen {...props(resourceApi, jest.fn(), hubApi)} />,
+    )
 
     expect(
       screen.getByText(
@@ -255,6 +397,7 @@ describe('mobile reviewed resource catalogue', () => {
     ).toBeOnTheScreen()
     expect(resourceApi.listResources).not.toHaveBeenCalled()
     expect(resourceApi.listProgress).not.toHaveBeenCalled()
+    expect(hubApi.getPlanActions).not.toHaveBeenCalled()
   })
 
   it('keeps revoked resources hidden after follow-up network retry failure', async () => {
@@ -265,13 +408,12 @@ describe('mobile reviewed resource catalogue', () => {
         new ApiError({ code: 'FORBIDDEN', message: 'Denied', status: 403 }),
       )
       .mockRejectedValueOnce(new Error('offline'))
-    const resourceApi = api({ listResources })
     const { client } = await renderResources(
-      <ResourcesScreen {...props(resourceApi)} />,
+      <ResourcesScreen {...props(api({ listResources }))} />,
     )
     expect(
       await screen.findByRole('button', {
-        name: 'Mở Hiểu các dấu hiệu thường gặp',
+        name: 'Khám phá Hiểu các dấu hiệu thường gặp',
       }),
     ).toBeOnTheScreen()
 
@@ -283,7 +425,7 @@ describe('mobile reviewed resource catalogue', () => {
     await waitFor(() =>
       expect(
         screen.queryByRole('button', {
-          name: 'Mở Hiểu các dấu hiệu thường gặp',
+          name: 'Khám phá Hiểu các dấu hiệu thường gặp',
         }),
       ).toBeNull(),
     )
@@ -296,7 +438,9 @@ describe('mobile reviewed resource catalogue', () => {
       await new Promise((resolve) => setTimeout(resolve, 0))
     })
     expect(
-      screen.queryByRole('button', { name: 'Mở Hiểu các dấu hiệu thường gặp' }),
+      screen.queryByRole('button', {
+        name: 'Khám phá Hiểu các dấu hiệu thường gặp',
+      }),
     ).toBeNull()
   })
 })

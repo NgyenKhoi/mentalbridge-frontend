@@ -17,6 +17,7 @@ import {
   featureStyles as s,
 } from '@/parity/feature-ui'
 import { useOwnerClient } from '@/parity/use-owner-client'
+import { AiConsentLink, useOnRefocus } from '@/profile/AiConsentLink'
 import { createResourceApi } from '@/resources/resource-api'
 import {
   createConversationSettingsApi,
@@ -71,8 +72,7 @@ export function ConversationSettings({
       title: string
       version: string
       key: string
-    } | null>(null),
-    consentIntent = useRef<{ granted: boolean; key: string } | null>(null)
+    } | null>(null)
   const sources = draft ?? query.data?.context.sources
   const granted =
     consents.data?.decisions.some(
@@ -81,6 +81,8 @@ export function ConversationSettings({
         item.policyVersion === disclosure.data?.version &&
         item.granted,
     ) ?? false
+  // The level is switched in the profile (AiConsentLink); coming back re-reads it.
+  useOnRefocus(() => void consents.refetch())
   const catalogue = useInfiniteQuery({
     queryKey: ['companion-context-resources', subject],
     initialPageParam: undefined as string | undefined,
@@ -129,7 +131,7 @@ export function ConversationSettings({
       setNotice(
         error instanceof ApiError &&
           error.code === 'AI_CONTEXT_CONSENT_REQUIRED'
-          ? 'Bạn cần đồng ý xử lý bối cảnh trước khi chọn nguồn cá nhân.'
+          ? 'Bật “AI dùng bối cảnh” trong Hồ sơ trước khi chọn nguồn cá nhân.'
           : errorText(error),
       )
     } finally {
@@ -204,26 +206,18 @@ export function ConversationSettings({
               </>
             ) : (
               <>
-                <Note>{disclosure.data.content}</Note>
-                <Action
+                <Note>
+                  {granted
+                    ? 'Đang bật — Mầm đọc được những nguồn bạn chọn bên dưới.'
+                    : 'Đang tắt — Mầm không đọc nhật ký, kế hoạch hay kết quả sàng lọc của bạn.'}
+                </Note>
+                <AiConsentLink
                   label={
                     granted
-                      ? 'Tắt quyền dùng bối cảnh'
-                      : 'Tôi đồng ý dùng bối cảnh'
+                      ? 'Đổi quyền trong Hồ sơ'
+                      : 'Bật “AI dùng bối cảnh” trong Hồ sơ'
                   }
-                  quiet
-                  disabled={busy}
-                  onPress={() => {
-                    consentIntent.current ??= {
-                      granted: !granted,
-                      key: randomUUID(),
-                    }
-                    const intent = consentIntent.current
-                    void run(async () => {
-                      await api.consent(intent.granted, intent.key)
-                      consentIntent.current = null
-                    }, 'Đã lưu lựa chọn quyền riêng tư.')
-                  }}
+                  quiet={granted}
                 />
               </>
             )}

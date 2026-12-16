@@ -3,11 +3,15 @@ import type {
   ActivityDashboard,
   ActivityDashboardDay,
   Instrument,
+  ReassessmentCurrentExperience,
   ReassessmentSummary,
   ScreeningLevel,
   SupportPlanV3,
 } from './look-back-contract'
-import { helpfulSources } from './reassessment-review-model.generated'
+import {
+  helpfulCounts,
+  helpfulSources,
+} from './reassessment-review-model.generated'
 import {
   isModerateOrAbove,
   levelRank,
@@ -53,6 +57,8 @@ export type LookBackChapter = Readonly<{
   }>
   journal: Readonly<{ current: number | null; previous: number | null }>
   reflections: readonly ChapterReflection[]
+  /** Activities rated at all and found helpful, over every source; null when Care could not say. */
+  helpful: Readonly<{ rated: number; helpful: number }> | null
   /** null = outside the 90-day activity window (or the mood source could not be read). */
   days: readonly ChapterDay[] | null
   /** Days with a mood of "tốt" or better (level 4+); null when `days` is. */
@@ -60,6 +66,13 @@ export type LookBackChapter = Readonly<{
   checkInDays: number | null
   /** Check-in days of the 14 days before this chapter; null when those days are not available either. */
   previousCheckInDays: number | null
+  /** The user's own words about the chặng, frozen in the summary; null when none was attached. */
+  selfReport: ChapterSelfReport | null
+}>
+export type ChapterSelfReport = Readonly<{
+  experience: ReassessmentCurrentExperience
+  helpfulContext: string | null
+  difficultContext: string | null
 }>
 export type RunningChapter = Readonly<{
   number: number
@@ -69,6 +82,8 @@ export type RunningChapter = Readonly<{
   state: 'IN_PROGRESS' | 'PAUSED' | 'REVIEW_DUE'
   goodDays: number | null
   supportCompleted: number | null
+  /** The days so far; null when the mood source could not be read. */
+  days: readonly ChapterDay[] | null
 }>
 export type LookBackJourney = Readonly<{
   /** Chapter 1's `previous` bands ("Lúc bắt đầu"); empty when it has none. */
@@ -110,6 +125,17 @@ const band = (
   level: point.screeningLevel,
   score: point.totalScore,
 })
+
+function selfReportOf(summary: ReassessmentSummary): ChapterSelfReport | null {
+  const source = summary.selfReportedExperience?.source
+  return source
+    ? {
+        experience: source.currentExperience,
+        helpfulContext: source.helpfulContext,
+        difficultContext: source.difficultContext,
+      }
+    : null
+}
 
 function chapterOf(
   summary: ReassessmentSummary,
@@ -160,6 +186,7 @@ function chapterOf(
       current: coverage?.currentPeriodJournalEntryCount ?? null,
       previous: coverage?.previousPeriodJournalEntryCount ?? null,
     },
+    helpful: helpfulCounts(summary),
     reflections: helpfulSources(summary).map((source) => {
       const origin = engagement.sources?.find(
         (item) => item.occurrenceId === source.occurrenceId,
@@ -182,6 +209,7 @@ function chapterOf(
       : null,
     checkInDays: checkIns(days),
     previousCheckInDays: checkIns(previousDays),
+    selfReport: selfReportOf(summary),
   }
 }
 
@@ -248,6 +276,11 @@ export function buildJourney({
         dashboard && days && dashboard.sources.supportPlans !== 'unavailable'
           ? days.reduce((sum, day) => sum + day.supportCompleted, 0)
           : null,
+      days:
+        days?.map(({ localDate, emotionLevel }) => ({
+          localDate,
+          emotionLevel,
+        })) ?? null,
     }
   }
   return {

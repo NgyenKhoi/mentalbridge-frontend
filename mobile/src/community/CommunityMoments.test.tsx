@@ -19,6 +19,8 @@ import type {
   CommunitySummary,
 } from './community-contract'
 import {
+  fixturePost,
+  fixturePostId,
   fixtureProfile,
   fixtureSummary,
   fixtureTopics,
@@ -93,16 +95,20 @@ const post = (
   ...extra,
 })
 const videoA = post('post-a', 'An', {
+  kind: 'REEL',
+  contentPreview: '',
   media: [media('VIDEO', 'va')],
   mediaAvailability: 'READY',
   counts: { comments: 3, reactions: 5 },
 })
 const videoC = post('post-c', 'Cúc', {
+  kind: 'REEL',
   media: [media('IMAGE', 'ic'), media('VIDEO', 'vc')],
   mediaAvailability: 'READY',
   counts: { comments: 7, reactions: 1 },
 })
 const warned = post('post-w', 'Vy', {
+  kind: 'REEL',
   media: [media('VIDEO', 'vw')],
   mediaAvailability: 'READY',
   sensitiveContentWarning: 'SENSITIVE_CONTENT',
@@ -119,7 +125,8 @@ const page = (
 ): CommunityPage => ({ items, nextCursor: cursor, hasMore: cursor !== null })
 function api(overrides: Partial<CommunityApi> = {}): CommunityApi {
   return {
-    feed: jest.fn().mockResolvedValue(page([videoA, textOnly, videoC, warned])),
+    feed: jest.fn().mockResolvedValue(page([textOnly])),
+    reels: jest.fn().mockResolvedValue(page([videoA, videoC, warned])),
     saved: jest.fn().mockResolvedValue(page([])),
     topics: jest.fn().mockResolvedValue(fixtureTopics),
     detail: jest.fn().mockResolvedValue({ post: fixtureSummary, etag: null }),
@@ -162,6 +169,7 @@ const press = (name: string | RegExp) =>
   fireEvent.press(screen.getByRole('button', { name }))
 // The reels list renders only once the viewer has been laid out.
 const openMoment = async (name: string) => {
+  await screen.findByLabelText(`Mở khoảnh khắc của ${name}`)
   await press(`Mở khoảnh khắc của ${name}`)
   await fireEvent(screen.getByTestId('community-reels'), 'layout', {
     nativeEvent: { layout: { width: 400, height: 800 } },
@@ -169,7 +177,7 @@ const openMoment = async (name: string) => {
 }
 
 describe('moments source', () => {
-  it('keeps posts with a video and no sensitive warning', () => {
+  it('keeps reels with a video and no sensitive warning', () => {
     expect(isMoment(videoA)).toBe(true)
     expect(isMoment(warned)).toBe(false)
     expect(isMoment(textOnly)).toBe(false)
@@ -193,7 +201,7 @@ describe('moments strip and viewer', () => {
     mockPlayer.play.mockClear()
     mockPlayer.pause.mockClear()
   })
-  it('lists a tile per moment next to "Tạo" and never loads the feed twice for it', async () => {
+  it('lists a tile per reel from the reels endpoint, not from the feed', async () => {
     const props = await mount(api())
     await screen.findByText(textOnly.contentPreview)
     expect(
@@ -202,6 +210,8 @@ describe('moments strip and viewer', () => {
     expect(openMomentCount()).toBe(2)
     expect(screen.queryByLabelText('Mở khoảnh khắc của Vy')).toBeNull()
     expect(props.api.feed).toHaveBeenCalledTimes(1)
+    expect(props.api.reels).toHaveBeenCalledTimes(1)
+    expect(props.api.reels).toHaveBeenCalledWith(undefined)
   })
   it('opens the viewer at the tapped tile, closes it and keeps the feed', async () => {
     await mount(api())
@@ -284,19 +294,84 @@ describe('moments strip and viewer', () => {
     expect(screen.queryByText('Chưa tải được video này.')).toBeNull()
     expect(screen.getAllByLabelText('Tạm dừng video')[0]).toBeOnTheScreen()
   })
-  it('hints that a video post becomes a moment, unless it carries a warning', async () => {
+  it('opens the composer on Reels from "Tạo": one video, a caption and no topic picker', async () => {
     await mount(api())
     await screen.findByText(textOnly.contentPreview)
+    await openMomentTile()
     await press('Tạo khoảnh khắc mới')
+    expect(screen.getByRole('radio', { name: 'Reels' })).toBeChecked()
+    expect(screen.getByLabelText('Chú thích Reels')).toBeOnTheScreen()
+    expect(screen.getByRole('button', { name: 'Chọn video' })).toBeOnTheScreen()
+    expect(screen.queryByText(/^Chủ đề \(/)).toBeNull()
     expect(
-      screen.getByText('Bài có video sẽ xuất hiện trong Khoảnh khắc.'),
-    ).toBeOnTheScreen()
-    await fireEvent.press(
-      screen.getByRole('switch', { name: 'Cảnh báo nội dung nhạy cảm' }),
-    )
-    expect(
-      screen.queryByText('Bài có video sẽ xuất hiện trong Khoảnh khắc.'),
+      screen.queryByText('Tài nguyên tham khảo (không bắt buộc)'),
     ).toBeNull()
+    expect(screen.getByTestId('community-post-save')).toBeDisabled()
+    expect(screen.getByText('Chọn một video để đăng Reels.')).toBeOnTheScreen()
+    await fireEvent.press(screen.getByRole('radio', { name: 'Bài viết' }))
+    expect(screen.getByLabelText('Nội dung chia sẻ')).toBeOnTheScreen()
+    expect(
+      screen.getByText('Chủ đề (không bắt buộc, tối đa 3)'),
+    ).toBeOnTheScreen()
+  })
+  it('posts a reel with a picked video and no topic, then plays it in the viewer', async () => {
+    const reel = {
+      ...fixturePost,
+      kind: 'REEL' as const,
+      postId: 'post-a',
+      content: '',
+      topics: [],
+      media: [media('VIDEO', 'va')],
+      mediaAvailability: 'READY' as const,
+    }
+    const community = api({
+      uploadIntent: jest
+        .fn()
+        .mockResolvedValue({ mediaId: fixturePostId, state: 'PENDING' }),
+      finalize: jest.fn().mockResolvedValue({
+        mediaId: fixturePostId,
+        mediaType: 'VIDEO',
+        state: 'READY',
+        version: 1,
+      }),
+      create: jest.fn().mockResolvedValue({ post: reel, etag: '"0"' }),
+    })
+    const props = await mount(community)
+    ;(props.media.pick as jest.Mock).mockResolvedValue({
+      uri: 'file:///reel.mp4',
+      request: {
+        fileName: 'reel.mp4',
+        mediaType: 'VIDEO',
+        mimeType: 'video/mp4',
+        sizeBytes: 100,
+      },
+    })
+    await screen.findByText(textOnly.contentPreview)
+    await press('Tạo khoảnh khắc mới')
+    await press('Chọn video')
+    await screen.findByText('Tệp sẵn sàng để đăng')
+    expect(props.media.pick).toHaveBeenCalledWith(true)
+    expect(screen.queryByText('Chọn một video để đăng Reels.')).toBeNull()
+    await press('Đăng Reels')
+    await waitFor(() =>
+      expect(community.create).toHaveBeenCalledWith(
+        {
+          kind: 'REEL',
+          content: '',
+          topics: [],
+          mediaIds: [fixturePostId],
+          authorMode: 'PROFILE',
+          resourceId: null,
+          sensitiveContentWarning: null,
+        },
+        expect.any(String),
+      ),
+    )
+    await fireEvent(await screen.findByTestId('community-reels'), 'layout', {
+      nativeEvent: { layout: { width: 400, height: 800 } },
+    })
+    expect(screen.getByText('1/2')).toBeOnTheScreen()
+    expect(community.reels).toHaveBeenCalledTimes(2)
   })
   it('lists the moments on its own tab and opens the viewer from a tile', async () => {
     await mount(api())
@@ -308,32 +383,31 @@ describe('moments strip and viewer', () => {
     await openMoment('An')
     expect(screen.getByText('1/2')).toBeOnTheScreen()
   })
-  it('shows the empty state with a create action when the feed has no video', async () => {
-    await mount(api({ feed: jest.fn().mockResolvedValue(page([textOnly])) }))
+  it('shows the empty state with a create action when there is no reel', async () => {
+    await mount(api({ reels: jest.fn().mockResolvedValue(page([])) }))
     await screen.findByText(textOnly.contentPreview)
     await fireEvent.press(screen.getByRole('tab', { name: 'Khoảnh khắc' }))
-    expect(screen.getByText('Chưa có khoảnh khắc nào')).toBeOnTheScreen()
+    expect(await screen.findByText('Chưa có khoảnh khắc nào')).toBeOnTheScreen()
     expect(
       screen.getByText(
         'Đăng video (tối đa 10 phút) để chia sẻ khoảnh khắc của bạn.',
       ),
     ).toBeOnTheScreen()
     await press('Tạo khoảnh khắc')
-    expect(
-      screen.getByRole('header', { name: 'Viết chia sẻ' }),
-    ).toBeOnTheScreen()
+    expect(screen.getByRole('header', { name: 'Đăng Reels' })).toBeOnTheScreen()
   })
-  it('shows the retry card when the feed fails', async () => {
-    const feed = jest
+  it('shows the retry card when the reels feed fails', async () => {
+    const reels = jest
       .fn()
       .mockRejectedValueOnce(new Error('down'))
       .mockResolvedValue(page([videoA]))
-    await mount(api({ feed }))
+    await mount(api({ reels }))
     await fireEvent.press(screen.getByRole('tab', { name: 'Khoảnh khắc' }))
     await press('Thử lại')
     await screen.findByLabelText('Mở khoảnh khắc của An')
   })
 })
+const openMomentTile = () => screen.findAllByLabelText(/^Mở khoảnh khắc của/)
 const openMomentCount = () =>
   screen.getAllByLabelText(/^Mở khoảnh khắc của/).length
 

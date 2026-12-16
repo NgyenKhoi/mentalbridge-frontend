@@ -13,15 +13,13 @@ import {
   Platform,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   View,
 } from 'react-native'
+import { Text, TextInput } from '@/components/Text'
 import { Pressable } from '@/mam/Pressable'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import type { Appointment } from '@/appointments/appointment-contract'
 import { CrisisSupportOffsetContext } from '@/crisis-support/crisis-support-offset'
-import { useResourceFonts } from '@/resources/useResourceFonts'
 import { colors, radii, spacing } from '@/theme/tokens'
 import type { ChatMessage, ChatRole } from './chat-contract'
 import type { ChatState, PendingMessage } from './chat-session'
@@ -77,12 +75,9 @@ export function AppointmentChatView({
     busy,
     canSend,
   } = props
-  const fonts = useResourceFonts()
-  const font = fonts ? { fontFamily: 'ResourceSans' } : undefined
-  const bold = fonts
-    ? { fontFamily: 'ResourceSansSemibold', fontWeight: 'normal' as const }
-    : undefined
-  const serif = fonts ? { fontFamily: 'ResourceSerif' } : undefined
+  const font = { fontFamily: 'ResourceSans' }
+  const bold = { fontFamily: 'ResourceSansSemibold' }
+  const serif = { fontFamily: 'ResourceSerif' }
   const [detailsOpen, setDetailsOpen] = useState(true)
   const scroll = useRef<ScrollView>(null)
   const followLatest = useRef(true)
