@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   create: vi.fn(),
@@ -217,21 +217,146 @@ describe('CommunityPostComposer', () => {
     expect(screen.getByRole('radio', { name: 'Đăng ẩn danh' })).toBeChecked()
   })
 
-  it('focuses the missing field and retains content when publishing needs a topic', async () => {
+  it('focuses the missing field and retains content when a post has no text or media', async () => {
     const user = userEvent.setup()
     render(<CommunityPostComposer topics={topics} />)
     await user.click(screen.getByRole('button', { name: 'Viết bài' }))
     await user.click(screen.getByRole('button', { name: 'Đăng câu chuyện' }))
-    expect(screen.getByRole('alert')).toHaveTextContent('Viết nội dung')
+    expect(screen.getByRole('alert')).toHaveTextContent('Viết nội dung hoặc')
     expect(screen.getByLabelText('Nội dung')).toHaveFocus()
+    expect(mocks.create).not.toHaveBeenCalled()
+  })
+
+  it('posts text without any topic', async () => {
+    const user = userEvent.setup()
+    mocks.create.mockResolvedValue({
+      post: { postId: '20000000-0000-4000-8000-000000000009' },
+      version: 0,
+    })
+    render(<CommunityPostComposer topics={topics} />)
+    await user.click(screen.getByRole('button', { name: 'Viết bài' }))
     await user.type(screen.getByLabelText('Nội dung'), 'Một suy nghĩ')
     await user.click(screen.getByRole('button', { name: 'Đăng câu chuyện' }))
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      'Chọn ít nhất một chủ đề',
+
+    expect(mocks.create).toHaveBeenCalledWith(
+      expect.objectContaining({ topics: [] }),
+      expect.any(String),
     )
+    // A POST sends no kind, so an older backend still accepts it.
+    expect(mocks.create.mock.calls[0][0]).not.toHaveProperty('kind')
+  })
+
+  it('posts media only, with empty text and no topic', async () => {
+    const user = userEvent.setup()
+    const mediaId = '30000000-0000-4000-8000-000000000001'
+    mocks.upload.mockResolvedValue({
+      mediaId,
+      mediaType: 'IMAGE',
+      state: 'READY',
+      version: 1,
+    })
+    mocks.create.mockResolvedValue({
+      post: { postId: '20000000-0000-4000-8000-000000000009' },
+      version: 0,
+    })
+    render(<CommunityPostComposer topics={topics} />)
+    await user.click(screen.getByRole('button', { name: 'Viết bài' }))
+    await user.click(screen.getByRole('button', { name: /^Ảnh \/ video/ }))
+    await user.upload(
+      screen.getByLabelText('Thêm tệp'),
+      new File(['image'], 'story.webp', { type: 'image/webp' }),
+    )
+    expect(await screen.findByText('Sẵn sàng đính kèm')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Đăng câu chuyện' }))
+
+    expect(mocks.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        content: '',
+        topics: [],
+        mediaIds: [mediaId],
+      }),
+      expect.any(String),
+    )
+  })
+
+  it('publishes a Reel from one video with no topic and lands in Reels', async () => {
+    const user = userEvent.setup()
+    const mediaId = '30000000-0000-4000-8000-000000000002'
+    mocks.upload.mockResolvedValue({
+      mediaId,
+      mediaType: 'VIDEO',
+      state: 'READY',
+      version: 1,
+    })
+    mocks.create.mockResolvedValue({
+      post: { postId: '20000000-0000-4000-8000-000000000010' },
+      version: 0,
+    })
+    // jsdom loads no media: report a 30-second file once a source is set.
+    const src = Object.getOwnPropertyDescriptor(
+      HTMLMediaElement.prototype,
+      'src',
+    )
+    const duration = Object.getOwnPropertyDescriptor(
+      HTMLMediaElement.prototype,
+      'duration',
+    )
+    onTestFinished(() => {
+      if (src) Object.defineProperty(HTMLMediaElement.prototype, 'src', src)
+      if (duration)
+        Object.defineProperty(HTMLMediaElement.prototype, 'duration', duration)
+    })
+    Object.defineProperty(HTMLMediaElement.prototype, 'duration', {
+      configurable: true,
+      get: () => 30,
+    })
+    Object.defineProperty(HTMLMediaElement.prototype, 'src', {
+      configurable: true,
+      set(this: HTMLMediaElement) {
+        setTimeout(() => this.dispatchEvent(new Event('loadedmetadata')))
+      },
+    })
+    render(<CommunityPostComposer topics={topics} />)
+    await user.click(screen.getByRole('button', { name: 'Viết bài' }))
+    await user.click(screen.getByRole('radio', { name: 'Reels' }))
+
     expect(
-      screen.getByRole('checkbox', { name: 'Câu chuyện của tôi' }),
-    ).toHaveFocus()
+      screen.getByRole('checkbox', {
+        name: 'Câu chuyện của tôi',
+        hidden: true,
+      }),
+    ).not.toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Đăng Reels' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Chọn một video')
     expect(mocks.create).not.toHaveBeenCalled()
+
+    await user.upload(
+      screen.getByLabelText('Thêm tệp'),
+      new File(['video'], 'reel.mp4', { type: 'video/mp4' }),
+    )
+    expect(await screen.findByText('Sẵn sàng đính kèm')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Đăng Reels' }))
+
+    expect(mocks.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: 'REEL',
+        content: '',
+        topics: [],
+        mediaIds: [mediaId],
+        resourceId: null,
+      }),
+      expect.any(String),
+    )
+    expect(mocks.push).toHaveBeenCalledWith('/community/reels')
+  })
+
+  it('opens in Reels mode from the quick Reels button', async () => {
+    const user = userEvent.setup()
+    render(<CommunityPostComposer topics={topics} />)
+    await user.click(
+      screen.getByRole('button', { name: 'Đăng video vào Reels' }),
+    )
+    expect(screen.getByRole('radio', { name: 'Reels' })).toBeChecked()
+    expect(screen.getByRole('heading', { name: 'Đăng Reels' })).toBeVisible()
   })
 })

@@ -260,6 +260,21 @@ export const communityClient = {
       )
     ).data
   },
+  async reels(
+    accessToken: string,
+    query: URLSearchParams,
+    correlationId: string,
+  ) {
+    const suffix = query.size > 0 ? `?${query.toString()}` : ''
+    return (
+      await request<CommunityFeedPage>(
+        `/api/v1/community/reels${suffix}`,
+        accessToken,
+        correlationId,
+        parseCommunityFeedPage,
+      )
+    ).data
+  },
   async savedPosts(
     accessToken: string,
     query: URLSearchParams,

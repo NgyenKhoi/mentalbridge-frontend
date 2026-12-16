@@ -55,7 +55,7 @@ test.describe('MB-618 Community closure journey', () => {
       .locator('#community-post-content')
       .fill('A governed Community closure story with two safe image previews.')
     await page
-      .getByRole('group', { name: 'Chọn 1–3 chủ đề' })
+      .getByRole('group', { name: 'Chủ đề (không bắt buộc)' })
       .locator('label')
       .last()
       .click()

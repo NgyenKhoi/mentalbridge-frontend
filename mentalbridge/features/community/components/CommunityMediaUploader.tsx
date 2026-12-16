@@ -34,12 +34,17 @@ type UploadState = Readonly<{ mediaIds: string[]; busy: boolean }>
 export default function CommunityMediaUploader({
   disabled = false,
   compact = false,
+  videoOnly = false,
   onChange,
 }: Readonly<{
   disabled?: boolean
   compact?: boolean
+  /** One video for a Reel: no images, a single file. */
+  videoOnly?: boolean
   onChange: (state: UploadState) => void
 }>) {
+  const maxMedia = videoOnly ? 1 : MAX_MEDIA
+  const titleId = videoOnly ? 'reel-media-title' : 'media-title'
   const [items, setItems] = useState<UploadItem[]>([])
   const [message, setMessage] = useState('')
   // True while video lengths are read: the picker stays off so a second pick cannot race the first.
@@ -72,16 +77,22 @@ export default function CommunityMediaUploader({
   async function selectFiles(files: FileList | null) {
     setMessage('')
     if (!files?.length) return
-    const remaining = MAX_MEDIA - items.length
+    const remaining = maxMedia - items.length
     if (files.length > remaining) {
-      setMessage(`Mỗi bài viết có tối đa ${MAX_MEDIA} ảnh hoặc video.`)
+      setMessage(
+        videoOnly
+          ? 'Mỗi Reels có một video. Hãy gỡ video hiện tại trước khi chọn video khác.'
+          : `Mỗi bài viết có tối đa ${MAX_MEDIA} ảnh hoặc video.`,
+      )
       return
     }
     const selected = Array.from(files)
-    const invalid = selected.find((file) => !validFile(file))
+    const invalid = selected.find((file) => !validFile(file, videoOnly))
     if (invalid) {
       setMessage(
-        'Chọn ảnh JPEG, PNG, WebP tối đa 10 MB hoặc video MP4, WebM, MOV tối đa 100 MB.',
+        videoOnly
+          ? 'Chọn video MP4, WebM hoặc MOV tối đa 100 MB.'
+          : 'Chọn ảnh JPEG, PNG, WebP tối đa 10 MB hoặc video MP4, WebM, MOV tối đa 100 MB.',
       )
       return
     }
@@ -195,14 +206,18 @@ export default function CommunityMediaUploader({
   }
 
   return (
-    <section className="community-media-uploader" aria-labelledby="media-title">
+    <section className="community-media-uploader" aria-labelledby={titleId}>
       <div className="community-media-uploader-heading">
         <div>
-          <strong id="media-title">Ảnh hoặc video ngắn</strong>
+          <strong id={titleId}>
+            {videoOnly ? 'Video cho Reels' : 'Ảnh hoặc video ngắn'}
+          </strong>
           <p>
-            {compact
-              ? 'Tối đa 10 tệp · Ảnh ≤ 10 MB · Video ≤ 100 MB, 10 phút.'
-              : 'Ảnh được loại bỏ dữ liệu vị trí trước khi hiển thị. Video dài tối đa 10 phút.'}
+            {videoOnly
+              ? 'Một video tối đa 100 MB, dài tối đa 10 phút.'
+              : compact
+                ? 'Tối đa 10 tệp · Ảnh ≤ 10 MB · Video ≤ 100 MB, 10 phút.'
+                : 'Ảnh được loại bỏ dữ liệu vị trí trước khi hiển thị. Video dài tối đa 10 phút.'}
           </p>
         </div>
         <label className="community-media-picker">
@@ -210,9 +225,13 @@ export default function CommunityMediaUploader({
           <input
             ref={input}
             type="file"
-            multiple
-            accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime"
-            disabled={disabled || checking || items.length >= MAX_MEDIA}
+            multiple={!videoOnly}
+            accept={
+              videoOnly
+                ? 'video/mp4,video/webm,video/quicktime'
+                : 'image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime'
+            }
+            disabled={disabled || checking || items.length >= maxMedia}
             onChange={(event) => void selectFiles(event.target.files)}
           />
         </label>
@@ -260,7 +279,7 @@ export default function CommunityMediaUploader({
       )}
       {(!compact || items.length > 0) && (
         <small>
-          {items.length}/{MAX_MEDIA} tệp
+          {items.length}/{maxMedia} tệp
         </small>
       )}
     </section>
@@ -289,8 +308,9 @@ function videoSeconds(file: File) {
   })
 }
 
-function validFile(file: File) {
-  if (ALLOWED_IMAGE_TYPES.has(file.type)) return file.size <= MAX_IMAGE_BYTES
+function validFile(file: File, videoOnly: boolean) {
+  if (!videoOnly && ALLOWED_IMAGE_TYPES.has(file.type))
+    return file.size <= MAX_IMAGE_BYTES
   if (ALLOWED_VIDEO_TYPES.has(file.type)) return file.size <= MAX_VIDEO_BYTES
   return false
 }

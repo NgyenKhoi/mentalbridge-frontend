@@ -100,6 +100,7 @@ const AVATAR_PRESETS = new Set<CommunityAvatarPreset>([
   'SPROUT',
 ])
 const POST_AUTHOR_MODES = new Set(['PROFILE', 'ANONYMOUS'])
+const POST_KINDS = new Set(['POST', 'REEL'])
 const SENSITIVE_CONTENT_WARNINGS = new Set<CommunitySensitiveContentWarning>([
   'SENSITIVE_CONTENT',
 ])
@@ -561,7 +562,9 @@ function parsePost(
     'publishedAt',
     'updatedAt',
   ]
+  // kind stays optional until every backend serving this web has community 1.19: an older one sends none (a POST).
   const optionalKeys = [
+    'kind',
     'viewerState',
     'resourceAttachment',
     'sensitiveContentWarning',
@@ -573,9 +576,11 @@ function parsePost(
     typeof post.postId !== 'string' ||
     !UUID.test(post.postId) ||
     !author ||
-    !text(content, 1, detail ? 5000 : 421) ||
+    !text(content, 0, detail ? 5000 : 421) ||
+    (post.kind !== undefined &&
+      (typeof post.kind !== 'string' || !POST_KINDS.has(post.kind))) ||
     !Array.isArray(post.topics) ||
-    post.topics.length < 1 ||
+    post.topics.length > 3 ||
     !post.topics.every(
       (topic) =>
         typeof topic === 'string' && TOPICS.has(topic as CommunityTopicCode),
@@ -607,6 +612,7 @@ function parsePost(
   }
   return {
     ...post,
+    kind: post.kind ?? 'POST',
     author,
     resourceAttachment: resourceAttachment ?? null,
     sensitiveContentWarning:
@@ -640,17 +646,19 @@ export function parseCommunityPostWrite(
   const hasSensitiveContentWarning = Boolean(
     input && Object.hasOwn(input, 'sensitiveContentWarning'),
   )
+  const hasKind = Boolean(input && Object.hasOwn(input, 'kind'))
   const keys = ['content', 'topics', 'mediaIds']
+  if (hasKind) keys.push('kind')
   if (hasAuthorMode) keys.push('authorMode')
   if (hasResourceId) keys.push('resourceId')
   if (hasSensitiveContentWarning) keys.push('sensitiveContentWarning')
   if (
     !input ||
     !exactKeys(input, keys) ||
-    !text(input.content, 1, 5000) ||
-    (input.content as string).trim().length === 0 ||
+    !text(input.content, 0, 5000) ||
+    (hasKind &&
+      (typeof input.kind !== 'string' || !POST_KINDS.has(input.kind))) ||
     !Array.isArray(input.topics) ||
-    input.topics.length < 1 ||
     input.topics.length > 3 ||
     !input.topics.every(
       (topic) =>
@@ -666,6 +674,11 @@ export function parseCommunityPostWrite(
     (hasAuthorMode &&
       (typeof input.authorMode !== 'string' ||
         !POST_AUTHOR_MODES.has(input.authorMode))) ||
+    // Mirror of the server rules for readable errors; the server stays authoritative.
+    (input.kind === 'REEL'
+      ? input.mediaIds.length !== 1 || input.topics.length > 0
+      : (input.content as string).trim().length === 0 &&
+        input.mediaIds.length === 0) ||
     (hasResourceId &&
       input.resourceId !== null &&
       (typeof input.resourceId !== 'string' || !UUID.test(input.resourceId))) ||

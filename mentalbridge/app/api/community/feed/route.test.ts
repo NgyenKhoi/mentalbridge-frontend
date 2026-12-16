@@ -6,6 +6,7 @@ import { CommunityServiceError } from '@/lib/community/community-client'
 
 const communityMocks = vi.hoisted(() => ({
   feed: vi.fn(),
+  reels: vi.fn(),
   savedPosts: vi.fn(),
   detail: vi.fn(),
   topics: vi.fn(),
@@ -75,6 +76,7 @@ import {
   PUT as putBookmark,
 } from '../posts/[postId]/bookmark/route'
 import { GET as getFeed } from './route'
+import { GET as getReels } from '../reels/route'
 import { GET as getSavedPosts } from '../saved-posts/route'
 
 const postId = '20000000-0000-4000-8000-000000000009'
@@ -211,6 +213,35 @@ describe('/api/community read BFF', () => {
       expect((await response.json()).code).toBe('VALIDATION_FAILED')
     }
     expect(communityMocks.feed).not.toHaveBeenCalled()
+  })
+
+  it('forwards only a bounded cursor page to the Reels feed', async () => {
+    communityMocks.reels.mockResolvedValue({
+      items: [],
+      nextCursor: null,
+      hasMore: false,
+    })
+    const response = await getReels(
+      request('http://localhost/api/community/reels?limit=12&cursor=opaque-1'),
+    )
+
+    expect(response.status).toBe(200)
+    expect(communityMocks.reels.mock.calls[0][1].toString()).toBe(
+      'limit=12&cursor=opaque-1',
+    )
+    for (const query of [
+      'topic=MY_STORY',
+      'limit=51',
+      'cursor=https://bad',
+      'ownerId=other',
+    ]) {
+      const rejected = await getReels(
+        request(`http://localhost/api/community/reels?${query}`),
+      )
+      expect(rejected.status).toBe(400)
+      expect((await rejected.json()).code).toBe('VALIDATION_FAILED')
+    }
+    expect(communityMocks.reels).toHaveBeenCalledTimes(1)
   })
 
   it('loads post detail and governed topics without accepting an owner identity', async () => {

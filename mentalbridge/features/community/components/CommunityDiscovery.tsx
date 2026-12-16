@@ -71,14 +71,14 @@ export function CommunityPrompt({
 }
 
 export function CommunityMoments({
-  posts,
+  reels,
   onCreate,
   loading = false,
   onLoadMore,
   loadingMore = false,
   openViewer = false,
 }: Readonly<{
-  posts: readonly Story[]
+  reels: readonly Story[]
   onCreate: () => void
   loading?: boolean
   onLoadMore?: () => void
@@ -89,7 +89,7 @@ export function CommunityMoments({
   const [allOpen, setAllOpen] = useState(false)
   const [viewerOpen, setViewerOpen] = useState(openViewer)
   const [activeVideoId, setActiveVideoId] = useState<string | null>(null)
-  const videos = posts
+  const videos = reels
     .filter((post) => !post.sensitiveContentWarning)
     .flatMap((post) =>
       post.media
@@ -139,7 +139,7 @@ export function CommunityMoments({
             <Play size={14} fill="currentColor" />
           </span>
           <span className={styles.momentCopy}>
-            <strong>{post.contentPreview}</strong>
+            {post.contentPreview && <strong>{post.contentPreview}</strong>}
             <small>{post.author.displayName}</small>
           </span>
         </button>
@@ -170,8 +170,8 @@ export function CommunityMoments({
           <span>
             <Plus size={22} />
           </span>
-          <strong>Tạo khoảnh khắc</strong>
-          <small>Đăng video của bạn</small>
+          <strong>Tạo Reels</strong>
+          <small>Đăng Reels của bạn</small>
         </button>
         {cards(false)}
         {videos.length === 0 && (
@@ -184,7 +184,7 @@ export function CommunityMoments({
             <p>
               {loading
                 ? 'Những video đã đăng sẽ xuất hiện tại đây.'
-                : 'Một cảnh thường ngày, một điều bạn muốn kể. Đăng video để cùng chia sẻ với mọi người.'}
+                : 'Một cảnh thường ngày, một điều bạn muốn kể. Đăng Reels để cùng chia sẻ với mọi người.'}
             </p>
           </div>
         )}
@@ -201,7 +201,7 @@ export function CommunityMoments({
         <header className={styles.dialogHeader}>
           <div>
             <h2 id="community-all-moments">Khoảnh khắc & Reels</h2>
-            <p>Video do thành viên chia sẻ trong các bài viết đã tải.</p>
+            <p>Reels do thành viên cộng đồng chia sẻ.</p>
           </div>
           <button
             type="button"
@@ -219,7 +219,7 @@ export function CommunityMoments({
           <p className={styles.galleryEmpty}>
             {loading
               ? 'Đang tải video cộng đồng…'
-              : 'Chưa thấy video trong các bài viết đã tải. Bạn có thể đăng video của mình hoặc khám phá thêm các bài viết khác.'}
+              : 'Chưa có Reels nào. Bạn có thể là người đăng Reels đầu tiên.'}
           </p>
         )}
         <div className={styles.galleryActions}>
@@ -231,7 +231,7 @@ export function CommunityMoments({
               onCreate()
             }}
           >
-            Đăng video của bạn
+            Đăng Reels của bạn
           </button>
           {onLoadMore && (
             <button type="button" disabled={loadingMore} onClick={onLoadMore}>
