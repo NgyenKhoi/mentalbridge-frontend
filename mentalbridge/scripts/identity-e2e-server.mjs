@@ -95,6 +95,7 @@ const communityTopics = [
 const communityPosts = [
   {
     postId: '50000000-0000-4000-8000-000000000002',
+    kind: 'POST',
     author: {
       communityProfileId: '51000000-0000-4000-8000-000000000002',
       displayName: 'Minh An',
@@ -113,6 +114,7 @@ const communityPosts = [
   },
   {
     postId: '50000000-0000-4000-8000-000000000001',
+    kind: 'POST',
     author: {
       communityProfileId: '51000000-0000-4000-8000-000000000001',
       displayName: 'Thành viên đã rời cộng đồng',
@@ -1581,8 +1583,8 @@ const server = createServer(async (request, response) => {
       if (!actor) return
       const topics = url.searchParams.getAll('topic')
       const cursor = url.searchParams.get('cursor')
-      const visiblePosts = communityPosts.filter((post) =>
-        communityPostVisibleTo(post, actor),
+      const visiblePosts = communityPosts.filter(
+        (post) => post.kind === 'POST' && communityPostVisibleTo(post, actor),
       )
       const matching = topics.length
         ? visiblePosts.filter((post) =>
@@ -1609,6 +1611,33 @@ const server = createServer(async (request, response) => {
         nextCursor: hasMore ? 'community-next' : null,
         hasMore,
       })
+      return
+    }
+
+    if (
+      request.method === 'GET' &&
+      url.pathname === '/api/v1/community/reels'
+    ) {
+      const actor = journalActor(request, response)
+      if (!actor) return
+      const items = communityPosts
+        .filter(
+          (post) => post.kind === 'REEL' && communityPostVisibleTo(post, actor),
+        )
+        .map(({ content, ...post }) => ({
+          ...post,
+          contentPreview: content,
+          viewerState: {
+            reaction:
+              communityReactionByViewer.get(
+                `${actor.accountId}:${post.postId}`,
+              ) ?? null,
+            bookmarked: communityBookmarks.has(
+              `${actor.accountId}:${post.postId}`,
+            ),
+          },
+        }))
+      json(response, 200, { items, nextCursor: null, hasMore: false })
       return
     }
 
@@ -1678,6 +1707,7 @@ const server = createServer(async (request, response) => {
                 displayName: 'Thành viên MentalBridge',
                 state: 'ACTIVE',
               },
+        kind: body.kind ?? 'POST',
         content: body.content,
         topics: body.topics,
         media: attachedMedia,

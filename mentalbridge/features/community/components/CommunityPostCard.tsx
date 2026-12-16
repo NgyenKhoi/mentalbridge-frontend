@@ -151,7 +151,9 @@ export default function CommunityPostCard({
       <CommunitySensitiveContent
         warned={post.sensitiveContentWarning === 'SENSITIVE_CONTENT'}
       >
-        <p className="community-card-copy">{post.contentPreview}</p>
+        {post.contentPreview && (
+          <p className="community-card-copy">{post.contentPreview}</p>
+        )}
         <CommunityMedia media={post.media} />
         <MediaNotice availability={post.mediaAvailability} />
         {post.resourceAttachment && (
