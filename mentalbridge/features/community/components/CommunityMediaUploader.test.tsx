@@ -117,4 +117,22 @@ describe('CommunityMediaUploader', () => {
         Object.defineProperty(HTMLMediaElement.prototype, 'duration', duration)
     }
   })
+
+  it('takes one video only when it serves a Reel', async () => {
+    render(<CommunityMediaUploader videoOnly onChange={vi.fn()} />)
+    const picker = screen.getByLabelText('Thêm tệp')
+    expect(picker).not.toHaveAttribute('multiple')
+    expect(picker).toHaveAttribute(
+      'accept',
+      'video/mp4,video/webm,video/quicktime',
+    )
+
+    fireEvent.change(picker, {
+      target: { files: [new File(['x'], 'cover.png', { type: 'image/png' })] },
+    })
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Chọn video MP4, WebM hoặc MOV',
+    )
+    expect(mocks.upload).not.toHaveBeenCalled()
+  })
 })

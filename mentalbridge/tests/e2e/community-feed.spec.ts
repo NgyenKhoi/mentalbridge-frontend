@@ -149,7 +149,7 @@ test.describe('Community feed journey', () => {
       .getByLabel('Nội dung', { exact: true })
       .fill('Một câu chuyện mới do mình chủ động chia sẻ.')
     await page
-      .getByRole('group', { name: 'Chọn 1–3 chủ đề' })
+      .getByRole('group', { name: 'Chủ đề (không bắt buộc)' })
       .getByText('Câu chuyện của tôi')
       .click()
     await page.getByText('Đăng ẩn danh', { exact: true }).click()
@@ -193,7 +193,7 @@ test.describe('Community feed journey', () => {
       .locator('#community-post-content')
       .fill('Tài nguyên này đã giúp mình dừng lại và thở chậm hơn.')
     await page
-      .getByRole('group', { name: 'Chọn 1–3 chủ đề' })
+      .getByRole('group', { name: 'Chủ đề (không bắt buộc)' })
       .locator('label')
       .last()
       .click()
@@ -349,16 +349,12 @@ test.describe('Community feed journey', () => {
     await expect(
       page.getByRole('radio', { name: 'Đăng ẩn danh' }),
     ).toBeChecked()
+    await page.getByLabel('Nội dung', { exact: true }).fill('')
     await page.getByRole('button', { name: 'Đăng câu chuyện' }).click()
     await expect(
       page.getByRole('dialog', { name: 'Tạo bài viết' }).getByRole('alert'),
-    ).toHaveText('Chọn ít nhất một chủ đề cho bài viết.')
-    await expect(
-      page
-        .getByRole('group', { name: 'Chọn 1–3 chủ đề' })
-        .getByRole('checkbox')
-        .first(),
-    ).toBeFocused()
+    ).toHaveText('Viết nội dung hoặc thêm ảnh, video để đăng bài.')
+    await expect(page.getByLabel('Nội dung', { exact: true })).toBeFocused()
   })
 
   test('persists an author warning and requires an explicit reveal on detail', async ({
@@ -376,7 +372,7 @@ test.describe('Community feed journey', () => {
       .locator('#community-post-content')
       .fill('Một câu chuyện có chi tiết nhạy cảm do tác giả chủ động cảnh báo.')
     await page
-      .getByRole('group', { name: 'Chọn 1–3 chủ đề' })
+      .getByRole('group', { name: 'Chủ đề (không bắt buộc)' })
       .getByText('Câu chuyện của tôi')
       .click()
     await page

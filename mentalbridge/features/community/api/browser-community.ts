@@ -83,6 +83,16 @@ export async function getCommunityFeed(
   return response.data
 }
 
+export async function getCommunityReels(cursor?: string) {
+  const params = new URLSearchParams({ limit: '12' })
+  if (cursor) params.set('cursor', cursor)
+  const response = await browserApiClient.get<CommunityFeedPage>(
+    '/community/reels',
+    { params },
+  )
+  return response.data
+}
+
 export async function getCommunitySavedPosts(cursor?: string) {
   const params = new URLSearchParams({ limit: '12' })
   if (cursor) params.set('cursor', cursor)

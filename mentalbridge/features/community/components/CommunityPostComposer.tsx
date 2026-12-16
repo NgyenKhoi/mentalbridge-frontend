@@ -9,6 +9,7 @@ import {
   NotebookPen,
   Smile,
   Sprout,
+  Video,
 } from 'lucide-react'
 import { Dialog } from '@/components/ui/Dialog'
 import { Disclosure } from '@/components/ui/Disclosure'
@@ -27,15 +28,17 @@ const MAX_CONTENT = 5000
 export default function CommunityPostComposer({
   topics,
   suggestion = '',
-  mediaRequest = 0,
+  reelRequest = 0,
 }: Readonly<{
   topics: CommunityTopic[]
   suggestion?: string
-  mediaRequest?: number
+  /** Increase to open the composer in Reels mode. */
+  reelRequest?: number
 }>) {
   const router = useRouter()
   const [expanded, setExpanded] = useState(false)
   const [content, setContent] = useState('')
+  const [kind, setKind] = useState<'POST' | 'REEL'>('POST')
   const [selected, setSelected] = useState<CommunityTopicCode[]>([])
   const [submitting, setSubmitting] = useState(false)
   const [mediaIds, setMediaIds] = useState<string[]>([])
@@ -43,32 +46,39 @@ export default function CommunityPostComposer({
     'PROFILE',
   )
   const [mediaBusy, setMediaBusy] = useState(false)
+  const [reelIds, setReelIds] = useState<string[]>([])
+  const [reelBusy, setReelBusy] = useState(false)
+  const [reelOpened, setReelOpened] = useState(false)
   const [resourceId, setResourceId] = useState<string | null>(null)
   const [sensitiveContentWarning, setSensitiveContentWarning] = useState<
     'SENSITIVE_CONTENT' | null
   >(null)
   const [message, setMessage] = useState('')
   const [contentError, setContentError] = useState('')
-  const [topicsError, setTopicsError] = useState('')
   const [panel, setPanel] = useState<'media' | 'resource' | null>(null)
   const [mediaOpened, setMediaOpened] = useState(false)
   const [resourceOpened, setResourceOpened] = useState(false)
   const editor = useRef<HTMLTextAreaElement>(null)
-  const topicGroup = useRef<HTMLFieldSetElement>(null)
   const publishLock = useRef(false)
   const command = useRef<{ signature: string; key: string } | undefined>(
     undefined,
   )
   const length = [...content].length
+  const reel = kind === 'REEL'
   const hasDraft = Boolean(
-    content || selected.length || mediaIds.length || mediaBusy || resourceId,
+    content ||
+    selected.length ||
+    mediaIds.length ||
+    mediaBusy ||
+    resourceId ||
+    reelIds.length ||
+    reelBusy,
   )
   const [appliedSuggestion, setAppliedSuggestion] = useState(suggestion)
-  const [appliedMediaRequest, setAppliedMediaRequest] = useState(mediaRequest)
-  if (mediaRequest !== appliedMediaRequest) {
-    setAppliedMediaRequest(mediaRequest)
-    setMediaOpened(true)
-    setPanel('media')
+  const [appliedReelRequest, setAppliedReelRequest] = useState(reelRequest)
+  if (reelRequest !== appliedReelRequest) {
+    setAppliedReelRequest(reelRequest)
+    chooseKind('REEL')
     setExpanded(true)
   }
   if (suggestion !== appliedSuggestion) {
@@ -97,9 +107,23 @@ export default function CommunityPostComposer({
     [],
   )
 
+  const updateReel = useCallback(
+    ({ mediaIds: readyIds, busy }: { mediaIds: string[]; busy: boolean }) => {
+      setReelIds(readyIds)
+      setReelBusy(busy)
+    },
+    [],
+  )
+
+  function chooseKind(next: 'POST' | 'REEL') {
+    setKind(next)
+    setMessage('')
+    setContentError('')
+    if (next === 'REEL') setReelOpened(true)
+  }
+
   function toggle(topic: CommunityTopicCode) {
     setMessage('')
-    setTopicsError('')
     setSelected((current) =>
       current.includes(topic)
         ? current.filter((value) => value !== topic)
@@ -112,31 +136,35 @@ export default function CommunityPostComposer({
   async function submit() {
     if (publishLock.current) return
     const normalized = content.trim()
-    if (!normalized || length > MAX_CONTENT) {
-      setContentError(
-        !normalized
-          ? 'Viết nội dung bạn muốn chia sẻ.'
-          : 'Rút gọn nội dung còn tối đa 5.000 ký tự.',
-      )
+    const attached = reel ? reelIds : mediaIds
+    if (length > MAX_CONTENT) {
+      setContentError('Rút gọn nội dung còn tối đa 5.000 ký tự.')
       editor.current?.focus()
       return
     }
-    if (selected.length === 0) {
-      setTopicsError('Chọn ít nhất một chủ đề cho bài viết.')
-      topicGroup.current?.querySelector('input')?.focus()
+    if (reel ? reelBusy : mediaBusy) {
+      setMessage('Hãy chờ tệp tải lên xong trước khi đăng.')
       return
     }
-    if (mediaBusy) {
-      setMessage('Hãy chờ tệp tải lên xong trước khi đăng bài.')
+    if (reel ? attached.length !== 1 : !normalized && attached.length === 0) {
+      if (reel) setMessage('Chọn một video để đăng Reels.')
+      else {
+        setContentError('Viết nội dung hoặc thêm ảnh, video để đăng bài.')
+        editor.current?.focus()
+      }
       return
     }
+    // A Reel is one video with an optional caption: no topics, no resource.
+    // kind goes only with a Reel: a POST relies on the backend default, so an older backend still accepts it.
     const input = {
+      ...(reel ? { kind } : {}),
       content: normalized,
-      topics: selected,
-      mediaIds,
+      topics: reel ? [] : selected,
+      mediaIds: attached,
       authorMode,
-      resourceId,
-      sensitiveContentWarning,
+      resourceId: reel ? null : resourceId,
+      // Reels carry no sensitive-content warning: the Reels feed holds only content that can play at once (owner 12-16).
+      sensitiveContentWarning: reel ? null : sensitiveContentWarning,
     }
     const signature = JSON.stringify(input)
     if (!command.current || command.current.signature !== signature)
@@ -151,8 +179,11 @@ export default function CommunityPostComposer({
       setSelected([])
       setResourceId(null)
       setMediaIds([])
+      setReelIds([])
       setExpanded(false)
-      router.push('/community/' + result.post.postId)
+      router.push(
+        reel ? '/community/reels' : '/community/' + result.post.postId,
+      )
     } catch (cause) {
       setMessage(
         cause instanceof ApiError && cause.status === 409
@@ -223,13 +254,23 @@ export default function CommunityPostComposer({
             type="button"
             aria-label="Thêm ảnh và video vào bài viết"
             onClick={() => {
+              chooseKind('POST')
               setMediaOpened(true)
               setPanel('media')
               setExpanded(true)
             }}
-            disabled={topics.length === 0}
           >
             <ImagePlus size={15} /> Ảnh / video
+          </button>
+          <button
+            type="button"
+            aria-label="Đăng video vào Reels"
+            onClick={() => {
+              chooseKind('REEL')
+              setExpanded(true)
+            }}
+          >
+            <Video size={15} /> Reels
           </button>
           <Link href="/journal">
             <NotebookPen size={15} /> Nhật ký riêng
@@ -238,28 +279,22 @@ export default function CommunityPostComposer({
             type="button"
             aria-label="Đính kèm tài nguyên vào bài viết"
             onClick={() => {
+              chooseKind('POST')
               setResourceOpened(true)
               setPanel('resource')
               setExpanded(true)
             }}
-            disabled={topics.length === 0}
           >
             <Smile size={15} /> Tài nguyên
           </button>
           <button
             className={styles.quickContinue}
             type="button"
-            disabled={topics.length === 0}
             onClick={() => setExpanded(true)}
           >
             {hasDraft ? 'Viết tiếp' : 'Viết bài'}
           </button>
         </div>
-        {topics.length === 0 && (
-          <p className={styles.quickUnavailable}>
-            Chủ đề đang được cập nhật. Bạn có thể quay lại đăng bài sau.
-          </p>
-        )}
       </section>
       <Dialog
         open={expanded}
@@ -280,8 +315,14 @@ export default function CommunityPostComposer({
         >
           <header className={styles.heading}>
             <div>
-              <h2 id="composer-title">Tạo bài viết</h2>
-              <p>Chia sẻ với cộng đồng của bạn</p>
+              <h2 id="composer-title">
+                {reel ? 'Đăng Reels' : 'Tạo bài viết'}
+              </h2>
+              <p>
+                {reel
+                  ? 'Một video ngắn cho cộng đồng'
+                  : 'Chia sẻ với cộng đồng của bạn'}
+              </p>
             </div>
             <button
               type="button"
@@ -294,6 +335,37 @@ export default function CommunityPostComposer({
             </button>
           </header>
           <div className={styles.body}>
+            <fieldset className={styles.kindSwitch} disabled={submitting}>
+              <legend className={styles.srOnly}>Loại nội dung</legend>
+              <div className={styles.identityOptions}>
+                <label>
+                  <input
+                    type="radio"
+                    name="community-post-kind"
+                    checked={!reel}
+                    onChange={() => chooseKind('POST')}
+                  />
+                  <ComposerIcon name="write" />
+                  <span>Bài viết</span>
+                </label>
+                <label>
+                  <input
+                    type="radio"
+                    name="community-post-kind"
+                    checked={reel}
+                    onChange={() => chooseKind('REEL')}
+                  />
+                  <ComposerIcon name="video" />
+                  <span>Reels</span>
+                </label>
+              </div>
+              {reel && (
+                <p>
+                  Reels xuất hiện ở mục Khoảnh khắc & Reels, không nằm trong
+                  bảng tin bài viết.
+                </p>
+              )}
+            </fieldset>
             <fieldset className={styles.identity} disabled={submitting}>
               <legend>Đăng bài với</legend>
               <div className={styles.identityOptions}>
@@ -327,7 +399,7 @@ export default function CommunityPostComposer({
             </fieldset>
             <div className={styles.editor}>
               <label className={styles.srOnly} htmlFor="community-post-content">
-                Nội dung
+                {reel ? 'Chú thích' : 'Nội dung'}
               </label>
               <textarea
                 ref={editor}
@@ -339,7 +411,11 @@ export default function CommunityPostComposer({
                 maxLength={MAX_CONTENT * 2}
                 rows={4}
                 style={{ resize: 'none' }}
-                placeholder="Viết trải nghiệm, suy nghĩ hoặc một bước tiến nhỏ…"
+                placeholder={
+                  reel
+                    ? 'Thêm một dòng cho video của bạn (không bắt buộc)…'
+                    : 'Viết trải nghiệm, suy nghĩ hoặc một bước tiến nhỏ…'
+                }
                 onChange={(event) => {
                   setContent(event.target.value)
                   setMessage('')
@@ -370,111 +446,120 @@ export default function CommunityPostComposer({
                 </span>
               </div>
             </div>
-            <fieldset
-              ref={topicGroup}
-              className={styles.topics}
-              disabled={submitting}
-              aria-describedby="community-topic-help community-topic-error"
-            >
-              <legend>Chọn 1–3 chủ đề</legend>
-              <span id="community-topic-help" className={styles.topicHelp}>
-                Giúp người đọc tìm thấy câu chuyện của bạn
-              </span>
-              <div className={styles.topicChoices}>
-                {topics.map((topic) => (
-                  <label key={topic.code}>
-                    <input
-                      type="checkbox"
-                      checked={selected.includes(topic.code)}
-                      disabled={
-                        !selected.includes(topic.code) && selected.length >= 3
-                      }
-                      onChange={() => toggle(topic.code)}
-                    />
-                    <span>{topic.label}</span>
-                  </label>
-                ))}
+            <div className={styles.modePane} hidden={reel}>
+              {topics.length > 0 && (
+                <fieldset
+                  className={styles.topics}
+                  disabled={submitting}
+                  aria-describedby="community-topic-help"
+                >
+                  <legend>Chủ đề (không bắt buộc)</legend>
+                  <span id="community-topic-help" className={styles.topicHelp}>
+                    Chọn tối đa 3 để người đọc dễ tìm thấy câu chuyện của bạn
+                  </span>
+                  <div className={styles.topicChoices}>
+                    {topics.map((topic) => (
+                      <label key={topic.code}>
+                        <input
+                          type="checkbox"
+                          checked={selected.includes(topic.code)}
+                          disabled={
+                            !selected.includes(topic.code) &&
+                            selected.length >= 3
+                          }
+                          onChange={() => toggle(topic.code)}
+                        />
+                        <span>{topic.label}</span>
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              )}
+              <div className={styles.attachmentToolbar}>
+                <span>Thêm vào bài viết</span>
+                <div>
+                  <button
+                    type="button"
+                    disabled={submitting}
+                    aria-expanded={panel === 'media'}
+                    aria-controls="community-composer-media"
+                    onClick={() => {
+                      setMediaOpened(true)
+                      setPanel(panel === 'media' ? null : 'media')
+                    }}
+                  >
+                    <ComposerIcon name="image" />
+                    Ảnh / video
+                    {mediaBusy ? (
+                      <span className={styles.attachmentCount}>Đang tải</span>
+                    ) : mediaIds.length > 0 ? (
+                      <span className={styles.attachmentCount}>
+                        {mediaIds.length}
+                      </span>
+                    ) : null}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={submitting}
+                    aria-expanded={panel === 'resource'}
+                    aria-controls="community-composer-resource"
+                    onClick={() => {
+                      setResourceOpened(true)
+                      setPanel(panel === 'resource' ? null : 'resource')
+                    }}
+                  >
+                    <ComposerIcon name="resource" />
+                    Tài nguyên
+                    {resourceId && (
+                      <span className={styles.attachmentCount}>1</span>
+                    )}
+                  </button>
+                </div>
               </div>
-              <span
-                id="community-topic-error"
-                className={styles.fieldError}
-                role={topicsError ? 'alert' : undefined}
+              <div
+                id="community-composer-media"
+                className={styles.attachmentPanel}
+                hidden={panel !== 'media'}
               >
-                {topicsError}
-              </span>
-            </fieldset>
-            <div className={styles.attachmentToolbar}>
-              <span>Thêm vào bài viết</span>
-              <div>
-                <button
-                  type="button"
-                  disabled={submitting}
-                  aria-expanded={panel === 'media'}
-                  aria-controls="community-composer-media"
-                  onClick={() => {
-                    setMediaOpened(true)
-                    setPanel(panel === 'media' ? null : 'media')
-                  }}
-                >
-                  <ComposerIcon name="image" />
-                  Ảnh / video
-                  {mediaBusy ? (
-                    <span className={styles.attachmentCount}>Đang tải</span>
-                  ) : mediaIds.length > 0 ? (
-                    <span className={styles.attachmentCount}>
-                      {mediaIds.length}
-                    </span>
-                  ) : null}
-                </button>
-                <button
-                  type="button"
-                  disabled={submitting}
-                  aria-expanded={panel === 'resource'}
-                  aria-controls="community-composer-resource"
-                  onClick={() => {
-                    setResourceOpened(true)
-                    setPanel(panel === 'resource' ? null : 'resource')
-                  }}
-                >
-                  <ComposerIcon name="resource" />
-                  Tài nguyên
-                  {resourceId && (
-                    <span className={styles.attachmentCount}>1</span>
-                  )}
-                </button>
+                {mediaOpened && (
+                  <CommunityMediaUploader
+                    compact
+                    disabled={submitting}
+                    onChange={updateMedia}
+                  />
+                )}
+              </div>
+              <div
+                id="community-composer-resource"
+                className={styles.attachmentPanel}
+                hidden={panel !== 'resource'}
+              >
+                {resourceOpened && (
+                  <CommunityResourceSelector
+                    compact
+                    value={resourceId}
+                    disabled={submitting}
+                    onChange={(value) => {
+                      setResourceId(value)
+                      setMessage('')
+                    }}
+                  />
+                )}
               </div>
             </div>
-            <div
-              id="community-composer-media"
-              className={styles.attachmentPanel}
-              hidden={panel !== 'media'}
-            >
-              {mediaOpened && (
-                <CommunityMediaUploader
-                  compact
-                  disabled={submitting}
-                  onChange={updateMedia}
-                />
+            <div className={styles.modePane} hidden={!reel}>
+              {reelOpened && (
+                <div className={styles.attachmentPanel}>
+                  <CommunityMediaUploader
+                    compact
+                    videoOnly
+                    disabled={submitting}
+                    onChange={updateReel}
+                  />
+                </div>
               )}
             </div>
-            <div
-              id="community-composer-resource"
-              className={styles.attachmentPanel}
-              hidden={panel !== 'resource'}
-            >
-              {resourceOpened && (
-                <CommunityResourceSelector
-                  compact
-                  value={resourceId}
-                  disabled={submitting}
-                  onChange={(value) => {
-                    setResourceId(value)
-                    setMessage('')
-                  }}
-                />
-              )}
-            </div>
-            <div className={styles.sensitive}>
+            <div className={styles.sensitive} hidden={reel}>
               <label className={styles.sensitiveToggle}>
                 <input
                   type="checkbox"
@@ -520,10 +605,18 @@ export default function CommunityPostComposer({
               </button>
               <button
                 type="submit"
-                disabled={submitting || mediaBusy || length > MAX_CONTENT}
+                disabled={
+                  submitting ||
+                  (reel ? reelBusy : mediaBusy) ||
+                  length > MAX_CONTENT
+                }
               >
                 <ComposerIcon name="send" />
-                {submitting ? 'Đang đăng…' : 'Đăng câu chuyện'}
+                {submitting
+                  ? 'Đang đăng…'
+                  : reel
+                    ? 'Đăng Reels'
+                    : 'Đăng câu chuyện'}
               </button>
             </div>
           </footer>
@@ -545,6 +638,7 @@ function ComposerIcon({
     | 'resource'
     | 'shield'
     | 'send'
+    | 'video'
 }>) {
   return (
     <svg
@@ -593,6 +687,12 @@ function ComposerIcon({
         </>
       )}
       {name === 'send' && <path d="m3 3 19 9-19 9 4-9-4-9Zm4 9h15" />}
+      {name === 'video' && (
+        <>
+          <rect x="3" y="6" width="13" height="12" rx="3" />
+          <path d="m16 10 5-3v10l-5-3" />
+        </>
+      )}
     </svg>
   )
 }
