@@ -19,6 +19,9 @@ import { createJournalApi } from './journal-api'
 import { JournalScreen } from './JournalScreen'
 import type { JournalNavigationState } from './JournalEditor'
 
+// A constant: new options on every render would re-set them and re-render the navigator.
+const NO_GESTURE = { gestureEnabled: false }
+
 function AccountJournalRoute({
   config,
   subject,
@@ -97,7 +100,7 @@ function AccountJournalRoute({
   }, [binding])
   return (
     <>
-      <Stack.Screen options={{ gestureEnabled: false }} />
+      <Stack.Screen options={NO_GESTURE} />
       <JournalScreen
         api={binding.api}
         planApi={binding.planApi}

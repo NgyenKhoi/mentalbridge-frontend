@@ -1,8 +1,8 @@
-import { StyleSheet, Text, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
+import { Text } from '@/components/Text'
 import { Pressable } from '@/mam/Pressable'
 
 import { colors } from '@/theme/tokens'
-import { useDashboardFonts } from '@/theme/useDashboardFonts'
 
 import type { AvailabilitySlot } from './specialist-contract'
 import { defaultTimezone } from './specialist-model'
@@ -59,7 +59,7 @@ export function AvailabilityMonth({
   onSelect: (day: string) => void
   onBrowse: (day: string) => void
 }) {
-  const serif = useDashboardFonts() && s.serif
+  const serif = s.serif
   const first = new Date(day.slice(0, 7) + '-01T00:00:00Z')
   const offset = (first.getUTCDay() + 6) % 7
   const month = first.getUTCMonth()

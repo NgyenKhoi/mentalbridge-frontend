@@ -59,6 +59,17 @@ jest.mock('@/auth/session-context', () => ({
   }),
 }))
 
+// Home reads again on return only after its data has aged; the tests move the clock instead of waiting.
+async function returnToHomeAfterAWhile() {
+  const now = Date.now()
+  const clock = jest.spyOn(Date, 'now').mockReturnValue(now + 31_000)
+  try {
+    await act(async () => focusEffect?.())
+  } finally {
+    clock.mockRestore()
+  }
+}
+
 function view(api: HomeApi, ui: ReactElement = <UserHomeScreen api={api} />) {
   const client = new QueryClient({
     defaultOptions: {
@@ -183,9 +194,19 @@ describe('USER Home next-step hub', () => {
 
     await screen.findByText('Tiếp tục khi bạn thấy phù hợp')
     await act(async () => focusEffect?.())
-    await act(async () => focusEffect?.())
+    await returnToHomeAfterAWhile()
     await screen.findByText('Dành năm phút để chăm sóc bản thân')
     expect(getNextStep).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not read Home again when the user returns within seconds', async () => {
+    const getNextStep = jest.fn().mockResolvedValue(pausedPlanHome)
+    await view({ getNextStep })
+
+    await screen.findByText('Tiếp tục khi bạn thấy phù hợp')
+    await act(async () => focusEffect?.())
+    await act(async () => focusEffect?.())
+    expect(getNextStep).toHaveBeenCalledTimes(1)
   })
 
   it('refreshes the owner decision after returning from a Resource occurrence', async () => {
@@ -206,7 +227,7 @@ describe('USER Home next-step hub', () => {
 
     await screen.findByRole('button', { name: 'Bắt đầu hoạt động' })
     await act(async () => focusEffect?.())
-    await act(async () => focusEffect?.())
+    await returnToHomeAfterAWhile()
     await screen.findByText('Không còn hoạt động đang chờ hôm nay')
     expect(
       screen.queryByRole('button', { name: 'Bắt đầu hoạt động' }),
@@ -223,7 +244,7 @@ describe('USER Home next-step hub', () => {
 
     await screen.findByText('Tiếp tục khi bạn thấy phù hợp')
     await act(async () => focusEffect?.())
-    await act(async () => focusEffect?.())
+    await returnToHomeAfterAWhile()
     await screen.findByText(
       'Chưa cập nhật được thay đổi mới nhất. Bước đang hiển thị là lần tải gần nhất; bạn có thể thử lại.',
     )

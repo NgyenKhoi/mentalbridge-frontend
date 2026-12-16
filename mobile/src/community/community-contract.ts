@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-export const communityContractVersion = '1.11.0'
+export const communityContractVersion = '1.19.0'
 const id = z.uuid()
 const version = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER)
 const text = (minimum: number, maximum: number) =>
@@ -26,6 +26,7 @@ export const topicSchema = z.enum([
   'EXPERIENCE_SHARING',
   'HELPFUL_RESOURCE',
 ])
+export const postKindSchema = z.enum(['POST', 'REEL'])
 export const avatarSchema = z.enum([
   'LEAF',
   'SUNRISE',
@@ -84,10 +85,13 @@ export const mediaSchema = z.strictObject({
   durationSeconds: z.number().int().positive().nullable(),
   altText: text(0, 300).nullable(),
 })
+export const topicListSchema = z.array(topicSchema).max(3).refine(unique)
 const postFields = {
   postId: id,
+  // Read models: kind defaults to POST while the backend (1.19) may not be deployed yet.
+  kind: postKindSchema.default('POST'),
   author: authorSchema,
-  topics: z.array(topicSchema).min(1).refine(unique),
+  topics: topicListSchema,
   media: z.array(mediaSchema).max(10),
   mediaAvailability: z.enum(['NONE', 'READY', 'PARTIAL', 'UNAVAILABLE']),
   counts: z.strictObject({ comments: version, reactions: version }),
@@ -104,10 +108,10 @@ const safeMedia = (post: { mediaAvailability: string; media: unknown[] }) =>
   !['NONE', 'UNAVAILABLE'].includes(post.mediaAvailability) ||
   post.media.length === 0
 export const postSummarySchema = z
-  .strictObject({ ...postFields, contentPreview: text(1, 421) })
+  .strictObject({ ...postFields, contentPreview: text(0, 421) })
   .refine(safeMedia)
 export const postDetailSchema = z
-  .strictObject({ ...postFields, content: text(1, 5000) })
+  .strictObject({ ...postFields, content: text(0, 5000) })
   .refine(safeMedia)
 const cursorFields = {
   nextCursor: z.string().min(1).max(256).nullable(),
@@ -130,14 +134,22 @@ export const topicsSchema = z
     }),
   )
   .refine((topics) => unique(topics.map((topic) => topic.code)))
-export const postWriteSchema = z.strictObject({
-  content: nonBlank(5000),
-  topics: z.array(topicSchema).min(1).max(3).refine(unique),
-  mediaIds: z.array(id).max(10).refine(unique),
-  authorMode: z.enum(['PROFILE', 'ANONYMOUS']),
-  resourceId: id.nullable(),
-  sensitiveContentWarning: z.literal('SENSITIVE_CONTENT').nullable(),
-})
+export const postWriteSchema = z
+  .strictObject({
+    kind: postKindSchema.optional(),
+    content: text(0, 5000),
+    topics: topicListSchema,
+    mediaIds: z.array(id).max(10).refine(unique),
+    authorMode: z.enum(['PROFILE', 'ANONYMOUS']),
+    resourceId: id.nullable(),
+    sensitiveContentWarning: z.literal('SENSITIVE_CONTENT').nullable(),
+  })
+  // POST: text or media, topics optional. REEL: one video, no topics, caption optional.
+  .refine((post) =>
+    post.kind === 'REEL'
+      ? post.mediaIds.length === 1 && post.topics.length === 0
+      : post.content.trim() !== '' || post.mediaIds.length > 0,
+  )
 export const commentSchema = z.strictObject({
   commentId: id,
   postId: id,
@@ -259,6 +271,7 @@ export const commandKeySchema = z
   .min(16)
   .max(128)
   .regex(/^[\x20-\x7e]+$/)
+export type CommunityPostKind = z.infer<typeof postKindSchema>
 export type CommunityTopicCode = z.infer<typeof topicSchema>
 export type CommunityTopic = z.infer<typeof topicsSchema>[number]
 export type CommunityPost = z.infer<typeof postDetailSchema>

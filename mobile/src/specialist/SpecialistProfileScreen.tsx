@@ -14,10 +14,9 @@ import {
   Modal,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   View,
 } from 'react-native'
+import { Text, TextInput } from '@/components/Text'
 import { Pressable } from '@/mam/Pressable'
 
 import { ApiError } from '@/api/api-error'
@@ -27,7 +26,6 @@ import { Screen } from '@/components/Screen'
 import { AccountSignOutButton } from '@/components/AccountSignOutButton'
 import { SpecialistOverviewTabBar } from '@/navigation/SpecialistOverviewTabBar'
 import { colors, radii, spacing, typography } from '@/theme/tokens'
-import { useDashboardFonts } from '@/theme/useDashboardFonts'
 
 import type { SpecialistApi } from './specialist-api'
 import type {
@@ -190,7 +188,6 @@ function ProfileSection({
   detail,
   expanded,
   onPress,
-  serif,
   children,
 }: {
   number: string
@@ -198,7 +195,6 @@ function ProfileSection({
   detail: string
   expanded: boolean
   onPress: () => void
-  serif: boolean
   children: ReactNode
 }) {
   return (
@@ -212,9 +208,7 @@ function ProfileSection({
       >
         <Text style={styles.sectionNumber}>{number}</Text>
         <View style={styles.grow}>
-          <Text style={[styles.sectionTitle, serif && styles.serif]}>
-            {title}
-          </Text>
+          <Text style={[styles.sectionTitle, styles.serif]}>{title}</Text>
           <Text style={styles.sectionDetail}>{detail}</Text>
         </View>
         <Text aria-hidden style={styles.chevron}>
@@ -231,7 +225,6 @@ export function SpecialistProfileScreen({
 }: Readonly<{ api: SpecialistApi }>) {
   const { session, signOut } = useSession()
   const queryClient = useQueryClient()
-  const serif = useDashboardFonts()
   const [sections, setSections] = useState<string[]>(['01'])
   const [preview, setPreview] = useState(false)
   const toggleSection = (section: string) =>
@@ -554,7 +547,7 @@ export function SpecialistProfileScreen({
         >
           <Text style={styles.avatarText}>{initials}</Text>
         </Pressable>
-        <Text style={[styles.mastheadTitle, serif && styles.serif]}>Hồ sơ</Text>
+        <Text style={[styles.mastheadTitle, styles.serif]}>Hồ sơ</Text>
         <NotificationBell accessibilityLabel="Thông báo" />
       </View>
       <GuideReplayButton />
@@ -572,7 +565,7 @@ export function SpecialistProfileScreen({
       </View>
       <Text
         accessibilityRole="header"
-        style={[styles.title, styles.heroTitle, serif && styles.serif]}
+        style={[styles.title, styles.heroTitle, styles.serif]}
       >
         Hồ sơ chuyên gia
       </Text>
@@ -586,7 +579,7 @@ export function SpecialistProfileScreen({
             <Text style={styles.avatarText}>{initials}</Text>
           </View>
           <View style={styles.grow}>
-            <Text style={[styles.sectionTitle, serif && styles.serif]}>
+            <Text style={[styles.sectionTitle, styles.serif]}>
               {form.displayName || 'Hồ sơ chuyên gia'}
             </Text>
             <Text style={styles.sectionDetail}>Chuyên gia tâm lý</Text>
@@ -601,9 +594,7 @@ export function SpecialistProfileScreen({
               key={label}
               style={[styles.stat, index === 3 && styles.statAccent]}
             >
-              <Text style={[styles.statValue, serif && styles.serif]}>
-                {value}
-              </Text>
+              <Text style={[styles.statValue, styles.serif]}>{value}</Text>
               <Text style={styles.statLabel}>{label}</Text>
             </View>
           ))}
@@ -652,7 +643,6 @@ export function SpecialistProfileScreen({
           detail={'Họ tên, danh xưng, định hướng tham vấn'}
           expanded={sections.includes('01')}
           onPress={() => toggleSection('01')}
-          serif={serif}
         >
           <View style={styles.field}>
             <Text style={styles.label}>Họ và tên hiển thị</Text>
@@ -698,7 +688,6 @@ export function SpecialistProfileScreen({
           detail={'Kinh nghiệm và lĩnh vực hỗ trợ'}
           expanded={sections.includes('02')}
           onPress={() => toggleSection('02')}
-          serif={serif}
         >
           <View style={styles.field}>
             <Text style={styles.label}>Số năm kinh nghiệm</Text>
@@ -741,7 +730,6 @@ export function SpecialistProfileScreen({
           detail={'60 phút / phiên tư vấn trực tuyến'}
           expanded={sections.includes('03')}
           onPress={() => toggleSection('03')}
-          serif={serif}
         >
           <Text style={styles.helpText}>Mỗi phiên tư vấn kéo dài 60 phút.</Text>
         </ProfileSection>
@@ -755,7 +743,6 @@ export function SpecialistProfileScreen({
           }
           expanded={sections.includes('04')}
           onPress={() => toggleSection('04')}
-          serif={serif}
         >
           {credentials.isError ? (
             <PrimaryButton
@@ -899,7 +886,7 @@ export function SpecialistProfileScreen({
             <ScrollView contentContainerStyle={styles.sectionBody}>
               <Text
                 accessibilityRole="header"
-                style={[styles.sectionTitle, serif && styles.serif]}
+                style={[styles.sectionTitle, styles.serif]}
               >
                 Xem trước hồ sơ
               </Text>

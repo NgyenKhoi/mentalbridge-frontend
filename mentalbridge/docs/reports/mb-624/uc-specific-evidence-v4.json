@@ -1776,10 +1776,10 @@
       },
       "mobile": {
         "state": "CODE_READY",
-        "source": "mobile/src/emotion/EmotionCheckInScreen.test.tsx",
-        "scenario": "shows sparse history as missing data and only authoritative 7/14/30 periods",
+        "source": "mobile/src/look-back/look-back-view.test.ts",
+        "scenario": "calls a chặng sparse under five recorded days",
         "assertions": [
-          "getProgress: jest.fn().mockResolvedValue(progress([2, 4, 6])),"
+          "expect(isSparseChapter(days([3, 3, 3, 3, null, null]))).toBe(true)"
         ]
       }
     },

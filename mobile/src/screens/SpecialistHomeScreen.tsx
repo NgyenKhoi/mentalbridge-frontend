@@ -3,17 +3,16 @@ import { router, type Href } from 'expo-router'
 import {
   ActivityIndicator,
   StyleSheet,
-  Text,
   View,
   useWindowDimensions,
 } from 'react-native'
+import { Text } from '@/components/Text'
 import { Pressable } from '@/mam/Pressable'
 
 import { Screen } from '@/components/Screen'
 import { SpecialistOverviewTabBar } from '@/navigation/SpecialistOverviewTabBar'
 import type { SpecialistDashboard } from '@/specialist/specialist-dashboard-contract'
 import { colors } from '@/theme/tokens'
-import { useDashboardFonts } from '@/theme/useDashboardFonts'
 
 const background = '#F8F8F2'
 const dark = '#173932'
@@ -117,8 +116,7 @@ export function SpecialistHomeScreen({
   onRetry?: () => void
 } = {}) {
   const { fontScale } = useWindowDimensions()
-  const fontsLoaded = useDashboardFonts()
-  const serif = fontsLoaded && s.serif
+  const serif = s.serif
   const profile = dashboard?.profile
   const status = dashboard ? profileStatus[dashboard.operationalStatus] : null
   const pending = visibleCount(dashboard?.pendingAppointmentRequests)

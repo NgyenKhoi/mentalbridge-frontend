@@ -1,7 +1,8 @@
 import { randomUUID } from 'expo-crypto'
 import { useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { StyleSheet, Text, TextInput, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
+import { Text, TextInput } from '@/components/Text'
 import { Pressable } from '@/mam/Pressable'
 
 import { ApiError } from '@/api/api-error'

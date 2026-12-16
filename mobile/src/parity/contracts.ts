@@ -45,6 +45,11 @@ export type VoiceConsentCommand = A['VoiceConsentCommand']
 export type Engagement = A['ReplaceSupportPlanOccurrenceEngagementRequest']
 const ajv = new Ajv({ strict: false, allErrors: false })
 addFormats(ajv)
+// ISO 8601 allows fractional seconds and Java's Duration emits them (PT541H26M7.519556S); ajv-formats rejects them.
+ajv.addFormat(
+  'duration',
+  /^P(?!$)((\d+Y)?(\d+M)?(\d+D)?(T(?=\d)(\d+H)?(\d+M)?(\d+(\.\d+)?S)?)?|(\d+W)?)$/,
+)
 ajv.addFormat('int64', { type: 'number', validate: Number.isSafeInteger })
 ajv.addFormat('int32', { type: 'number', validate: Number.isInteger })
 ajv.addSchema(schema)

@@ -1,5 +1,7 @@
-import { useDashboardFonts } from '@/theme/dashboard-fonts'
 import { EmotionCheckInScreen } from '@/emotion/EmotionCheckInScreen'
+import { emotionOptions } from '@/emotion/emotion-presentation'
+import { MoodIcon } from '@/emotion/MoodIcon'
+import { PressableScale } from '@/components/PressableScale'
 import { MamCard } from '@/mam/MamCard'
 import { useMamPageTarget } from '@/mam/use-mam-target'
 import { publishMamResources } from '@/mam/core/mam-resources'
@@ -17,6 +19,7 @@ import {
 } from '@/resources/resource-model'
 import {
   skipToken,
+  useIsFetching,
   useMutation,
   useQuery,
   useQueryClient,
@@ -33,13 +36,12 @@ import {
   FlatList,
   Image,
   StyleSheet,
-  Text,
-  TextInput,
   type ScrollView,
   type TextStyle,
   useWindowDimensions,
   View,
 } from 'react-native'
+import { Text, TextInput } from '@/components/Text'
 import { Pressable } from '@/mam/Pressable'
 
 import type { AppointmentApi } from '@/appointments/appointment-api'
@@ -101,6 +103,49 @@ const appointmentCalendar = new Intl.DateTimeFormat('en-GB', {
   year: 'numeric',
 })
 
+const appointmentHour = new Intl.DateTimeFormat('en-GB', {
+  timeZone: appointmentTimeZone,
+  hour: '2-digit',
+  hourCycle: 'h23',
+})
+// Coming back to Home reads again only what is older than this: a tab switch is not a reason to refetch.
+const HOME_FOCUS_STALE_MS = 30_000
+
+/** Settles the emotion card once Home's next step has been read; its own subscription keeps the fetch state off Home. */
+function EmotionFocusOpener({
+  armed,
+  homeKey,
+  onOpen,
+}: Readonly<{
+  armed: boolean
+  homeKey: readonly unknown[]
+  onOpen: () => void
+}>) {
+  const fetching = useIsFetching({ queryKey: homeKey }) > 0
+  useEffect(() => {
+    if (!armed || fetching) return
+    const frame = requestAnimationFrame(onOpen)
+    return () => cancelAnimationFrame(frame)
+  }, [armed, fetching, onOpen])
+  return null
+}
+
+/** The resource shelf's empty state: the loading skeleton while it is read, so Home does not re-render on that fetch. */
+function ResourceShelfEmpty({
+  queryKey,
+}: Readonly<{ queryKey: readonly unknown[] }>) {
+  const fetching = useIsFetching({ queryKey }) > 0
+  return fetching ? (
+    <View
+      accessible
+      accessibilityLabel="Đang tải tài nguyên"
+      style={webFontStyles.resourceSkeleton}
+    />
+  ) : (
+    <Text style={webFontStyles.appointmentMeta}>Chưa có tài nguyên.</Text>
+  )
+}
+
 function appointmentDay(start: Date, now: Date) {
   const calendarDay = appointmentCalendar.format(start)
   if (calendarDay === appointmentCalendar.format(now)) return 'Hôm nay'
@@ -114,26 +159,18 @@ function deviceTimeZone() {
   return 'Asia/Ho_Chi_Minh'
 }
 
-const moods = [
-  { value: 'GREAT', label: 'Rất tốt', emoji: '😄', background: '#FDF3DC' },
-  { value: 'GOOD', label: 'Tốt', emoji: '😊', background: '#EAFAF2' },
-  { value: 'OKAY', label: 'Bình thường', emoji: '😌', background: '#FCFBE5' },
-  { value: 'LOW', label: 'Không tốt', emoji: '🥱', background: '#FFF2EC' },
-  { value: 'VERY_LOW', label: 'Rất tệ', emoji: '😟', background: '#FCF0F4' },
-] as const
-
 const weekdays = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']
 
 function SecondaryAction({
   label,
   href,
   light = false,
-  styles = systemFontStyles,
+  styles = webFontStyles,
 }: Readonly<{
   label: string
   href: Href
   light?: boolean
-  styles?: typeof systemFontStyles | typeof webFontStyles
+  styles?: typeof webFontStyles
 }>) {
   return (
     <Pressable
@@ -182,8 +219,7 @@ export function UserHomeScreen({
     'getBookmarks' | 'saveBookmark' | 'deleteBookmark'
   >
 }>) {
-  const fontsLoaded = useDashboardFonts()
-  const styles = fontsLoaded ? webFontStyles : systemFontStyles
+  const styles = webFontStyles
   const { session } = useSession()
   const { width } = useWindowDimensions()
   const queryClient = useQueryClient()
@@ -208,8 +244,9 @@ export function UserHomeScreen({
   const reduceMotion = useReducedMotion()
   const [emotionCardY, setEmotionCardY] = useState<number | null>(null)
   const timeZone = deviceTimeZone()
+  const homeKey = ['home-next-step', session?.subject, timeZone] as const
   const query = useQuery({
-    queryKey: ['home-next-step', session?.subject, timeZone],
+    queryKey: homeKey,
     queryFn: () => api.getNextStep(timeZone),
     enabled: Boolean(session?.subject),
     refetchOnMount: 'always',
@@ -257,25 +294,14 @@ export function UserHomeScreen({
       params: emotionOrigin.state === 'valid' ? emotionOrigin.value : {},
     })
 
-  useEffect(() => {
-    if (focus !== 'emotion' || emotionCardY === null || query.isFetching) return
-    const frame = requestAnimationFrame(() => {
-      openEmotion(parseEmotionPlanOrigin(occurrenceId, actionId))
-      router.setParams(
-        occurrenceId !== undefined || actionId !== undefined
-          ? { focus: undefined, occurrenceId: undefined, actionId: undefined }
-          : { focus: undefined },
-      )
-    })
-    return () => cancelAnimationFrame(frame)
-  }, [
-    focus,
-    occurrenceId,
-    actionId,
-    emotionCardY,
-    query.isFetching,
-    openEmotion,
-  ])
+  const openFocusedEmotion = useCallback(() => {
+    openEmotion(parseEmotionPlanOrigin(occurrenceId, actionId))
+    router.setParams(
+      occurrenceId !== undefined || actionId !== undefined
+        ? { focus: undefined, occurrenceId: undefined, actionId: undefined }
+        : { focus: undefined },
+    )
+  }, [occurrenceId, actionId, openEmotion])
 
   const presentation = query.data ? homePresentation(query.data) : null
   const readyEmotionContext =
@@ -285,13 +311,7 @@ export function UserHomeScreen({
       ? emotionContext.data
       : null
   const today = new Date()
-  const hour = Number(
-    new Intl.DateTimeFormat('en-GB', {
-      timeZone: appointmentTimeZone,
-      hour: '2-digit',
-      hourCycle: 'h23',
-    }).format(today),
-  )
+  const hour = Number(appointmentHour.format(today))
   const localDate = localDateInTimeZone(today, appointmentTimeZone)
   const greeting =
     hour < 12
@@ -388,8 +408,9 @@ export function UserHomeScreen({
     },
     Boolean(subject && notificationApi),
   )
+  const resourcesKey = ['home-resources', subject, 'vi-VN'] as const
   const resources = useQuery({
-    queryKey: ['home-resources', subject, 'vi-VN'],
+    queryKey: resourcesKey,
     queryFn: resourceApi
       ? () => resourceApi.listResources({ locale: 'vi-VN', limit: 8 })
       : skipToken,
@@ -429,18 +450,30 @@ export function UserHomeScreen({
     credits.data?.packageCode === 'PREMIUM'
   useFocusEffect(
     useCallback(() => {
-      void queryClient.invalidateQueries({
-        queryKey: ['notifications', subject, session?.role, 'home'],
-      })
-      void queryClient.invalidateQueries({
-        queryKey: ['emotion-check-in', subject, 'history'],
-      })
+      // Writes elsewhere invalidate these keys themselves; a plain return reads only what has gone stale.
+      const stale = (queryKey: readonly unknown[]) =>
+        Date.now() - (queryClient.getQueryState(queryKey)?.dataUpdatedAt ?? 0) >
+        HOME_FOCUS_STALE_MS
+      const notificationsKey = ['notifications', subject, session?.role, 'home']
+      if (stale(notificationsKey))
+        void queryClient.invalidateQueries({ queryKey: notificationsKey })
+      const historyKey = ['emotion-check-in', subject, 'history']
+      if (stale([...historyKey, 30]))
+        void queryClient.invalidateQueries({ queryKey: historyKey })
       if (firstFocus.current) {
         firstFocus.current = false
         return
       }
-      void refetchHome()
-    }, [queryClient, refetchHome, session?.role, subject]),
+      if (stale(['home-next-step', session?.subject, timeZone]))
+        void refetchHome()
+    }, [
+      queryClient,
+      refetchHome,
+      session?.role,
+      session?.subject,
+      subject,
+      timeZone,
+    ]),
   )
 
   const searchTerm = search.trim().toLocaleLowerCase('vi')
@@ -475,11 +508,11 @@ export function UserHomeScreen({
         </Pressable>
       </View>
       <View style={styles.weekRow}>
-        {moods.map(({ value, label, emoji, background }) => {
+        {emotionOptions.map(({ value, label }) => {
           const selected =
             (inlineSelection?.mood ?? byDate.get(localDate)) === value
           return (
-            <Pressable
+            <PressableScale
               key={value}
               accessibilityRole="button"
               accessibilityLabel={label}
@@ -492,15 +525,16 @@ export function UserHomeScreen({
                   styles.moodCircle,
                   { width: moodSize, height: moodSize },
                   selected && styles.moodCircleSelected,
-                  {
-                    backgroundColor: selected ? colors.tealDeep : background,
-                  },
                 ]}
               >
-                <Text style={styles.moodEmoji}>{emoji}</Text>
+                <MoodIcon
+                  emotion={value}
+                  size={moodSize - 6}
+                  active={selected}
+                />
               </View>
               <Text style={styles.quickLabel}>{label}</Text>
-            </Pressable>
+            </PressableScale>
           )
         })}
       </View>
@@ -767,6 +801,11 @@ export function UserHomeScreen({
 
   const dashboard = (
     <Screen layout="dashboard" backgroundColor="#F8FAF8" scrollRef={scrollRef}>
+      <EmotionFocusOpener
+        armed={focus === 'emotion' && emotionCardY !== null}
+        homeKey={homeKey}
+        onOpen={openFocusedEmotion}
+      />
       <View style={styles.masthead}>
         <View style={styles.avatar}>
           {avatarApi ? (
@@ -925,7 +964,6 @@ export function UserHomeScreen({
                       }
                     : {})}
                   inlineSelection={inlineSelection}
-                  useDashboardFont={fontsLoaded}
                   beforeProgress={weekSummary}
                   formHeader={moodPicker}
                   savedAppearance={{
@@ -1122,14 +1160,8 @@ export function UserHomeScreen({
                   Tải lại thư viện
                 </Text>
               </Pressable>
-            ) : resources.isFetching ? (
-              <View
-                accessible
-                accessibilityLabel="Đang tải tài nguyên"
-                style={styles.resourceSkeleton}
-              />
             ) : (
-              <Text style={styles.appointmentMeta}>Chưa có tài nguyên.</Text>
+              <ResourceShelfEmpty queryKey={resourcesKey} />
             )}
           </MamCard>
           {bookmarkMutation.isError && (
@@ -1290,7 +1322,7 @@ export function UserHomeScreen({
             pressed && styles.pressed,
           ]}
         >
-          <View>
+          <View style={styles.moreTitleBlock}>
             <Text style={styles.moreTitle}>Các khu vực khác</Text>
             <Text style={styles.supporting}>
               Tin nhắn, lịch hẹn và công cụ tự chăm sóc
@@ -1532,14 +1564,13 @@ const dashboardStyles = {
     gap: spacing.xs,
   },
   moodCircle: {
-    borderWidth: 1,
-    borderColor: colors.line,
-    borderRadius: radii.panel,
+    borderWidth: 3,
+    borderColor: 'transparent',
+    borderRadius: radii.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  moodCircleSelected: { borderWidth: 3, borderColor: '#B9E9CC' },
-  moodEmoji: { fontSize: 24 },
+  moodCircleSelected: { borderColor: colors.tealDeep },
   emotionSaved: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1998,6 +2029,10 @@ const dashboardStyles = {
     minHeight: 64,
     paddingVertical: spacing.md,
   },
+  moreTitleBlock: {
+    flex: 1,
+    minWidth: 0,
+  },
   moreTitle: {
     color: colors.ink,
     fontSize: typography.body,
@@ -2013,6 +2048,7 @@ const dashboardStyles = {
     color: colors.tealDeep,
     fontSize: 14,
     fontWeight: '700',
+    flexShrink: 0,
     marginLeft: spacing.md,
   },
   links: {
@@ -2023,8 +2059,6 @@ const dashboardStyles = {
     opacity: 0.65,
   },
 } satisfies Record<string, TextStyle>
-
-const systemFontStyles = StyleSheet.create(dashboardStyles)
 
 const sans = { fontFamily: 'DashboardSans' }
 const serif = { fontFamily: 'DashboardSerif' }

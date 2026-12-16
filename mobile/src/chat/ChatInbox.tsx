@@ -3,18 +3,16 @@ import {
   ActivityIndicator,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   useWindowDimensions,
   View,
 } from 'react-native'
+import { Text, TextInput } from '@/components/Text'
 import Animated from 'react-native-reanimated'
 import { Pressable } from '@/mam/Pressable'
 import type { Appointment } from '@/appointments/appointment-contract'
 import { Screen } from '@/components/Screen'
 import { useRevealProps } from '@/components/motion'
 import { PressableScale } from '@/components/PressableScale'
-import { useResourceFonts } from '@/resources/useResourceFonts'
 import { colors, radii, spacing } from '@/theme/tokens'
 import {
   chatDisplayTimeZone,
@@ -56,9 +54,8 @@ export function ChatInbox({
   onRetry: () => void
   onOpen: (id: string) => void
 }>) {
-  const loaded = useResourceFonts()
-  const font = loaded ? { fontFamily: 'ResourceSans' } : undefined
-  const heading = loaded ? { fontFamily: 'ResourceSerif' } : undefined
+  const font = { fontFamily: 'ResourceSans' }
+  const heading = { fontFamily: 'ResourceSerif' }
   const { width } = useWindowDimensions()
   const phoneTabs = role === 'SPECIALIST' && width <= 480
   const reveal = useRevealProps()

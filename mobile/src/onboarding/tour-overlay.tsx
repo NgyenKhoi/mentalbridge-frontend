@@ -5,9 +5,9 @@ import {
   Easing,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from 'react-native'
+import { Text } from '@/components/Text'
 import { Pressable } from '@/mam/Pressable'
 import type { GuideStep } from './guide-steps'
 import { spotlightRect, tooltipLayout, type TourRect } from './tour-layout'

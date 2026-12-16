@@ -1,6 +1,7 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons'
 import { useEffect, useState, type ReactNode, type RefObject } from 'react'
-import { StyleSheet, Text, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
+import { Text } from '@/components/Text'
 import Animated, { FadeOut } from 'react-native-reanimated'
 
 import { PressableScale } from '@/components/PressableScale'

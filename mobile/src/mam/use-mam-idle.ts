@@ -18,7 +18,9 @@ export function useMamIdle(enabled: boolean, onIdle: () => void) {
   useEffect(() => {
     if (!enabled) return
     let timer = setTimeout(() => latest.current(), IDLE_MS)
-    const unsubscribe = subscribeMamTouch(() => {
+    const unsubscribe = subscribeMamTouch(({ start }) => {
+      // A finger that stays down moves for a while: only a new touch restarts the wait.
+      if (!start) return
       clearTimeout(timer)
       timer = setTimeout(() => latest.current(), IDLE_MS)
     })

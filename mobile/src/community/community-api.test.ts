@@ -40,6 +40,10 @@ describe('direct public Community API', () => {
     expect(String(get.mock.calls[0]?.[1].params)).toBe(
       'limit=20&topic=MY_STORY&topic=SMALL_MILESTONE&cursor=opaque',
     )
+    await api.reels('next')
+    expect(get).toHaveBeenLastCalledWith('/api/v1/community/reels', {
+      params: { limit: 20, cursor: 'next' },
+    })
     await api.saved()
     expect(get).toHaveBeenLastCalledWith('/api/v1/community/saved-posts', {
       params: { limit: 20 },

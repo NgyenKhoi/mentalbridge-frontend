@@ -259,10 +259,7 @@ function screeningFrom(
   }
 }
 
-/**
- * The days a look-back covers: a chapter's own days (`from`..`to`), a running chapter's days so far, or the last 14.
- * shortcut: a legacy chapter longer than 14 days shows its last 14, the road has room for two weeks; upgrade with a longer road.
- */
+/** The days a look-back covers: a chapter's own days (`from`..`to`), a running chapter's days so far, or the last 14. */
 export function windowDays(
   daily: readonly ActivityDashboardDay[],
   from?: string,
@@ -270,9 +267,9 @@ export function windowDays(
 ) {
   const recent = daily.slice(-WINDOW_DAYS)
   if (to) {
-    const days = daily
-      .filter((day) => day.localDate >= (from ?? '') && day.localDate <= to)
-      .slice(-WINDOW_DAYS)
+    const days = daily.filter(
+      (day) => day.localDate >= (from ?? '') && day.localDate <= to,
+    )
     return days.length > 0 ? days : recent
   }
   const inChapter = from

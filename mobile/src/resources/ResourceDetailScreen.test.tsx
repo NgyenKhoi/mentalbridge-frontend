@@ -37,10 +37,6 @@ jest.mock('./BreathingMedia', () => ({
   BreathingMedia: ({ children }: { children: ReactNode }) => children,
 }))
 jest.mock('./MindfulnessSound', () => ({ MindfulnessSound: () => null }))
-jest.mock('@/theme/useDashboardFonts', () => ({
-  useDashboardFonts: () => false,
-}))
-jest.mock('./useResourceFonts', () => ({ useResourceFonts: () => false }))
 jest.mock('expo-router', () => ({
   useFocusEffect: (effect: () => void | (() => void)) => {
     const React = jest.requireActual<{
@@ -261,7 +257,8 @@ it.each([
     })
     await screen.findByText('Chưa cập nhật được nội dung tài nguyên.')
     let scroll = screen.getByText(resource.title).parent
-    while (scroll && !scroll.props.onScroll) scroll = scroll.parent
+    // The shared Screen only listens to onScroll while Mầm is perched; its end-of-drag handler is always set.
+    while (scroll && !scroll.props.onScrollEndDrag) scroll = scroll.parent
     expect(scroll).not.toBeNull()
     const content = within(scroll!)
     expect(content.getByText(resource.title)).toBeOnTheScreen()

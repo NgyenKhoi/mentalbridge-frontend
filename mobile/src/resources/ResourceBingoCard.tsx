@@ -1,11 +1,13 @@
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { router } from 'expo-router'
-import { useRef } from 'react'
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native'
-import { Pressable } from '@/mam/Pressable'
+import { useRef, useState } from 'react'
+import { ActivityIndicator, StyleSheet, View } from 'react-native'
 
 import { ApiError } from '@/api/api-error'
+import { BottomSheet } from '@/community/CommunityBottomSheet'
+import { PressableScale } from '@/components/PressableScale'
 import { PrimaryButton } from '@/components/PrimaryButton'
+import { Text } from '@/components/Text'
 import type { RewardApi } from '@/rewards/reward-api'
 import type { ResourceBingoBoard } from '@/rewards/reward-contract'
 import type { SupportPlanActionApi } from '@/support-plan/support-plan-action-api'
@@ -23,24 +25,28 @@ const winLines = [
   [1, 5, 9],
   [3, 5, 7],
 ]
+const MOSS = '#1C4A3C'
+const INK = '#16302A'
+const MUTED = '#546B60'
+const BINGO_TITLE = 'Bingo hoạt động trong kế hoạch'
 
+/** Web plan Bingo: a banner on the page, the board in a sheet (web `ResourceBingoPanel` in a dialog). */
 export function ResourceBingoCard({
   api,
   planApi,
   subject,
   today,
   timezone,
-  fontsLoaded,
 }: Readonly<{
   api: RewardApi
   planApi: SupportPlanActionApi
   subject: string
   today: string
   timezone: string
-  fontsLoaded: boolean
 }>) {
   const client = useQueryClient()
   const saving = useRef(false)
+  const [open, setOpen] = useState(false)
   const day = new Date(`${today}T00:00:00Z`).getUTCDay()
   const weekStart = shiftLocalDate(today, -((day + 6) % 7))
   const plan = useQuery({
@@ -118,90 +124,98 @@ export function ResourceBingoCard({
     },
   })
   const items = board.data?.board.items ?? []
-  const marked = items.filter(
-    (item) => item.evidence !== 'NONE' || item.selfConfirmedAt !== null,
+  const isMarked = (item: (typeof items)[number]) =>
+    item.evidence === 'CONTENT_VERIFIED' ||
+    item.evidence === 'SELF_CONFIRMED' ||
+    item.selfConfirmedAt !== null
+  const marked = items.filter((item) => !item.retired && isMarked(item))
+  const markedPositions = new Set(
+    items.filter(isMarked).map((item) => item.position),
   )
-  const markedPositions = new Set(marked.map((item) => item.position))
   const won = winLines.some((line) =>
     line.every((position) => markedPositions.has(position)),
   )
   const failed = plan.isError || board.isError
   const loading = plan.isPending || (plan.isSuccess && board.isPending)
-  const percent = items.length
-    ? Math.round((marked.length / items.length) * 100)
-    : 0
+  const week = new Intl.DateTimeFormat('vi-VN', {
+    day: 'numeric',
+    month: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(`${weekStart}T00:00:00Z`))
+
+  const failure = failed ? (
+    <View accessibilityLiveRegion="assertive" style={styles.notice}>
+      <Text accessibilityRole="alert" style={styles.small}>
+        Chưa thể tải Bingo tuần này.
+      </Text>
+      <PrimaryButton
+        label="Thử tải lại Bingo"
+        tone="outline"
+        size="compact"
+        onPress={() => {
+          void (plan.isError ? plan.refetch() : board.refetch())
+        }}
+      />
+    </View>
+  ) : null
 
   return (
-    <View style={styles.card} testID="resources-bingo">
-      <View style={styles.heading}>
-        <View style={styles.flex}>
-          <Text
-            accessibilityRole="header"
-            style={[styles.title, fontsLoaded && styles.serif]}
-          >
-            Bingo Thói Quen Tâm Trí
-          </Text>
-          <Text style={styles.small}>
-            Tuần từ{' '}
-            {new Intl.DateTimeFormat('vi-VN', {
-              day: 'numeric',
-              month: 'numeric',
-              timeZone: 'UTC',
-            }).format(new Date(`${weekStart}T00:00:00Z`))}
-          </Text>
-        </View>
-        {items.length ? (
-          <Text style={styles.count}>
-            {marked.length}/{items.length} ô · {percent}%
-          </Text>
-        ) : null}
-      </View>
+    <View testID="resources-bingo" style={styles.wrap}>
       {loading ? (
         <ActivityIndicator
           accessibilityLabel="Đang tải Bingo"
           color={colors.tealDeep}
         />
       ) : null}
-      {failed ? (
-        <>
-          <Text accessibilityRole="alert" style={styles.small}>
-            Chưa thể tải Bingo tuần này.
-          </Text>
-          <PrimaryButton
-            label="Thử tải lại Bingo"
-            tone="light"
-            onPress={() => {
-              void (plan.isError ? plan.refetch() : board.refetch())
-            }}
-          />
-        </>
-      ) : !loading && !items.length ? (
-        <>
-          <Text style={styles.small}>
-            Chưa có Bingo từ kế hoạch hiện tại. Bạn có thể xem các hoạt động
-            trong kế hoạch của mình.
-          </Text>
-          <PrimaryButton
-            label="Xem kế hoạch"
-            tone="light"
-            onPress={() => router.push('/(user)/support-plan')}
-          />
-        </>
-      ) : null}
+      {open ? null : failure}
       {items.length ? (
-        <>
-          <View
-            accessibilityRole="progressbar"
-            accessibilityValue={{
-              min: 0,
-              max: items.length,
-              now: marked.length,
-            }}
-            accessibilityLabel="Hoạt động Bingo đã đánh dấu"
-            style={styles.track}
-          >
-            <View style={[styles.fill, { width: `${percent}%` }]} />
+        <View style={styles.banner}>
+          <View style={styles.bannerHead}>
+            <View accessible={false} style={styles.icon}>
+              <MaterialCommunityIcons
+                accessible={false}
+                name="bullseye-arrow"
+                size={24}
+                color={MOSS}
+              />
+            </View>
+            <View style={styles.flex}>
+              <Text accessibilityRole="header" style={styles.title}>
+                {BINGO_TITLE}
+              </Text>
+              <View style={styles.badges}>
+                <Text style={styles.badge}>Tuần {week}</Text>
+                <Text style={[styles.badge, styles.progressBadge]}>
+                  {marked.length}/9 ô hoàn thành
+                </Text>
+              </View>
+            </View>
           </View>
+          <Text style={styles.copy}>
+            {marked.length === 0
+              ? 'Tự đánh dấu các hoạt động bạn đã hoàn thành để theo dõi sự tiến bộ.'
+              : `Bạn đã hoàn thành ${marked.length}/9 hoạt động tuần này. Nhấn để mở bảng chi tiết.`}
+          </Text>
+          <PrimaryButton
+            label="Mở bảng Bingo"
+            size="secondary"
+            onPress={() => setOpen(true)}
+          />
+        </View>
+      ) : null}
+      <BottomSheet
+        visible={open && items.length > 0}
+        onClose={() => setOpen(false)}
+        title={BINGO_TITLE}
+      >
+        <View style={styles.sheet}>
+          <Text style={styles.small}>
+            Tuần {week} · {marked.length}/9 ô đã hoàn thành
+          </Text>
+          {open ? failure : null}
+          <Text style={styles.small}>
+            Bạn có thể tự đánh dấu hoặc bỏ đánh dấu hoạt động đã làm.
+          </Text>
           <View style={styles.grid}>
             {Array.from({ length: 9 }, (_, index) => {
               const position = index + 1
@@ -215,7 +229,7 @@ export function ResourceBingoCard({
                     accessible
                     accessibilityLabel="Ô trống"
                   >
-                    <Text style={styles.small}>Chưa có hoạt động</Text>
+                    <Text style={styles.tileState}>Chưa có hoạt động</Text>
                   </View>
                 )
               const confirmed =
@@ -230,7 +244,7 @@ export function ResourceBingoCard({
                 item.retired ||
                 (item.evidence === 'CONTENT_VERIFIED' && !confirmed)
               return (
-                <Pressable
+                <PressableScale
                   key={cellKey}
                   accessibilityRole="checkbox"
                   accessibilityLabel={item.label}
@@ -251,11 +265,10 @@ export function ResourceBingoCard({
                       marked: !confirmed,
                     })
                   }}
-                  style={({ pressed }) => [
+                  style={[
                     styles.tile,
                     checked && styles.marked,
                     item.retired && styles.retired,
-                    pressed && styles.pressed,
                   ]}
                 >
                   <Text
@@ -268,15 +281,18 @@ export function ResourceBingoCard({
                     {item.label}
                   </Text>
                   <Text style={styles.tileState}>
-                    {item.retired
-                      ? 'Đã dừng'
-                      : item.evidence === 'CONTENT_VERIFIED'
-                        ? 'Đã xác minh'
-                        : confirmed
-                          ? 'Tự đánh dấu'
-                          : 'Chạm để ghi'}
+                    {update.isPending &&
+                    update.variables.position === item.position
+                      ? 'Đang lưu…'
+                      : item.retired
+                        ? 'Không còn trong kế hoạch'
+                        : item.evidence === 'CONTENT_VERIFIED'
+                          ? 'Đã ghi nhận'
+                          : confirmed
+                            ? 'Bạn đã đánh dấu'
+                            : ''}
                   </Text>
-                </Pressable>
+                </PressableScale>
               )
             })}
           </View>
@@ -293,65 +309,77 @@ export function ResourceBingoCard({
               Chưa lưu được dấu vừa chọn. Bảng đã được tải lại để bạn thử tiếp.
             </Text>
           ) : null}
-        </>
-      ) : null}
+          <Text style={styles.small}>
+            Đánh dấu của bạn sẽ tự động được lưu lại.
+          </Text>
+          <PrimaryButton
+            label="Hoàn tất"
+            size="primary"
+            fullWidth
+            onPress={() => setOpen(false)}
+          />
+        </View>
+      </BottomSheet>
     </View>
   )
 }
 
 const styles = StyleSheet.create({
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius: 24,
-    padding: spacing.lg,
+  wrap: { gap: spacing.md },
+  banner: {
     gap: spacing.md,
+    padding: spacing.lg,
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#e7eee9',
+    borderColor: '#D4E9DD',
+    backgroundColor: '#F2F8F4',
   },
-  heading: {
-    flexDirection: 'row',
+  bannerHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  icon: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
     alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
+    justifyContent: 'center',
+    backgroundColor: '#E3F6EE',
   },
-  flex: { flex: 1, minWidth: 170 },
-  title: { fontSize: 19, lineHeight: 27, color: colors.ink },
-  serif: { fontFamily: 'ResourceSerif' },
-  small: { color: colors.inkSoft, fontSize: 12, lineHeight: 18 },
-  count: {
-    color: colors.tealDeep,
-    backgroundColor: colors.tealPale,
-    borderRadius: radii.pill,
+  flex: { flex: 1, gap: 6 },
+  title: { color: INK, fontSize: 17, lineHeight: 23 },
+  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  badge: {
     overflow: 'hidden',
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 5,
+    borderRadius: radii.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    backgroundColor: '#FFFFFF',
+    color: MUTED,
     fontSize: 12,
+    lineHeight: 16,
+    fontWeight: '700',
   },
-  track: {
-    height: 6,
-    backgroundColor: '#edf1ee',
-    borderRadius: radii.pill,
-    overflow: 'hidden',
-  },
-  fill: { height: '100%', backgroundColor: colors.tealDeep },
+  progressBadge: { backgroundColor: '#E3F6EE', color: '#126E52' },
+  copy: { color: MUTED, fontSize: 14, lineHeight: 20 },
+  notice: { gap: spacing.sm },
+  small: { color: MUTED, fontSize: 14, lineHeight: 20 },
+  sheet: { gap: spacing.md, paddingBottom: spacing.sm },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   tile: {
     flexBasis: '30%',
     flexGrow: 1,
     minHeight: 104,
     padding: spacing.sm,
-    borderRadius: 18,
-    backgroundColor: '#edf1ee',
+    borderRadius: 16,
+    backgroundColor: '#EDF1EE',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
+    gap: 4,
   },
   empty: { opacity: 0.6 },
-  marked: { backgroundColor: '#d4e5db' },
+  marked: { backgroundColor: '#D4E5DB' },
   retired: { opacity: 0.55 },
   check: {
-    width: 22,
-    lineHeight: 22,
+    width: 24,
+    lineHeight: 24,
     textAlign: 'center',
     borderRadius: radii.pill,
     overflow: 'hidden',
@@ -359,19 +387,23 @@ const styles = StyleSheet.create({
   },
   checked: { color: colors.white, backgroundColor: colors.tealDeep },
   tileLabel: {
-    color: colors.ink,
-    fontSize: 12,
-    lineHeight: 17,
+    color: INK,
+    fontSize: 13,
+    lineHeight: 18,
     textAlign: 'center',
   },
-  tileState: { color: colors.inkSoft, fontSize: 10, textAlign: 'center' },
+  tileState: {
+    color: MUTED,
+    fontSize: 12,
+    lineHeight: 16,
+    textAlign: 'center',
+  },
   note: {
-    backgroundColor: '#eaf2ed',
-    borderRadius: 15,
+    backgroundColor: '#EAF2ED',
+    borderRadius: 14,
     padding: spacing.md,
     color: colors.tealDeep,
-    fontSize: 13,
-    lineHeight: 19,
+    fontSize: 14,
+    lineHeight: 20,
   },
-  pressed: { opacity: 0.7 },
 })

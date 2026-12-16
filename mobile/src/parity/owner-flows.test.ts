@@ -42,6 +42,30 @@ function transport(value: unknown) {
   return { requests, client: create({ adapter }) }
 }
 describe('native owner boundaries', () => {
+  it('accepts the fractional-second durations Java emits for screening progress', () => {
+    const point = (assessmentId: string, totalScore: number) => ({
+      assessmentId,
+      questionnaireVersion: 'phq9-vi-vn-capstone-v2',
+      submittedAt: '2026-12-02T06:12:00.110750Z',
+      totalScore,
+      screeningLevel: 'MILD',
+    })
+    const progress = {
+      instrument: 'PHQ9',
+      scoringVersion: 'phq9-standard-bands-v1',
+      previous: point('f07283fd-329a-40a0-8abc-896a184a90bb', 9),
+      current: point('95d254c4-cbea-4c25-96e1-b25d3df3a5d2', 5),
+      rawDelta: -4,
+      scoreDirection: 'DECREASED',
+      bandTransition: { previous: 'MILD', current: 'MILD' },
+      elapsedDuration: 'PT541H26M7.519556S',
+    }
+    expect(() => decode('assessmentProgress', progress)).not.toThrow()
+    expect(() =>
+      decode('assessmentProgress', { ...progress, elapsedDuration: 'PT1.S' }),
+    ).toThrow('INVALID_OWNER_RESPONSE')
+  })
+
   it('rejects invalid and additional payment fields instead of asserting a DTO', () => {
     expect(decode('payment', payment).status).toBe('PENDING')
     expect(() => decode('payment', { ...payment, amountVnd: -1 })).toThrow()

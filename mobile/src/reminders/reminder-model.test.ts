@@ -19,10 +19,15 @@ it.each<ReminderDestination>([
   (destination) => {
     const route = reminderDestination(reminderUiFixtureAction({ destination }))
     expect(route).toEqual({ pathname: `/(user)/${destination}` })
-    const routeRoot = path.join(__dirname, '../app/(user)', destination)
+    // Main tabs live in the (tabs) group; the URL is the same.
+    const routeRoots = ['../app/(user)', '../app/(user)/(tabs)'].map((dir) =>
+      path.join(__dirname, dir, destination),
+    )
     expect(
-      existsSync(`${routeRoot}.tsx`) ||
-        existsSync(path.join(routeRoot, 'index.tsx')),
+      routeRoots.some(
+        (root) =>
+          existsSync(`${root}.tsx`) || existsSync(path.join(root, 'index.tsx')),
+      ),
     ).toBe(true)
   },
 )

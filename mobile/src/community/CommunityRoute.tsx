@@ -15,7 +15,6 @@ import { createProfileAvatarApi } from '@/profile/avatar-api'
 import { resourceDetailHref } from '@/resources/resource-route'
 import { localDateInTimeZone } from '@/resources/resource-model'
 import { secureCredentialStore } from '@/security/credential-store'
-import { DashboardFontProvider } from '@/theme/dashboard-fonts'
 
 import { openMemberPage } from '@/community-social/community-social-nav'
 
@@ -106,7 +105,7 @@ export function CommunityRoute() {
   const postId =
     params.postId === undefined ? null : z.uuid().safeParse(params.postId)
   return (
-    <DashboardFontProvider>
+    <>
       {postId && !postId.success ? (
         <Screen backgroundColor={communityColors.background}>
           <StateCard
@@ -124,6 +123,6 @@ export function CommunityRoute() {
           {...(panel.success ? { panel: panel.data } : {})}
         />
       )}
-    </DashboardFontProvider>
+    </>
   )
 }

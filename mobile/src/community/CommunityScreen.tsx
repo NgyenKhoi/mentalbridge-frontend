@@ -4,7 +4,13 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
-import { BackHandler, ScrollView, StyleSheet, View } from 'react-native'
+import {
+  BackHandler,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native'
 
 import { ApiError, isAccessLost } from '@/api/api-error'
 import {
@@ -15,7 +21,7 @@ import type { AssessmentApi } from '@/assessment/assessment-api'
 import { HelpNowPanel } from '@/assessment/AssessmentJourneyScreen'
 import { useSession } from '@/auth/session-context'
 import { PressableScale } from '@/components/PressableScale'
-import { Screen } from '@/components/Screen'
+import { Screen, type ScreenList } from '@/components/Screen'
 import type { ResourceApi } from '@/resources/resource-api'
 import type { CareProfileApi } from '@/profile/profile-api'
 import type { ProfileAvatarApi } from '@/profile/avatar-api'
@@ -23,9 +29,15 @@ import { Txt } from '@/theme/dashboard'
 import { spacing } from '@/theme/tokens'
 
 import type { CommunityApi } from './community-api'
-import type { CommunityTopicCode, VersionedPost } from './community-contract'
+import type {
+  CommunityPostKind,
+  CommunitySummary,
+  CommunityTopicCode,
+  VersionedPost,
+} from './community-contract'
+import { setFeedMediaInView } from './community-feed-view'
 import type { CommunityMediaTransport } from './community-media'
-import { momentsOf } from './community-moments'
+import { useReels } from './community-moments'
 import { usePostCommands } from './community-reaction-hooks'
 import { communityColors } from './community-theme'
 import { CommunityComposer } from './CommunityComposer'
@@ -133,8 +145,10 @@ function AccountCommunityScreen({
   const [topics, setTopics] = useState<CommunityTopicCode[]>([])
   const [postId, setPostId] = useState<string | null>(initialPostId ?? null)
   const [editing, setEditing] = useState<VersionedPost | null>(null)
+  const [composeKind, setComposeKind] = useState<CommunityPostKind>('POST')
   const [notice, setNotice] = useState<string | null>(null)
-  const [viewer, setViewer] = useState<number | null>(null)
+  // The post id of the reel open in the viewer.
+  const [viewer, setViewer] = useState<string | null>(null)
   // Where the post detail returns to: Trang của tôi when opened from its saved grid.
   const [origin, setOrigin] = useState<'feed' | 'me'>('feed')
   const [menu, setMenu] = useState<{ postId: string; open: boolean } | null>(
@@ -162,6 +176,7 @@ function AccountCommunityScreen({
     getNextPageParam: (page) => (page.hasMore ? page.nextCursor : undefined),
     staleTime: 0,
   })
+  const { query: reelsQuery, moments } = useReels(api, subject, browsing)
   const refresh = async () => {
     await client.invalidateQueries({ queryKey: ['community', subject] })
   }
@@ -198,15 +213,26 @@ function AccountCommunityScreen({
   const savedPost = async (value: VersionedPost) => {
     await refresh()
     setEditing(null)
+    if (value.post.kind === 'REEL') {
+      // A reel has no article page: reload the Reels feed (inactive until now) and play it there.
+      await client.refetchQueries({ queryKey: ['community', subject, 'reels'] })
+      setViewer(value.post.postId)
+      setPanel('moments')
+      return
+    }
     setPostId(value.post.postId)
     setPanel('detail')
     setNotice('Chia sẻ đã được lưu.')
   }
-  const compose = () => {
+  const startCompose = (kind: CommunityPostKind) => {
     setEditing(null)
     setNotice(null)
+    setComposeKind(kind)
     setPanel('composer')
   }
+  const compose = () => startCompose('POST')
+  // "Tạo" in the moments strip and tab opens the composer on Reels.
+  const composeReel = () => startCompose('REEL')
   const selectTab = (tab: CommunityTab) => {
     if (tab === 'compose') compose()
     else if (tab === 'chat') onChat?.()
@@ -232,7 +258,29 @@ function AccountCommunityScreen({
       void query.fetchNextPage({ cancelRefetch: false })
     else void query.refetch({ cancelRefetch: false })
   }
-  const moments = momentsOf(posts)
+  const retryReels = () => {
+    if (reelsQuery.isFetchNextPageError && !isAccessLost(reelsQuery.error))
+      void reelsQuery.fetchNextPage({ cancelRefetch: false })
+    else void reelsQuery.refetch({ cancelRefetch: false })
+  }
+  const openMoment = (index: number) =>
+    setViewer(moments[index]?.postId ?? null)
+  // The posts at least 60 % on screen: only their videos may play (stable callback, a FlatList cannot swap it).
+  const onViewable = useCallback<
+    NonNullable<ScreenList<CommunitySummary>['onViewableItemsChanged']>
+  >(
+    ({ viewableItems }) =>
+      setFeedMediaInView(
+        new Set(
+          viewableItems.flatMap(({ item }) =>
+            item.media.map((media) => media.mediaId),
+          ),
+        ),
+      ),
+    [],
+  )
+  // Leaving the feed list (another panel, unmount): no list reports any more, so every video counts as in view again.
+  useEffect(() => () => setFeedMediaInView(null), [panel])
   const reels = moments.flatMap((post) =>
     post.media
       .filter((media) => media.type === 'VIDEO')
@@ -245,7 +293,7 @@ function AccountCommunityScreen({
   const initialReel =
     viewer === null
       ? undefined
-      : reels.find((reel) => reel.post.postId === moments[viewer]?.postId)
+      : reels.find((reel) => reel.post.postId === viewer)
   const overlay = initialReel ? (
     <CommunityReelsViewer
       items={reels}
@@ -254,8 +302,8 @@ function AccountCommunityScreen({
       onClose={closeViewer}
       onOpenPost={openPost}
       onLoadMore={
-        query.hasNextPage && !query.isFetchingNextPage
-          ? () => void query.fetchNextPage()
+        reelsQuery.hasNextPage && !reelsQuery.isFetchingNextPage
+          ? () => void reelsQuery.fetchNextPage()
           : undefined
       }
     />
@@ -312,6 +360,7 @@ function AccountCommunityScreen({
         resources={resources}
         subject={subject}
         initial={editing}
+        initialKind={composeKind}
         author={own || undefined}
         transport={media}
         onCancel={feed}
@@ -334,14 +383,14 @@ function AccountCommunityScreen({
       <CommunityMomentsPanel
         key="moments"
         moments={moments}
-        loading={query.isPending}
-        failed={query.isError}
-        hasMore={query.hasNextPage}
-        loadingMore={query.isFetchingNextPage}
-        onRetry={retryFeed}
-        onMore={() => void query.fetchNextPage({ cancelRefetch: false })}
-        onOpen={setViewer}
-        onCreate={compose}
+        loading={reelsQuery.isPending}
+        failed={reelsQuery.isError}
+        hasMore={reelsQuery.hasNextPage}
+        loadingMore={reelsQuery.isFetchingNextPage}
+        onRetry={retryReels}
+        onMore={() => void reelsQuery.fetchNextPage({ cancelRefetch: false })}
+        onOpen={openMoment}
+        onCreate={composeReel}
         footer={tabBar('moments')}
       />,
     )
@@ -375,6 +424,8 @@ function AccountCommunityScreen({
     topicQuery.data?.map((topic) => [topic.code, topic.label]),
   )
   const loading = query.isPending
+  const showFeed = query.isSuccess || posts.length > 0
+  const shownPosts = showFeed ? posts : NO_POSTS
   return withViewer(
     <Screen
       key="feed"
@@ -390,13 +441,54 @@ function AccountCommunityScreen({
         />
       }
       footer={tabBar('feed')}
+      list={{
+        data: shownPosts,
+        keyExtractor: (post) => post.postId,
+        renderItem: ({ item: post, index }) => (
+          <CommunityFeedPost
+            post={post}
+            topicLabels={topicLabels}
+            step={index}
+            animate={!arrived}
+            commands={commands}
+            onEntered={markArrived}
+            onMenu={() => setMenu({ postId: post.postId, open: true })}
+            onOpen={() => openPost(post.postId)}
+          />
+        ),
+        onViewableItemsChanged: onViewable,
+        viewabilityConfig: FEED_VIEWABILITY,
+        windowSize: 5,
+        initialNumToRender: 3,
+        maxToRenderPerBatch: 3,
+        removeClippedSubviews: Platform.OS === 'android',
+        listFooter: showFeed ? (
+          <View style={local.pad}>
+            {query.hasNextPage && !query.isError && (
+              <CommunityButton
+                label="Xem thêm chia sẻ"
+                disabled={query.isFetching}
+                onPress={() =>
+                  void query.fetchNextPage({ cancelRefetch: false })
+                }
+              />
+            )}
+            <CommunityButton
+              variant="quiet"
+              label="Tải lại danh sách"
+              disabled={query.isFetching}
+              onPress={() => void query.refetch()}
+            />
+          </View>
+        ) : null,
+      }}
     >
       <OfflineBanner inset />
       <Reveal step={0}>
         <CommunityMomentsStrip
           moments={moments}
-          onCreate={compose}
-          onOpen={setViewer}
+          onCreate={composeReel}
+          onOpen={openMoment}
         />
       </Reveal>
       <Band />
@@ -494,51 +586,15 @@ function AccountCommunityScreen({
           onAction={retryFeed}
         />
       )}
-      {(query.isSuccess || posts.length > 0) && (
-        <View>
-          {posts.map((post, index) => (
-            <CommunityFeedPost
-              key={post.postId}
-              post={post}
-              topicLabels={topicLabels}
-              step={index}
-              animate={!arrived}
-              commands={commands}
-              onEntered={markArrived}
-              onMenu={() => setMenu({ postId: post.postId, open: true })}
-              onOpen={() => openPost(post.postId)}
-            />
-          ))}
-          {query.isSuccess && posts.length === 0 && (
-            <StateCard
-              icon="text-box-outline"
-              title="Chưa có chia sẻ hiển thị cho chủ đề này."
-              actionLabel={
-                topics.length > 0
-                  ? 'Xem tất cả chủ đề'
-                  : 'Viết chia sẻ đầu tiên'
-              }
-              onAction={topics.length > 0 ? () => setTopics([]) : compose}
-            />
-          )}
-          <View style={local.pad}>
-            {query.hasNextPage && !query.isError && (
-              <CommunityButton
-                label="Xem thêm chia sẻ"
-                disabled={query.isFetching}
-                onPress={() =>
-                  void query.fetchNextPage({ cancelRefetch: false })
-                }
-              />
-            )}
-            <CommunityButton
-              variant="quiet"
-              label="Tải lại danh sách"
-              disabled={query.isFetching}
-              onPress={() => void query.refetch()}
-            />
-          </View>
-        </View>
+      {query.isSuccess && posts.length === 0 && (
+        <StateCard
+          icon="text-box-outline"
+          title="Chưa có chia sẻ hiển thị cho chủ đề này."
+          actionLabel={
+            topics.length > 0 ? 'Xem tất cả chủ đề' : 'Viết chia sẻ đầu tiên'
+          }
+          onAction={topics.length > 0 ? () => setTopics([]) : compose}
+        />
       )}
       <CommunityPostMenu
         api={api}
@@ -601,6 +657,10 @@ export function CommunityScreen(props: Props) {
     />
   )
 }
+
+const NO_POSTS: CommunitySummary[] = []
+// A post counts as on screen once 60 % of it is: the first video there may play.
+const FEED_VIEWABILITY = { itemVisiblePercentThreshold: 60 }
 
 const local = StyleSheet.create({
   fill: { flex: 1 },

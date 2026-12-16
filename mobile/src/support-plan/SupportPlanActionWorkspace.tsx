@@ -16,9 +16,9 @@ import {
   ActivityIndicator,
   AccessibilityInfo,
   StyleSheet,
-  Text,
   View,
 } from 'react-native'
+import { Text } from '@/components/Text'
 import { Pressable } from '@/mam/Pressable'
 import type { ScrollView } from 'react-native'
 
@@ -40,7 +40,6 @@ import { MamCard } from '@/mam/MamCard'
 import { useMamPageTarget } from '@/mam/use-mam-target'
 import { dispatchMamSaved } from '@/mam/mam-saved'
 import { colors, radii, spacing, typography } from '@/theme/tokens'
-import { useDashboardFonts } from '@/theme/useDashboardFonts'
 import { SupportPlanCompanion } from '@/support-plan-companion/SupportPlanCompanion'
 
 import {
@@ -177,23 +176,27 @@ const activityTypes: Record<
   SELF_REPORT_REVIEW: { label: 'Xem lại ghi nhận', icon: '✓' },
 }
 
+// Secondary role (40) in panels, compact role (36) inside activity cards.
+// `short` swaps a few long labels for the narrow today card.
 function Secondary({
   label,
   accessibilityLabel,
   onPress,
   disabled = false,
-  compact = false,
+  size = 'secondary',
+  short = false,
 }: {
   label: string
   accessibilityLabel?: string
   onPress: () => void
   disabled?: boolean
-  compact?: boolean
+  size?: 'secondary' | 'compact'
+  short?: boolean
 }) {
-  if (compact)
+  if (size === 'compact')
     return (
       <ActivityButton
-        compact
+        short={short}
         outline
         label={label}
         accessibilityLabel={accessibilityLabel ?? label}
@@ -202,67 +205,41 @@ function Secondary({
       />
     )
   return (
-    <Pressable
-      accessibilityRole="button"
+    <PrimaryButton
+      tone="outline"
+      size="secondary"
+      label={label}
       accessibilityLabel={accessibilityLabel ?? label}
-      accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [
-        styles.secondary,
-        pressed && styles.pressed,
-        disabled && styles.disabled,
-      ]}
-    >
-      <Text style={styles.secondaryText}>{label}</Text>
-    </Pressable>
+    />
   )
 }
 
+// Activity actions use the compact role in every tab.
 function ActivityButton({
-  compact = false,
+  short = false,
   outline = false,
   ...props
 }: ComponentProps<typeof PrimaryButton> & {
-  compact?: boolean
+  short?: boolean
   outline?: boolean
 }) {
-  if (!compact) return <PrimaryButton {...props} />
-  const light = outline || props.tone === 'light'
-  const label =
-    props.label === 'Đã làm xong'
+  const label = !short
+    ? props.label
+    : props.label === 'Đã làm xong'
       ? '✓ Đã xong'
-      : props.label === 'Bỏ qua'
-        ? 'Bỏ qua'
-        : props.label.startsWith('Ghi nhận cảm xúc:')
-          ? 'Ghi nhận ngay'
-          : props.label
+      : props.label.startsWith('Ghi nhận cảm xúc:')
+        ? 'Ghi nhận ngay'
+        : props.label
   return (
-    <Pressable
-      accessibilityRole="button"
+    <PrimaryButton
+      {...props}
+      size="compact"
+      tone={outline ? 'outline' : (props.tone ?? 'default')}
+      label={label}
       accessibilityLabel={props.accessibilityLabel ?? props.label}
-      accessibilityState={{ disabled: Boolean(props.disabled) }}
-      disabled={props.disabled}
-      onPress={props.onPress}
-      testID={props.testID}
-      style={({ pressed }) => [
-        styles.compactButton,
-        light ? styles.compactButtonLight : styles.compactButtonDark,
-        props.label === 'Bỏ qua' && styles.compactButtonQuiet,
-        props.disabled && styles.disabled,
-        pressed && styles.pressed,
-      ]}
-    >
-      <Text
-        style={[
-          styles.compactButtonLabel,
-          light && styles.compactButtonLightLabel,
-        ]}
-      >
-        {props.leadingIcon ? props.leadingIcon + '  ' : ''}
-        {label}
-      </Text>
-    </Pressable>
+    />
   )
 }
 
@@ -278,6 +255,7 @@ type Props = Readonly<{
   now?: () => Date
 }>
 
+const PLAN_FOCUS_STALE_MS = 30_000
 /** Dispatches by the owner representation; existing resource plans keep their legacy UI. */
 export function SupportPlanActionWorkspace({
   api,
@@ -292,7 +270,6 @@ export function SupportPlanActionWorkspace({
 }: Props) {
   const { session, signOut } = useSession()
   const subject = session?.subject
-  const fontsLoaded = useDashboardFonts()
   const current = useQuery({
     queryKey: ['support-plan-v3', subject, 'current'],
     enabled: Boolean(subject),
@@ -339,14 +316,18 @@ export function SupportPlanActionWorkspace({
   if (!subject || current.isPending || draft.isPending)
     return (
       <Screen layout="dashboard" backgroundColor={planBackground}>
-        <SupportPlanHeader fontsLoaded={fontsLoaded} />
+        <SupportPlanHeader />
         {subject ? (
           <ActivityIndicator
             accessibilityLabel="Đang tải kế hoạch hỗ trợ"
             color={colors.tealDeep}
           />
         ) : (
-          <PrimaryButton label="Đăng nhập lại" onPress={() => void signOut()} />
+          <PrimaryButton
+            size="primary"
+            label="Đăng nhập lại"
+            onPress={() => void signOut()}
+          />
         )}
       </Screen>
     )
@@ -354,11 +335,12 @@ export function SupportPlanActionWorkspace({
   if (accessError || (current.data === undefined && draft.data === undefined))
     return (
       <Screen layout="dashboard" backgroundColor={planBackground}>
-        <SupportPlanHeader fontsLoaded={fontsLoaded} />
+        <SupportPlanHeader />
         <Text accessibilityLiveRegion="polite" style={styles.body}>
           Chưa thể tải kế hoạch hỗ trợ. Không có kế hoạch nào bị thay đổi.
         </Text>
         <PrimaryButton
+          size="primary"
           label="Thử tải lại"
           onPress={() => void refresh().catch(() => undefined)}
         />
@@ -509,6 +491,7 @@ export function NativeProposalEntry({
         </Text>
       ) : (
         <PrimaryButton
+          size="primary"
           label={busy ? 'Đang tạo phương án…' : 'Tạo phương án để xem lại'}
           disabled={busy || disabled}
           onPress={() => void propose()}
@@ -578,7 +561,6 @@ export function NativeSupportPlanScreen({
   const scrollRef = useRef<ScrollView>(null)
   const contentRef = useRef<View>(null)
   const reviewTrigger = useRef<(() => void) | null>(null)
-  const fontsLoaded = useDashboardFonts()
   const hasOrigin = [origin, homeOrigin, journalOrigin].some(
     (entry) => entry.state !== 'none',
   )
@@ -659,6 +641,7 @@ export function NativeSupportPlanScreen({
       window.from,
       window.through,
     ],
+    staleTime: PLAN_FOCUS_STALE_MS,
     enabled: Boolean(subject && current),
     retry: false,
     refetchOnMount: 'always',
@@ -675,18 +658,29 @@ export function NativeSupportPlanScreen({
   const historyItems = history.data?.pages.flatMap((page) => page.items) ?? []
   const progress = useQuery({
     queryKey: ['emotion-check-in', subject, 'progress', timezone],
+    staleTime: PLAN_FOCUS_STALE_MS,
     enabled: Boolean(subject),
     retry: false,
     queryFn: withAccessLossClear(() => emotionApi.getProgress(timezone)),
   })
-  const { refetch: refreshOccurrences } = occurrences
-  const { refetch: refreshEmotionProgress } = progress
   const hasCurrentPlan = Boolean(subject && current)
+  // Coming back reads again only what has gone stale (`staleTime`): the writers (this screen, the emotion check-in)
+  // invalidate their own keys, so a tab switch is not a reason to refetch and re-render the plan.
   useFocusEffect(
     useCallback(() => {
-      if (hasCurrentPlan) void refreshOccurrences({ cancelRefetch: false })
-      if (subject) void refreshEmotionProgress({ cancelRefetch: false })
-    }, [hasCurrentPlan, subject, refreshOccurrences, refreshEmotionProgress]),
+      const stale = { type: 'active', stale: true } as const
+      const once = { cancelRefetch: false }
+      if (hasCurrentPlan)
+        void queryClient.refetchQueries(
+          { ...stale, queryKey: ['support-plan-v3', subject, 'occurrences'] },
+          once,
+        )
+      if (subject)
+        void queryClient.refetchQueries(
+          { ...stale, queryKey: ['emotion-check-in', subject, 'progress'] },
+          once,
+        )
+    }, [hasCurrentPlan, subject, queryClient]),
   )
   const actions = current?.focuses.flatMap((x) => x.actions) ?? []
   const matching =
@@ -990,7 +984,6 @@ export function NativeSupportPlanScreen({
             !progress.isFetching &&
             !progress.isError
           }
-          fontsLoaded={fontsLoaded}
           journalEligible={
             isSupportedJournalAction(action) &&
             action.schedules.some(
@@ -1056,7 +1049,6 @@ export function NativeSupportPlanScreen({
         status={plan ? statusLabels[plan.status] : undefined}
         tab={tab}
         onTab={selectTab}
-        fontsLoaded={fontsLoaded}
       />
       {!historyReady && (
         <View style={styles.panel}>
@@ -1088,6 +1080,7 @@ export function NativeSupportPlanScreen({
             Chưa cập nhật được kế hoạch hỗ trợ.
           </Text>
           <PrimaryButton
+            size="secondary"
             label="Thử tải lại"
             onPress={() => void onChanged().catch(() => undefined)}
           />
@@ -1153,6 +1146,7 @@ export function NativeSupportPlanScreen({
                         {action.presentation.summary}
                       </Text>
                       <PrimaryButton
+                        size="secondary"
                         label="Tìm chuyên gia"
                         onPress={() =>
                           router.push({
@@ -1231,31 +1225,35 @@ export function NativeSupportPlanScreen({
               <View style={styles.flex}>
                 <Text
                   accessibilityRole="header"
-                  style={[styles.reviewTitle, fontsLoaded && styles.serif]}
+                  style={[styles.reviewTitle, styles.serif]}
                 >
                   Đến lúc cùng xem lại kế hoạch
                 </Text>
-                <Text style={[styles.deck, fontsLoaded && styles.sans]}>
+                <Text style={[styles.deck, styles.sans]}>
                   Cùng nhìn lại những gì bạn đã ghi nhận rồi chọn cách đi tiếp.
                 </Text>
               </View>
             </View>
-            <PrimaryButton
-              disabled={busy || dirty || confirmation !== null}
-              label="Xem lại kế hoạch →"
-              accessibilityLabel="Xem lại kế hoạch"
-              tone="darkPill"
-              onPress={() => {
-                selectTab('adjust')
-                reviewTrigger.current?.()
-              }}
-            />
-            <PrimaryButton
-              label="Làm bài kiểm tra lại"
-              disabled={busy || dirty || confirmation !== null}
-              tone="light"
-              onPress={() => router.push('/(user)/reassessment')}
-            />
+            <View style={styles.reviewActions}>
+              <PrimaryButton
+                disabled={busy || dirty || confirmation !== null}
+                label="Xem lại kế hoạch →"
+                accessibilityLabel="Xem lại kế hoạch"
+                tone="darkPill"
+                size="primary"
+                onPress={() => {
+                  selectTab('adjust')
+                  reviewTrigger.current?.()
+                }}
+              />
+              <PrimaryButton
+                label="Làm bài kiểm tra lại"
+                disabled={busy || dirty || confirmation !== null}
+                tone="light"
+                size="secondary"
+                onPress={() => router.push('/(user)/reassessment')}
+              />
+            </View>
           </View>
         ) : null}
         {current?.representationMode === 'NATIVE_V3' ? (
@@ -1265,13 +1263,11 @@ export function NativeSupportPlanScreen({
                 <View style={styles.flex}>
                   <Text
                     accessibilityRole="header"
-                    style={[styles.todayTitle, fontsLoaded && styles.sans]}
+                    style={[styles.todayTitle, styles.sans]}
                   >
                     Hôm nay của bạn
                   </Text>
-                  <Text
-                    style={[styles.todaySubtitle, fontsLoaded && styles.sans]}
-                  >
+                  <Text style={[styles.todaySubtitle, styles.sans]}>
                     {planDayLabel(localToday)} · Lắng nghe và bước từng bước nhỏ
                   </Text>
                 </View>
@@ -1343,7 +1339,7 @@ export function NativeSupportPlanScreen({
                 <View style={styles.earlierHeading}>
                   <Text
                     accessibilityRole="header"
-                    style={[styles.sectionTitle, fontsLoaded && styles.sans]}
+                    style={[styles.sectionTitle, styles.sans]}
                   >
                     Bạn có thể tiếp tục
                   </Text>
@@ -1417,9 +1413,7 @@ export function NativeSupportPlanScreen({
             ]}
           >
             <AppIcon name="clock" size={20} />
-            <Text
-              style={[styles.emotionHistoryTitle, fontsLoaded && styles.sans]}
-            >
+            <Text style={[styles.emotionHistoryTitle, styles.sans]}>
               Lịch sử check-in
             </Text>
             <Text style={styles.activityType}>{pastEmotions.length} mục</Text>
@@ -1502,8 +1496,8 @@ export function NativeSupportPlanScreen({
             onPress={() => router.push('/(user)/assessment')}
           />
           <Secondary
-            label="Mở Thống kê & Phân tích"
-            onPress={() => router.push('/(user)/analytics')}
+            label="Mở Nhìn lại hành trình"
+            onPress={() => router.push('/(user)/look-back')}
           />
         </View>
         {historyReady ? (
@@ -1682,6 +1676,7 @@ export function NativeSupportPlanScreen({
               <PrimaryButton
                 label={busy ? 'Đang bắt đầu…' : 'Bắt đầu kế hoạch'}
                 tone="dashboard"
+                size="primary"
                 testID="native-plan-activate"
                 disabled={busy || dirty}
                 onPress={() =>
@@ -1706,6 +1701,8 @@ export function NativeSupportPlanScreen({
                   sánh trước khi chọn phương án này.
                 </Text>
                 <PrimaryButton
+                  tone="outline"
+                  size="secondary"
                   label="Kiểm tra và so sánh phương án"
                   disabled={busy || dirty}
                   onPress={() => void loadReview()}
@@ -1722,6 +1719,7 @@ export function NativeSupportPlanScreen({
                       'PROPOSED_PLAN_ADMISSIBLE',
                     ) ? (
                       <PrimaryButton
+                        size="primary"
                         label="Chọn phương án mới"
                         disabled={busy || dirty}
                         onPress={() =>
@@ -1821,6 +1819,7 @@ export function NativeSupportPlanScreen({
             onPress={() => setConfirmation(null)}
           />
           <PrimaryButton
+            size="primary"
             label={
               busy
                 ? 'Đang xử lý…'
@@ -1855,7 +1854,7 @@ export function NativeSupportPlanScreen({
           <Text accessible={false} style={styles.iconInk}>
             ◇
           </Text>
-          <Text style={[styles.deck, styles.flex, fontsLoaded && styles.sans]}>
+          <Text style={[styles.deck, styles.flex, styles.sans]}>
             {plan.disclaimer}
           </Text>
         </View>
@@ -1878,7 +1877,6 @@ function NativeActivity({
   emotionRecordedDate,
   emotionSnapshotAt = 0,
   autoCheckEmotion = false,
-  fontsLoaded,
   journalEligible,
   returnSource,
   journalOrigin,
@@ -1901,7 +1899,6 @@ function NativeActivity({
   emotionRecordedDate?: string | undefined
   emotionSnapshotAt?: number
   autoCheckEmotion?: boolean
-  fontsLoaded: boolean
   journalEligible: boolean
   returnSource: 'home' | 'journal' | 'emotion' | null
   journalOrigin?: JournalPlanOrigin | undefined
@@ -2154,6 +2151,7 @@ function NativeActivity({
         {completed ? <AppIcon name="check" size={20} /> : null}
         {unavailable && eligible && actionActive && (
           <Secondary
+            size="compact"
             label="Thử lại"
             accessibilityLabel={`Thử kiểm tra check-in ${planDayLabel(occurrence.localDate)}`}
             disabled={navigationBlocked}
@@ -2218,7 +2216,7 @@ function NativeActivity({
             style={[
               styles.itemTitle,
               compact && styles.compactTitle,
-              fontsLoaded && styles.sans,
+              styles.sans,
             ]}
           >
             {title}
@@ -2229,7 +2227,7 @@ function NativeActivity({
               style={[
                 styles.deck,
                 compact && styles.compactSummary,
-                fontsLoaded && styles.sans,
+                styles.sans,
               ]}
             >
               {summary}
@@ -2273,7 +2271,8 @@ function NativeActivity({
           <View style={compact ? styles.compactEmotionActions : undefined}>
             {!completed && today && eligible ? (
               <Secondary
-                compact={compact}
+                size="compact"
+                short={compact}
                 label={
                   emotionSaved
                     ? 'Xem cảm xúc đã lưu'
@@ -2296,7 +2295,7 @@ function NativeActivity({
             ) : null}
             {(!emotionSaved || (!completed && notice && !busy)) && (
               <ActivityButton
-                compact={compact}
+                short={compact}
                 label={
                   busy
                     ? 'Đang kiểm tra ghi nhận…'
@@ -2340,7 +2339,7 @@ function NativeActivity({
           ) : null}
           {!completed && today && eligible && !candidate ? (
             <ActivityButton
-              compact={compact}
+              short={compact}
               testID={`journal-write-${occurrence.occurrenceId}`}
               label={`Viết nhật ký: ${title}`}
               disabled={busy || navigationBlocked}
@@ -2365,7 +2364,7 @@ function NativeActivity({
           ) : null}
           {candidate ? (
             <ActivityButton
-              compact={compact}
+              short={compact}
               label={
                 busy ? 'Đang kiểm tra ghi nhận…' : 'Kiểm tra ghi nhận nhật ký'
               }
@@ -2376,6 +2375,7 @@ function NativeActivity({
           ) : null}
           {acceptedJournalId ? (
             <Secondary
+              size="compact"
               label="Xem nhật ký đã ghi nhận"
               disabled={busy || navigationBlocked}
               onPress={() =>
@@ -2394,6 +2394,7 @@ function NativeActivity({
           ) : null}
           {notice ? (
             <Secondary
+              size="compact"
               label="Tải lại hoạt động nhật ký"
               disabled={busy || navigationBlocked}
               onPress={() =>
@@ -2410,6 +2411,7 @@ function NativeActivity({
           occurrence.state === 'SCHEDULED' &&
           !completed ? (
             <Secondary
+              size="compact"
               label="Bỏ qua lần viết này"
               disabled={busy || navigationBlocked}
               onPress={() => void change('SKIPPED')}
@@ -2422,12 +2424,11 @@ function NativeActivity({
         >
           {occurrence.actionType === 'RESOURCE' && source ? (
             <ActivityButton
-              compact={compact}
+              short={compact}
               label="Mở nội dung"
               accessibilityLabel={`Mở ${title}`}
               leadingIcon="▷"
               tone="darkPill"
-              labelStyle={styles.activityActionText}
               disabled={navigationBlocked}
               onPress={() =>
                 router.push({
@@ -2447,18 +2448,16 @@ function NativeActivity({
           occurrence.state === 'SCHEDULED' ? (
             <>
               <ActivityButton
-                compact={compact}
+                short={compact}
                 label="Đã làm xong"
                 tone="light"
-                labelStyle={styles.activityActionText}
                 disabled={busy || navigationBlocked}
                 onPress={() => void change('COMPLETED')}
               />
               <ActivityButton
-                compact={compact}
+                short={compact}
                 label="Bỏ qua"
                 tone="light"
-                labelStyle={styles.activityActionText}
                 disabled={busy || navigationBlocked}
                 onPress={() => void change('SKIPPED')}
               />
@@ -2471,6 +2470,7 @@ function NativeActivity({
           ) &&
           ['COMPLETED', 'SKIPPED'].includes(occurrence.state) ? (
             <Secondary
+              size="compact"
               label="Mở lại hoạt động"
               disabled={busy || navigationBlocked}
               onPress={() => void change('SCHEDULED')}
@@ -2478,6 +2478,7 @@ function NativeActivity({
           ) : null}
           {occurrence.actionType === 'PROFESSIONAL_SUPPORT' ? (
             <Secondary
+              size="compact"
               label="Xem lịch hẹn"
               onPress={() => router.push('/(user)/appointments')}
             />
@@ -2646,37 +2647,6 @@ const styles = StyleSheet.create({
     paddingTop: spacing.sm,
     gap: 6,
   },
-  compactButton: {
-    flexBasis: 0,
-    flexGrow: 1,
-    minWidth: 58,
-    minHeight: 44,
-    borderWidth: 1,
-    borderRadius: 13,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  compactButtonDark: {
-    backgroundColor: '#386A52',
-    borderColor: '#386A52',
-    flexGrow: 1.35,
-  },
-  compactButtonLight: { backgroundColor: '#FAFDFC', borderColor: '#CFDFD4' },
-  compactButtonQuiet: {
-    backgroundColor: '#F6F8F7',
-    borderColor: '#F6F8F7',
-    flexGrow: 0.8,
-  },
-  compactButtonLabel: {
-    color: colors.white,
-    fontSize: 12,
-    lineHeight: 17,
-    fontWeight: '600',
-    textAlign: 'center',
-  },
-  compactButtonLightLabel: { color: colors.tealDeep },
   draftPanel: { padding: spacing.lg, gap: spacing.md },
   title: {
     color: colors.ink,
@@ -2741,6 +2711,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#e4ede7',
     padding: spacing.lg,
+    gap: spacing.sm,
+  },
+  reviewActions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
     gap: spacing.sm,
   },
   reviewTitle: {
@@ -2835,7 +2811,6 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: spacing.xs,
   },
-  activityActionText: { fontSize: 12 },
   disclaimerBox: {
     marginTop: spacing.md,
     flexDirection: 'row',
@@ -2846,23 +2821,6 @@ const styles = StyleSheet.create({
   },
   section: { gap: spacing.md, marginVertical: spacing.lg },
   controls: { gap: spacing.md, marginTop: spacing.md },
-  secondary: {
-    minHeight: 44,
-    justifyContent: 'center',
-    alignSelf: 'flex-start',
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.lg,
-    borderWidth: 1,
-    borderColor: colors.teal,
-    borderRadius: radii.control,
-    backgroundColor: colors.surface,
-  },
-  secondaryText: {
-    color: colors.tealDeep,
-    fontSize: typography.body,
-    lineHeight: typography.bodyLineHeight,
-    fontWeight: '700',
-  },
   pressed: { opacity: 0.82 },
   disabled: { opacity: 0.55 },
   historyRow: {

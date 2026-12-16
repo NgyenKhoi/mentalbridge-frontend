@@ -1,10 +1,12 @@
 import { randomUUID } from 'expo-crypto'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Image, StyleSheet, Text, TextInput, View } from 'react-native'
+import { Image, StyleSheet, View } from 'react-native'
+import { Text, TextInput } from '@/components/Text'
 import { Pressable } from '@/mam/Pressable'
 
 import { ApiError } from '@/api/api-error'
 import { AppIcon, type AppIconName } from '@/components/AppIcon'
+import { PrimaryButton } from '@/components/PrimaryButton'
 import { colors, radii, spacing, typography } from '@/theme/tokens'
 
 import type {
@@ -245,6 +247,7 @@ function Choice({
       accessibilityRole="radio"
       accessibilityState={{ checked: selected, disabled }}
       disabled={disabled}
+      hitSlop={{ top: 6, bottom: 6 }}
       onPress={onPress}
       style={({ pressed }) => [
         styles.choice,
@@ -685,25 +688,14 @@ function SupportPlanScheduleEditorState({
                           />
                         </>
                       )}
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityState={{
-                          disabled: itemDisabled || !itemDirty,
-                        }}
+                      <PrimaryButton
+                        size="primary"
                         disabled={itemDisabled || !itemDirty}
+                        label={
+                          saving === action.actionId ? 'Đang lưu…' : 'Lưu lịch'
+                        }
                         onPress={() => void save(action)}
-                        style={({ pressed }) => [
-                          styles.save,
-                          (itemDisabled || !itemDirty) && styles.disabled,
-                          pressed && styles.pressed,
-                        ]}
-                      >
-                        <Text style={styles.saveText}>
-                          {saving === action.actionId
-                            ? 'Đang lưu…'
-                            : 'Lưu lịch'}
-                        </Text>
-                      </Pressable>
+                      />
                       {stale === action.actionId && (
                         <Pressable
                           accessibilityRole="button"
@@ -803,9 +795,9 @@ const styles = StyleSheet.create({
     borderRadius: radii.control,
     borderWidth: 1,
     justifyContent: 'center',
-    minHeight: 44,
+    minHeight: 36,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    paddingVertical: spacing.xs,
   },
   choiceSelected: {
     backgroundColor: colors.tealPale,
@@ -822,15 +814,6 @@ const styles = StyleSheet.create({
     minHeight: 48,
     paddingHorizontal: spacing.md,
   },
-  save: {
-    alignItems: 'center',
-    backgroundColor: colors.tealDeep,
-    borderRadius: radii.control,
-    justifyContent: 'center',
-    minHeight: 48,
-    paddingHorizontal: spacing.lg,
-  },
-  saveText: { color: colors.surface, fontSize: 15, fontWeight: '700' },
   reload: { minHeight: 44, justifyContent: 'center' },
   reloadText: { color: colors.tealDeep, fontSize: 15, fontWeight: '700' },
   disabled: { opacity: 0.5 },

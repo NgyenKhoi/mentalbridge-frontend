@@ -1,5 +1,6 @@
 import { router } from 'expo-router'
-import { StyleSheet, Text, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
+import { Text } from '@/components/Text'
 import { Pressable } from '@/mam/Pressable'
 import { SafeAreaView } from 'react-native-safe-area-context'
 
@@ -55,7 +56,7 @@ export function UserTabBar({ pathname }: Readonly<{ pathname: string }>) {
                 accessibilityLabel={label}
                 accessibilityState={{ selected }}
                 onPress={() => {
-                  if (pathname !== path) router.replace(href)
+                  if (pathname !== path) router.navigate(href)
                 }}
                 style={({ pressed }) => [styles.tab, pressed && styles.pressed]}
               >

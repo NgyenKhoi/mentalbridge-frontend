@@ -5,16 +5,13 @@ import {
   Platform,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from 'react-native'
+import { Text } from '@/components/Text'
 import { Pressable } from '@/mam/Pressable'
 import { SafeAreaView } from 'react-native-safe-area-context'
 
-import { useResourceFonts } from '@/resources/useResourceFonts'
-
 export function AccountPage({ children }: { children: ReactNode }) {
-  const fonts = useResourceFonts()
   return (
     <SafeAreaView style={s.safe}>
       <KeyboardAvoidingView
@@ -33,7 +30,7 @@ export function AccountPage({ children }: { children: ReactNode }) {
                 </Text>
               </View>
               <View style={s.flex}>
-                <Text style={[s.brand, fonts && s.serif]}>MentalBridge</Text>
+                <Text style={[s.brand, s.serif]}>MentalBridge</Text>
                 <Text style={s.caption}>TÂM AN TRÍ SÁNG</Text>
               </View>
               <Text style={s.badge}>✓ Bảo mật</Text>
@@ -55,12 +52,11 @@ export function AccountHeading({
   children: ReactNode
   centered?: boolean
 }) {
-  const fonts = useResourceFonts()
   return (
     <View style={s.heading}>
       <Text
         accessibilityRole="header"
-        style={[s.title, fonts && s.serif, centered && s.center]}
+        style={[s.title, s.serif, centered && s.center]}
       >
         {title}
       </Text>

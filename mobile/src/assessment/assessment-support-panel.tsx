@@ -1,6 +1,7 @@
 import { router } from 'expo-router'
 import { useState, type ReactNode } from 'react'
-import { ImageBackground, StyleSheet, Text, View } from 'react-native'
+import { ImageBackground, StyleSheet, View } from 'react-native'
+import { Text } from '@/components/Text'
 import { Pressable } from '@/mam/Pressable'
 
 import { PrimaryButton } from '@/components/PrimaryButton'
@@ -106,7 +107,11 @@ export function AssessmentSupportPanel({
   headingFont: string | undefined
   loadMore?: (() => void) | undefined
   onResult: (row: ScreeningHistoryEpisode) => void
-  onGuide: (id: string, evaluationId: string) => void
+  onGuide: (
+    id: string,
+    evaluationId: string,
+    presentationEvaluationId: string,
+  ) => void
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [picking, setPicking] = useState(false)
@@ -245,7 +250,14 @@ export function AssessmentSupportPanel({
           <PrimaryButton
             tone="dashboard"
             label="Xem gợi ý đã lưu"
-            onPress={() => onGuide(guideId, meaning.supportEvaluationId)}
+            onPress={() =>
+              onGuide(
+                guideId,
+                meaning.domainSupportEvaluationId ??
+                  meaning.supportEvaluationId,
+                meaning.supportEvaluationId,
+              )
+            }
           />
         ) : (
           <PrimaryButton

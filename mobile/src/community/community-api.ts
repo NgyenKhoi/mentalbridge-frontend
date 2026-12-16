@@ -19,6 +19,7 @@ import {
   reactionResultSchema,
   reactionSchema,
   reportWriteSchema,
+  topicListSchema,
   topicsSchema,
   uploadIntentSchema,
   uploadWriteSchema,
@@ -41,6 +42,7 @@ import {
 
 export interface CommunityApi {
   feed(topics: CommunityTopicCode[], cursor?: string): Promise<CommunityPage>
+  reels(cursor?: string): Promise<CommunityPage>
   saved(cursor?: string): Promise<CommunityPage>
   topics(): Promise<CommunityTopic[]>
   detail(id: string): Promise<VersionedPost>
@@ -120,12 +122,21 @@ export function createCommunityApi(client: AxiosInstance): CommunityApi {
     async feed(topics, cursor) {
       const params = new URLSearchParams({ limit: '20' })
       if (topics.length)
-        postWriteSchema.shape.topics
+        topicListSchema
           .parse(topics)
           .forEach((topic) => params.append('topic', topic))
       if (cursor) params.set('cursor', z.string().max(256).parse(cursor))
       return feedPageSchema.parse(
         (await client.get(`${root}/feed`, { params })).data,
+      )
+    },
+    async reels(cursor) {
+      return feedPageSchema.parse(
+        (
+          await client.get(`${root}/reels`, {
+            params: { limit: 20, ...(cursor ? { cursor } : {}) },
+          })
+        ).data,
       )
     },
     async saved(cursor) {

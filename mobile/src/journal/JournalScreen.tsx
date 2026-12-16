@@ -1,4 +1,3 @@
-import { useDashboardFonts } from '@/theme/useDashboardFonts'
 import { isAccessLost } from '@/api/api-error'
 import {
   runWithAccessLossClear,
@@ -6,7 +5,8 @@ import {
 } from '@/query/access-loss'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ActivityIndicator, Alert, BackHandler, Text, View } from 'react-native'
+import { ActivityIndicator, Alert, BackHandler, View } from 'react-native'
+import { Text } from '@/components/Text'
 import { Pressable } from '@/mam/Pressable'
 
 import { useSession } from '@/auth/session-context'
@@ -261,7 +261,6 @@ function JournalContent({
     return () => subscription.remove()
   })
   const request = comparisonPeriods(days, comparisonEnd)
-  const fonts = useDashboardFonts()
   const browsing = !selected && requestedOrigin.state === 'none'
   const planContext =
     requestedOrigin.state !== 'none' ? (
@@ -407,7 +406,6 @@ function JournalContent({
             refreshing={list.isRefetching}
             failedMore={canViewList && list.isFetchNextPageError}
             fetchingMore={list.isFetchingNextPage}
-            fonts={fonts}
             onEntry={setSelected}
             onRetry={() => {
               if (list.isFetchNextPageError && canViewList)

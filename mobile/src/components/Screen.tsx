@@ -6,12 +6,25 @@ import {
   useImperativeHandle,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
   type Ref,
 } from 'react'
-import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
+import {
+  FlatList,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  View,
+  type FlatListProps,
+  type ListRenderItem,
+} from 'react-native'
 
-import { emitMamScroll } from '@/mam/mam-scroll'
+import {
+  emitMamScroll,
+  mamScrollWatched,
+  subscribeMamScrollWatch,
+} from '@/mam/mam-scroll'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { setSafetyButtonLift } from '@/crisis-support/safety-button-lift'
 import { MAM_DOCK_SPACE, MamDockSpace } from '@/mam/mam-dock-space'
@@ -22,7 +35,20 @@ import { colors, spacing } from '@/theme/tokens'
 export const ScreenBottomInsetContext = createContext(true)
 const SAFETY_BUTTON_CLEARANCE = 96
 
-export function Screen({
+/** A virtualized body: `children` become the list header, each row sits in the same reading column. */
+export type ScreenList<T> = Pick<
+  FlatListProps<T>,
+  | 'data'
+  | 'keyExtractor'
+  | 'onViewableItemsChanged'
+  | 'viewabilityConfig'
+  | 'windowSize'
+  | 'initialNumToRender'
+  | 'maxToRenderPerBatch'
+  | 'removeClippedSubviews'
+> & { renderItem: ListRenderItem<T>; listFooter?: ReactNode }
+
+export function Screen<T = never>({
   children,
   scrollRef,
   contentRef,
@@ -33,8 +59,10 @@ export function Screen({
   backgroundColor,
   clearSafetyButton,
   onRefresh,
+  list,
 }: Readonly<{
   children: ReactNode
+  list?: ScreenList<T>
   footer?: ReactNode
   bottomActions?: ReactNode
   header?: ReactNode
@@ -52,6 +80,18 @@ export function Screen({
   const localScroll = useRef<ScrollView>(null)
   useImperativeHandle(scrollRef, () => localScroll.current!, [])
   const scrollOffset = useRef(0)
+  // Scroll events cross the bridge 60 times a second: only while Mầm is perched on a card does anyone need them.
+  const watched = useSyncExternalStore(
+    subscribeMamScrollWatch,
+    mamScrollWatched,
+    () => false,
+  )
+  const rememberOffset = useCallback(
+    (event: { nativeEvent: { contentOffset: { y: number } } }) => {
+      scrollOffset.current = event.nativeEvent.contentOffset.y
+    },
+    [],
+  )
   const reveal = useCallback((node: View) => {
     const scroll = localScroll.current
     if (!scroll) return
@@ -61,16 +101,15 @@ export function Screen({
         ?.measureInWindow((_sx, top, _sw, viewportHeight) => {
           if (viewportHeight <= 0 || height <= 0) return
           if (y < top + 20 || y + height > top + viewportHeight - 20) {
-            scroll.scrollTo({
-              y: Math.max(
-                0,
-                scrollOffset.current +
-                  y -
-                  top -
-                  Math.max(20, (viewportHeight - height) / 2),
-              ),
-              animated: false,
-            })
+            // Without an onScroll to follow it (no Mầm perched), the offset is only what we scrolled to ourselves.
+            scrollOffset.current = Math.max(
+              0,
+              scrollOffset.current +
+                y -
+                top -
+                Math.max(20, (viewportHeight - height) / 2),
+            )
+            scroll.scrollTo({ y: scrollOffset.current, animated: false })
           }
         })
     })
@@ -90,6 +129,40 @@ export function Screen({
   useEffect(() => {
     if (hasFooter) return () => setSafetyButtonLift(liftOwner, null)
   }, [hasFooter, liftOwner])
+  const column = [
+    styles.readingColumn,
+    layout === 'dashboard' && styles.dashboardColumn,
+    layout === 'bleed' && styles.bleedColumn,
+  ]
+  const scrollProps = {
+    onScroll: watched
+      ? (event: Parameters<typeof rememberOffset>[0]) => {
+          rememberOffset(event)
+          emitMamScroll()
+        }
+      : undefined,
+    onScrollEndDrag: rememberOffset,
+    onMomentumScrollEnd: rememberOffset,
+    scrollEventThrottle: 16,
+    style: styles.scroll,
+    contentContainerStyle: [
+      styles.content,
+      layout === 'dashboard' && styles.dashboardContent,
+      layout === 'bleed' && styles.bleedContent,
+      clearSafetyButton && styles.clearSafetyButton,
+      dockSpace && styles.dockSpace,
+    ],
+    keyboardShouldPersistTaps: 'handled' as const,
+    refreshControl: onRefresh ? (
+      <RefreshControl
+        refreshing={pulling}
+        onRefresh={pull}
+        tintColor={colors.teal}
+        colors={[colors.teal]}
+        title="Đang làm mới…"
+      />
+    ) : undefined,
+  }
   return (
     <View
       style={[
@@ -105,45 +178,31 @@ export function Screen({
     >
       {header}
       <TourScrollContext.Provider value={reveal}>
-        <ScrollView
-          ref={localScroll}
-          onScroll={(event) => {
-            scrollOffset.current = event.nativeEvent.contentOffset.y
-            emitMamScroll()
-          }}
-          scrollEventThrottle={16}
-          style={styles.scroll}
-          contentContainerStyle={[
-            styles.content,
-            layout === 'dashboard' && styles.dashboardContent,
-            layout === 'bleed' && styles.bleedContent,
-            clearSafetyButton && styles.clearSafetyButton,
-            dockSpace && styles.dockSpace,
-          ]}
-          keyboardShouldPersistTaps="handled"
-          refreshControl={
-            onRefresh ? (
-              <RefreshControl
-                refreshing={pulling}
-                onRefresh={pull}
-                tintColor={colors.teal}
-                colors={[colors.teal]}
-                title="Đang làm mới…"
-              />
-            ) : undefined
-          }
-        >
-          <View
-            ref={contentRef}
-            style={[
-              styles.readingColumn,
-              layout === 'dashboard' && styles.dashboardColumn,
-              layout === 'bleed' && styles.bleedColumn,
-            ]}
-          >
-            {children}
-          </View>
-        </ScrollView>
+        {list ? (
+          <FlatList
+            {...list}
+            {...scrollProps}
+            renderItem={(info) => (
+              <View style={column}>{list.renderItem(info)}</View>
+            )}
+            ListHeaderComponent={
+              <View ref={contentRef} style={column}>
+                {children}
+              </View>
+            }
+            ListFooterComponent={
+              list.listFooter ? (
+                <View style={column}>{list.listFooter}</View>
+              ) : null
+            }
+          />
+        ) : (
+          <ScrollView ref={localScroll} {...scrollProps}>
+            <View ref={contentRef} style={column}>
+              {children}
+            </View>
+          </ScrollView>
+        )}
       </TourScrollContext.Provider>
       {footer ? (
         <View

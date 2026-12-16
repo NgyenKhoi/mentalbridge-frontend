@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
-import { StyleSheet, Text, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
+import { Text } from '@/components/Text'
 import { Pressable } from '@/mam/Pressable'
 
 import { AppIcon, type AppIconName } from '@/components/AppIcon'
@@ -51,7 +52,7 @@ export function PlanPreferenceRow({
 const styles = StyleSheet.create({
   row: { borderTopColor: colors.line, borderTopWidth: 1 },
   trigger: {
-    minHeight: 68,
+    minHeight: 56,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,

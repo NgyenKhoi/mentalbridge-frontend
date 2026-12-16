@@ -18,9 +18,9 @@ import {
   ActivityIndicator,
   PermissionsAndroid,
   Platform,
-  Text,
   View,
 } from 'react-native'
+import { Text } from '@/components/Text'
 import { Pressable } from '@/mam/Pressable'
 import { CallStage, CallIcon } from './CallStage'
 import type { VideoMediaProps } from './video-media-props'

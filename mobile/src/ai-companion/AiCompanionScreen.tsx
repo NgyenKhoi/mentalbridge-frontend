@@ -6,14 +6,8 @@ import { router, useLocalSearchParams } from 'expo-router'
 import { z } from 'zod'
 import { AppIcon } from '@/components/AppIcon'
 import { useContext, useEffect, useRef, useState } from 'react'
-import {
-  ActivityIndicator,
-  FlatList,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native'
+import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native'
+import { Text, TextInput } from '@/components/Text'
 import { Pressable } from '@/mam/Pressable'
 import { SafeAreaView } from 'react-native-safe-area-context'
 
@@ -23,8 +17,8 @@ import { CrisisSupportOffsetContext } from '@/crisis-support/crisis-support-offs
 import type { JournalApi } from '@/journal/journal-api'
 import { CONNECT_DRAFT } from '@/mam/core/companion-copy'
 import { dispatchMamGuide } from '@/mam/core/mam-guide'
+import { AiConsentLink, useOnRefocus } from '@/profile/AiConsentLink'
 import { colors, radii, spacing } from '@/theme/tokens'
-import { useDashboardFonts } from '@/theme/useDashboardFonts'
 
 import type {
   CompanionConversation,
@@ -87,8 +81,8 @@ const OPENING_COPY = {
 
 function sendError(error: unknown) {
   if (error instanceof ApiError) {
-    if (error.code === 'AI_CONSENT_REQUIRED')
-      return 'Bạn cần đồng ý xử lý bằng AI để gửi tin nhắn.'
+    // The consent card below says why and links to the profile; no second line here.
+    if (error.code === 'AI_CONSENT_REQUIRED') return ''
     if (error.status === 401)
       return 'Chưa xác minh được phiên. Thử lại sau khi kết nối ổn định.'
     if (error.status === 429)
@@ -104,12 +98,11 @@ export function AiCompanionScreen({
 }: Readonly<{
   subject: string
   api: ReturnType<typeof createCompanionApi>
-  consentApi: Pick<JournalApi, 'authorization' | 'disclosure' | 'consent'>
+  consentApi: Pick<JournalApi, 'authorization'>
 }>) {
   const client = useQueryClient()
-  const fonts = useDashboardFonts()
-  const sans = fonts ? s.sans : undefined
-  const serif = fonts ? s.serif : s.serifFallback
+  const sans = s.sans
+  const serif = s.serif
   const setCrisisOffset = useContext(CrisisSupportOffsetContext)
   useEffect(() => () => setCrisisOffset(0), [setCrisisOffset])
   const params = useLocalSearchParams<{
@@ -170,24 +163,13 @@ export function AiCompanionScreen({
   })
   const mustConsent =
     consentRequired || authorization.data?.authorized === false
-  const disclosure = useQuery({
-    queryKey: ['ai-companion', subject, 'disclosure'],
-    queryFn: consentApi.disclosure,
-    enabled: mustConsent,
-    retry: false,
-  })
-  const policy = disclosure.data
-  const consent = useMutation({
-    mutationFn: (version: Parameters<JournalApi['consent']>[0]) =>
-      consentApi.consent(version, true, randomUUID()),
-    onSuccess: async () => {
-      const result = await authorization.refetch()
+  // The level is switched in the profile (AiConsentLink); coming back re-reads it so the gate opens without a restart.
+  useOnRefocus(() => {
+    void authorization.refetch().then((result) => {
       if (!result.data?.authorized) return
       setConsentRequired(false)
       setNotice('')
-    },
-    onError: () =>
-      setNotice('Chưa lưu được lựa chọn đồng ý. Vui lòng thử lại.'),
+    })
   })
   const send = useMutation({
     mutationFn: (turn: Turn) => api.send(turn.id, turn.text, turn.key),
@@ -608,35 +590,15 @@ export function AiCompanionScreen({
                   </Text>
                 )}
                 {mustConsent && (
-                  <View style={s.panel}>
-                    <Text style={[s.name, sans]}>
-                      {policy?.title ?? 'Đồng ý xử lý bằng AI'}
+                  <View accessibilityLiveRegion="polite" style={s.panel}>
+                    <Text accessibilityRole="header" style={[s.name, sans]}>
+                      Bật “AI trò chuyện” để Mầm trả lời
                     </Text>
-                    {policy ? (
-                      <>
-                        <Text style={[s.body, sans]}>{policy.content}</Text>
-                        <PrimaryButton
-                          tone="dashboard"
-                          label={
-                            consent.isPending
-                              ? 'Đang lưu…'
-                              : 'Đồng ý xử lý bằng AI'
-                          }
-                          disabled={consent.isPending}
-                          onPress={() => consent.mutate(policy.version)}
-                        />
-                      </>
-                    ) : disclosure.isError ? (
-                      <PrimaryButton
-                        label="Tải lại thông tin đồng ý"
-                        onPress={() => void disclosure.refetch()}
-                      />
-                    ) : (
-                      <ActivityIndicator
-                        color={forest}
-                        accessibilityLabel="Đang tải thông tin đồng ý"
-                      />
-                    )}
+                    <Text style={[s.body, sans]}>
+                      Mầm cần quyền này trước khi trả lời bằng AI. Bật trong Hồ
+                      sơ, rồi bấm “Quay lại chỗ đang làm” để gửi tiếp.
+                    </Text>
+                    <AiConsentLink label="Bật “AI trò chuyện” trong Hồ sơ" />
                   </View>
                 )}
                 {authorization.isError && (
@@ -724,7 +686,6 @@ const s = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   sans: { fontFamily: 'DashboardSans' },
   serif: { fontFamily: 'DashboardSerif' },
-  serifFallback: { fontFamily: 'serif' },
   header: {
     flexDirection: 'row',
     alignItems: 'center',

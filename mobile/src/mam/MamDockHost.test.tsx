@@ -262,6 +262,43 @@ describe('yield to the page', () => {
     expect(peekX()).toBe(0)
   })
 
+  it('looks on events only: not on a beat, not while a finger moves, once after it settles', async () => {
+    const measure = jest.fn((cb: (...n: number[]) => void) =>
+      cb(0, 0, 750, 1334),
+    )
+    function Counted() {
+      const boxRef = useRef<View>(null)
+      useMamPageAction(boxRef)
+      useEffect(() => {
+        if (boxRef.current) boxRef.current.measureInWindow = measure
+      }, [])
+      return <View ref={boxRef} />
+    }
+    await render(
+      <>
+        <Counted />
+        <MamDockHost />
+      </>,
+    )
+    const advance = (ms: number) =>
+      act(async () => {
+        await jest.advanceTimersByTimeAsync(ms)
+      })
+    // The welcome and first looks settle (state changes are events too); after that nothing may look on its own.
+    await advance(12_000)
+    const idle = measure.mock.calls.length
+    await advance(10_000)
+    expect(measure.mock.calls.length).toBe(idle)
+    emitMamTouch({ x: 5, y: 5, start: true })
+    for (let i = 0; i < 20; i++) {
+      await advance(5)
+      emitMamTouch({ x: 5, y: 5 + i, start: false })
+    }
+    expect(measure.mock.calls.length).toBe(idle)
+    await advance(400)
+    expect(measure.mock.calls.length).toBeGreaterThan(idle)
+  })
+
   it('does not yield while her menu is open (she is asked for)', async () => {
     const tree = () => (
       <>

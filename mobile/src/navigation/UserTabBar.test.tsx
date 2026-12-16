@@ -4,7 +4,7 @@ import { isUserTabPath, UserTabBar } from './UserTabBar'
 
 const mockReplace = jest.fn()
 jest.mock('expo-router', () => ({
-  router: { replace: (path: string) => mockReplace(path) },
+  router: { navigate: (path: string) => mockReplace(path) },
 }))
 
 it('keeps all five tabs available and highlights the active route', async () => {

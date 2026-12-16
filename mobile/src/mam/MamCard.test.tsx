@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native'
-import { Text } from 'react-native'
+import { Text } from '@/components/Text'
 
 import { PressableScale } from '@/components/PressableScale'
 

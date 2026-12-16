@@ -43,9 +43,6 @@ jest.mock('@/auth/session-context', () => ({
     signOut: jest.fn(),
   }),
 }))
-jest.mock('@/theme/useDashboardFonts', () => ({
-  useDashboardFonts: () => false,
-}))
 jest.mock('./SupportPlanPersonalizationCard', () => ({
   SupportPlanPersonalizationCard: () => null,
 }))

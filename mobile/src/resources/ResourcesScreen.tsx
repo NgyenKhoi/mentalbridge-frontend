@@ -1,5 +1,4 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons'
-import { PressableScale } from '@/components/PressableScale'
 import {
   skipToken,
   useInfiniteQuery,
@@ -10,18 +9,14 @@ import {
 import { router, useFocusEffect } from 'expo-router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  ActivityIndicator,
   Alert,
-  Image,
   ImageBackground,
   Linking,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   View,
 } from 'react-native'
-import { Pressable } from '@/mam/Pressable'
+import { Text, TextInput } from '@/components/Text'
 
 import { ApiError, isAccessLost } from '@/api/api-error'
 import {
@@ -30,67 +25,53 @@ import {
 } from '@/query/access-loss'
 import { useSession } from '@/auth/session-context'
 import { AppIcon } from '@/components/AppIcon'
+import { PressableScale } from '@/components/PressableScale'
 import { PrimaryButton } from '@/components/PrimaryButton'
 import { Screen } from '@/components/Screen'
 import { CRISIS_SUPPORT_CONTENT } from '@/crisis-support/crisis-support-content'
 import type { EmotionApi } from '@/emotion/emotion-api'
-import type { Emotion } from '@/emotion/emotion-contract'
-import type { HomeApi } from '@/home/home-api'
-import { homePresentation } from '@/home/home-model'
 import { useResourceAssist } from '@/mam/assist/use-resource-assist'
 import { publishMamResources } from '@/mam/core/mam-resources'
-import { MamCard } from '@/mam/MamCard'
 import { useMamPageTarget } from '@/mam/use-mam-target'
 import type { RewardApi } from '@/rewards/reward-api'
 import type { SupportPlanActionApi } from '@/support-plan/support-plan-action-api'
 import { colors, radii, spacing } from '@/theme/tokens'
 
+import { PlanResourcesSection } from './PlanResourcesSection'
 import { ResourceBingoCard } from './ResourceBingoCard'
-import { useResourceFonts } from './useResourceFonts'
+import { ResourceCard, type ResourceCardKind } from './ResourceCatalogueCard'
+import {
+  EnergyCard,
+  Reveal,
+  type TodayEmotionState,
+} from './ResourceHubWidgets'
+import { ResourceStatePanel } from './ResourceSticker'
 import type { ResourceApi } from './resource-api'
 import { resourceArtwork } from './resource-artwork'
 import type { ResourceCategory } from './resource-contract'
+import type { ResourceHubApi } from './resource-hub-api'
 import {
+  curateResources,
+  difficultyFilters,
+  heroDateLabel,
+  heroTitle,
   localDateInTimeZone,
+  matchesDifficultyFilter,
+  pickFeature,
   progressFor,
   recentLocalDates,
-  resourceCategories,
-  resourceFormat,
+  shiftLocalDate,
+  type DifficultyFilter,
 } from './resource-model'
 
 type SelectedCategory = ResourceCategory | 'ALL'
-const emotionLabels: Record<Emotion, string> = {
-  GREAT: 'Rất tốt',
-  GOOD: 'Tốt',
-  OKAY: 'Bình thường',
-  LOW: 'Không tốt',
-  VERY_LOW: 'Rất không tốt',
-}
-const emotionIcons: Record<Emotion, string> = {
-  GREAT: '😄',
-  GOOD: '😊',
-  OKAY: '😌',
-  LOW: '🥱',
-  VERY_LOW: '😟',
-}
-const difficulty = {
-  BREATHING: 'Nhẹ nhàng',
-  MEDITATION: 'Vừa sức',
-  ARTICLE: 'Nhẹ nhàng',
-  VIDEO: 'Vừa sức',
-  JOURNALING: 'Thử thách',
-  COMMUNITY: 'Thử thách',
-} as const
 const emergency = CRISIS_SUPPORT_CONTENT.contacts[0]
+const MOSS = '#1C4A3C'
+const INK = '#16302A'
+const MUTED = '#546B60'
+const LINE = '#E4EBE7'
+const FIRST_FOLD = 5
 
-function dateLabel(localDate: string) {
-  return new Intl.DateTimeFormat('vi-VN', {
-    weekday: 'short',
-    day: '2-digit',
-    month: '2-digit',
-    timeZone: 'UTC',
-  }).format(new Date(`${localDate}T00:00:00.000Z`))
-}
 function apiMessage(error: unknown, action: string) {
   if (error instanceof ApiError && error.status === 401)
     return 'Phiên đăng nhập đã hết hạn. Đăng nhập lại để tiếp tục.'
@@ -108,7 +89,7 @@ function StateMessage({
   return (
     <Text
       accessibilityLiveRegion={tone === 'error' ? 'assertive' : 'polite'}
-      style={[baseStyles.copy, tone === 'error' && baseStyles.error]}
+      style={[styles.copy, tone === 'error' && styles.error]}
     >
       {children}
     </Text>
@@ -122,8 +103,8 @@ function callEmergency() {
 
 export function ResourcesScreen({
   api,
+  hubApi,
   emotionApi,
-  homeApi,
   rewardApi,
   planApi,
   now = () => new Date(),
@@ -135,13 +116,14 @@ export function ResourcesScreen({
   onOpenResource,
 }: Readonly<{
   api: ResourceApi
+  hubApi?: ResourceHubApi
   emotionApi?: EmotionApi
-  homeApi?: HomeApi
   rewardApi?: RewardApi
   planApi?: SupportPlanActionApi
   now?: () => Date
   timezone?: string
   initialDate?: string
+  // Only handed back to the detail route (its back link); the hub no longer filters by category.
   initialCategory?: SelectedCategory
   onBack: () => void
   onHome?: () => void
@@ -157,52 +139,36 @@ export function ResourcesScreen({
   const client = useQueryClient()
   useResourceAssist()
   useMamPageTarget({ kind: 'resources.page' })
-  const fontsLoaded = useResourceFonts()
-  const styles = useMemo(() => {
-    const sans = fontsLoaded ? { fontFamily: 'ResourceSans' } : {}
-    return {
-      ...baseStyles,
-      white: { ...baseStyles.white, ...sans },
-      brandCaption: { ...baseStyles.brandCaption, ...sans },
-      sosText: { ...baseStyles.sosText, ...sans },
-      eyebrow: { ...baseStyles.eyebrow, ...sans },
-      label: { ...baseStyles.label, ...sans },
-      small: { ...baseStyles.small, ...sans },
-      copy: { ...baseStyles.copy, ...sans },
-      link: { ...baseStyles.link, ...sans },
-      searchInput: { ...baseStyles.searchInput, ...sans },
-      heroBadge: { ...baseStyles.heroBadge, ...sans },
-      heroCopy: { ...baseStyles.heroCopy, ...sans },
-      startText: { ...baseStyles.startText, ...sans },
-      source: { ...baseStyles.source, ...sans },
-      status: { ...baseStyles.status, ...sans },
-      call: { ...baseStyles.call, ...sans },
-      disclaimer: { ...baseStyles.disclaimer, ...sans },
-    }
-  }, [fontsLoaded])
-  const headingFont = fontsLoaded && styles.serif
   const timezone =
     timezoneOverride ??
     Intl.DateTimeFormat().resolvedOptions().timeZone ??
     'Asia/Ho_Chi_Minh'
   const today = localDateInTimeZone(now(), timezone)
   const dates = useMemo(() => recentLocalDates(today), [today])
-  const [selectedDate, setSelectedDate] = useState(
-    initialDate && dates.includes(initialDate) ? initialDate : today,
+  const date = initialDate && dates.includes(initialDate) ? initialDate : today
+  // The difficulty filter outlives the screen for the session: the query cache is the in-memory store.
+  const filterKey = ['resources-difficulty-filter', subject] as const
+  const [filter, setFilterState] = useState<DifficultyFilter>(
+    () => client.getQueryData<DifficultyFilter>(filterKey) ?? 'all',
   )
-  const [category, setCategory] = useState<SelectedCategory>(initialCategory)
+  const [expanded, setExpanded] = useState(false)
   const [search, setSearch] = useState('')
   const [savedOnly, setSavedOnly] = useState(false)
-  const [showDates, setShowDates] = useState(false)
   const catalogueRef = useRef<View>(null)
+  const planRef = useRef<View>(null)
   const columnRef = useRef<View>(null)
   const scrollRef = useRef<ScrollView>(null)
   const searchRef = useRef<TextInput>(null)
   const bookmarkSaving = useRef(false)
   const enabled = Boolean(subject && isUser)
+  const setFilter = (next: DifficultyFilter) => {
+    client.setQueryData(filterKey, next)
+    setFilterState(next)
+    setExpanded(false)
+  }
 
   const catalogueQuery = useInfiniteQuery({
-    queryKey: ['resources', subject, category, 'vi-VN'] as const,
+    queryKey: ['resources', subject, 'vi-VN'] as const,
     enabled,
     initialPageParam: undefined as string | undefined,
     queryFn: (context) =>
@@ -210,16 +176,22 @@ export function ResourcesScreen({
         api.listResources({
           locale: 'vi-VN',
           limit: 100,
-          ...(category === 'ALL' ? {} : { category }),
           ...(context.pageParam ? { cursor: context.pageParam } : {}),
         }),
       ),
     getNextPageParam: (page) => page.nextCursor,
   })
+  // The hub shows the whole catalogue, so later pages load by themselves.
+  const { hasNextPage, isFetching, isError, fetchNextPage } = catalogueQuery
+  useEffect(() => {
+    if (hasNextPage && !isFetching && !isError)
+      void fetchNextPage({ cancelRefetch: false })
+  }, [hasNextPage, isFetching, isError, fetchNextPage])
+  const progressFrom = shiftLocalDate(today, -14)
   const progressQuery = useQuery({
-    queryKey: ['resource-progress', subject, dates[0], today] as const,
+    queryKey: ['resource-progress', subject, progressFrom, today] as const,
     enabled,
-    queryFn: withAccessLossClear(() => api.listProgress(dates[0]!, today)),
+    queryFn: withAccessLossClear(() => api.listProgress(progressFrom, today)),
   })
   const emotionQuery = useQuery({
     queryKey: ['emotion-check-in', subject, 'history', 30],
@@ -229,12 +201,55 @@ export function ResourcesScreen({
       : skipToken,
     retry: false,
   })
-  const homeQuery = useQuery({
-    queryKey: ['home-next-step', subject, timezone],
-    enabled: enabled && Boolean(homeApi),
-    queryFn: homeApi
-      ? withAccessLossClear(() => homeApi.getNextStep(timezone))
+  const planQuery = useQuery({
+    queryKey: ['resources-plan-actions', subject, today] as const,
+    enabled: enabled && Boolean(hubApi),
+    queryFn: hubApi
+      ? withAccessLossClear(() => hubApi.getPlanActions(today))
       : skipToken,
+    retry: false,
+  })
+  const planProjection = isAccessLost(planQuery.error)
+    ? undefined
+    : planQuery.data
+  const planActive = planProjection?.planState === 'ACTIVE'
+  // The journey answers 409 without an ACTIVE plan, so it is only asked for one. Past days that fail are skipped.
+  const journeysQuery = useQuery({
+    queryKey: [
+      'resource-journeys',
+      subject,
+      today,
+      timezone,
+      planProjection?.supportPlanId,
+      planProjection?.supportPlanVersion,
+    ] as const,
+    enabled: enabled && planActive,
+    queryFn:
+      hubApi && planActive
+        ? withAccessLossClear(() =>
+            Promise.all(
+              dates.map(async (day) => {
+                try {
+                  return {
+                    date: day,
+                    journey: await hubApi.getJourney(
+                      day,
+                      timezone,
+                      day === today ? planProjection : undefined,
+                    ),
+                    status: null,
+                  }
+                } catch (error) {
+                  return {
+                    date: day,
+                    journey: null,
+                    status: error instanceof ApiError ? error.status : 0,
+                  }
+                }
+              }),
+            ),
+          )
+        : skipToken,
     retry: false,
   })
   const bookmarkKey = ['resource-bookmarks', subject] as const
@@ -260,22 +275,16 @@ export function ResourcesScreen({
   useFocusEffect(
     useCallback(() => {
       if (!enabled) return
-      void client.invalidateQueries({
-        queryKey: ['resource-progress', subject],
-      })
-      void client.invalidateQueries({
-        queryKey: ['resource-bookmarks', subject],
-      })
-      void client.invalidateQueries({
-        queryKey: ['emotion-check-in', subject, 'history'],
-      })
-      void client.invalidateQueries({
-        queryKey: ['home-next-step', subject, timezone],
-      })
-      void client.invalidateQueries({
-        queryKey: ['resources-bingo-plan', subject],
-      })
-    }, [client, enabled, subject, timezone]),
+      for (const queryKey of [
+        ['resource-progress', subject],
+        ['resource-bookmarks', subject],
+        ['emotion-check-in', subject, 'history'],
+        ['resources-plan-actions', subject],
+        ['resource-journeys', subject],
+        ['resources-bingo-plan', subject],
+      ])
+        void client.invalidateQueries({ queryKey })
+    }, [client, enabled, subject]),
   )
 
   // Mầm answers a held card from the published catalogue item only (title, kind, minutes, source).
@@ -294,7 +303,7 @@ export function ResourcesScreen({
   if (!enabled)
     return (
       <Screen>
-        <Text accessibilityRole="header" style={styles.title}>
+        <Text accessibilityRole="header" style={styles.pageTitle}>
           Tài nguyên hỗ trợ
         </Text>
         <StateMessage tone="error">
@@ -304,6 +313,7 @@ export function ResourcesScreen({
         </StateMessage>
         <PrimaryButton
           label={!subject ? 'Đăng nhập lại' : 'Quay lại'}
+          size="primary"
           onPress={() => {
             if (!subject) void signOut()
             else onBack()
@@ -319,22 +329,11 @@ export function ResourcesScreen({
         all.findIndex((entry) => entry.id === item.id) === index,
     )
   const unavailable = pages.some((page) => page.fallback === 'unavailable')
-  const fallbackMessage = pages.find((page) => page.message)?.message
   const progress = isAccessLost(progressQuery.error)
     ? []
     : (progressQuery.data ?? [])
-  // The web showcase highlights this published practice, then falls back to a practice or the first result.
-  const feature =
-    resources.find((resource) =>
-      resource.title
-        .toLocaleLowerCase('vi-VN')
-        .includes('ba phút nhận biết hiện tại'),
-    ) ??
-    resources.find((resource) => resource.resourceKind === 'PRACTICE') ??
-    resources[0]
-  const media = resources.find(
-    (resource) => resource.category === 'VIDEO' && resource.id !== feature?.id,
-  )
+  const feature = pickFeature(resources)
+  const media = resources.find((resource) => resource.category === 'VIDEO')
   const savedIds = new Set(
     isAccessLost(bookmarks.error)
       ? []
@@ -343,44 +342,99 @@ export function ResourcesScreen({
   const keyword = search.trim().toLocaleLowerCase('vi-VN')
   const filtered = resources.filter(
     (resource) =>
+      matchesDifficultyFilter(resource, filter) &&
       (!savedOnly || savedIds.has(resource.id)) &&
       (!keyword ||
         `${resource.title} ${resource.summary}`
           .toLocaleLowerCase('vi-VN')
           .includes(keyword)),
   )
-  const curated = [
-    ...filtered
-      .filter((resource) => resource.category === 'BREATHING')
-      .slice(0, 1),
-    ...filtered
-      .filter((resource) => resource.category === 'MEDITATION')
-      .slice(0, 1),
-    ...filtered
-      .filter((resource) => resource.category === 'COMMUNITY')
-      .slice(0, 1),
-    ...filtered
-      .filter((resource) => resource.category === 'ARTICLE')
-      .slice(0, 1),
-    ...filtered.filter((resource) => resource.category === 'VIDEO').slice(0, 1),
-    ...filtered,
-  ].filter(
-    (item, index, all) =>
-      all.findIndex((entry) => entry.id === item.id) === index,
-  )
-  const emotion = emotionQuery.data?.items.find(
+  const curated = curateResources(filtered)
+  const visible = expanded ? curated : curated.slice(0, FIRST_FOLD)
+  const open = (resourceId: string, day = date) =>
+    onOpenResource(resourceId, day, initialCategory)
+
+  const checkIn = emotionQuery.data?.items.find(
     (entry) => entry.localDate === today,
   )
-  const plan = isAccessLost(homeQuery.error) ? undefined : homeQuery.data?.plan
-  const planPresentation = homeQuery.data
-    ? homePresentation(homeQuery.data)
-    : null
-  const showCatalogue = () => {
-    if (!catalogueRef.current || !columnRef.current) return
-    catalogueRef.current.measureLayout(columnRef.current, (_x, y) =>
+  const emotion: TodayEmotionState = checkIn
+    ? { phase: 'ready', checkIn }
+    : emotionQuery.isError
+      ? { phase: 'error' }
+      : emotionQuery.isPending && emotionApi
+        ? { phase: 'loading' }
+        : { phase: 'empty' }
+  const journeys = journeysQuery.data ?? []
+  const todayJourney = planActive
+    ? journeys.find((item) => item.date === today)?.journey
+    : undefined
+  const streak = todayJourney?.progress.practiceStreakDays
+  const todayActions =
+    planProjection?.actions.filter(
+      (action) => action.today && action.today.displayState !== 'SKIPPED',
+    ) ?? []
+  const completedActions = todayActions.filter(
+    (action) => action.today?.displayState === 'COMPLETED',
+  ).length
+  const partialHistory = journeys.some(
+    (item) =>
+      item.date !== today && item.status !== null && item.status !== 404,
+  )
+  const planWidget =
+    planProjection && planProjection.planState !== 'NONE'
+      ? {
+          completed: completedActions,
+          total: todayActions.length,
+          jumpLabel:
+            planActive && todayActions.length === 0
+              ? 'Xem lịch hoạt động trong kế hoạch'
+              : 'Hoạt động trong kế hoạch hôm nay',
+        }
+      : null
+
+  const scrollTo = (target: View | null) => {
+    if (!target || !columnRef.current) return
+    target.measureLayout(columnRef.current, (_x, y) =>
       scrollRef.current?.scrollTo({ y, animated: true }),
     )
   }
+  const bookmarkReady = Boolean(rewardApi) && bookmarks.isSuccess
+  const featureSaved = feature ? savedIds.has(feature.id) : false
+  const todayLabel = `${heroDateLabel(today)} · Nuôi dưỡng tâm trí`
+
+  const pageState = catalogueQuery.isPending
+    ? {
+        variant: 'garden' as const,
+        title: 'Đang chuẩn bị góc tài nguyên…',
+        body: 'Một chút nữa, bạn có thể chọn hoạt động phù hợp với mình.',
+        tone: 'status' as const,
+      }
+    : catalogueQuery.isError && !resources.length
+      ? {
+          variant: 'rest' as const,
+          title: 'Góc tài nguyên đang nghỉ một chút',
+          body:
+            catalogueQuery.error instanceof ApiError &&
+            [401, 403].includes(catalogueQuery.error.status ?? 0)
+              ? apiMessage(catalogueQuery.error, 'tải danh sách tài nguyên')
+              : 'Tiến độ đã lưu của bạn vẫn an toàn. Hãy thử tải lại sau ít phút.',
+          tone: 'alert' as const,
+        }
+      : unavailable
+        ? {
+            variant: 'rest' as const,
+            title: 'Góc tài nguyên đang nghỉ một chút',
+            body: 'Tiến độ đã lưu của bạn vẫn an toàn. Hãy thử tải lại sau ít phút.',
+            tone: 'alert' as const,
+          }
+        : !resources.length
+          ? {
+              variant: 'garden' as const,
+              title: 'Chưa có tài nguyên',
+              body: 'Khi tài nguyên mới sẵn sàng, chúng sẽ xuất hiện ở đây.',
+              tone: 'status' as const,
+            }
+          : null
 
   return (
     <Screen
@@ -390,578 +444,538 @@ export function ResourcesScreen({
       contentRef={columnRef}
     >
       <View style={styles.stack}>
-        <View style={styles.masthead}>
-          <Pressable
+        <Reveal step={0} style={styles.masthead}>
+          <PressableScale
             accessibilityRole="button"
             accessibilityLabel="Về trang chủ"
             accessibilityHint="Mở trang chủ MentalBridge"
-            hitSlop={5}
+            hitSlop={4}
             onPress={onHome ?? (() => router.replace('/(user)/user'))}
-            style={({ pressed }) => [
-              styles.brandIcon,
-              pressed && styles.pressed,
-            ]}
+            style={[styles.iconButton, styles.primaryBackground]}
           >
-            <AppIcon name="home" size={23} color={colors.white} />
-          </Pressable>
+            <AppIcon name="home" size={22} color={colors.white} />
+          </PressableScale>
           <View style={styles.flex}>
-            <Text style={[styles.brand, headingFont]}>Tài nguyên</Text>
+            <Text style={styles.brand}>Tài nguyên</Text>
             <Text style={styles.brandCaption}>MENTALBRIDGE</Text>
           </View>
-          <Pressable
-            hitSlop={{ top: 4, bottom: 4 }}
+          <PressableScale
+            hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
             accessibilityRole="button"
-            accessibilityLabel={`Gọi ${emergency.name}`}
+            accessibilityLabel="Cần hỗ trợ ngay"
+            accessibilityHint={`Gọi ${emergency.name}`}
             onPress={callEmergency}
             style={styles.sos}
           >
-            <Text style={styles.sosText}>✻ SOS</Text>
-          </Pressable>
-          <Pressable
-            hitSlop={2}
+            <MaterialCommunityIcons
+              accessibilityElementsHidden
+              color="#733116"
+              importantForAccessibility="no-hide-descendants"
+              name="lifebuoy"
+              size={16}
+            />
+            <Text style={styles.sosText}>SOS</Text>
+          </PressableScale>
+          <PressableScale
+            hitSlop={4}
             accessibilityRole="button"
             accessibilityLabel="Tìm tài nguyên"
-            onPress={() => searchRef.current?.focus()}
+            onPress={() => {
+              scrollTo(catalogueRef.current)
+              searchRef.current?.focus()
+            }}
             style={styles.iconButton}
           >
-            <Text accessible={false} style={styles.icon}>
-              ⌕
-            </Text>
-          </Pressable>
-          <Pressable
-            hitSlop={2}
+            <MaterialCommunityIcons
+              accessible={false}
+              name="magnify"
+              size={24}
+              color={colors.tealDeep}
+            />
+          </PressableScale>
+          <PressableScale
+            hitSlop={4}
             accessibilityRole="button"
             accessibilityLabel="Mở hồ sơ cá nhân"
             onPress={() => router.push('/(user)/profile')}
-            style={[styles.iconButton, styles.primaryBackground]}
+            style={[styles.iconButton, styles.softBackground]}
           >
-            <Text accessible={false} style={styles.white}>
-              ◎
-            </Text>
-          </Pressable>
-        </View>
-        <View style={styles.headingRow}>
-          <View style={styles.flex}>
-            <Text style={styles.eyebrow}>TÀI NGUYÊN CHĂM SÓC</Text>
-            <Text
-              accessibilityRole="header"
-              style={[styles.title, headingFont]}
-            >
-              Hộp Quà Nuôi Dưỡng
-            </Text>
-          </View>
-          {rewardApi ? (
-            <Pressable
-              hitSlop={2}
-              accessibilityRole="button"
-              accessibilityLabel={
-                savedOnly ? 'Xem tất cả tài nguyên' : 'Xem tài nguyên đã lưu'
-              }
-              accessibilityState={{ selected: savedOnly }}
-              onPress={() => {
-                setSavedOnly((value) => !value)
-                showCatalogue()
-              }}
-              style={[
-                styles.iconButton,
-                styles.softBackground,
-                savedOnly && styles.primaryBackground,
-              ]}
-            >
-              <Text
-                accessible={false}
-                style={savedOnly ? styles.white : styles.icon}
-              >
-                ♡
-              </Text>
-            </Pressable>
-          ) : null}
-        </View>
-        <View style={styles.searchRow}>
-          <Text accessible={false} style={styles.icon}>
-            ⌕
-          </Text>
-          <TextInput
-            ref={searchRef}
-            accessibilityLabel="Tìm tài nguyên"
-            value={search}
-            onChangeText={setSearch}
-            placeholder="Tìm kỹ thuật, âm thanh, bài tập…"
-            placeholderTextColor={colors.inkFaint}
-            style={styles.searchInput}
-            returnKeyType="search"
-            onSubmitEditing={showCatalogue}
-          />
-          <Pressable
-            hitSlop={2}
-            accessibilityRole="button"
-            accessibilityLabel="Ngày xem tiến độ"
-            accessibilityState={{ expanded: showDates }}
-            onPress={() => setShowDates((value) => !value)}
-            style={styles.iconButton}
-          >
-            <Text accessible={false} style={styles.icon}>
-              ☷
-            </Text>
-          </Pressable>
-        </View>
-        {showDates ? (
-          <View style={styles.panel}>
-            <Text style={styles.label}>Ngày bạn muốn xem tiến độ</Text>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.chips}
-            >
-              {dates.map((date) => (
-                <Pressable
-                  hitSlop={{ top: 2, bottom: 2 }}
-                  key={date}
-                  accessibilityRole="button"
-                  accessibilityLabel={dateLabel(date)}
-                  accessibilityState={{ selected: selectedDate === date }}
-                  onPress={() => setSelectedDate(date)}
-                  style={[
-                    styles.chip,
-                    selectedDate === date && styles.primaryBackground,
-                  ]}
-                >
-                  <Text
-                    style={selectedDate === date ? styles.white : styles.small}
-                  >
-                    {dateLabel(date)}
-                  </Text>
-                </Pressable>
-              ))}
-            </ScrollView>
-          </View>
-        ) : null}
-
-        {feature && !unavailable ? (
-          <ImageBackground
-            source={resourceArtwork(feature).src}
-            imageStyle={styles.heroImage}
-            style={styles.hero}
-          >
-            <View style={styles.heroShade}>
-              <Text style={styles.heroBadge}>✧ Nội dung nổi bật</Text>
-              <Text
-                accessibilityRole="header"
-                style={[styles.heroTitle, headingFont]}
-              >
-                {feature.title}
-              </Text>
-              <Text style={styles.heroCopy}>{feature.summary}</Text>
-              <View style={styles.heroBottom}>
-                <View style={styles.flex}>
-                  <Text style={styles.heroCopy}>
-                    ◷ {feature.expectedDurationMinutes} phút
-                  </Text>
-                  <Text style={styles.heroCopy}>
-                    {difficulty[feature.category]}
-                  </Text>
-                </View>
-                <PressableScale
-                  accessibilityRole="button"
-                  accessibilityLabel={`Bắt đầu ngay: ${feature.title}`}
-                  onPress={() =>
-                    onOpenResource(feature.id, selectedDate, category)
-                  }
-                  style={styles.startButton}
-                >
-                  <MaterialCommunityIcons
-                    accessible={false}
-                    name="play-outline"
-                    size={22}
-                    color={colors.tealDeep}
-                  />
-                  <Text style={styles.startText}>Bắt đầu ngay</Text>
-                </PressableScale>
-              </View>
-              {media && (
-                <PressableScale
-                  accessibilityRole="button"
-                  onPress={() =>
-                    onOpenResource(media.id, selectedDate, category)
-                  }
-                  style={styles.mediaButton}
-                >
-                  <MaterialCommunityIcons
-                    accessible={false}
-                    name="music-note"
-                    size={20}
-                    color={colors.white}
-                  />
-                  <Text style={[styles.heroCopy, styles.mediaLabel]}>
-                    Xem nội dung nghe nhìn
-                  </Text>
-                </PressableScale>
-              )}
-            </View>
-          </ImageBackground>
-        ) : catalogueQuery.isPending ? (
-          <View style={styles.loadingPanel}>
-            <ActivityIndicator
-              accessibilityLabel="Đang tải tài nguyên"
+            <MaterialCommunityIcons
+              accessible={false}
+              name="account-outline"
+              size={24}
               color={colors.tealDeep}
             />
-          </View>
-        ) : null}
+          </PressableScale>
+        </Reveal>
 
-        <View style={styles.summaryRow}>
-          {emotionApi ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Ghi nhận cảm xúc hôm nay"
-              onPress={() => router.push('/(user)/emotion')}
-              style={[styles.panel, styles.summaryCard]}
-            >
-              <Text style={styles.eyebrow}>CẢM XÚC HÔM NAY ✎</Text>
-              <Text style={styles.label}>
-                {emotion
-                  ? `${emotionIcons[emotion.emotion]}  ${emotionLabels[emotion.emotion]}`
-                  : emotionQuery.isFetching
-                    ? 'Đang tải…'
-                    : emotionQuery.isError
-                      ? 'Chưa tải được'
-                      : 'Chạm để ghi'}
-              </Text>
-              {emotion ? (
-                <Text style={styles.small}>
-                  Mức cảm nhận {emotion.intensity}/5
-                </Text>
-              ) : (
-                <Text style={styles.small}>Lắng nghe cảm xúc của bạn</Text>
-              )}
-              {emotion ? (
-                <View style={styles.track}>
-                  <View
-                    style={[
-                      styles.fill,
-                      { width: `${emotion.intensity * 20}%` },
-                    ]}
-                  />
-                </View>
-              ) : null}
-            </Pressable>
-          ) : null}
-          {homeApi ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Xem kế hoạch cá nhân"
-              onPress={() => router.push('/(user)/support-plan')}
-              style={[styles.panel, styles.summaryCard]}
-            >
-              <Text style={styles.eyebrow}>KẾ HOẠCH CÁ NHÂN</Text>
-              <Text style={styles.label}>
-                {plan
-                  ? plan.status === 'PAUSED'
-                    ? 'Đang tạm dừng'
-                    : plan.today.total === 0
-                      ? 'Hôm nay không có hoạt động trong kế hoạch'
-                      : `${Math.max(0, plan.today.total - plan.today.completed)} hoạt động đang chờ`
-                  : homeQuery.isFetching
-                    ? 'Đang tải…'
-                    : homeQuery.isError
-                      ? 'Chưa tải được'
-                      : 'Xem kế hoạch của bạn'}
-              </Text>
-              {plan?.nextOccurrence ? (
-                <Text numberOfLines={2} style={styles.small}>
-                  {plan.nextOccurrence.title}
-                </Text>
-              ) : null}
-              <Text numberOfLines={2} style={styles.link}>
-                {plan?.status === 'ACTIVE' && plan.today.total === 0
-                  ? 'Xem lịch hoạt động trong kế hoạch'
-                  : (planPresentation?.primaryLabel ?? 'Mở kế hoạch')}{' '}
-                →
-              </Text>
-            </Pressable>
-          ) : null}
-        </View>
-
-        <View ref={catalogueRef} style={styles.catalogue}>
-          <View style={styles.headingRow}>
-            <Text
-              accessibilityRole="header"
-              style={[styles.sectionTitle, styles.flex, headingFont]}
-            >
-              {savedOnly ? 'Tài nguyên đã lưu' : 'Thực hành & Bài đọc chọn lọc'}
-            </Text>
-            {savedOnly ? (
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => setSavedOnly(false)}
-                style={styles.textButton}
-              >
-                <Text style={styles.link}>Tất cả →</Text>
-              </Pressable>
-            ) : null}
-          </View>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.chips}
-          >
-            <View accessibilityRole="radiogroup" style={styles.chips}>
-              {resourceCategories.map((option) => (
-                <Pressable
-                  hitSlop={{ top: 2, bottom: 2 }}
-                  key={option.value}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: category === option.value }}
-                  onPress={() => setCategory(option.value)}
-                  style={[
-                    styles.chip,
-                    category === option.value && styles.primaryBackground,
-                  ]}
-                >
-                  <Text
-                    style={
-                      category === option.value ? styles.white : styles.small
-                    }
-                  >
-                    {option.label}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-          </ScrollView>
-          {catalogueQuery.isError ? (
-            <View style={styles.panel}>
-              <StateMessage tone="error">
-                {apiMessage(catalogueQuery.error, 'tải danh sách tài nguyên')}
-              </StateMessage>
-              <PrimaryButton
-                label="Thử tải lại"
-                tone="light"
-                disabled={catalogueQuery.isFetching}
-                onPress={() => {
-                  if (
-                    catalogueQuery.isFetchNextPageError &&
-                    !isAccessLost(catalogueQuery.error)
-                  )
-                    void catalogueQuery.fetchNextPage({ cancelRefetch: false })
-                  else void catalogueQuery.refetch({ cancelRefetch: false })
-                }}
-              />
-            </View>
-          ) : null}
-          {unavailable ? (
-            <View style={styles.panel}>
-              <StateMessage tone="error">
-                {fallbackMessage ??
-                  'Tài nguyên hỗ trợ tạm thời chưa khả dụng. Hãy thử lại sau.'}
-              </StateMessage>
-              <PrimaryButton
-                label="Thử tải lại"
-                tone="light"
-                onPress={() => void catalogueQuery.refetch()}
-              />
-            </View>
-          ) : null}
-          {progressQuery.isError ? (
-            <View style={styles.panel}>
-              <StateMessage tone="error">
-                Chưa thể tải tiến độ. Bạn vẫn có thể mở các nội dung đã được rà
-                soát.
-              </StateMessage>
-              <PrimaryButton
-                label="Thử tải tiến độ"
-                tone="light"
-                disabled={progressQuery.isFetching}
-                onPress={() =>
-                  void progressQuery.refetch({ cancelRefetch: false })
-                }
-              />
-            </View>
-          ) : null}
-          {savedOnly && bookmarks.isError ? (
-            <View style={styles.panel}>
-              <StateMessage tone="error">
-                Chưa tải được danh sách tài nguyên đã lưu.
-              </StateMessage>
-              <PrimaryButton
-                label="Tải lại tài nguyên đã lưu"
-                tone="light"
-                onPress={() => void bookmarks.refetch()}
-              />
-            </View>
-          ) : null}
-          {savedOnly && bookmarks.isPending ? (
-            <ActivityIndicator
-              accessibilityLabel="Đang tải tài nguyên đã lưu"
-              color={colors.tealDeep}
+        {pageState ? (
+          <Reveal step={1}>
+            <ResourceStatePanel
+              {...pageState}
+              {...(pageState.tone === 'alert'
+                ? { onRetry: () => void catalogueQuery.refetch() }
+                : {})}
             />
-          ) : null}
-          {!catalogueQuery.isPending &&
-          !unavailable &&
-          !catalogueQuery.isError &&
-          !curated.length &&
-          !(savedOnly && (bookmarks.isPending || bookmarks.isError)) ? (
-            <StateMessage>
-              {savedOnly
-                ? 'Chưa có tài nguyên đã lưu trong danh sách này.'
-                : keyword
-                  ? 'Chưa tìm thấy nội dung phù hợp. Hãy thử từ khóa khác.'
-                  : category === 'ALL'
-                    ? 'Chưa có tài nguyên đã rà soát phù hợp để hiển thị.'
-                    : 'Nhóm này chưa có tài nguyên phù hợp. Hãy chọn nhóm khác.'}
-            </StateMessage>
-          ) : null}
-          {!unavailable && curated.length ? (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.resourceRail}
-            >
-              {curated.map((resource) => {
-                const artwork = resourceArtwork(resource)
-                const entry = progressFor(progress, resource.id, selectedDate)
-                const status =
-                  progressQuery.isError && !entry
-                    ? 'Chưa tải được tiến độ'
-                    : progressQuery.isPending
-                      ? 'Đang tải tiến độ…'
-                      : entry?.status === 'COMPLETED'
-                        ? 'Đã hoàn thành'
-                        : entry?.status === 'IN_PROGRESS'
-                          ? 'Đang thực hiện'
-                          : 'Chưa bắt đầu'
-                const saved = savedIds.has(resource.id)
-                return (
-                  <MamCard
-                    key={resource.id}
-                    target={{
-                      kind: 'resources.card',
-                      context: { resourceId: resource.id },
-                    }}
-                    style={styles.resourceCard}
-                  >
-                    <View>
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel={`Mở hình của ${resource.title}`}
-                        onPress={() =>
-                          onOpenResource(resource.id, selectedDate, category)
-                        }
-                      >
-                        <Image
-                          source={artwork.src}
-                          accessibilityLabel={artwork.alt}
-                          style={styles.cover}
-                        />
-                      </Pressable>
-                      {resource.sourceOrganization ? (
-                        <Text numberOfLines={1} style={styles.source}>
-                          {resource.sourceOrganization}
-                        </Text>
-                      ) : null}
-                      {rewardApi ? (
-                        <Pressable
+          </Reveal>
+        ) : (
+          <>
+            {feature ? (
+              <Reveal step={1}>
+                <ImageBackground
+                  source={resourceArtwork(feature).src}
+                  imageStyle={styles.heroImage}
+                  style={styles.hero}
+                >
+                  <View style={styles.heroShade}>
+                    <View style={styles.heroTop}>
+                      <Text style={styles.heroBadge}>
+                        ● Hoạt động gợi ý hôm nay
+                      </Text>
+                      {bookmarkReady ? (
+                        <PressableScale
                           hitSlop={4}
                           accessibilityRole="button"
-                          accessibilityLabel={`${saved ? 'Bỏ lưu' : 'Lưu'} ${resource.title}`}
-                          accessibilityState={{
-                            selected: saved,
-                            disabled:
-                              bookmarks.isPending ||
-                              bookmarks.isError ||
-                              bookmarkMutation.isPending,
-                          }}
-                          disabled={
-                            bookmarks.isPending ||
-                            bookmarks.isError ||
-                            bookmarkMutation.isPending
+                          accessibilityLabel={
+                            featureSaved
+                              ? 'Bỏ lưu hoạt động nổi bật'
+                              : 'Lưu hoạt động nổi bật'
                           }
+                          accessibilityState={{
+                            selected: featureSaved,
+                            disabled: bookmarkMutation.isPending,
+                          }}
+                          disabled={bookmarkMutation.isPending}
                           onPress={() => {
                             if (bookmarkSaving.current) return
                             bookmarkSaving.current = true
-                            bookmarkMutation.mutate({ id: resource.id, saved })
+                            bookmarkMutation.mutate({
+                              id: feature.id,
+                              saved: featureSaved,
+                            })
                           }}
-                          style={[
-                            styles.saveButton,
-                            saved && styles.primaryBackground,
-                          ]}
+                          style={styles.bookmark}
                         >
-                          <Text
+                          <MaterialCommunityIcons
                             accessible={false}
-                            style={saved ? styles.white : styles.icon}
-                          >
-                            ♡
-                          </Text>
-                        </Pressable>
+                            name={
+                              featureSaved ? 'bookmark' : 'bookmark-outline'
+                            }
+                            size={22}
+                            color={colors.white}
+                          />
+                        </PressableScale>
+                      ) : null}
+                      {rewardApi && bookmarks.isError ? (
+                        <PressableScale
+                          hitSlop={4}
+                          accessibilityRole="button"
+                          accessibilityLabel="Chưa tải được mục đã lưu. Thử lại"
+                          onPress={() => void bookmarks.refetch()}
+                          style={styles.bookmark}
+                        >
+                          <MaterialCommunityIcons
+                            accessible={false}
+                            name="refresh"
+                            size={22}
+                            color={colors.white}
+                          />
+                        </PressableScale>
                       ) : null}
                     </View>
-                    <Pressable
+                    <View style={styles.heroContent}>
+                      <Text style={styles.heroDate}>
+                        {todayLabel.toLocaleUpperCase('vi-VN')}
+                      </Text>
+                      <Text accessibilityRole="header" style={styles.heroTitle}>
+                        {heroTitle(feature)}
+                      </Text>
+                      <Text numberOfLines={2} style={styles.heroCopy}>
+                        {feature.summary}
+                      </Text>
+                      <View style={styles.heroActions}>
+                        <PrimaryButton
+                          label={`Bắt đầu bài tập hôm nay · ${feature.expectedDurationMinutes} phút`}
+                          tone="light"
+                          size="primary"
+                          labelStyle={styles.heroCtaLabel}
+                          onPress={() => open(feature.id)}
+                        />
+                        {media ? (
+                          <PressableScale
+                            accessibilityRole="button"
+                            hitSlop={{ top: 4, bottom: 4 }}
+                            onPress={() => open(media.id)}
+                            style={styles.glassButton}
+                          >
+                            <MaterialCommunityIcons
+                              accessible={false}
+                              name="music-note"
+                              size={18}
+                              color={colors.white}
+                            />
+                            <Text style={styles.glassLabel}>
+                              Xem nội dung nghe nhìn
+                            </Text>
+                          </PressableScale>
+                        ) : null}
+                      </View>
+                    </View>
+                  </View>
+                </ImageBackground>
+              </Reveal>
+            ) : null}
+
+            {hubApi ? (
+              <Reveal step={2}>
+                <View ref={planRef} collapsable={false}>
+                  <PlanResourcesSection
+                    plan={planProjection}
+                    loading={planQuery.isPending}
+                    error={planQuery.error}
+                    onRetry={() => void planQuery.refetch()}
+                    onOpen={(action) => open(action.resource.resourceId, today)}
+                  >
+                    {rewardApi &&
+                    planApi &&
+                    planProjection?.planState !== 'NONE' ? (
+                      <ResourceBingoCard
+                        api={rewardApi}
+                        planApi={planApi}
+                        subject={subject!}
+                        today={today}
+                        timezone={timezone}
+                      />
+                    ) : null}
+                  </PlanResourcesSection>
+                </View>
+              </Reveal>
+            ) : null}
+
+            <Reveal step={3}>
+              <EnergyCard
+                streakLabel={
+                  todayJourney
+                    ? streak
+                      ? `${streak} ngày đã lưu`
+                      : 'Chưa có chuỗi thực hành'
+                    : null
+                }
+                emotion={emotion}
+                partialHistory={partialHistory}
+                plan={planWidget}
+                days={
+                  planActive
+                    ? dates.map((day) => ({
+                        date: day,
+                        done: Boolean(
+                          journeys.find((item) => item.date === day)?.journey
+                            ?.progress.dailyCompleted,
+                        ),
+                      }))
+                    : []
+                }
+                today={today}
+                onOpenEmotion={() => router.push('/(user)/emotion')}
+                onRetryEmotion={() => void emotionQuery.refetch()}
+                onJumpToPlan={() => scrollTo(planRef.current)}
+              />
+            </Reveal>
+
+            <Reveal step={4}>
+              <View
+                ref={catalogueRef}
+                collapsable={false}
+                style={styles.catalogue}
+              >
+                <View style={styles.catalogueHead}>
+                  <Text style={styles.eyebrow}>KHO TÀI NGUYÊN</Text>
+                  <Text accessibilityRole="header" style={styles.sectionTitle}>
+                    Hộp Quà Nuôi Dưỡng Tâm Trí
+                  </Text>
+                  <Text style={styles.copy}>
+                    Chọn một hoạt động để nạp lại nguồn năng lượng tích cực cho
+                    cơ thể và tinh thần.
+                  </Text>
+                </View>
+                <View style={styles.searchRow}>
+                  <MaterialCommunityIcons
+                    accessible={false}
+                    name="magnify"
+                    size={22}
+                    color={colors.tealDeep}
+                  />
+                  <TextInput
+                    ref={searchRef}
+                    accessibilityLabel="Tìm tài nguyên"
+                    value={search}
+                    onChangeText={(value) => {
+                      setSearch(value)
+                      setExpanded(false)
+                    }}
+                    placeholder="Tìm kỹ thuật, âm thanh, bài tập…"
+                    placeholderTextColor={colors.inkFaint}
+                    style={styles.searchInput}
+                    returnKeyType="search"
+                    onSubmitEditing={() => scrollTo(catalogueRef.current)}
+                  />
+                  {rewardApi ? (
+                    <PressableScale
+                      hitSlop={4}
                       accessibilityRole="button"
-                      accessibilityLabel={`Mở ${resource.title}`}
-                      testID={`resource-card-${resource.id}`}
-                      onPress={() =>
-                        onOpenResource(resource.id, selectedDate, category)
+                      accessibilityLabel={
+                        savedOnly
+                          ? 'Xem tất cả tài nguyên'
+                          : 'Xem tài nguyên đã lưu'
                       }
-                      style={({ pressed }) => [
-                        styles.resourceBody,
-                        pressed && styles.pressed,
+                      accessibilityState={{ selected: savedOnly }}
+                      onPress={() => {
+                        setSavedOnly((value) => !value)
+                        setExpanded(false)
+                      }}
+                      style={[
+                        styles.iconButton,
+                        savedOnly && styles.primaryBackground,
                       ]}
                     >
-                      <Text style={styles.small}>
-                        {resourceFormat(resource)} ·{' '}
-                        {resource.expectedDurationMinutes} phút
+                      <MaterialCommunityIcons
+                        accessible={false}
+                        name={savedOnly ? 'bookmark' : 'bookmark-outline'}
+                        size={22}
+                        color={savedOnly ? colors.white : colors.tealDeep}
+                      />
+                    </PressableScale>
+                  ) : null}
+                </View>
+                <ScrollView
+                  horizontal
+                  accessibilityRole="radiogroup"
+                  accessibilityLabel="Lọc hoạt động"
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.chips}
+                >
+                  {difficultyFilters.map((option) => (
+                    <PressableScale
+                      key={option.value}
+                      hitSlop={{ top: 6, bottom: 6 }}
+                      accessibilityRole="radio"
+                      accessibilityState={{ checked: filter === option.value }}
+                      onPress={() => setFilter(option.value)}
+                      style={[
+                        styles.chip,
+                        filter === option.value && styles.chipActive,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.chipLabel,
+                          filter === option.value && styles.chipLabelActive,
+                        ]}
+                      >
+                        {option.label}
                       </Text>
-                      <Text style={[styles.cardTitle, headingFont]}>
-                        {resource.title}
-                      </Text>
-                      <Text style={styles.copy}>{resource.summary}</Text>
-                      <Text style={styles.status}>{status}</Text>
-                      <View style={styles.cardFooter}>
-                        <Text style={styles.link}>
-                          {resource.interactionType === 'STRUCTURED_READER'
-                            ? 'Đọc ngay'
-                            : 'Bắt đầu tập'}
-                        </Text>
-                        <Text accessible={false} style={styles.icon}>
-                          →
-                        </Text>
-                      </View>
-                    </Pressable>
-                  </MamCard>
-                )
-              })}
-            </ScrollView>
-          ) : null}
-          {bookmarkMutation.isError ? (
-            <StateMessage tone="error">
-              Chưa thể lưu lựa chọn. Hãy thử lại khi danh sách đã được làm mới.
-            </StateMessage>
-          ) : null}
-          {catalogueQuery.hasNextPage && !catalogueQuery.isError ? (
-            <PrimaryButton
-              disabled={catalogueQuery.isFetching}
-              label={
-                catalogueQuery.isFetchingNextPage
-                  ? 'Đang tải thêm…'
-                  : 'Tải thêm tài nguyên'
-              }
-              tone="light"
-              onPress={() =>
-                void catalogueQuery.fetchNextPage({ cancelRefetch: false })
-              }
-            />
-          ) : null}
-        </View>
-        {rewardApi && planApi ? (
-          <ResourceBingoCard
-            api={rewardApi}
-            planApi={planApi}
-            subject={subject!}
-            today={today}
-            timezone={timezone}
-            fontsLoaded={fontsLoaded}
-          />
-        ) : null}
-        <Pressable
+                    </PressableScale>
+                  ))}
+                </ScrollView>
+                {catalogueQuery.isError ? (
+                  <View style={styles.panel}>
+                    <StateMessage tone="error">
+                      {apiMessage(
+                        catalogueQuery.error,
+                        'tải danh sách tài nguyên',
+                      )}
+                    </StateMessage>
+                    <PrimaryButton
+                      label="Thử tải lại"
+                      tone="outline"
+                      size="secondary"
+                      disabled={catalogueQuery.isFetching}
+                      onPress={() => {
+                        if (
+                          catalogueQuery.isFetchNextPageError &&
+                          !isAccessLost(catalogueQuery.error)
+                        )
+                          void catalogueQuery.fetchNextPage({
+                            cancelRefetch: false,
+                          })
+                        else
+                          void catalogueQuery.refetch({ cancelRefetch: false })
+                      }}
+                    />
+                  </View>
+                ) : null}
+                {savedOnly && bookmarks.isError ? (
+                  <View style={styles.panel}>
+                    <StateMessage tone="error">
+                      Chưa tải được danh sách tài nguyên đã lưu.
+                    </StateMessage>
+                    <PrimaryButton
+                      label="Tải lại tài nguyên đã lưu"
+                      tone="outline"
+                      size="secondary"
+                      onPress={() => void bookmarks.refetch()}
+                    />
+                  </View>
+                ) : null}
+                {savedOnly && bookmarks.isPending ? (
+                  <StateMessage>Đang tải tài nguyên đã lưu…</StateMessage>
+                ) : null}
+                {!curated.length &&
+                !(savedOnly && (bookmarks.isPending || bookmarks.isError)) ? (
+                  <View
+                    accessibilityLiveRegion="polite"
+                    style={styles.noResults}
+                  >
+                    <Text style={styles.copy}>
+                      {savedOnly
+                        ? 'Chưa có tài nguyên đã lưu trong danh sách này.'
+                        : keyword
+                          ? 'Chưa tìm thấy nội dung phù hợp. Hãy thử từ khóa khác.'
+                          : 'Nhóm này chưa có hoạt động. Hãy thử bộ lọc khác nhé.'}
+                    </Text>
+                  </View>
+                ) : null}
+                <View style={styles.bento}>
+                  {visible.map((resource, index) => {
+                    const kind: ResourceCardKind =
+                      filter === 'all' && index === 0
+                        ? 'feature'
+                        : filter === 'all' && index === 4
+                          ? 'audio'
+                          : 'plain'
+                    const entry = progressQuery.isSuccess
+                      ? progressFor(progress, resource.id, today)
+                      : undefined
+                    return (
+                      <ResourceCard
+                        key={resource.id}
+                        resource={resource}
+                        kind={kind}
+                        status={entry?.status}
+                        reveal={index >= FIRST_FOLD}
+                        onOpen={() => open(resource.id)}
+                      />
+                    )
+                  })}
+                </View>
+                {bookmarkMutation.isError ? (
+                  <StateMessage tone="error">
+                    Chưa thể lưu lựa chọn. Hãy thử lại khi danh sách đã được làm
+                    mới.
+                  </StateMessage>
+                ) : null}
+                {curated.length > FIRST_FOLD ? (
+                  <View style={styles.center}>
+                    <PrimaryButton
+                      label={
+                        expanded
+                          ? 'Thu gọn kho tài nguyên ↑'
+                          : `Xem tất cả ${curated.length} tài nguyên →`
+                      }
+                      tone="outline"
+                      size="secondary"
+                      accessibilityLabel={
+                        expanded
+                          ? 'Thu gọn kho tài nguyên, đang mở rộng'
+                          : `Xem tất cả ${curated.length} tài nguyên, đang thu gọn`
+                      }
+                      onPress={() => setExpanded((value) => !value)}
+                    />
+                  </View>
+                ) : null}
+              </View>
+            </Reveal>
+
+            <Reveal step={5} style={styles.panel}>
+              <View style={styles.recentHead}>
+                <Text accessibilityRole="header" style={styles.recentTitle}>
+                  Hoạt động đã lưu gần đây
+                </Text>
+                <Text style={styles.recentChip}>14 ngày</Text>
+              </View>
+              {progressQuery.isPending ? (
+                <StateMessage>Đang tải hoạt động đã hoàn thành…</StateMessage>
+              ) : progressQuery.isError ? (
+                <View style={styles.errorBox}>
+                  <StateMessage tone="error">
+                    Chưa tải được lịch sử hoạt động.
+                  </StateMessage>
+                  <PrimaryButton
+                    label="Thử lại"
+                    tone="outline"
+                    size="compact"
+                    disabled={progressQuery.isFetching}
+                    onPress={() =>
+                      void progressQuery.refetch({ cancelRefetch: false })
+                    }
+                  />
+                </View>
+              ) : (
+                (() => {
+                  const recent = progress
+                    .filter((entry) => entry.status === 'COMPLETED')
+                    .sort((a, b) =>
+                      (b.completedAt ?? '').localeCompare(a.completedAt ?? ''),
+                    )
+                    .flatMap((entry) => {
+                      const resource = resources.find(
+                        (candidate) => candidate.id === entry.resourceId,
+                      )
+                      return resource ? [{ entry, resource }] : []
+                    })
+                    .slice(0, 2)
+                  return recent.length ? (
+                    <View style={styles.recentList}>
+                      {recent.map(({ entry, resource }) => (
+                        <PressableScale
+                          key={`${entry.localDate}:${resource.id}`}
+                          accessibilityRole="button"
+                          accessibilityLabel={`${resource.title}, đã lưu bản ${entry.contentVersion}`}
+                          onPress={() => open(resource.id, entry.localDate)}
+                          style={styles.recentRow}
+                        >
+                          <View accessible={false} style={styles.recentCheck}>
+                            <MaterialCommunityIcons
+                              color="#087753"
+                              name="check"
+                              size={18}
+                            />
+                          </View>
+                          <View style={styles.flex}>
+                            <Text numberOfLines={1} style={styles.recentName}>
+                              {resource.title}
+                            </Text>
+                            <Text style={styles.recentDate}>
+                              {entry.completedAt
+                                ? new Intl.DateTimeFormat('vi-VN', {
+                                    hour: '2-digit',
+                                    minute: '2-digit',
+                                    day: '2-digit',
+                                    month: '2-digit',
+                                    timeZone: timezone,
+                                  }).format(new Date(entry.completedAt))
+                                : entry.localDate}
+                            </Text>
+                          </View>
+                          <Text style={styles.recentReward}>
+                            Đã lưu · bản {entry.contentVersion}
+                          </Text>
+                        </PressableScale>
+                      ))}
+                    </View>
+                  ) : (
+                    <StateMessage>
+                      Chưa có hoạt động hoàn thành nào được lưu trong 14 ngày
+                      gần đây.
+                    </StateMessage>
+                  )
+                })()
+              )}
+            </Reveal>
+          </>
+        )}
+
+        <PressableScale
           accessibilityRole="button"
           accessibilityLabel={`Gọi ${emergency.name}`}
           onPress={callEmergency}
@@ -977,7 +991,7 @@ export function ResourcesScreen({
             <Text style={styles.small}>{emergency.name}</Text>
           </View>
           <Text style={styles.call}>Gọi {emergency.phone}</Text>
-        </Pressable>
+        </PressableScale>
         <Text style={styles.disclaimer}>
           Tiến độ chỉ ghi nhận hoạt động bạn đã thực hiện. Đây không phải mức độ
           tuân thủ kế hoạch hay đánh giá cải thiện sức khỏe.
@@ -987,26 +1001,15 @@ export function ResourcesScreen({
   )
 }
 
-const baseStyles = StyleSheet.create({
-  stack: { gap: spacing.lg, paddingBottom: 18 },
-  serif: { fontFamily: 'ResourceSerif' },
+const styles = StyleSheet.create({
+  stack: { gap: spacing.xl, paddingBottom: 18 },
   flex: { flex: 1 },
+  center: { alignItems: 'center' },
   masthead: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    flexWrap: 'wrap',
   },
-  brandIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: radii.pill,
-    backgroundColor: colors.tealDeep,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  brand: { color: colors.ink, fontSize: 19, fontWeight: '600' },
-  brandCaption: { color: colors.inkSoft, fontSize: 9, letterSpacing: 1 },
   iconButton: {
     width: 40,
     height: 40,
@@ -1014,33 +1017,125 @@ const baseStyles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  icon: { color: colors.tealDeep, fontSize: 22 },
-  white: { color: colors.white, fontSize: 13, fontWeight: '600' },
+  primaryBackground: { backgroundColor: colors.tealDeep },
+  softBackground: { backgroundColor: '#E3EEE7' },
+  brand: {
+    color: colors.ink,
+    fontFamily: 'Lora',
+    fontWeight: '600',
+    fontSize: 20,
+    lineHeight: 26,
+  },
+  brandCaption: { color: colors.inkSoft, fontSize: 12, lineHeight: 16 },
   sos: {
     backgroundColor: '#ffded0',
     paddingHorizontal: spacing.md,
     minHeight: 36,
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: spacing.xs,
     justifyContent: 'center',
     borderRadius: radii.pill,
   },
-  sosText: { color: '#733116', fontSize: 12, fontWeight: '700' },
-  primaryBackground: { backgroundColor: colors.tealDeep },
-  softBackground: { backgroundColor: '#e3eee7' },
-  headingRow: {
+  sosText: {
+    color: '#733116',
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: '700',
+  },
+  pageTitle: { color: colors.ink, fontSize: 26, lineHeight: 31 },
+  white: { color: colors.white, fontSize: 14, fontWeight: '600' },
+  label: { color: colors.ink, fontSize: 14, lineHeight: 20, fontWeight: '700' },
+  small: { color: colors.inkSoft, fontSize: 12, lineHeight: 18 },
+  copy: { color: MUTED, fontSize: 14, lineHeight: 20 },
+  error: { color: '#B3402F' },
+  hero: {
+    minHeight: 380,
+    borderRadius: 16,
+    overflow: 'hidden',
+    backgroundColor: '#315C4E',
+  },
+  heroImage: { borderRadius: 16 },
+  heroShade: {
+    flex: 1,
+    minHeight: 380,
+    justifyContent: 'space-between',
+    gap: spacing.xl,
+    padding: 20,
+    backgroundColor: 'rgba(10, 30, 22, 0.62)',
+  },
+  heroTop: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
+  heroBadge: {
+    flexShrink: 1,
+    overflow: 'hidden',
+    borderRadius: radii.pill,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    backgroundColor: '#FFFFFF',
+    color: MOSS,
+    fontSize: 12,
+    lineHeight: 18,
+    fontWeight: '700',
+  },
+  bookmark: {
+    marginLeft: 'auto',
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.52)',
+    backgroundColor: 'rgba(255, 255, 255, 0.17)',
+  },
+  heroContent: { gap: spacing.sm },
+  heroDate: {
+    color: '#B9EAD5',
+    fontSize: 12,
+    lineHeight: 16,
+    fontWeight: '800',
+    letterSpacing: 0.9,
+  },
+  heroTitle: { color: colors.white, fontSize: 26, lineHeight: 31 },
+  heroCopy: { color: '#E5EEE9', fontSize: 14, lineHeight: 20 },
+  heroActions: { gap: spacing.md, marginTop: spacing.sm },
+  heroCtaLabel: { fontSize: 15, lineHeight: 21 },
+  glassButton: {
+    alignSelf: 'flex-start',
+    minHeight: 40,
     flexDirection: 'row',
     alignItems: 'center',
-    flexWrap: 'wrap',
     gap: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    borderRadius: radii.control,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.45)',
+    backgroundColor: 'rgba(255, 255, 255, 0.12)',
   },
-  eyebrow: { color: colors.inkSoft, fontSize: 10, letterSpacing: 0.7 },
-  title: { color: colors.ink, fontSize: 25, lineHeight: 34 },
-  label: { color: colors.ink, fontSize: 14, lineHeight: 21, fontWeight: '700' },
-  sectionTitle: { color: colors.ink, fontSize: 19, lineHeight: 27 },
-  small: { color: colors.inkSoft, fontSize: 12, lineHeight: 18 },
-  copy: { color: colors.inkSoft, fontSize: 13, lineHeight: 20 },
-  error: { color: '#B3402F' },
-  link: { color: colors.tealDeep, fontSize: 12, fontWeight: '600' },
+  glassLabel: {
+    color: colors.white,
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: '600',
+  },
+  catalogue: { gap: spacing.lg },
+  catalogueHead: { gap: spacing.sm },
+  eyebrow: {
+    alignSelf: 'flex-start',
+    overflow: 'hidden',
+    borderRadius: 6,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    backgroundColor: MOSS,
+    color: colors.white,
+    fontSize: 12,
+    lineHeight: 16,
+    fontWeight: '800',
+    letterSpacing: 1,
+  },
+  sectionTitle: { color: INK, fontSize: 22, lineHeight: 29 },
   searchRow: {
+    minHeight: 48,
     backgroundColor: colors.surface,
     borderRadius: radii.pill,
     paddingLeft: spacing.md,
@@ -1049,154 +1144,93 @@ const baseStyles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
     borderWidth: 1,
-    borderColor: '#edf1ee',
+    borderColor: LINE,
   },
-  searchInput: { flex: 1, minHeight: 48, color: colors.ink, fontSize: 13 },
-  panel: {
-    backgroundColor: colors.surface,
-    borderRadius: 20,
-    padding: spacing.md,
-    gap: spacing.sm,
-    borderWidth: 1,
-    borderColor: '#edf1ee',
-  },
+  searchInput: { flex: 1, minHeight: 48, color: colors.ink, fontSize: 15 },
   chips: { flexDirection: 'row', gap: spacing.sm },
   chip: {
-    borderRadius: radii.pill,
-    backgroundColor: colors.surface,
-    paddingHorizontal: spacing.md,
-    minHeight: 44,
+    minHeight: 36,
     justifyContent: 'center',
+    paddingHorizontal: 14,
+    borderRadius: radii.pill,
     borderWidth: 1,
-    borderColor: '#e8efea',
+    borderColor: '#CFDCD5',
+    backgroundColor: colors.surface,
   },
-  hero: {
-    minHeight: 265,
-    borderRadius: 26,
-    overflow: 'hidden',
-    backgroundColor: colors.tealDeep,
-  },
-  heroImage: { borderRadius: 26 },
-  heroShade: {
-    flex: 1,
+  chipActive: { borderColor: MOSS, backgroundColor: MOSS },
+  chipLabel: { color: INK, fontSize: 14, lineHeight: 20 },
+  chipLabelActive: { color: colors.white, fontWeight: '600' },
+  panel: {
+    backgroundColor: colors.surface,
+    borderRadius: 16,
     padding: spacing.lg,
-    paddingTop: 44,
-    justifyContent: 'flex-end',
     gap: spacing.md,
-    backgroundColor: 'rgba(12, 59, 45, 0.73)',
-  },
-  heroBadge: {
-    alignSelf: 'flex-start',
-    borderRadius: radii.pill,
-    overflow: 'hidden',
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 4,
-    color: colors.tealDeep,
-    backgroundColor: '#e6f5ed',
-    fontSize: 11,
-  },
-  heroTitle: { color: colors.white, fontSize: 21, lineHeight: 29 },
-  heroCopy: { color: '#e0efe7', fontSize: 13, lineHeight: 20 },
-  heroBottom: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  startButton: {
-    minHeight: 54,
-    maxWidth: '100%',
-    flexDirection: 'row',
-    gap: spacing.xs,
-    paddingHorizontal: spacing.lg,
-    borderRadius: radii.pill,
-    backgroundColor: '#f7fff9',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  mediaButton: {
-    alignSelf: 'flex-start',
-    maxWidth: '100%',
-    minHeight: 44,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  mediaLabel: { flexShrink: 1 },
-  startText: {
-    color: colors.tealDeep,
-    fontSize: 14,
-    fontWeight: '700',
-    flexShrink: 1,
-  },
-  summaryRow: { flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' },
-  summaryCard: { flex: 1, minWidth: 140 },
-  track: {
-    height: 4,
-    backgroundColor: '#e9efeb',
-    borderRadius: radii.pill,
-    overflow: 'hidden',
-  },
-  fill: { height: '100%', backgroundColor: colors.tealDeep },
-  catalogue: { gap: spacing.md },
-  resourceRail: { gap: spacing.md, paddingBottom: spacing.xs },
-  resourceCard: {
-    width: 236,
-    borderRadius: 22,
-    overflow: 'hidden',
-    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: '#e6eee8',
+    borderColor: LINE,
   },
-  cover: { width: '100%', height: 150, resizeMode: 'cover' },
-  source: {
-    position: 'absolute',
-    top: 10,
-    left: 10,
-    maxWidth: 156,
-    borderRadius: radii.pill,
-    overflow: 'hidden',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    backgroundColor: '#f1f8f1',
-    color: colors.tealDeep,
-    fontSize: 10,
-  },
-  saveButton: {
-    position: 'absolute',
-    right: 8,
-    bottom: 8,
-    width: 36,
-    height: 36,
+  noResults: {
+    padding: spacing.xl,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: LINE,
     alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radii.pill,
-    backgroundColor: colors.surface,
   },
-  resourceBody: { padding: spacing.md, gap: spacing.sm, flex: 1 },
-  cardTitle: { color: colors.ink, fontSize: 17, lineHeight: 24 },
-  status: { color: colors.tealDeep, fontSize: 12, fontWeight: '600' },
-  cardFooter: {
+  bento: { gap: spacing.lg },
+  recentHead: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 'auto',
-    paddingTop: spacing.sm,
+    gap: spacing.md,
   },
-  textButton: { minHeight: 44, justifyContent: 'center' },
-  loadingPanel: {
-    minHeight: 160,
-    backgroundColor: '#eaf2ed',
-    borderRadius: 26,
+  recentTitle: { flexShrink: 1, color: INK, fontSize: 20, lineHeight: 26 },
+  recentChip: {
+    overflow: 'hidden',
+    borderRadius: 20,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    backgroundColor: '#E3F6EE',
+    color: '#126E52',
+    fontSize: 12,
+    lineHeight: 16,
+    fontWeight: '700',
+  },
+  errorBox: { gap: spacing.sm },
+  recentList: { gap: spacing.sm },
+  recentRow: {
+    minHeight: 56,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    borderRadius: 12,
+    backgroundColor: '#F2F8F4',
+  },
+  recentCheck: {
+    width: 32,
+    height: 32,
+    overflow: 'hidden',
+    borderRadius: 10,
+    alignItems: 'center',
+    backgroundColor: '#C8F5E0',
     justifyContent: 'center',
+  },
+  recentName: { color: INK, fontSize: 14, lineHeight: 20, fontWeight: '700' },
+  recentDate: { color: MUTED, fontSize: 12, lineHeight: 18 },
+  recentReward: {
+    color: '#127A58',
+    fontSize: 12,
+    lineHeight: 16,
+    fontWeight: '600',
   },
   emergency: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
     backgroundColor: '#ffded0',
-    borderRadius: 22,
-    padding: spacing.md,
+    borderRadius: 16,
+    padding: spacing.lg,
   },
   emergencyIcon: { backgroundColor: '#733116' },
   call: {
@@ -1204,11 +1238,11 @@ const baseStyles = StyleSheet.create({
     backgroundColor: '#733116',
     borderRadius: radii.pill,
     paddingHorizontal: spacing.md,
-    paddingVertical: 10,
+    paddingVertical: 8,
     overflow: 'hidden',
-    fontSize: 12,
+    fontSize: 13,
+    lineHeight: 18,
     fontWeight: '700',
   },
   disclaimer: { color: colors.inkSoft, fontSize: 12, lineHeight: 18 },
-  pressed: { opacity: 0.75 },
 })

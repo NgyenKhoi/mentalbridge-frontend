@@ -1,7 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react-native'
 import { createRef } from 'react'
 import type { View } from 'react-native'
-import { Pressable as NativePressable, Text } from 'react-native'
+import { Pressable as NativePressable } from 'react-native'
+import { Text } from '@/components/Text'
 
 import { Pressable } from './Pressable'
 

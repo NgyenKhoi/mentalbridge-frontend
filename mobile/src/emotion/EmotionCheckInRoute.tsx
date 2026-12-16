@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { router, useLocalSearchParams } from 'expo-router'
-import { Text, ActivityIndicator } from 'react-native'
+import { ActivityIndicator } from 'react-native'
+import { Text } from '@/components/Text'
 
 import { createApiClient } from '@/api/api-client'
 import { useRuntimeConfig } from '@/config/runtime-config-context'

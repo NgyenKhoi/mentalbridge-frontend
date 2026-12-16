@@ -3,13 +3,13 @@ import { useState } from 'react'
 
 import { createApiClient } from '@/api/api-client'
 import { createEmotionApi } from '@/emotion/emotion-api'
-import { createHomeApi } from '@/home/home-api'
 import { createRewardApi } from '@/rewards/reward-api'
 import { createSupportPlanActionApi } from '@/support-plan/support-plan-action-api'
 import { useRuntimeConfig } from '@/config/runtime-config-context'
 import { secureCredentialStore } from '@/security/credential-store'
 
 import { createResourceApi } from './resource-api'
+import { createResourceHubApi } from './resource-hub-api'
 import { resourceCategorySchema } from './resource-contract'
 import { resourceDetailHref } from './resource-route'
 import { ResourcesScreen } from './ResourcesScreen'
@@ -32,7 +32,7 @@ export function ResourcesRoute() {
     return {
       api: createResourceApi(client),
       emotionApi: createEmotionApi(client),
-      homeApi: createHomeApi(client),
+      hubApi: createResourceHubApi(client),
       rewardApi: createRewardApi(client),
       planApi: createSupportPlanActionApi(client),
     }

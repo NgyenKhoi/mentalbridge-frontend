@@ -21,7 +21,6 @@ import { Screen } from '@/components/Screen'
 import type { RuntimeConfig } from '@/config/runtime-config'
 import { useRuntimeConfig } from '@/config/runtime-config-context'
 import { secureCredentialStore } from '@/security/credential-store'
-import { DashboardFontProvider } from '@/theme/dashboard-fonts'
 import {
   createCommunityChatApi,
   type CommunityChatApi,
@@ -233,7 +232,7 @@ export function CommunityChatRoute() {
   const params = useLocalSearchParams()
   const parsed = chatTargetSchema.safeParse(params)
   return (
-    <DashboardFontProvider>
+    <>
       {!session || session.role !== 'USER' || !parsed.success ? (
         <Screen backgroundColor={communityColors.background}>
           <StateCard
@@ -251,6 +250,6 @@ export function CommunityChatRoute() {
           target={parsed.data}
         />
       )}
-    </DashboardFontProvider>
+    </>
   )
 }

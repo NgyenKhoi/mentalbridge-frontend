@@ -6,15 +6,14 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from 'react-native'
+import { Text } from '@/components/Text'
 import Animated, { FadeOut } from 'react-native-reanimated'
 
 import { PressableScale } from '@/components/PressableScale'
 import { revealEntering, useMotionProps } from '@/components/motion'
 import { colors, radii } from '@/theme/tokens'
-import { useDashboardFonts } from '@/theme/useDashboardFonts'
 
 const mam = require('../../assets/mam/mam-idle.png')
 
@@ -86,8 +85,7 @@ export function MamAskSheet({
     entering: revealEntering,
     exiting: FadeOut.duration(140),
   })
-  const fonts = useDashboardFonts()
-  const titleFont = fonts ? styles.serif : null
+  const titleFont = styles.serif
   const close = () => {
     setSelected(null)
     onClose()

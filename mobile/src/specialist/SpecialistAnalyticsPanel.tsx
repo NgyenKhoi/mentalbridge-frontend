@@ -2,10 +2,9 @@ import { useQuery } from '@tanstack/react-query'
 import type { AxiosInstance } from 'axios'
 import { router, useFocusEffect } from 'expo-router'
 import { useCallback, useState } from 'react'
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native'
+import { ActivityIndicator, StyleSheet, View } from 'react-native'
+import { Text } from '@/components/Text'
 import { Pressable } from '@/mam/Pressable'
-
-import { useDashboardFonts } from '@/theme/useDashboardFonts'
 
 import { specialistAnalyticsSchema } from './specialist-analytics-contract'
 
@@ -112,8 +111,7 @@ export function SpecialistAnalyticsPanel({
   const [days, setDays] = useState<(typeof periods)[number]>(30)
   const [showRange, setShowRange] = useState(false)
   const [finance, setFinance] = useState(false)
-  const fonts = useDashboardFonts()
-  const serif = fonts && s.serif
+  const serif = s.serif
   const query = useQuery({
     queryKey: ['specialist-analytics', subject, days],
     enabled: Boolean(subject),

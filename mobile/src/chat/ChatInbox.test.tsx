@@ -3,10 +3,6 @@ import { useWindowDimensions } from 'react-native'
 import { appointment } from '@/appointments/appointment-fixtures'
 import { ChatInbox } from './ChatInbox'
 
-jest.mock('@/resources/useResourceFonts', () => ({
-  useResourceFonts: () => false,
-}))
-
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   __esModule: true,
   default: jest.fn(),

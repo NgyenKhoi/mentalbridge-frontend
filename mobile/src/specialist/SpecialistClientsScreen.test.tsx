@@ -24,10 +24,6 @@ jest.mock('@/auth/session-context', () => ({
     },
   }),
 }))
-jest.mock('@/theme/useDashboardFonts', () => ({
-  useDashboardFonts: () => false,
-}))
-
 it('keeps the web client order while sorting each client’s own sessions', () => {
   const completed = makeContinuityItem({ status: 'COMPLETED' })
   const confirmed = makeContinuityItem({

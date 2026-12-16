@@ -17,19 +17,20 @@ describe('useMamIdle', () => {
     expect(onIdle).toHaveBeenCalledTimes(1)
   })
 
-  it.each([true, false])(
-    'a touch (start: %s) restarts the wait',
-    async (start) => {
-      const onIdle = jest.fn()
-      await renderHook(() => useMamIdle(true, onIdle))
-      await act(() => void jest.advanceTimersByTime(50_000))
-      await act(() => emitMamTouch({ x: 10, y: 10, start }))
-      await act(() => void jest.advanceTimersByTime(50_000))
-      expect(onIdle).not.toHaveBeenCalled()
-      await act(() => void jest.advanceTimersByTime(10_000))
-      expect(onIdle).toHaveBeenCalledTimes(1)
-    },
-  )
+  it('a new touch restarts the wait, a move of a finger already down does not', async () => {
+    const onIdle = jest.fn()
+    await renderHook(() => useMamIdle(true, onIdle))
+    await act(() => void jest.advanceTimersByTime(50_000))
+    await act(() => emitMamTouch({ x: 10, y: 10, start: false }))
+    await act(() => void jest.advanceTimersByTime(10_000))
+    expect(onIdle).toHaveBeenCalledTimes(1)
+    onIdle.mockClear()
+    await act(() => emitMamTouch({ x: 10, y: 10, start: true }))
+    await act(() => void jest.advanceTimersByTime(50_000))
+    expect(onIdle).not.toHaveBeenCalled()
+    await act(() => void jest.advanceTimersByTime(10_000))
+    expect(onIdle).toHaveBeenCalledTimes(1)
+  })
 
   it('waits afresh when enabled again, and never fires while disabled', async () => {
     const onIdle = jest.fn()

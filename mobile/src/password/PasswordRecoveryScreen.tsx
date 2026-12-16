@@ -4,7 +4,8 @@ import {
   useRootNavigationState,
 } from 'expo-router'
 import { useEffect, useRef, useState } from 'react'
-import { Text, TextInput, View } from 'react-native'
+import { View } from 'react-native'
+import { Text, TextInput } from '@/components/Text'
 
 import { ApiError } from '@/api/api-error'
 import { useSession } from '@/auth/session-context'

@@ -17,11 +17,10 @@ import {
   PanResponder,
   Pressable,
   StyleSheet,
-  Text,
-  TextInput,
   View,
   useWindowDimensions,
 } from 'react-native'
+import { Text, TextInput } from '@/components/Text'
 import Animated, {
   cancelAnimation,
   Easing,
@@ -160,14 +159,12 @@ const TIP_TEXT =
 
 // A line with choices under it (D1, D4) stays at least this long.
 const ACTION_HOLD_MS = 15_000
-// How often the dock looks for a page control under her (web: on every layout change, scroll and focus move).
-// She looks at the page when something changes (a control mounts or goes, a touch scrolls or settles, the keyboard or
-// the app state moves). React Native has no global layout observer, so one slow look covers a content shift that sends
-// no event (an image landing, a section opening); it runs only while the app is in the foreground and she is on show.
-const YIELD_SAFETY_MS = 1500
-const YIELD_SCROLL_MS = 150
+// When the dock looks for a page control under her (web: on every layout change, scroll and focus move). Only on events:
+// a control mounts or goes, the screen, her place or the keyboard changes, a touch settles (one look after the last
+// touch, then two more while a flick coasts), the app returns. There is no beat: a look measures every control.
 // A control must sit still under her this long (two looks) before she peeks.
 const YIELD_REST_MS = 160
+const YIELD_SOON_MS = 100
 const YIELD_SETTLE_MS = [120, 500, 1100] as const
 const BUBBLE_GAP = 8
 // Peeking from the screen edge: the share of her body off screen, and her gaze back toward the page.
@@ -403,6 +400,10 @@ export function MamDockHost() {
   const menuOpen = open && !hidden
   // A renderer failure (not an unsupported device) leaves Mầm dizzy until the app restarts.
   const [dizzy, setDizzy] = useState(hasMamRendererFailed)
+  const onRendererFallback = useCallback(() => {
+    markMamRendererFailed()
+    setDizzy(true)
+  }, [])
   const [status, setStatus] = useState<MamRenderStatus>('loading')
   const canTravel = !hidden && !away && !suppressed && !reduced && !dizzy
   if (dizzy && open) setOpen(false)
@@ -1113,46 +1114,50 @@ export function MamDockHost() {
       busy = true
       await check()
     }
-    const timers = new Set<ReturnType<typeof setTimeout>>()
+    // One pending look: a burst of events (a list mounting a row each) is one look at the earliest asked-for time.
+    let pending: ReturnType<typeof setTimeout> | undefined
+    let pendingDue = Infinity
     const later = (delay: number) => {
-      const timer = setTimeout(() => {
-        timers.delete(timer)
+      const due = Date.now() + delay
+      if (pending && pendingDue <= due) return
+      clearTimeout(pending)
+      pendingDue = due
+      pending = setTimeout(() => {
+        pending = undefined
+        pendingDue = Infinity
         void run()
       }, delay)
-      timers.add(timer)
-      return timer
     }
     void run()
-    const offActions = subscribeMamActions(() => later(80))
-    // A finger moving is a scroll: look at a steady beat while it moves, and again as it settles and coasts.
-    let lastLook = 0
-    let settle: ReturnType<typeof setTimeout>[] = []
-    const offTouch = subscribeMamTouch(() => {
-      const now = Date.now()
-      if (now - lastLook >= YIELD_SCROLL_MS) {
-        lastLook = now
-        void run()
+    const offActions = subscribeMamActions(() => later(YIELD_SOON_MS))
+    // A finger moving is a scroll: no look while it moves (a row sliding past is never at rest), one when it settles
+    // and two as a flick coasts. One timer chain follows the last touch; a touch only stamps the time and rewinds it.
+    let lastTouch = 0
+    let stage = 0
+    let settle: ReturnType<typeof setTimeout> | undefined
+    const tick = () => {
+      settle = undefined
+      const since = Date.now() - lastTouch
+      const due = YIELD_SETTLE_MS[stage] ?? 0
+      if (since < due) {
+        settle = setTimeout(tick, due - since)
+        return
       }
-      settle.forEach(clearTimeout)
-      settle = YIELD_SETTLE_MS.map((delay) => later(delay))
+      void run()
+      stage += 1
+      const next = YIELD_SETTLE_MS[stage]
+      if (next !== undefined) settle = setTimeout(tick, next - since)
+    }
+    const offTouch = subscribeMamTouch(() => {
+      lastTouch = Date.now()
+      stage = 0
+      settle ??= setTimeout(tick, YIELD_SETTLE_MS[0])
     })
     const keyboard = (['keyboardDidShow', 'keyboardDidHide'] as const).map(
       (name) => Keyboard.addListener(name, () => later(120)),
     )
-    let safety: ReturnType<typeof setInterval> | undefined
-    const startSafety = () => {
-      safety ??= setInterval(() => void run(), YIELD_SAFETY_MS)
-    }
-    const stopSafety = () => {
-      clearInterval(safety)
-      safety = undefined
-    }
-    if (AppState.currentState === 'active') startSafety()
     const appState = AppState.addEventListener('change', (state) => {
-      if (state === 'active') {
-        startSafety()
-        void run()
-      } else stopSafety()
+      if (state === 'active') void run()
     })
     return () => {
       stop = true
@@ -1160,10 +1165,12 @@ export function MamDockHost() {
       offTouch()
       keyboard.forEach((subscription) => subscription.remove())
       appState.remove()
-      stopSafety()
-      timers.forEach(clearTimeout)
+      clearTimeout(pending)
+      clearTimeout(settle)
     }
-  }, [yieldOn, pathname, celebrating, talkShown])
+    // No `pathname`: a route change moves focus, and the navigators' focus events (and the controls that mount) ask for
+    // the one coalesced look (`subscribeMamActions`) once the new screen is up.
+  }, [yieldOn, celebrating, talkShown, left, top])
   // Over the focused field she disappears. Over a page control she peeks instead of fading (mobile adaptation, owner
   // 2026-12-06: on a phone the dock nearly always covers something): she slides toward the screen edge until about
   // 60 % of her is off screen, at full opacity and still alive, and slides back when the control is clear.
@@ -1758,10 +1765,7 @@ export function MamDockHost() {
                                       // cancel the command that woke Mầm.
                                       oneShot={playing}
                                       onStatusChange={setStatus}
-                                      onFallback={() => {
-                                        markMamRendererFailed()
-                                        setDizzy(true)
-                                      }}
+                                      onFallback={onRendererFallback}
                                     />
                                     {dizzy ? (
                                       <MamDizzy
