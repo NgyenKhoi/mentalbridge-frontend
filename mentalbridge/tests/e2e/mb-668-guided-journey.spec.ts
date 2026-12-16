@@ -202,13 +202,8 @@ test('MB-668 continues Meaning to an automatic Guide, opens a resource and retur
     }),
   )
 
-  await page.goto('/initial-check')
-  await page
-    .getByRole('navigation', { name: 'Điều hướng chính' })
-    .getByRole('link', { name: 'Gợi ý hỗ trợ', exact: true })
-    .click()
-
-  await expect(page).toHaveURL(/\/support-guides$/)
+  // A finished episode sends /initial-check on to a reassessment (#354), so the journey resumes at the Guide list.
+  await page.goto('/support-guides')
   const steps = page.getByRole('navigation', { name: 'Các bước sau sàng lọc' })
   await expect(steps).toBeVisible()
   await expect(steps.locator('[aria-current="step"]')).toContainText(
@@ -322,8 +317,9 @@ test('MB-668 sends expired privacy consent back to readiness without preparing a
 
   await page.goto('/initial-check')
 
+  // Readiness is step 1 now: the profile and its screening consent share one form.
   await expect(
-    page.getByRole('heading', { name: 'Xác nhận quyền riêng tư' }),
+    page.getByRole('heading', { name: /Hãy hoàn thiện hồ sơ của bạn/ }),
   ).toBeVisible()
   await expect(
     page.getByRole('link', { name: /Tiếp tục xem gợi ý hỗ trợ/ }),
