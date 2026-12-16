@@ -2,7 +2,8 @@ import { NotificationBell } from '@/notifications/NotificationBell'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { randomUUID } from 'expo-crypto'
 import { useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Alert, StyleSheet, Text, TextInput, View } from 'react-native'
+import { Alert, StyleSheet, View } from 'react-native'
+import { Text, TextInput } from '@/components/Text'
 import { Pressable } from '@/mam/Pressable'
 
 import { ApiError } from '@/api/api-error'
@@ -13,7 +14,6 @@ import { Screen } from '@/components/Screen'
 import { dispatchMamEvent } from '@/mam/core/mam-events'
 import { dispatchMamGuide } from '@/mam/core/mam-guide'
 import { colors, radii, spacing } from '@/theme/tokens'
-import { useDashboardFonts } from '@/theme/useDashboardFonts'
 
 import { JournalAnalysisPanel } from './JournalAnalysisPanel'
 import type { JournalApi } from './journal-api'
@@ -116,7 +116,6 @@ export function JournalEditor({
   const client = useQueryClient()
   const [entry, setEntry] = useState(initialEntry)
   const [draft, setDraft] = useState(() => draftOf(initialEntry))
-  const fonts = useDashboardFonts()
   const setCrisisOffset = useContext(CrisisSupportOffsetContext)
   useEffect(() => () => setCrisisOffset(0), [setCrisisOffset])
   const [promptStart, setPromptStart] = useState(0)
@@ -270,8 +269,8 @@ export function JournalEditor({
       ],
     )
   }
-  const sans = fonts ? e.sans : undefined
-  const serif = fonts ? e.serif : e.serifFallback
+  const sans = e.sans
+  const serif = e.serif
   const tags = splitTags(draft.tags)
   const selectedTags = tags.map((tag) => tag.toLocaleLowerCase('vi'))
   const setText = (text: string) => {
@@ -665,7 +664,6 @@ export function JournalEditor({
 const e = StyleSheet.create({
   sans: { fontFamily: 'DashboardSans' },
   serif: { fontFamily: 'DashboardSerif' },
-  serifFallback: { fontFamily: 'serif' },
   stack: { gap: spacing.md },
   brandRow: {
     flexDirection: 'row',

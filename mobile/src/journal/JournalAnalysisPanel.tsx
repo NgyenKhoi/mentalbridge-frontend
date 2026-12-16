@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { router } from 'expo-router'
-import { ActivityIndicator, Text, View } from 'react-native'
+import { ActivityIndicator, View } from 'react-native'
+import { Text } from '@/components/Text'
 import { Pressable } from '@/mam/Pressable'
 
 import { ApiError } from '@/api/api-error'

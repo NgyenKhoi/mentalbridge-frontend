@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 
 import { ExpoRoot, Stack, useLocalSearchParams, usePathname } from 'expo-router'
-import { Text } from 'react-native'
+import { Text } from '@/components/Text'
 
 import { fireEvent, render, waitFor } from '@testing-library/react-native'
 import { getMockContext } from 'expo-router/testing-library'

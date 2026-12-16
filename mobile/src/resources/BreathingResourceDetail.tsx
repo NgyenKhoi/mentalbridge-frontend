@@ -16,16 +16,15 @@ import {
   Linking,
   Modal,
   StyleSheet,
-  Text,
   View,
 } from 'react-native'
+import { Text } from '@/components/Text'
 import { Pressable } from '@/mam/Pressable'
 
 import { Screen } from '@/components/Screen'
 import { colors, radii, spacing } from '@/theme/tokens'
 
 import { BreathingMedia } from './BreathingMedia'
-import { useResourceFonts } from './useResourceFonts'
 import type {
   ResourceDetail,
   ResourceProgressUpdate,
@@ -95,13 +94,10 @@ export function BreathingResourceDetail({
   bookmarkUnavailable?: boolean
   onBookmark?: () => void
 }>) {
-  const fontsLoaded = useResourceFonts()
-  const sans = fontsLoaded ? { fontFamily: 'ResourceSans' } : undefined
-  const serif = fontsLoaded ? { fontFamily: 'ResourceSerif' } : undefined
-  const semibold = fontsLoaded
-    ? { fontFamily: 'ResourceSansSemibold', fontWeight: 'normal' as const }
-    : undefined
-  const italic = fontsLoaded ? { fontFamily: 'ResourceSerifItalic' } : undefined
+  const sans = { fontFamily: 'ResourceSans' }
+  const serif = { fontFamily: 'ResourceSerif' }
+  const semibold = { fontFamily: 'ResourceSansSemibold' }
+  const italic = { fontFamily: 'ResourceSerifItalic' }
   const practice = useMemo(() => breathingPractice(resource), [resource])
   const content = useMemo(() => structuredResourceContent(resource), [resource])
   const [remaining, setRemaining] = useState(practice.durationSeconds)
@@ -457,11 +453,7 @@ export function BreathingResourceDetail({
           ) : null}
         </View>
 
-        <BreathingMedia
-          resource={resource}
-          onVideoPlaying={pause}
-          fontsLoaded={fontsLoaded}
-        >
+        <BreathingMedia resource={resource} onVideoPlaying={pause}>
           <View style={styles.adviceSection}>
             <View style={styles.rowBetween}>
               <Text

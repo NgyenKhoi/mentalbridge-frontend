@@ -1,8 +1,10 @@
 import { useState, type ReactNode } from 'react'
-import { StyleSheet, Text, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
+import { Text } from '@/components/Text'
 import { Pressable } from '@/mam/Pressable'
 
 import { AppIcon, type AppIconName } from '@/components/AppIcon'
+import { AiConsentLink } from '@/profile/AiConsentLink'
 import { colors, radii, spacing } from '@/theme/tokens'
 import type { ReassessmentSummary } from './reassessment-contract'
 
@@ -38,8 +40,10 @@ function journalReason(reason: string | null) {
     return 'Chưa kiểm tra được quyền lợi gói để đọc bối cảnh nhật ký.'
   if (reason === 'ENTITLEMENT_CHANGED')
     return 'Quyền lợi gói đã thay đổi nên bối cảnh nhật ký chưa khả dụng.'
-  if (reason === 'CONSENT_REQUIRED' || reason === 'CONSENT_REVOKED')
-    return 'Chưa có quyền phân tích nhật ký cho bước này.'
+  if (reason === 'CONSENT_REQUIRED')
+    return 'Bật quyền cho AI đọc nhật ký để thấy phần này.'
+  if (reason === 'CONSENT_REVOKED')
+    return 'Bạn đã tắt quyền cho AI đọc nhật ký.'
   if (
     reason === 'CONSENT_UNAVAILABLE' ||
     reason === 'AUTHORIZATION_CONTEXT_LOST'
@@ -152,11 +156,20 @@ export function ReassessmentSummaryPanel({
           state={summary.journalContext.state}
         >
           {summary.journalContext.state !== 'AVAILABLE' ? (
-            <Text style={styles.caption}>
-              {summary.journalContext.state === 'INSUFFICIENT_DATA'
-                ? 'Chưa đủ nhật ký ở hai giai đoạn để đối chiếu.'
-                : journalReason(summary.journalContext.unavailableReason)}
-            </Text>
+            <>
+              <Text style={styles.caption}>
+                {summary.journalContext.state === 'INSUFFICIENT_DATA'
+                  ? 'Chưa đủ nhật ký ở hai giai đoạn để đối chiếu.'
+                  : journalReason(summary.journalContext.unavailableReason)}
+              </Text>
+              {summary.journalContext.state === 'UNAVAILABLE' &&
+              (summary.journalContext.unavailableReason ===
+                'CONSENT_REQUIRED' ||
+                summary.journalContext.unavailableReason ===
+                  'CONSENT_REVOKED') ? (
+                <AiConsentLink label="Mở quyền AI trong Hồ sơ" quiet />
+              ) : null}
+            </>
           ) : (
             <Details title="Xem bối cảnh nhật ký">
               {summary.journalContext.changesComparedWithPreviousPeriod

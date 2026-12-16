@@ -19,7 +19,7 @@ import {
 } from './core/mam-suppression'
 import { useMamAccountId } from './mam-account'
 import { useMamPreferences } from './mam-preferences'
-import { useScreenFocused } from './use-screen-focused'
+import { isScreenFocused, useScreenNavigation } from './use-screen-focused'
 
 export type AssistButton = Readonly<{
   label: string
@@ -111,6 +111,8 @@ function publish(token: symbol, spec: MamAssistSpec | null) {
     owner = null
     current = null
   } else {
+    // A page that renders again with the same offer changes nothing for the host.
+    if (owner === token && current?.spec === spec) return
     // The body swaps with a fade when its kind changes, so the host needs a step to key on.
     const step =
       current && owner === token
@@ -137,16 +139,33 @@ export const useMamAssist = (): PublishedAssist | null =>
     () => null,
   )
 
-/** A page shows `spec` in the Mầm bubble while it is mounted and not null. */
+/**
+ * A page shows `spec` in the Mầm bubble while it is mounted, focused and not null. Focus is followed by listeners, not
+ * state: a tab switch does not re-render the page, it only publishes or withdraws the latest offer.
+ */
 export function usePublishMamAssist(spec: MamAssistSpec | null) {
   const token = useRef(Symbol('mam-assist'))
+  const navigation = useScreenNavigation()
+  const latest = useRef(spec)
   useEffect(() => {
-    publish(token.current, spec)
-  }, [spec])
+    latest.current = spec
+    publish(token.current, isScreenFocused(navigation) ? spec : null)
+  }, [spec, navigation])
   useEffect(() => {
     const own = token.current
-    return () => publish(own, null)
-  }, [])
+    const sync = () =>
+      publish(own, isScreenFocused(navigation) ? latest.current : null)
+    const stops = navigation
+      ? [
+          navigation.addListener('focus', sync),
+          navigation.addListener('blur', sync),
+        ]
+      : []
+    return () => {
+      stops.forEach((stop) => stop())
+      publish(own, null)
+    }
+  }, [navigation])
 }
 
 /** Tests only. */
@@ -166,14 +185,13 @@ export const silenceAssistToday = (page: string, accountId: string) =>
   writeMamDaily(laterKey(page, accountId), localToday())
 
 /**
- * Whether Mầm may offer anything now: a signed-in dock, not hidden, on the focused screen, no keyboard-dirty form or
- * safety surface (the same feature zones as the moments), and not silenced by "Để sau" today. `later` writes that
- * silence.
+ * Whether Mầm may offer anything now: a signed-in dock, not hidden, no keyboard-dirty form or safety surface (the
+ * same feature zones as the moments), and not silenced by "Để sau" today. The focused screen is not part of it:
+ * `usePublishMamAssist` withdraws the offer of a screen that is not in front. `later` writes that silence.
  */
 export function useAssistGate(page: string) {
   const accountId = useMamAccountId()
   const { hidden } = useMamPreferences()
-  const focused = useScreenFocused()
   const suppressed = useSyncExternalStore(
     subscribeMamFeatureSuppression,
     isMamFeatureSuppressed,
@@ -188,8 +206,7 @@ export function useAssistGate(page: string) {
   const quiet =
     accountId !== null &&
     (silenced === accountId || assistSilencedToday(page, accountId))
-  const open =
-    accountId !== null && focused && !hidden && !suppressed && !away && !quiet
+  const open = accountId !== null && !hidden && !suppressed && !away && !quiet
   const later = () => {
     if (!accountId) return
     silenceAssistToday(page, accountId)

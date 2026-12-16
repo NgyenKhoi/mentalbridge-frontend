@@ -187,6 +187,69 @@ describe('Community v1.11 public boundary', () => {
       }).success,
     ).toBe(false)
   })
+  it('applies the 1.19 post and reel write rules', () => {
+    const body = {
+      content: '',
+      topics: [],
+      mediaIds: [fixturePostId],
+      authorMode: 'PROFILE',
+      resourceId: null,
+      sensitiveContentWarning: null,
+    }
+    const ok = (value: object) => postWriteSchema.safeParse(value).success
+    // A POST needs text or media; topics are optional.
+    expect(ok(body)).toBe(true)
+    expect(ok({ ...body, kind: 'POST', mediaIds: [] })).toBe(false)
+    expect(ok({ ...body, content: '   ', mediaIds: [] })).toBe(false)
+    expect(ok({ ...body, content: 'Chỉ chữ', mediaIds: [] })).toBe(true)
+    expect(
+      ok({
+        ...body,
+        topics: [
+          'MY_STORY',
+          'SMALL_MILESTONE',
+          'HELPFUL_REFLECTION',
+          'PEER_QUESTION',
+        ],
+      }),
+    ).toBe(false)
+    // A REEL is one video, no topic, caption optional.
+    expect(ok({ ...body, kind: 'REEL' })).toBe(true)
+    expect(ok({ ...body, kind: 'REEL', content: 'Chú thích' })).toBe(true)
+    expect(ok({ ...body, kind: 'REEL', mediaIds: [] })).toBe(false)
+    expect(
+      ok({
+        ...body,
+        kind: 'REEL',
+        mediaIds: [fixturePostId, '22222222-2222-4222-8222-222222222222'],
+      }),
+    ).toBe(false)
+    expect(ok({ ...body, kind: 'REEL', topics: ['MY_STORY'] })).toBe(false)
+    expect(ok({ ...body, kind: 'LIVE' })).toBe(false)
+  })
+  it('reads kind, empty text and no topics, and defaults kind to POST before the backend ships it', () => {
+    const { kind: _kind, ...legacy } = fixturePost
+    expect(postDetailSchema.parse(legacy).kind).toBe('POST')
+    expect(
+      postDetailSchema.parse({
+        ...fixturePost,
+        kind: 'REEL',
+        content: '',
+        topics: [],
+      }),
+    ).toMatchObject({ kind: 'REEL', content: '', topics: [] })
+    const { content: _content, ...summary } = fixturePost
+    expect(
+      feedPageSchema.safeParse({
+        items: [{ ...summary, contentPreview: '', topics: [] }],
+        nextCursor: null,
+        hasMore: false,
+      }).success,
+    ).toBe(true)
+    expect(
+      postDetailSchema.safeParse({ ...fixturePost, kind: 'LIVE' }).success,
+    ).toBe(false)
+  })
   it('allowlists bounded upload formats and credential-free provider targets', () => {
     expect(
       uploadWriteSchema.safeParse({

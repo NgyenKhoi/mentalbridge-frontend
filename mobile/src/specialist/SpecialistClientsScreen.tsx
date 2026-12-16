@@ -5,11 +5,10 @@ import {
   ActivityIndicator,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   useWindowDimensions,
   View,
 } from 'react-native'
+import { Text, TextInput } from '@/components/Text'
 import Animated from 'react-native-reanimated'
 import { Pressable } from '@/mam/Pressable'
 
@@ -22,7 +21,6 @@ import { SpecialistContinuityPanel } from '@/specialist-continuity/SpecialistCon
 import type { SpecialistContinuityApi } from '@/specialist-continuity/specialist-continuity-api'
 import type { SpecialistClientContinuityList } from '@/specialist-continuity/specialist-continuity-contract'
 import { colors, radii, spacing } from '@/theme/tokens'
-import { useDashboardFonts } from '@/theme/useDashboardFonts'
 
 import {
   ACCESS_LABEL,
@@ -127,7 +125,6 @@ export function SpecialistClientsScreen({
   summaryApi: ClientSummaryApi
   refresh: () => void
 }) {
-  const fontsLoaded = useDashboardFonts()
   const { fontScale, width } = useWindowDimensions()
   const stackActions = fontScale > 1.3 || width < 360
   const clientTileWidth = Math.min(280, width - 2 * spacing.lg)
@@ -200,10 +197,7 @@ export function SpecialistClientsScreen({
         <View style={s.heading}>
           <Text style={s.kicker}>KHÔNG GIAN CHUYÊN GIA</Text>
           <View style={[s.row, stackActions && s.stacked]}>
-            <Text
-              accessibilityRole="header"
-              style={[s.title, fontsLoaded && s.displayFont]}
-            >
+            <Text accessibilityRole="header" style={[s.title, s.displayFont]}>
               Khách hàng & phiên tư vấn
             </Text>
             {data ? (

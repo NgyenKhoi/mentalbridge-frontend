@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { randomUUID } from 'expo-crypto'
 import { useRef, useState } from 'react'
-import { Text, View } from 'react-native'
+import { View } from 'react-native'
+import { Text } from '@/components/Text'
 import { router } from 'expo-router'
 
 import { ApiError, isAccessLost } from '@/api/api-error'
@@ -140,6 +141,7 @@ export function PlanPreferenceRefresh({
           )}
           <Text>Các hoạt động hôm nay vẫn theo kế hoạch hiện tại.</Text>
           <PrimaryButton
+            size="primary"
             label={pending ? 'Đang áp dụng…' : 'Áp dụng từ ngày mai'}
             disabled={disabled || pending || query.isFetching}
             onPress={() => void confirm()}
@@ -169,18 +171,21 @@ export function PlanPreferenceRefresh({
       )}
       {needsPlan && (
         <PrimaryButton
+          size="primary"
           label="Xem các gói dịch vụ"
           onPress={() => router.push('/(user)/subscription')}
         />
       )}
       {reassess && (
         <PrimaryButton
+          size="primary"
           label="Làm bài đánh giá lại"
           onPress={() => router.push('/(user)/reassessment')}
         />
       )}
       {(stale || (applied && Boolean(failure))) && (
         <PrimaryButton
+          size="secondary"
           label="Tải lại kế hoạch"
           disabled={pending || query.isFetching}
           onPress={() => {
@@ -197,6 +202,7 @@ export function PlanPreferenceRefresh({
       )}
       {query.isError && !blocked && (
         <PrimaryButton
+          size="secondary"
           label="Thử lại"
           disabled={query.isFetching}
           onPress={() => void query.refetch({ cancelRefetch: false })}

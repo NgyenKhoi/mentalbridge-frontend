@@ -29,6 +29,9 @@ import {
   type SupportGuide,
   type SupportGuideHistory,
 } from './assessment-contract'
+import { createAssessmentHistoryApi } from './assessment-history-api'
+import { createCombinedMeaningApi } from './combined-meaning-api'
+import type { CombinedScreeningMeaning } from './combined-meaning-contract'
 
 export interface AssessmentApi {
   getCurrentEpisode(): Promise<ScreeningEpisode>
@@ -55,11 +58,19 @@ export interface AssessmentApi {
   getGuidedJourney(): Promise<GuidedJourney>
   getSupportGuide(supportGuideId: string): Promise<SupportGuide>
   listSupportGuides(): Promise<SupportGuideHistory>
+  // The combined meaning behind a saved Guide, or null when none is stored for it.
+  getGuideMeaning(
+    supportEvaluationId: string,
+    presentationEvaluationId?: string | null,
+  ): Promise<CombinedScreeningMeaning | null>
   lookupSafetyDirectory(
     trigger: 'POSITIVE_ITEM_9' | 'HELP_NOW',
     manualLocation: string,
   ): Promise<SafetyDirectoryResponse>
 }
+
+// shortcut: with no presentation id, scans the newest 50 screening episodes; older Guides get no meaning.
+const MEANING_SCAN_PAGES = 5
 
 export function createAssessmentApi(
   client: AxiosInstance,
@@ -171,6 +182,30 @@ export function createAssessmentApi(
         params: { limit: 10 },
       })
       return supportGuideHistorySchema.parse(response.data)
+    },
+    async getGuideMeaning(supportEvaluationId, presentationEvaluationId) {
+      if (presentationEvaluationId) {
+        const meaning = await createCombinedMeaningApi(
+          client,
+        ).getCombinedScreeningMeaning(presentationEvaluationId)
+        return meaning.domainSupportEvaluationId === supportEvaluationId
+          ? meaning
+          : null
+      }
+      const history = createAssessmentHistoryApi(client)
+      const signal = new AbortController().signal
+      let cursor: string | undefined
+      for (let page = 0; page < MEANING_SCAN_PAGES; page += 1) {
+        const result = await history.episodes(cursor, signal)
+        const hit = result.items.find(
+          (row) =>
+            row.meaning?.domainSupportEvaluationId === supportEvaluationId,
+        )
+        if (hit?.meaning) return hit.meaning
+        if (!result.hasMore || !result.nextCursor) return null
+        cursor = result.nextCursor
+      }
+      return null
     },
     async lookupSafetyDirectory(trigger, manualLocation) {
       const response = await client.post('/api/v1/safety-directory-lookups', {

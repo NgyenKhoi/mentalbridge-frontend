@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons'
 import { randomUUID } from 'expo-crypto'
 import { router } from 'expo-router'
 import type { ReactNode } from 'react'
@@ -6,17 +7,17 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   StyleSheet,
-  Text,
-  TextInput,
   type StyleProp,
   type TextStyle,
   View,
 } from 'react-native'
+import { Text, TextInput } from '@/components/Text'
 import { MamCard } from '@/mam/MamCard'
 import { Pressable } from '@/mam/Pressable'
 
 import { ApiError } from '@/api/api-error'
 import { useSession } from '@/auth/session-context'
+import { PressableScale } from '@/components/PressableScale'
 import { PrimaryButton } from '@/components/PrimaryButton'
 import { AppIcon, type AppIconName } from '@/components/AppIcon'
 import { Screen } from '@/components/Screen'
@@ -26,32 +27,22 @@ import { colors, radii, spacing, typography } from '@/theme/tokens'
 import type { ResolvedEmotionPlanOrigin } from '@/support-plan/emotion-plan-context'
 
 import type { EmotionApi } from './emotion-api'
-import { EmotionProgressOverview } from './EmotionProgressOverview'
 import type {
   Emotion,
   EmotionCheckIn,
-  EmotionCheckInList,
   EmotionInfluenceFactor,
 } from './emotion-contract'
+import {
+  emotionOptions,
+  emotionPresentation,
+  emptyDraft,
+  influenceFactors,
+  savedDraft,
+  type Draft,
+} from './emotion-presentation'
+import { MoodIcon } from './MoodIcon'
 
-const emotions: readonly {
-  value: Emotion
-  emoji: string
-  label: string
-}[] = [
-  { value: 'GREAT', emoji: '😄', label: 'Rất tốt' },
-  { value: 'GOOD', emoji: '😊', label: 'Tốt' },
-  { value: 'OKAY', emoji: '😌', label: 'Bình thường' },
-  { value: 'LOW', emoji: '🥱', label: 'Không tốt' },
-  { value: 'VERY_LOW', emoji: '😟', label: 'Rất không tốt' },
-]
-const emotionChartColors: Record<Emotion, string> = {
-  GREAT: '#298565',
-  GOOD: '#427B72',
-  OKAY: '#5278AC',
-  LOW: '#AA6644',
-  VERY_LOW: '#77649A',
-}
+const chooseEmotionHint = 'Chọn một cảm xúc để lưu.'
 const intensityLabels = [
   'Rất nhẹ',
   'Nhẹ',
@@ -68,26 +59,6 @@ const factorIcons: Record<EmotionInfluenceFactor, AppIconName> = {
   health: 'smile',
   other: 'plus',
 }
-const periods = [7, 14, 30] as const
-const influenceFactors: readonly {
-  value: EmotionInfluenceFactor
-  label: string
-}[] = [
-  { value: 'sleep', label: 'Giấc ngủ' },
-  { value: 'work', label: 'Công việc' },
-  { value: 'study', label: 'Học tập' },
-  { value: 'family', label: 'Gia đình' },
-  { value: 'friends', label: 'Bạn bè' },
-  { value: 'health', label: 'Sức khỏe' },
-  { value: 'other', label: 'Điều khác' },
-]
-type Period = (typeof periods)[number]
-type Draft = Readonly<{
-  emotion: Emotion | null
-  intensity: number | null
-  factors: readonly EmotionInfluenceFactor[]
-  note: string
-}>
 type SaveCommand = Readonly<{
   subject: string
   localDate: string
@@ -96,28 +67,6 @@ type SaveCommand = Readonly<{
   draft: Draft
   current: EmotionCheckIn | null
 }>
-type DeleteCommand = Readonly<{
-  subject: string
-  localDate: string
-  timezone: string
-  scope: string
-}>
-
-const emptyDraft: Draft = {
-  emotion: null,
-  intensity: null,
-  factors: [],
-  note: '',
-}
-const historyLimit = 30
-
-const savedDraft = (checkIn: EmotionCheckIn): Draft => ({
-  emotion: checkIn.emotion,
-  intensity: checkIn.intensity,
-  factors: checkIn.factors,
-  note: checkIn.note ?? '',
-})
-
 function draftSyncKey(
   subject: string | undefined,
   localDate: string,
@@ -140,16 +89,6 @@ export function localDateInTimeZone(now: Date, timezone: string) {
     parts.find((item) => item.type === type)?.value ?? ''
   return `${part('year')}-${part('month')}-${part('day')}`
 }
-
-const dateFormatter = new Intl.DateTimeFormat('vi-VN', {
-  day: '2-digit',
-  month: '2-digit',
-  year: 'numeric',
-  timeZone: 'UTC',
-})
-
-const displayDate = (localDate: string) =>
-  dateFormatter.format(new Date(`${localDate}T00:00:00.000Z`))
 
 function isNotFound(error: unknown) {
   return error instanceof ApiError && error.status === 404
@@ -203,7 +142,6 @@ export function EmotionCheckInScreen({
   planOrigin,
   initialMood,
   inlineSelection,
-  useDashboardFont = false,
   beforeProgress,
   formHeader,
   savedAppearance,
@@ -214,7 +152,6 @@ export function EmotionCheckInScreen({
   timezone?: string
   initialMood?: Draft['emotion'] | undefined
   inlineSelection?: { mood: Emotion | null }
-  useDashboardFont?: boolean
   beforeProgress?: ReactNode
   formHeader?: ReactNode
   savedAppearance?: {
@@ -238,29 +175,13 @@ export function EmotionCheckInScreen({
     [now, timezone],
   )
   const todayKey = ['emotion-check-in', subject, 'today', localDate] as const
-  const historyKey = [
-    'emotion-check-in',
-    subject,
-    'history',
-    historyLimit,
-  ] as const
-  const progressKey = [
-    'emotion-check-in',
-    subject,
-    'progress',
-    timezone,
-  ] as const
   const [draft, setDraft] = useState<Draft>(emptyDraft)
-  const [period, setPeriod] = useState<Period>(7)
   const [contextExpanded, setContextExpanded] = useState(false)
   const [showSaved, setShowSaved] = useState(inlineSelection?.mood === null)
   const [notice, setNotice] = useState<{
     message: string
     tone: 'error' | 'success'
   } | null>(null)
-  const [pendingDeleteDate, setPendingDeleteDate] = useState<string | null>(
-    null,
-  )
   const syncedDraftKey = useRef<string | undefined>(undefined)
   const scope = `${subject}:${localDate}:${timezone}`
   const currentScope = useRef(scope)
@@ -282,26 +203,10 @@ export function EmotionCheckInScreen({
       }
     },
   })
-  const historyQuery = useQuery({
-    queryKey: historyKey,
-    enabled: Boolean(subject),
-    refetchOnMount: 'always',
-    queryFn: () => api.listCheckIns(historyLimit),
-  })
-  const progressQuery = useQuery({
-    queryKey: progressKey,
-    enabled: Boolean(subject),
-    refetchOnMount: 'always',
-    queryFn: () => api.getProgress(timezone),
-  })
 
   const current = todayQuery.data ?? null
   const inline = inlineSelection !== undefined
-  const styles = inline
-    ? useDashboardFont
-      ? dashboardFontStyles
-      : compactStyles
-    : baseStyles
+  const styles = inline ? compactStyles : baseStyles
 
   useEffect(() => {
     if (!subject || !todayQuery.isSuccess) return
@@ -319,7 +224,6 @@ export function EmotionCheckInScreen({
     )
     syncedDraftKey.current = syncKey
     setNotice(null)
-    setPendingDeleteDate(null)
   }, [
     current,
     initialMood,
@@ -340,10 +244,8 @@ export function EmotionCheckInScreen({
     }
   }
 
-  const refreshHistoryAndProgress = async (owner: {
-    subject: string
-    timezone: string
-  }) => {
+  // Home's week strip and Nhìn lại read the saved days: refresh them after a save.
+  const refreshDependents = async (owner: { subject: string }) => {
     await Promise.all([
       queryClient.invalidateQueries({
         queryKey: ['home-next-step', owner.subject],
@@ -352,13 +254,9 @@ export function EmotionCheckInScreen({
         queryKey: ['emotion-check-in', owner.subject, 'history'],
       }),
       queryClient.invalidateQueries({
-        queryKey: [
-          'emotion-check-in',
-          owner.subject,
-          'progress',
-          owner.timezone,
-        ],
+        queryKey: ['emotion-check-in', owner.subject, 'progress'],
       }),
+      queryClient.invalidateQueries({ queryKey: ['look-back', owner.subject] }),
     ])
   }
 
@@ -424,7 +322,7 @@ export function EmotionCheckInScreen({
           localDate: saved.localDate,
         })
       }
-      await refreshHistoryAndProgress(command)
+      await refreshDependents(command)
     },
     onError: async (error, command) => {
       if (currentScope.current !== command.scope) return
@@ -453,50 +351,6 @@ export function EmotionCheckInScreen({
     },
   })
 
-  const deleteMutation = useMutation({
-    mutationFn: (command: DeleteCommand) =>
-      api.deleteCheckIn(command.localDate, randomUUID()),
-    onSuccess: async (tombstone, command) => {
-      queryClient.setQueryData(
-        ['emotion-check-in', command.subject, 'today', tombstone.localDate],
-        null,
-      )
-      if (
-        currentScope.current === command.scope &&
-        tombstone.localDate === localDate
-      ) {
-        syncedDraftKey.current = draftSyncKey(
-          command.subject,
-          tombstone.localDate,
-          null,
-        )
-        setDraft(emptyDraft)
-        setShowSaved(false)
-      }
-      queryClient.setQueryData<EmotionCheckInList>(
-        ['emotion-check-in', command.subject, 'history', historyLimit],
-        (history) =>
-          history
-            ? {
-                ...history,
-                items: history.items.filter(
-                  ({ localDate: date }) => date !== tombstone.localDate,
-                ),
-              }
-            : history,
-      )
-      if (currentScope.current === command.scope) {
-        setPendingDeleteDate(null)
-        setNotice({ message: 'Đã xóa ghi nhận đã chọn.', tone: 'success' })
-      }
-      await refreshHistoryAndProgress(command)
-    },
-    onError: (error, command) => {
-      if (currentScope.current === command.scope)
-        setNotice({ message: mutationErrorMessage(error), tone: 'error' })
-    },
-  })
-
   if (!subject) {
     return (
       <Screen>
@@ -516,16 +370,10 @@ export function EmotionCheckInScreen({
     !draft.emotion ||
     !draft.intensity ||
     saveMutation.isPending ||
-    deleteMutation.isPending ||
     (current?.emotion === draft.emotion &&
       current.intensity === draft.intensity &&
       current.note === (draft.note.trim() || null) &&
       current.factors.join(',') === draft.factors.join(','))
-  const emotionCopy = new Map(emotions.map((item) => [item.value, item]))
-  const selectedWindow = progressQuery.data?.windows.find(
-    ({ days }) => days === period,
-  )
-
   const showingConfirmation = showSaved && current !== null
   const savedTime = current?.updatedAt
     ? new Intl.DateTimeFormat('vi-VN', {
@@ -536,33 +384,43 @@ export function EmotionCheckInScreen({
       }).format(new Date(current.updatedAt))
     : null
 
+  const stampStyle = StyleSheet.flatten(
+    savedAppearance?.supporting ?? styles.missingNote,
+  )
+
   const saveButton = (
-    <PrimaryButton
-      disabled={saveDisabled}
-      tone={inline ? 'darkPill' : 'default'}
-      labelStyle={styles.saveLabel}
-      label={
-        saveMutation.isPending
-          ? 'Đang lưu…'
-          : inline
-            ? current
-              ? 'Cập nhật cảm xúc'
-              : 'Lưu nhật ký cảm xúc'
-            : current
-              ? 'Cập nhật ghi nhận'
-              : 'Lưu ghi nhận'
-      }
-      onPress={() =>
-        saveMutation.mutate({
-          subject,
-          localDate,
-          timezone,
-          scope,
-          draft,
-          current,
-        })
-      }
-    />
+    <>
+      <PrimaryButton
+        disabled={saveDisabled}
+        tone={inline ? 'darkPill' : 'default'}
+        {...(inline ? {} : { size: 'primary' as const, fullWidth: true })}
+        labelStyle={inline ? styles.saveLabel : undefined}
+        label={
+          saveMutation.isPending
+            ? 'Đang lưu…'
+            : inline
+              ? current
+                ? 'Cập nhật cảm xúc'
+                : 'Lưu nhật ký cảm xúc'
+              : current
+                ? 'Cập nhật ghi nhận'
+                : 'Lưu ghi nhận'
+        }
+        onPress={() =>
+          saveMutation.mutate({
+            subject,
+            localDate,
+            timezone,
+            scope,
+            draft,
+            current,
+          })
+        }
+      />
+      {!inline && !draft.emotion && (
+        <Text style={styles.missingNote}>{chooseEmotionHint}</Text>
+      )}
+    </>
   )
 
   const quickFactor = (factor: (typeof influenceFactors)[number]) => {
@@ -627,7 +485,6 @@ export function EmotionCheckInScreen({
             <Text style={styles.backLabel}>← Quay lại</Text>
           </Pressable>
 
-          <Text style={styles.eyebrow}>NHỊP GHI NHẬN CỦA BẠN</Text>
           <Text accessibilityRole="header" style={styles.title}>
             Ghi nhận cảm xúc
           </Text>
@@ -697,11 +554,8 @@ export function EmotionCheckInScreen({
                   hitSlop={{ top: 2, bottom: 2 }}
                   accessibilityRole="button"
                   accessibilityLabel="Quay lại hoạt động"
-                  accessibilityState={{
-                    disabled:
-                      saveMutation.isPending || deleteMutation.isPending,
-                  }}
-                  disabled={saveMutation.isPending || deleteMutation.isPending}
+                  accessibilityState={{ disabled: saveMutation.isPending }}
+                  disabled={saveMutation.isPending}
                   testID="emotion-return-to-plan"
                   onPress={onReturnToPlan}
                   style={({ pressed }) => [
@@ -716,7 +570,7 @@ export function EmotionCheckInScreen({
                 <PrimaryButton
                   label="Quay lại hoạt động"
                   testID="emotion-return-to-plan"
-                  disabled={saveMutation.isPending || deleteMutation.isPending}
+                  disabled={saveMutation.isPending}
                   onPress={onReturnToPlan}
                 />
               )}
@@ -756,7 +610,7 @@ export function EmotionCheckInScreen({
                       : styles.sectionTitle
                   }
                 >
-                  Đã ghi nhận: {emotionCopy.get(current.emotion)?.label}
+                  Đã ghi nhận: {emotionPresentation[current.emotion].label}
                 </Text>
                 <Text
                   style={
@@ -770,7 +624,6 @@ export function EmotionCheckInScreen({
               </View>
               <PrimaryButton
                 label="Viết thêm vào nhật ký"
-                leadingIcon={inline ? '✎' : ''}
                 tone={inline ? 'dashboard' : 'default'}
                 labelStyle={inline ? styles.journalLabel : undefined}
                 onPress={() => router.push('/(user)/journal')}
@@ -795,16 +648,27 @@ export function EmotionCheckInScreen({
                 </Text>
               </Pressable>
               {inline && (
-                <Text
-                  accessibilityLiveRegion="polite"
-                  style={savedAppearance?.supporting ?? styles.missingNote}
-                >
-                  {savedTime
-                    ? '✓ Đã cập nhật lúc ' + savedTime
-                    : notice?.tone === 'success'
-                      ? notice.message
-                      : null}
-                </Text>
+                <View style={styles.savedStamp}>
+                  {savedTime ? (
+                    <MaterialCommunityIcons
+                      accessibilityElementsHidden
+                      color={String(stampStyle.color)}
+                      importantForAccessibility="no-hide-descendants"
+                      name="check"
+                      size={14}
+                    />
+                  ) : null}
+                  <Text
+                    accessibilityLiveRegion="polite"
+                    style={savedAppearance?.supporting ?? styles.missingNote}
+                  >
+                    {savedTime
+                      ? 'Đã cập nhật lúc ' + savedTime
+                      : notice?.tone === 'success'
+                        ? notice.message
+                        : null}
+                  </Text>
+                </View>
               )}
             </View>
           ) : (
@@ -816,10 +680,10 @@ export function EmotionCheckInScreen({
               </Text>
               {!inline && (
                 <View accessibilityRole="radiogroup" style={styles.choiceGrid}>
-                  {emotions.map((item) => {
+                  {emotionOptions.map((item) => {
                     const selected = draft.emotion === item.value
                     return (
-                      <Pressable
+                      <PressableScale
                         key={item.value}
                         accessibilityLabel={item.label}
                         accessibilityRole="radio"
@@ -832,15 +696,29 @@ export function EmotionCheckInScreen({
                           }))
                           setNotice(null)
                         }}
-                        style={({ pressed }) => [
+                        style={[
                           styles.choice,
-                          selected && styles.choiceSelected,
-                          pressed && styles.pressed,
+                          selected && {
+                            backgroundColor: item.background,
+                            borderColor: colors.tealDeep,
+                          },
                         ]}
                       >
-                        <Text style={styles.emoji}>{item.emoji}</Text>
-                        <Text style={styles.choiceLabel}>{item.label}</Text>
-                      </Pressable>
+                        <MoodIcon
+                          emotion={item.value}
+                          size={36}
+                          active={selected}
+                        />
+                        <Text
+                          numberOfLines={2}
+                          style={[
+                            styles.choiceLabel,
+                            selected && styles.choiceLabelSelected,
+                          ]}
+                        >
+                          {item.label}
+                        </Text>
+                      </PressableScale>
                     )
                   })}
                 </View>
@@ -1045,269 +923,17 @@ export function EmotionCheckInScreen({
         )}
 
       {beforeProgress}
-      <View style={inline ? styles.inlineStats : styles.panel}>
-        <View style={styles.intensityHeader}>
-          <Text accessibilityRole="header" style={styles.sectionTitle}>
-            {inline ? 'Tiến độ & Xu hướng' : 'Tiến độ ghi nhận'}
-          </Text>
-          {inline && (
-            <View style={styles.progressBadge}>
-              <AppIcon name="sliders" size={13} />
-              <Text style={styles.intensityHint}>Thống kê</Text>
-            </View>
-          )}
-        </View>
-        <Text style={styles.supporting}>
-          Các con số chỉ phản ánh những ngày bạn đã tự ghi nhận.
-        </Text>
-        {progressQuery.isPending ? (
-          <ActivityIndicator
-            accessibilityLabel="Đang tải tiến độ ghi nhận"
-            color={colors.tealDeep}
-          />
-        ) : progressQuery.isError && !progressQuery.data ? (
-          <View>
-            <StateMessage tone="error">
-              Chưa thể tải tiến độ ghi nhận lúc này.
-            </StateMessage>
-            <PrimaryButton
-              label="Thử tải tiến độ"
-              onPress={() => void progressQuery.refetch()}
-            />
-          </View>
-        ) : progressQuery.data && selectedWindow ? (
-          <>
-            {progressQuery.isError && (
-              <StateMessage tone="error">
-                Chưa thể làm mới tiến độ. Số liệu đã tải vẫn được giữ nguyên.
-              </StateMessage>
-            )}
-            {inline ? (
-              <EmotionProgressOverview
-                progress={progressQuery.data}
-                records={historyQuery.data?.items}
-                period={period}
-                onPeriodChange={setPeriod}
-                historyLoading={historyQuery.isPending}
-                historyFailed={historyQuery.isError}
-                onRetryHistory={() => void historyQuery.refetch()}
-                dashboardFont={useDashboardFont}
-              />
-            ) : (
-              <>
-                <View style={styles.streakRow}>
-                  <View style={styles.streakItem}>
-                    <Text style={styles.metricLabel}>Chuỗi hiện tại</Text>
-                    <Text style={styles.metricValue}>
-                      {progressQuery.data.currentStreak} ngày
-                    </Text>
-                  </View>
-                  <View style={styles.streakItem}>
-                    <Text style={styles.metricLabel}>Chuỗi dài nhất</Text>
-                    <Text style={styles.metricValue}>
-                      {progressQuery.data.longestStreak} ngày
-                    </Text>
-                  </View>
-                </View>
-                <View style={styles.periodRow}>
-                  {periods.map((days) => (
-                    <Pressable
-                      hitSlop={{ top: 4, bottom: 4 }}
-                      key={days}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: period === days }}
-                      onPress={() => setPeriod(days)}
-                      style={({ pressed }) => [
-                        styles.periodButton,
-                        period === days && styles.periodSelected,
-                        pressed && styles.pressed,
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.periodLabel,
-                          period === days && styles.periodLabelSelected,
-                        ]}
-                      >
-                        {days} ngày
-                      </Text>
-                    </Pressable>
-                  ))}
-                </View>
-                <View style={styles.chartSummary}>
-                  <Text style={styles.coverage}>
-                    Đã ghi nhận {selectedWindow.checkedInDays}/
-                    {selectedWindow.totalDays} ngày
-                  </Text>
-                  <Text style={styles.missingNote}>
-                    {selectedWindow.totalDays - selectedWindow.checkedInDays}{' '}
-                    ngày chưa ghi
-                  </Text>
-                </View>
-                <View style={styles.distribution}>
-                  <Text style={styles.fieldLabel}>Phân bố cảm xúc</Text>
-                  {selectedWindow.checkedInDays === 0 ? (
-                    <Text style={styles.missingNote}>
-                      Biểu đồ sẽ có dữ liệu sau lần ghi nhận đầu tiên.
-                    </Text>
-                  ) : (
-                    emotions.map((item) => {
-                      const count = selectedWindow.distribution[item.value]
-                      const share = Math.round(
-                        (count / selectedWindow.checkedInDays) * 100,
-                      )
-                      return (
-                        <View
-                          key={item.value}
-                          style={styles.chartItem}
-                          accessible
-                          accessibilityLabel={
-                            item.label + ', ' + count + ' ngày'
-                          }
-                        >
-                          <View style={styles.distributionRow}>
-                            <Text style={styles.distributionLabel}>
-                              {item.emoji} {item.label}
-                            </Text>
-                            <Text style={styles.distributionCount}>
-                              {count} ngày
-                            </Text>
-                          </View>
-                          <View style={styles.chartTrack}>
-                            <View
-                              style={[
-                                styles.chartBar,
-                                {
-                                  width: (share + '%') as `${number}%`,
-                                  backgroundColor:
-                                    emotionChartColors[item.value],
-                                },
-                              ]}
-                            />
-                          </View>
-                        </View>
-                      )
-                    })
-                  )}
-                  {selectedWindow.checkedInDays > 0 && (
-                    <Text style={styles.missingNote}>
-                      Những ngày không có ghi nhận được để trống. Tỷ lệ chỉ tính
-                      trên ngày đã ghi.
-                    </Text>
-                  )}
-                </View>
-              </>
-            )}
-          </>
-        ) : null}
-      </View>
-
       {!inline && (
-        <View style={styles.panel}>
-          <Text accessibilityRole="header" style={styles.sectionTitle}>
-            Lịch sử gần đây
+        <PressableScale
+          accessibilityRole="link"
+          onPress={() => router.push('/(user)/look-back')}
+          style={styles.lookBackLink}
+        >
+          <Text style={styles.lookBackLabel}>
+            Xem lại các ngày trước trong Nhìn lại
           </Text>
-          {historyQuery.isPending ? (
-            <ActivityIndicator
-              accessibilityLabel="Đang tải lịch sử cảm xúc"
-              color={colors.tealDeep}
-            />
-          ) : historyQuery.isError && !historyQuery.data ? (
-            <View>
-              <StateMessage tone="error">
-                Chưa thể tải lịch sử cảm xúc lúc này.
-              </StateMessage>
-              <PrimaryButton
-                label="Thử tải lịch sử"
-                onPress={() => void historyQuery.refetch()}
-              />
-            </View>
-          ) : historyQuery.data?.items.length === 0 ? (
-            <Text style={styles.supporting}>
-              Lịch sử sẽ xuất hiện sau lần lưu đầu tiên.
-            </Text>
-          ) : (
-            <View style={styles.historyList}>
-              {historyQuery.isError && (
-                <StateMessage tone="error">
-                  Chưa thể làm mới lịch sử. Các ghi nhận đã tải vẫn được giữ
-                  nguyên.
-                </StateMessage>
-              )}
-              {historyQuery.data?.items.map((item) => {
-                const copy = emotionCopy.get(item.emotion)
-                const confirming = pendingDeleteDate === item.localDate
-                return (
-                  <View key={item.id} style={styles.historyItem}>
-                    <Text style={styles.historyDate}>
-                      {displayDate(item.localDate)}
-                    </Text>
-                    <Text style={styles.historyEmotion}>
-                      {copy?.emoji} {copy?.label}
-                    </Text>
-                    <Text style={styles.supporting}>
-                      Mức cảm nhận {item.intensity}/5
-                    </Text>
-                    {confirming ? (
-                      <View style={styles.deleteConfirm}>
-                        <StateMessage tone="error">
-                          Xóa ghi nhận này sẽ loại nó khỏi lịch sử và tiến độ.
-                        </StateMessage>
-                        <View style={styles.inlineActions}>
-                          <Pressable
-                            accessibilityRole="button"
-                            disabled={deleteMutation.isPending}
-                            onPress={() =>
-                              deleteMutation.mutate({
-                                subject,
-                                localDate: item.localDate,
-                                timezone,
-                                scope,
-                              })
-                            }
-                            style={({ pressed }) => [
-                              styles.dangerButton,
-                              pressed && styles.pressed,
-                            ]}
-                          >
-                            <Text style={styles.dangerLabel}>
-                              {deleteMutation.isPending
-                                ? 'Đang xóa…'
-                                : 'Xác nhận xóa'}
-                            </Text>
-                          </Pressable>
-                          <Pressable
-                            accessibilityRole="button"
-                            disabled={deleteMutation.isPending}
-                            onPress={() => setPendingDeleteDate(null)}
-                            style={({ pressed }) => [
-                              styles.textButton,
-                              pressed && styles.pressed,
-                            ]}
-                          >
-                            <Text style={styles.textButtonLabel}>Giữ lại</Text>
-                          </Pressable>
-                        </View>
-                      </View>
-                    ) : (
-                      <Pressable
-                        accessibilityLabel={`Xóa ghi nhận ngày ${displayDate(item.localDate)}`}
-                        accessibilityRole="button"
-                        onPress={() => setPendingDeleteDate(item.localDate)}
-                        style={({ pressed }) => [
-                          styles.deleteButton,
-                          pressed && styles.pressed,
-                        ]}
-                      >
-                        <Text style={styles.deleteLabel}>Xóa ghi nhận</Text>
-                      </Pressable>
-                    )}
-                  </View>
-                )
-              })}
-            </View>
-          )}
-        </View>
+          <AppIcon name="chevron" size={16} color={colors.tealDeep} />
+        </PressableScale>
       )}
       <Text style={styles.disclaimer}>
         Đây là dữ liệu tự ghi nhận, không phải chẩn đoán, điểm sức khỏe hay đánh
@@ -1394,13 +1020,6 @@ const baseStyles = StyleSheet.create({
     fontSize: typography.body,
     fontWeight: '700',
   },
-  eyebrow: {
-    color: colors.teal,
-    fontSize: typography.eyebrow,
-    fontWeight: '800',
-    letterSpacing: 1.2,
-    marginBottom: spacing.md,
-  },
   title: {
     color: colors.ink,
     fontSize: typography.heading,
@@ -1421,7 +1040,7 @@ const baseStyles = StyleSheet.create({
     borderWidth: 1,
     gap: spacing.md,
     marginBottom: spacing.xl,
-    padding: spacing.xl,
+    padding: spacing.lg,
   },
   sectionTitle: {
     color: colors.ink,
@@ -1438,10 +1057,12 @@ const baseStyles = StyleSheet.create({
     flexDirection: 'row',
     gap: spacing.md,
   },
+  // 3 + 2 wrap: five tiles in one row leave about 46dp for a label at 360dp, so "Rất không tốt" took three lines.
   choiceGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: spacing.sm,
+    justifyContent: 'center',
   },
   choice: {
     alignItems: 'center',
@@ -1449,22 +1070,21 @@ const baseStyles = StyleSheet.create({
     borderColor: 'transparent',
     borderRadius: radii.control,
     borderWidth: 2,
-    justifyContent: 'center',
-    minHeight: 78,
-    minWidth: 88,
-    padding: spacing.sm,
+    gap: spacing.sm,
+    minHeight: 108,
+    minWidth: 0,
+    paddingBottom: spacing.sm,
+    paddingHorizontal: spacing.xs,
+    paddingTop: spacing.md,
+    width: '31%',
   },
-  choiceSelected: {
-    backgroundColor: colors.tealPale,
-    borderColor: colors.tealDeep,
-  },
-  emoji: { fontSize: 24 },
   choiceLabel: {
     color: colors.ink,
     fontSize: 14,
-    fontWeight: '700',
-    marginTop: spacing.xs,
+    lineHeight: 18,
+    textAlign: 'center',
   },
+  choiceLabelSelected: { fontWeight: '700' },
   fieldLabel: {
     color: colors.ink,
     fontSize: typography.body,
@@ -1564,37 +1184,6 @@ const baseStyles = StyleSheet.create({
   },
   errorText: { color: '#B3402F' },
   successText: { color: colors.tealDeep },
-  streakRow: { flexDirection: 'row', gap: spacing.md },
-  streakItem: {
-    backgroundColor: colors.surfaceSoft,
-    borderRadius: radii.control,
-    flex: 1,
-    padding: spacing.md,
-  },
-  metricLabel: { color: colors.inkSoft, fontSize: 14 },
-  metricValue: {
-    color: colors.tealDeep,
-    fontSize: 20,
-    fontWeight: '800',
-    marginTop: spacing.xs,
-  },
-  periodRow: { flexDirection: 'row', gap: spacing.sm },
-  periodButton: {
-    alignItems: 'center',
-    backgroundColor: colors.surfaceSoft,
-    borderRadius: radii.pill,
-    justifyContent: 'center',
-    minHeight: 44,
-    paddingHorizontal: spacing.lg,
-  },
-  periodSelected: { backgroundColor: colors.tealDeep },
-  periodLabel: { color: colors.ink, fontWeight: '700' },
-  periodLabelSelected: { color: colors.white },
-  coverage: {
-    color: colors.ink,
-    fontSize: 18,
-    fontWeight: '700',
-  },
   missingNote: {
     color: colors.inkSoft,
     fontSize: 14,
@@ -1610,21 +1199,13 @@ const baseStyles = StyleSheet.create({
     gap: spacing.lg,
   },
   intensityHint: { color: '#64776C', fontSize: 12, lineHeight: 18 },
-  progressBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-    backgroundColor: '#E1F5E9',
-    borderRadius: radii.pill,
-  },
   savedCard: {
     padding: spacing.lg,
     backgroundColor: colors.surfaceSoft,
     borderRadius: radii.panel,
   },
   savedContent: { gap: spacing.sm },
+  savedStamp: { alignItems: 'center', flexDirection: 'row', gap: spacing.xs },
   savedCopy: { gap: spacing.xs },
   savedEdit: { minHeight: 44, justifyContent: 'center', alignItems: 'center' },
   journalLabel: { fontSize: 14, fontWeight: '600', textAlign: 'center' },
@@ -1660,86 +1241,18 @@ const baseStyles = StyleSheet.create({
   },
   inlineSave: { minWidth: 62 },
   saveLabel: { fontSize: 14 },
-  inlineStats: {
-    backgroundColor: colors.surface,
-    borderRadius: radii.shell,
-    borderWidth: 1,
-    borderColor: '#E3F2E9',
-    padding: spacing.lg,
-    gap: spacing.md,
-  },
-  chartSummary: { gap: spacing.xs },
-  chartItem: { gap: spacing.xs },
-  chartTrack: {
-    height: 8,
-    borderRadius: radii.pill,
-    backgroundColor: colors.surfaceSoft,
-    overflow: 'hidden',
-  },
-  chartBar: {
-    height: '100%',
-    borderRadius: radii.pill,
-    backgroundColor: colors.teal,
-  },
-  distribution: {
-    gap: spacing.sm,
-    backgroundColor: colors.surface,
-    borderRadius: radii.control,
-    padding: spacing.md,
-  },
-  distributionRow: {
-    gap: spacing.sm,
+  lookBackLink: {
     alignItems: 'center',
     flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  distributionLabel: { color: colors.ink, fontSize: 14, flex: 1 },
-  distributionCount: {
-    color: colors.inkSoft,
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  historyList: { gap: spacing.md },
-  historyItem: {
-    borderBottomColor: colors.line,
-    borderBottomWidth: 1,
     gap: spacing.xs,
-    paddingBottom: spacing.md,
+    minHeight: 48,
   },
-  historyDate: { color: colors.inkSoft, fontSize: 14 },
-  historyEmotion: {
-    color: colors.ink,
-    fontSize: 18,
-    fontWeight: '700',
+  lookBackLabel: {
+    color: colors.tealDeep,
+    flexShrink: 1,
+    fontSize: 14,
+    fontWeight: '600',
   },
-  deleteButton: {
-    alignSelf: 'flex-start',
-    justifyContent: 'center',
-    minHeight: 44,
-  },
-  deleteLabel: { color: '#B3402F', fontSize: 15, fontWeight: '700' },
-  deleteConfirm: {
-    backgroundColor: '#FCEBE8',
-    borderRadius: radii.control,
-    marginTop: spacing.sm,
-    padding: spacing.md,
-  },
-  inlineActions: { flexDirection: 'row', gap: spacing.md },
-  dangerButton: {
-    alignItems: 'center',
-    backgroundColor: '#9B352D',
-    borderRadius: radii.control,
-    justifyContent: 'center',
-    minHeight: 44,
-    paddingHorizontal: spacing.lg,
-  },
-  dangerLabel: { color: colors.white, fontWeight: '700' },
-  textButton: {
-    justifyContent: 'center',
-    minHeight: 44,
-    paddingHorizontal: spacing.sm,
-  },
-  textButtonLabel: { color: colors.tealDeep, fontWeight: '700' },
   disclaimer: {
     color: colors.inkSoft,
     fontSize: 14,
@@ -1755,7 +1268,6 @@ const chipBorder = 'rgba(26, 28, 30, 0.12)'
 const compactStyles = StyleSheet.create({
   ...baseStyles,
   formShell: { ...baseStyles.formShell, borderColor: dc.line },
-  inlineStats: { ...baseStyles.inlineStats, borderColor: dc.line },
   inlineForm: {
     gap: spacing.md,
     borderTopColor: dc.line,
@@ -1866,68 +1378,16 @@ const compactStyles = StyleSheet.create({
   },
   noteCount: { ...baseStyles.noteCount, color: dc.inkSoft },
   saveLabel: { fontSize: 15, fontWeight: '600' },
-  coverage: { ...baseStyles.coverage, color: dc.ink, fontSize: 15 },
   missingNote: {
     ...baseStyles.missingNote,
     color: dc.inkSoft,
     fontSize: 12,
     lineHeight: 18,
   },
-  metricLabel: { ...baseStyles.metricLabel, color: dc.inkSoft },
-  metricValue: { ...baseStyles.metricValue, color: dc.tealDeep },
-  distributionLabel: { ...baseStyles.distributionLabel, color: dc.ink },
-  distributionCount: { ...baseStyles.distributionCount, color: dc.inkSoft },
   disclaimer: {
     ...baseStyles.disclaimer,
     color: dc.inkSoft,
     fontSize: 12,
     lineHeight: 18,
   },
-  periodRow: {
-    ...baseStyles.periodRow,
-    backgroundColor: dc.surfaceSoft,
-    padding: 3,
-    borderRadius: radii.pill,
-  },
-  periodButton: {
-    ...baseStyles.periodButton,
-    flex: 1,
-    paddingHorizontal: spacing.xs,
-    minHeight: 36,
-    backgroundColor: 'transparent',
-  },
-  periodSelected: { backgroundColor: dc.tealDeep },
-  periodLabel: { ...baseStyles.periodLabel, color: dc.ink, fontSize: 12 },
 })
-
-const dashboardFont = { fontFamily: 'DashboardSans' }
-
-const dashboardFontStyles = {
-  ...compactStyles,
-  journalLabel: { ...compactStyles.journalLabel, ...dashboardFont },
-  intensityBadge: { ...compactStyles.intensityBadge, ...dashboardFont },
-  saveLabel: { ...compactStyles.saveLabel, ...dashboardFont },
-  sectionTitle: { ...compactStyles.sectionTitle, ...dashboardFont },
-  supporting: { ...compactStyles.supporting, ...dashboardFont },
-  fieldLabel: { ...compactStyles.fieldLabel, ...dashboardFont },
-  intensityHint: { ...compactStyles.intensityHint, ...dashboardFont },
-  coverage: { ...compactStyles.coverage, ...dashboardFont },
-  missingNote: { ...compactStyles.missingNote, ...dashboardFont },
-  periodLabel: { ...compactStyles.periodLabel, ...dashboardFont },
-  metricLabel: { ...compactStyles.metricLabel, ...dashboardFont },
-  metricValue: { ...compactStyles.metricValue, ...dashboardFont },
-  intensityLabel: { ...compactStyles.intensityLabel, ...dashboardFont },
-  contextToggleLabel: { ...compactStyles.contextToggleLabel, ...dashboardFont },
-  contextPrivacy: { ...compactStyles.contextPrivacy, ...dashboardFont },
-  factorLabel: { ...compactStyles.factorLabel, ...dashboardFont },
-  noteInput: { ...compactStyles.noteInput, ...dashboardFont },
-  noteCount: { ...compactStyles.noteCount, ...dashboardFont },
-  distributionLabel: { ...compactStyles.distributionLabel, ...dashboardFont },
-  distributionCount: { ...compactStyles.distributionCount, ...dashboardFont },
-  disclaimer: { ...compactStyles.disclaimer, ...dashboardFont },
-  backLabel: { ...compactStyles.backLabel, ...dashboardFont },
-  planOriginEyebrow: { ...compactStyles.planOriginEyebrow, ...dashboardFont },
-  planOriginTitle: { ...compactStyles.planOriginTitle, ...dashboardFont },
-  planOriginNote: { ...compactStyles.planOriginNote, ...dashboardFont },
-  planReturnLabel: { ...compactStyles.planReturnLabel, ...dashboardFont },
-}

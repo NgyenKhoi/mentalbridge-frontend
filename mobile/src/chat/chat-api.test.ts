@@ -58,7 +58,7 @@ it.each(['USER', 'SPECIALIST'] as const)(
     )
     expect(await api.eligibility('SEND')).toEqual(eligibility)
     expect(value.requests[0]?.url).toBe(
-      `/internal/v1/appointments/${appointmentId}/chat-eligibility`,
+      `/api/v1/appointments/${appointmentId}/chat-eligibility`,
     )
     expect(value.requests[0]?.params).toEqual({ operation: 'SEND' })
     expect(value.requests[0]?.data).toBeUndefined()
@@ -82,7 +82,7 @@ it('validates strict credential, history identities and bounded opaque paginatio
     expiresAt: '2099-01-01T00:00:00Z',
   })
   await createChatApi(value.client, user, 'USER', appointmentId).credential()
-  expect(value.requests[0]?.url).toBe('/internal/v1/socket-credentials')
+  expect(value.requests[0]?.url).toBe('/api/v1/socket-credentials')
   expect(value.requests[0]?.data).toBeUndefined()
   const history = client({
     items: [message()],

@@ -10,6 +10,7 @@ export const fixtureProfileId = '22222222-2222-4222-8222-222222222222'
 export const fixtureDate = '2026-10-09T01:00:00Z'
 export const fixturePost: CommunityPost = {
   postId: fixturePostId,
+  kind: 'POST',
   author: {
     communityProfileId: fixtureProfileId,
     displayName: 'Bạn cùng cộng đồng',

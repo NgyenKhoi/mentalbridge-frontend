@@ -1,11 +1,11 @@
 import { NotificationBell } from '@/notifications/NotificationBell'
 import { router } from 'expo-router'
-import { StyleSheet, Text, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
+import { Text } from '@/components/Text'
 import { Pressable } from '@/mam/Pressable'
 
 import { VIETNAM_TIME_ZONE } from '@/config/timezone'
 import { colors } from '@/theme/tokens'
-import { useDashboardFonts } from '@/theme/useDashboardFonts'
 
 import type {
   SpecialistAppointment,
@@ -75,7 +75,7 @@ export function SpecialistAgendaHeader({
   onSearch: () => void
 }) {
   const name = data?.items[0]?.specialistDisplayName
-  const serif = useDashboardFonts() && s.serif
+  const serif = s.serif
   const week = data ? weekFor(data) : undefined
   return (
     <View style={s.page}>

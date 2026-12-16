@@ -12,10 +12,10 @@ import {
   KeyboardAvoidingView,
   Platform,
   StyleSheet,
-  TextInput,
   View,
   type AccessibilityActionEvent,
 } from 'react-native'
+import { TextInput } from '@/components/Text'
 import Animated, {
   withTiming,
   type EntryExitAnimationFunction,

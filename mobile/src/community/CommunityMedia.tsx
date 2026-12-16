@@ -6,7 +6,6 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   ActivityIndicator,
   AppState,
-  Dimensions,
   Image,
   StyleSheet,
   View,
@@ -25,6 +24,7 @@ import { PressableScale } from '@/components/PressableScale'
 import { Txt } from '@/theme/dashboard'
 import { radii, spacing } from '@/theme/tokens'
 import { communityColors } from './community-theme'
+import { useFeedMediaInView } from './community-feed-view'
 
 import type { CommunityApi } from './community-api'
 import type { CommunityMedia, MediaRecord } from './community-contract'
@@ -137,7 +137,8 @@ function FeedVideo({
 }: Readonly<{ media: CommunityMedia; onError: () => void }>) {
   const [playing, setPlaying] = useState(false)
   const [muted, setMuted] = useState(true)
-  const box = useRef<View>(null)
+  // The feed list reports what is on screen (viewability); a video scrolled out of view stops.
+  const inView = useFeedMediaInView(media.mediaId)
   const player = useVideoPlayer(
     { uri: media.url, useCaching: false },
     (video) => {
@@ -165,18 +166,10 @@ function FeedVideo({
       pauseActiveFeedVideo()
     pauseActiveFeedVideo = stop
     player.play()
-    // Pause once the tile has scrolled out of the window.
-    const visibility = setInterval(() => {
-      box.current?.measureInWindow((_x, y, _width, height) => {
-        const screen = Dimensions.get('window').height
-        if (height > 0 && (y + height < 0 || y > screen)) stop()
-      })
-    }, 700)
     const appState = AppState.addEventListener('change', (state) => {
       if (state !== 'active') stop()
     })
     return () => {
-      clearInterval(visibility)
       appState.remove()
       if (pauseActiveFeedVideo === stop) pauseActiveFeedVideo = null
       try {
@@ -187,11 +180,13 @@ function FeedVideo({
     }
   }, [player, playing])
   useFocusEffect(useCallback(() => () => setPlaying(false), []))
+  // Out of view: stop (the player stays on the first frame as the preview).
+  if (!inView && playing) setPlaying(false)
 
   const duration =
     media.durationSeconds ?? (player.duration > 0 ? player.duration : null)
   return (
-    <View ref={box} style={StyleSheet.absoluteFill}>
+    <View style={StyleSheet.absoluteFill}>
       <VideoView
         accessibilityLabel={media.altText ?? 'Video được chia sẻ'}
         player={player}
@@ -647,14 +642,18 @@ export function CommunityMediaEditor({
   transport,
   initialMedia,
   disabled,
+  reel = false,
   onChange,
 }: Readonly<{
   api: CommunityApi
   transport: CommunityMediaTransport
   initialMedia: CommunityMedia[]
   disabled: boolean
+  /** A reel takes exactly one video. */
+  reel?: boolean
   onChange: (ids: string[], busy: boolean) => void
 }>) {
+  const limit = reel ? 1 : 10
   const [existing, setExisting] = useState(initialMedia)
   const [attachments, setAttachments] = useState<Attachment[]>([])
   const [picking, setPicking] = useState(false)
@@ -687,14 +686,14 @@ export function CommunityMediaEditor({
     if (
       locked.current ||
       disabled ||
-      existing.length + attachments.length >= 10
+      existing.length + attachments.length >= limit
     )
       return
     locked.current = true
     setPicking(true)
     setError(null)
     try {
-      const file = await transport.pick()
+      const file = await transport.pick(reel)
       if (!file || controller.current.signal.aborted) return
       const key = randomUUID()
       setAttachments((items) => [
@@ -788,7 +787,7 @@ export function CommunityMediaEditor({
   return (
     <View style={editor.card}>
       <Txt accessibilityRole="header" style={editor.title}>
-        Ảnh và video (không bắt buộc)
+        {reel ? 'Video cho Reels' : 'Ảnh và video (không bắt buộc)'}
       </Txt>
       <Txt style={communityText.meta}>
         Chỉ tệp đã được xác nhận mới được đăng. Đừng chia sẻ hình ảnh hay thông
@@ -859,9 +858,15 @@ export function CommunityMediaEditor({
       {error && <CommunityMessage>{error}</CommunityMessage>}
       <AttachRow
         icon="image-plus"
-        label={picking ? 'Đang xử lý tệp…' : 'Chọn ảnh hoặc video'}
+        label={
+          picking
+            ? 'Đang xử lý tệp…'
+            : reel
+              ? 'Chọn video'
+              : 'Chọn ảnh hoặc video'
+        }
         disabled={
-          disabled || picking || existing.length + attachments.length >= 10
+          disabled || picking || existing.length + attachments.length >= limit
         }
         onPress={() => void add()}
       />

@@ -6,9 +6,9 @@ import {
   Platform,
   StyleSheet,
   Switch,
-  TextInput,
   View,
 } from 'react-native'
+import { TextInput } from '@/components/Text'
 
 import { ApiError } from '@/api/api-error'
 import { PressableScale } from '@/components/PressableScale'
@@ -21,6 +21,7 @@ import { communityColors } from './community-theme'
 import type { CommunityApi } from './community-api'
 import {
   postWriteSchema,
+  type CommunityPostKind,
   type CommunityTopicCode,
   type VersionedPost,
 } from './community-contract'
@@ -99,6 +100,49 @@ function IdentityChoice({
   )
 }
 
+const kindLabels: Record<CommunityPostKind, string> = {
+  POST: 'Bài viết',
+  REEL: 'Reels',
+}
+
+/** Segmented choice: a post for the feed, or one video for Reels. */
+function KindChoice({
+  kind,
+  disabled,
+  onChange,
+}: Readonly<{
+  kind: CommunityPostKind
+  disabled: boolean
+  onChange: (kind: CommunityPostKind) => void
+}>) {
+  return (
+    <View
+      accessibilityRole="radiogroup"
+      accessibilityLabel="Loại chia sẻ"
+      style={[local.segment, disabled && styles.disabled]}
+    >
+      {(['POST', 'REEL'] as const).map((value) => (
+        <PressableScale
+          key={value}
+          accessibilityRole="radio"
+          accessibilityLabel={kindLabels[value]}
+          accessibilityState={{ checked: kind === value, disabled }}
+          disabled={disabled}
+          scaleTo={0.98}
+          testID={`community-kind-${value}`}
+          onPress={() => onChange(value)}
+          style={local.segmentItem}
+        >
+          <SelectOverlay selected={kind === value} style={local.segmentOn} />
+          <Txt style={[local.segmentLabel, kind === value && local.strong]}>
+            {kindLabels[value]}
+          </Txt>
+        </PressableScale>
+      ))}
+    </View>
+  )
+}
+
 function SectionTitle({ children }: Readonly<{ children: string }>) {
   return (
     <Txt accessibilityRole="header" style={local.title}>
@@ -116,6 +160,7 @@ export function CommunityComposer({
   transport,
   onCancel,
   onSaved,
+  initialKind = 'POST',
   initialContent = '',
   initialMode = 'PROFILE',
 }: Readonly<{
@@ -127,12 +172,17 @@ export function CommunityComposer({
   transport: CommunityMediaTransport
   onCancel: () => void
   onSaved: (value: VersionedPost) => void | Promise<void>
+  initialKind?: CommunityPostKind
   initialContent?: string
   initialMode?: 'PROFILE' | 'ANONYMOUS'
 }>) {
   const [content, setContent] = useState(
     initial?.post.content ?? initialContent,
   )
+  const [kind, setKind] = useState<CommunityPostKind>(
+    initial?.post.kind ?? initialKind,
+  )
+  const reel = kind === 'REEL'
   const [topics, setTopics] = useState<CommunityTopicCode[]>(
     initial?.post.topics ?? [],
   )
@@ -202,17 +252,21 @@ export function CommunityComposer({
     setMediaBusy(busy)
   }, [])
   const disabled = action.busy || unconfirmed || stale
+  // POST is the backend default: send `kind` only for a reel, so an older backend keeps accepting posts.
   const body = {
+    ...(reel && { kind }),
     content: content.trim(),
-    topics,
+    topics: reel ? [] : topics,
     mediaIds,
     authorMode: mode,
-    resourceId,
-    sensitiveContentWarning: warning ? ('SENSITIVE_CONTENT' as const) : null,
+    resourceId: reel ? null : resourceId,
+    // Reels carry no sensitive-content warning: the Reels feed holds only content that can play at once (owner 12-16).
+    sensitiveContentWarning:
+      warning && !reel ? ('SENSITIVE_CONTENT' as const) : null,
   }
   const valid =
     postWriteSchema.safeParse(body).success &&
-    topics.every((code) =>
+    body.topics.every((code) =>
       topicQuery.data?.some((topic) => topic.code === code),
     )
   const save = () =>
@@ -237,12 +291,14 @@ export function CommunityComposer({
     ? 'Bạn đang ngoại tuyến. Hãy kết nối mạng để đăng chia sẻ.'
     : action.busy || unconfirmed || stale
       ? null
-      : body.content === ''
-        ? 'Viết nội dung bạn muốn chia sẻ.'
-        : topics.length === 0
-          ? 'Chọn ít nhất một chủ đề cho bài viết.'
-          : mediaBusy
-            ? 'Hãy chờ tệp tải lên xong trước khi đăng bài.'
+      : mediaBusy
+        ? 'Hãy chờ tệp tải lên xong trước khi đăng bài.'
+        : reel
+          ? mediaIds.length === 1
+            ? null
+            : 'Chọn một video để đăng Reels.'
+          : body.content === '' && mediaIds.length === 0
+            ? 'Viết nội dung hoặc thêm ảnh, video để đăng.'
             : null
   const footer = (
     <KeyboardAvoidingView
@@ -298,7 +354,9 @@ export function CommunityComposer({
                   ? 'Thử lại cùng yêu cầu'
                   : initial
                     ? 'Lưu thay đổi'
-                    : 'Đăng chia sẻ'
+                    : reel
+                      ? 'Đăng Reels'
+                      : 'Đăng chia sẻ'
             }
             disabled={
               !valid ||
@@ -321,7 +379,15 @@ export function CommunityComposer({
       header={
         <CommunityHeader
           padded
-          title={initial ? 'Sửa chia sẻ' : 'Viết chia sẻ'}
+          title={
+            initial
+              ? reel
+                ? 'Sửa Reels'
+                : 'Sửa chia sẻ'
+              : reel
+                ? 'Đăng Reels'
+                : 'Viết chia sẻ'
+          }
           backLabel="Quay lại cộng đồng"
           onBack={() => {
             if (!action.busy) requestCancel()
@@ -331,6 +397,22 @@ export function CommunityComposer({
       footer={footer}
     >
       <View style={local.stack}>
+        {!initial && (
+          <Reveal step={0} style={local.section}>
+            <KindChoice
+              kind={kind}
+              disabled={disabled || mediaBusy || mediaIds.length > 0}
+              onChange={setKind}
+            />
+            <Txt style={communityText.meta}>
+              {mediaIds.length > 0
+                ? 'Gỡ tệp đã chọn nếu bạn muốn đổi loại chia sẻ.'
+                : reel
+                  ? 'Một video, hiện trong Khoảnh khắc. Không cần chủ đề.'
+                  : 'Bài viết có chữ, ảnh hoặc video. Chủ đề là tùy chọn.'}
+            </Txt>
+          </Reveal>
+        )}
         <Reveal step={0} style={local.section}>
           <SectionTitle>Hiển thị tác giả</SectionTitle>
           <View accessibilityRole="radiogroup" style={local.choices}>
@@ -353,17 +435,21 @@ export function CommunityComposer({
           </View>
           <Txt style={communityText.meta}>
             {mode === 'ANONYMOUS'
-              ? 'Ẩn danh không hiện liên kết hồ sơ trên bài viết. Bình luận của bạn vẫn hiển thị tên cộng đồng; không tự tiết lộ danh tính trong nội dung.'
-              : 'Bài viết hiển thị tên và hình đại diện cộng đồng của bạn.'}
+              ? `Ẩn danh không hiện liên kết hồ sơ trên ${reel ? 'Reels' : 'bài viết'}. Bình luận của bạn vẫn hiển thị tên cộng đồng; không tự tiết lộ danh tính trong nội dung.`
+              : `${reel ? 'Reels' : 'Bài viết'} hiển thị tên và hình đại diện cộng đồng của bạn.`}
           </Txt>
         </Reveal>
         <Reveal step={1} style={local.field}>
           <TextInput
-            accessibilityLabel="Nội dung chia sẻ"
+            accessibilityLabel={reel ? 'Chú thích Reels' : 'Nội dung chia sẻ'}
             testID="community-post-content"
             multiline
             maxLength={MAX_CONTENT}
-            placeholder="Viết trải nghiệm, suy nghĩ hoặc một bước tiến nhỏ…"
+            placeholder={
+              reel
+                ? 'Thêm chú thích (không bắt buộc)…'
+                : 'Viết trải nghiệm, suy nghĩ hoặc một bước tiến nhỏ…'
+            }
             placeholderTextColor={communityColors.inkSoft}
             style={local.input}
             editable={!disabled}
@@ -374,62 +460,64 @@ export function CommunityComposer({
             {count(content.length)} / {count(MAX_CONTENT)}
           </Txt>
         </Reveal>
-        <Reveal step={2} style={local.section}>
-          <SectionTitle>Chọn 1–3 chủ đề</SectionTitle>
-          <Txt style={communityText.meta}>
-            Giúp người đọc tìm thấy câu chuyện của bạn
-          </Txt>
-          {topicQuery.isPending && (
-            <SkeletonGroup label="Đang tải chủ đề…">
-              <View style={styles.row}>
-                {[96, 120, 84, 108].map((width) => (
-                  <SkeletonBlock
-                    key={width}
-                    width={width}
-                    height={36}
-                    radius={radii.pill}
-                  />
-                ))}
-              </View>
-            </SkeletonGroup>
-          )}
-          {topicQuery.isError && (
-            <>
-              <CommunityMessage>
-                {communityMessage(topicQuery.error)}
-              </CommunityMessage>
-              <CommunityButton
-                label="Tải lại chủ đề"
-                onPress={() => void topicQuery.refetch()}
-              />
-            </>
-          )}
-          {topicQuery.isSuccess && topicQuery.data.length === 0 && (
-            <Txt style={communityText.body}>
-              Chủ đề đang được cập nhật. Bạn có thể quay lại đăng bài sau.
+        {!reel && (
+          <Reveal step={2} style={local.section}>
+            <SectionTitle>Chủ đề (không bắt buộc, tối đa 3)</SectionTitle>
+            <Txt style={communityText.meta}>
+              Giúp người đọc tìm thấy câu chuyện của bạn
             </Txt>
-          )}
-          <View style={styles.row}>
-            {topicQuery.data?.map((topic) => (
-              <Chip
-                key={topic.code}
-                label={topic.label}
-                selected={topics.includes(topic.code)}
-                disabled={
-                  disabled ||
-                  (!topics.includes(topic.code) && topics.length >= 3)
-                }
-                onPress={() =>
-                  setTopics((selected) =>
-                    selected.includes(topic.code)
-                      ? selected.filter((code) => code !== topic.code)
-                      : [...selected, topic.code],
-                  )
-                }
-              />
-            ))}
-          </View>
-        </Reveal>
+            {topicQuery.isPending && (
+              <SkeletonGroup label="Đang tải chủ đề…">
+                <View style={styles.row}>
+                  {[96, 120, 84, 108].map((width) => (
+                    <SkeletonBlock
+                      key={width}
+                      width={width}
+                      height={36}
+                      radius={radii.pill}
+                    />
+                  ))}
+                </View>
+              </SkeletonGroup>
+            )}
+            {topicQuery.isError && (
+              <>
+                <CommunityMessage>
+                  {communityMessage(topicQuery.error)}
+                </CommunityMessage>
+                <CommunityButton
+                  label="Tải lại chủ đề"
+                  onPress={() => void topicQuery.refetch()}
+                />
+              </>
+            )}
+            {topicQuery.isSuccess && topicQuery.data.length === 0 && (
+              <Txt style={communityText.body}>
+                Chủ đề đang được cập nhật. Bạn có thể quay lại đăng bài sau.
+              </Txt>
+            )}
+            <View style={styles.row}>
+              {topicQuery.data?.map((topic) => (
+                <Chip
+                  key={topic.code}
+                  label={topic.label}
+                  selected={topics.includes(topic.code)}
+                  disabled={
+                    disabled ||
+                    (!topics.includes(topic.code) && topics.length >= 3)
+                  }
+                  onPress={() =>
+                    setTopics((selected) =>
+                      selected.includes(topic.code)
+                        ? selected.filter((code) => code !== topic.code)
+                        : [...selected, topic.code],
+                    )
+                  }
+                />
+              ))}
+            </View>
+          </Reveal>
+        )}
         <Reveal step={3} style={local.stack}>
           <View style={local.section}>
             <CommunityMediaEditor
@@ -437,127 +525,126 @@ export function CommunityComposer({
               transport={transport}
               initialMedia={initial?.post.media ?? []}
               disabled={disabled}
+              reel={reel}
               onChange={mediaChange}
             />
-            {/* Same rule as the moments strip: a video without a sensitive warning. */}
-            {!warning && (
-              <Txt style={communityText.meta}>
-                Bài có video sẽ xuất hiện trong Khoảnh khắc.
-              </Txt>
-            )}
           </View>
-          <View style={local.section}>
-            <SectionTitle>Tài nguyên tham khảo (không bắt buộc)</SectionTitle>
-            {resourceId && (
-              <>
-                <Txt style={communityText.body}>
-                  Đã chọn một liên kết tài nguyên; nội dung sẽ mở ở Góc tài
-                  nguyên.
-                </Txt>
-                <CommunityButton
-                  variant="quiet"
-                  label="Gỡ liên kết tài nguyên"
-                  disabled={disabled}
-                  onPress={() => setResourceId(null)}
-                />
-              </>
-            )}
-            <AttachRow
-              icon="link-variant"
-              label={
-                showResources
-                  ? 'Đóng danh sách tài nguyên'
-                  : 'Chọn tài nguyên đã rà soát'
-              }
-              disabled={disabled}
-              onPress={() => setShowResources((value) => !value)}
-            />
-            {showResources && (
-              <View style={local.list}>
-                {resourceQuery.isPending && (
-                  <SkeletonGroup label="Đang tải tài nguyên…">
-                    <SkeletonBlock height={20} />
-                    <SkeletonBlock width="70%" height={20} />
-                  </SkeletonGroup>
-                )}
-                {resourceQuery.isError && (
-                  <CommunityMessage>
-                    {communityMessage(resourceQuery.error)}
-                  </CommunityMessage>
-                )}
-                {!resourceQuery.isError &&
-                  resourceQuery.data?.pages.map((page, index) => (
-                    <View key={index}>
-                      {page.fallback === 'unavailable' ? (
-                        <CommunityMessage>
-                          Danh sách tài nguyên chưa sẵn sàng. Bạn vẫn có thể
-                          đăng chia sẻ không kèm liên kết.
-                        </CommunityMessage>
-                      ) : (
-                        page.data.map((resource) => (
-                          <ChoiceRow
-                            key={resource.id}
-                            label={resource.title}
-                            disabled={disabled}
-                            selected={resourceId === resource.id}
-                            onPress={() => {
-                              setResourceId(resource.id)
-                              setShowResources(false)
-                            }}
-                          />
-                        ))
-                      )}
-                    </View>
-                  ))}
-                {resourceQuery.hasNextPage && (
+          {!reel && (
+            <View style={local.section}>
+              <SectionTitle>Tài nguyên tham khảo (không bắt buộc)</SectionTitle>
+              {resourceId && (
+                <>
+                  <Txt style={communityText.body}>
+                    Đã chọn một liên kết tài nguyên; nội dung sẽ mở ở Góc tài
+                    nguyên.
+                  </Txt>
                   <CommunityButton
                     variant="quiet"
-                    label="Tải thêm tài nguyên"
-                    disabled={resourceQuery.isFetchingNextPage}
-                    onPress={() => void resourceQuery.fetchNextPage()}
+                    label="Gỡ liên kết tài nguyên"
+                    disabled={disabled}
+                    onPress={() => setResourceId(null)}
                   />
-                )}
-              </View>
-            )}
-          </View>
-        </Reveal>
-        <Reveal step={4} style={local.section}>
-          <PressableScale
-            accessibilityRole="switch"
-            accessibilityLabel="Cảnh báo nội dung nhạy cảm"
-            accessibilityState={{ checked: warning, disabled }}
-            disabled={disabled}
-            scaleTo={0.98}
-            onPress={() => setWarning((value) => !value)}
-            style={[local.switchRow, disabled && styles.disabled]}
-          >
-            <CommunityIcon name="shield-alert-outline" />
-            <Txt style={[communityText.body, local.identityLabel]}>
-              Cảnh báo nội dung nhạy cảm
-            </Txt>
-            <View
-              accessibilityElementsHidden
-              importantForAccessibility="no-hide-descendants"
-              pointerEvents="none"
-            >
-              <Switch
-                accessible={false}
+                </>
+              )}
+              <AttachRow
+                icon="link-variant"
+                label={
+                  showResources
+                    ? 'Đóng danh sách tài nguyên'
+                    : 'Chọn tài nguyên đã rà soát'
+                }
                 disabled={disabled}
-                value={warning}
-                trackColor={{
-                  false: communityColors.inkSoft,
-                  true: communityColors.primaryDeep,
-                }}
-                thumbColor={communityColors.white}
+                onPress={() => setShowResources((value) => !value)}
               />
+              {showResources && (
+                <View style={local.list}>
+                  {resourceQuery.isPending && (
+                    <SkeletonGroup label="Đang tải tài nguyên…">
+                      <SkeletonBlock height={20} />
+                      <SkeletonBlock width="70%" height={20} />
+                    </SkeletonGroup>
+                  )}
+                  {resourceQuery.isError && (
+                    <CommunityMessage>
+                      {communityMessage(resourceQuery.error)}
+                    </CommunityMessage>
+                  )}
+                  {!resourceQuery.isError &&
+                    resourceQuery.data?.pages.map((page, index) => (
+                      <View key={index}>
+                        {page.fallback === 'unavailable' ? (
+                          <CommunityMessage>
+                            Danh sách tài nguyên chưa sẵn sàng. Bạn vẫn có thể
+                            đăng chia sẻ không kèm liên kết.
+                          </CommunityMessage>
+                        ) : (
+                          page.data.map((resource) => (
+                            <ChoiceRow
+                              key={resource.id}
+                              label={resource.title}
+                              disabled={disabled}
+                              selected={resourceId === resource.id}
+                              onPress={() => {
+                                setResourceId(resource.id)
+                                setShowResources(false)
+                              }}
+                            />
+                          ))
+                        )}
+                      </View>
+                    ))}
+                  {resourceQuery.hasNextPage && (
+                    <CommunityButton
+                      variant="quiet"
+                      label="Tải thêm tài nguyên"
+                      disabled={resourceQuery.isFetchingNextPage}
+                      onPress={() => void resourceQuery.fetchNextPage()}
+                    />
+                  )}
+                </View>
+              )}
             </View>
-          </PressableScale>
-          {warning && (
-            <Txt style={communityText.meta}>
-              Người đọc cần chọn xem trước khi nội dung được mở.
-            </Txt>
           )}
         </Reveal>
+        {!reel && (
+          <Reveal step={4} style={local.section}>
+            <PressableScale
+              accessibilityRole="switch"
+              accessibilityLabel="Cảnh báo nội dung nhạy cảm"
+              accessibilityState={{ checked: warning, disabled }}
+              disabled={disabled}
+              scaleTo={0.98}
+              onPress={() => setWarning((value) => !value)}
+              style={[local.switchRow, disabled && styles.disabled]}
+            >
+              <CommunityIcon name="shield-alert-outline" />
+              <Txt style={[communityText.body, local.identityLabel]}>
+                Cảnh báo nội dung nhạy cảm
+              </Txt>
+              <View
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+                pointerEvents="none"
+              >
+                <Switch
+                  accessible={false}
+                  disabled={disabled}
+                  value={warning}
+                  trackColor={{
+                    false: communityColors.inkSoft,
+                    true: communityColors.primaryDeep,
+                  }}
+                  thumbColor={communityColors.white}
+                />
+              </View>
+            </PressableScale>
+            {warning && (
+              <Txt style={communityText.meta}>
+                Người đọc cần chọn xem trước khi nội dung được mở.
+              </Txt>
+            )}
+          </Reveal>
+        )}
       </View>
     </Screen>
   )
@@ -584,6 +671,25 @@ const local = StyleSheet.create({
   },
   identityLabel: { flex: 1 },
   strong: { fontWeight: '600' },
+  segment: {
+    backgroundColor: communityColors.soft,
+    borderRadius: radii.control,
+    flexDirection: 'row',
+    minHeight: 44,
+    overflow: 'hidden',
+  },
+  segmentItem: { alignItems: 'center', flex: 1, justifyContent: 'center' },
+  segmentOn: {
+    backgroundColor: communityColors.mint,
+    borderColor: communityColors.primaryDeep,
+    borderRadius: radii.control,
+    borderWidth: 1,
+  },
+  segmentLabel: {
+    color: communityColors.ink,
+    fontSize: 15,
+    lineHeight: 20,
+  },
   stack: { gap: spacing.xl },
   section: { gap: spacing.md },
   title: {

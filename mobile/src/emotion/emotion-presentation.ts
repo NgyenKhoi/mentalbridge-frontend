@@ -4,21 +4,32 @@ import type {
   EmotionInfluenceFactor,
 } from './emotion-contract'
 
-export const emotions: readonly {
-  value: Emotion
-  emoji: string
-  label: string
-}[] = [
-  { value: 'GREAT', emoji: '😄', label: 'Rất tốt' },
-  { value: 'GOOD', emoji: '😊', label: 'Tốt' },
-  { value: 'OKAY', emoji: '😌', label: 'Bình thường' },
-  { value: 'LOW', emoji: '🥱', label: 'Không tốt' },
-  { value: 'VERY_LOW', emoji: '😟', label: 'Rất không tốt' },
-]
+// Same mood set as web `lib/emotion-check-in/presentation.ts`: one order, one label, one palette for every screen.
+export const emotionOrder = [
+  'GREAT',
+  'GOOD',
+  'OKAY',
+  'LOW',
+  'VERY_LOW',
+] as const satisfies readonly Emotion[]
 
-export const emotionByValue = new Map(
-  emotions.map((item) => [item.value, item]),
-)
+export const emotionPresentation: Readonly<
+  Record<
+    Emotion,
+    Readonly<{ label: string; color: string; background: string }>
+  >
+> = {
+  GREAT: { label: 'Rất tốt', color: '#D99B2B', background: '#FDF3DC' },
+  GOOD: { label: 'Tốt', color: '#3D7A6E', background: '#DDF3F0' },
+  OKAY: { label: 'Bình thường', color: '#6C9BD2', background: '#E3EDF8' },
+  LOW: { label: 'Không tốt', color: '#B96747', background: '#F5DED2' },
+  VERY_LOW: { label: 'Rất không tốt', color: '#68639A', background: '#E5E3F1' },
+}
+
+export const emotionOptions = emotionOrder.map((value) => ({
+  value,
+  ...emotionPresentation[value],
+}))
 
 export const influenceFactors: readonly {
   value: EmotionInfluenceFactor

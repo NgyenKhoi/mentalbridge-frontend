@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
-import { StyleSheet, Text, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
+import { Text } from '@/components/Text'
 import { Pressable } from '@/mam/Pressable'
 
 import { ApiError, isAccessLost } from '@/api/api-error'
@@ -551,6 +552,7 @@ export function SupportPlanPersonalizationCard({
       {(editing || dirty) && (
         <View style={styles.actions}>
           <PrimaryButton
+            size="primary"
             disabled={!dirty || mutation.isPending}
             label={mutation.isPending ? 'Đang lưu…' : 'Lưu lựa chọn'}
             onPress={() => mutation.mutate(form)}

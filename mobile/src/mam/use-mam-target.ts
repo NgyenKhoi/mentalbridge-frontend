@@ -24,7 +24,11 @@ import {
   type MamTargetKind,
 } from './core/mam-targets'
 import { measureMamRect } from './mam-yield'
-import { useScreenFocused } from './use-screen-focused'
+import {
+  isScreenFocused,
+  subscribeScreenFocus,
+  useScreenNavigation,
+} from './use-screen-focused'
 
 /**
  * A target's own answer for a starter (SupportPlan). Null falls through to the
@@ -40,13 +44,22 @@ export type MamResolver = (
 
 export type CardRef = RefObject<View | null>
 
+type ScreenNavigation = ReturnType<typeof useScreenNavigation>
+// Every mounted card and page of every mounted screen, with the screen's navigation: focus is read when someone asks,
+// so a tab switch re-renders no card and no screen.
 const elements = new Map<CardRef, MamTarget>()
+const screens = new Map<CardRef | MamTarget, ScreenNavigation>()
+const onScreen = (key: CardRef | MamTarget) =>
+  isScreenFocused(screens.get(key) ?? null)
+const focusedElements = () => [...elements].filter(([ref]) => onScreen(ref))
 // The scroll of the screen a card sits in, so "Đưa mình tới đó" can bring it into view.
 const reveals = new Map<CardRef, (node: View) => void>()
 const resolvers = new WeakMap<MamTarget, MamResolver>()
-let pageTarget: MamTarget | null = null
+const pageTargets = new Set<MamTarget>()
 const listeners = new Set<() => void>()
 const notify = () => listeners.forEach((listener) => listener())
+// One re-read when the focused screen changes, not one per card.
+subscribeScreenFocus(notify)
 
 export function subscribeMamTargets(listener: () => void) {
   listeners.add(listener)
@@ -72,7 +85,7 @@ export const climbCardOf = (ref: CardRef): MamClimbCard => ({
 
 /** The ref of a registered card of this kind, or null. */
 export function findMamTargetRef(kind: MamTargetKind): CardRef | null {
-  for (const [ref, target] of elements)
+  for (const [ref, target] of focusedElements())
     if (target.kind === kind && ref.current) return ref
   return null
 }
@@ -83,7 +96,7 @@ export function findMamTargetRef(kind: MamTargetKind): CardRef | null {
  */
 export async function mamDropTargetAt(x: number, y: number) {
   const hits = await Promise.all(
-    [...elements].map(async ([ref, target]) => {
+    focusedElements().map(async ([ref, target]) => {
       const rect = await measureMamRect(ref.current)
       return rect &&
         x >= rect.x &&
@@ -102,7 +115,7 @@ export async function mamDropTargetAt(x: number, y: number) {
 
 /** Whether this card is still registered (mounted, on the focused screen). */
 export const isMamTargetMounted = (ref: CardRef) =>
-  elements.has(ref) && ref.current !== null
+  elements.has(ref) && onScreen(ref) && ref.current !== null
 
 /** Scrolls the card into view in its own screen and moves the screen reader there. */
 export function revealMamTarget(ref: CardRef) {
@@ -113,14 +126,19 @@ export function revealMamTarget(ref: CardRef) {
   if (handle) AccessibilityInfo.setAccessibilityFocus(handle)
 }
 
-export const getMamPageTarget = () => pageTarget
+/** The focused screen's page target (the latest when two are focused), or null. */
+export function getMamPageTarget() {
+  let found: MamTarget | null = null
+  for (const target of pageTargets) if (onScreen(target)) found = target
+  return found
+}
 export const getMamResolver = (target: MamTarget) => resolvers.get(target)
 
 /** True while at least one card is registered (the tip needs a card to point at). */
 export function useHasMamElementTarget() {
   return useSyncExternalStore(
     subscribeMamTargets,
-    () => elements.size > 0,
+    () => focusedElements().length > 0,
     () => false,
   )
 }
@@ -152,23 +170,24 @@ export function useMamTarget(
   const context = JSON.stringify(descriptor?.context ?? {})
   const stableResolver = useLatestResolver(resolver)
   const reveal = useContext(TourScrollContext)
-  const focused = useScreenFocused()
+  const navigation = useScreenNavigation()
   useEffect(() => {
-    const target =
-      kind && focused
-        ? resolveMamTarget({ kind, context: JSON.parse(context) })
-        : null
+    const target = kind
+      ? resolveMamTarget({ kind, context: JSON.parse(context) })
+      : null
     if (!target) return
     elements.set(ref, target)
+    screens.set(ref, navigation)
     if (reveal) reveals.set(ref, reveal)
     if (stableResolver) resolvers.set(target, stableResolver)
     notify()
     return () => {
       elements.delete(ref)
+      screens.delete(ref)
       reveals.delete(ref)
       notify()
     }
-  }, [kind, context, stableResolver, reveal, focused])
+  }, [kind, context, stableResolver, reveal, navigation])
   return ref
 }
 
@@ -183,22 +202,24 @@ export function useMamPageTarget(
 ) {
   const kind = descriptor?.kind ?? null
   const stableResolver = useLatestResolver(resolver)
-  const focused = useScreenFocused()
+  const navigation = useScreenNavigation()
   useEffect(() => {
-    const target = kind && focused ? resolveMamTarget({ kind }) : null
+    const target = kind ? resolveMamTarget({ kind }) : null
     if (!target?.page) return
-    pageTarget = target
+    pageTargets.add(target)
+    screens.set(target, navigation)
     if (stableResolver) resolvers.set(target, stableResolver)
     notify()
     return () => {
-      if (pageTarget === target) pageTarget = null
+      pageTargets.delete(target)
+      screens.delete(target)
       notify()
     }
-  }, [kind, stableResolver, identity, focused])
+  }, [kind, stableResolver, identity, navigation])
 }
 
 export function useMamPageTargetValue() {
   return useSyncExternalStore(subscribeMamTargets, getMamPageTarget, () => null)
 }
 
-export const registeredMamTargetCount = () => elements.size
+export const registeredMamTargetCount = () => focusedElements().length

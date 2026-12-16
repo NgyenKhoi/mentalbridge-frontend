@@ -4,10 +4,10 @@ import {
   Modal,
   ScrollView,
   StyleSheet,
-  Text,
   useWindowDimensions,
   View,
 } from 'react-native'
+import { Text } from '@/components/Text'
 import { Pressable } from '@/mam/Pressable'
 import { SafeAreaView } from 'react-native-safe-area-context'
 
@@ -37,7 +37,6 @@ export function SpecialistProfileView({
   selection,
   browseOnly,
   credits,
-  fontsLoaded,
   onClose,
   onTab,
   onRetry,
@@ -53,7 +52,6 @@ export function SpecialistProfileView({
   selection: SlotSelection | null
   browseOnly: boolean
   credits: number | undefined
-  fontsLoaded: boolean
   onClose: () => void
   onTab: (tab: ProfileTab) => void
   onRetry: () => void
@@ -63,7 +61,7 @@ export function SpecialistProfileView({
   const [selectedDay, setSelectedDay] = useState<string>()
   const { width, fontScale } = useWindowDimensions()
   const stacked = width < 360 || fontScale > 1.35
-  const serif = fontsLoaded && styles.serif
+  const serif = styles.serif
   const slots = [...(item?.selectableSlots ?? [])].sort(
     (left, right) => Date.parse(left.startAt) - Date.parse(right.startAt),
   )

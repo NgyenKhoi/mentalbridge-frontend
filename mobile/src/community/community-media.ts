@@ -15,7 +15,8 @@ export const MAX_VIDEO_DURATION_MS = 600_000
 
 export type SelectedMedia = { uri: string; request: UploadWrite }
 export interface CommunityMediaTransport {
-  pick(): Promise<SelectedMedia | null>
+  /** `videoOnly` for a reel: the library shows videos only. */
+  pick(videoOnly?: boolean): Promise<SelectedMedia | null>
   upload(
     file: SelectedMedia,
     intent: UploadIntent,
@@ -24,13 +25,13 @@ export interface CommunityMediaTransport {
 }
 
 export const communityMediaTransport: CommunityMediaTransport = {
-  async pick() {
+  async pick(videoOnly = false) {
     if (Platform.OS === 'ios') {
       const permission = await ImagePicker.requestMediaLibraryPermissionsAsync()
       if (!permission.granted) throw new Error('MEDIA_PERMISSION_DENIED')
     }
     const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images', 'videos'],
+      mediaTypes: videoOnly ? ['videos'] : ['images', 'videos'],
       allowsEditing: false,
       quality: 1,
     })

@@ -59,6 +59,7 @@ const unavailable = () =>
 function api(overrides: Partial<CommunityApi> = {}): CommunityApi {
   return {
     feed: jest.fn().mockResolvedValue(page()),
+    reels: jest.fn().mockResolvedValue(page([])),
     saved: jest.fn().mockResolvedValue(page([])),
     topics: jest.fn().mockResolvedValue(fixtureTopics),
     detail: jest.fn().mockResolvedValue({ post: fixturePost, etag: null }),
@@ -1212,11 +1213,102 @@ describe('mobile Community peer-support journey', () => {
       'Một chia sẻ',
     )
     expect(screen.getByText('11 / 5.000')).toBeOnTheScreen()
-    expect(
-      screen.getByText('Chọn ít nhất một chủ đề cho bài viết.'),
-    ).toBeOnTheScreen()
+    // Topics are optional: text alone is enough to publish.
     await screen.findByRole('button', { name: 'Bước nhỏ' })
+    expect(screen.getByTestId('community-post-save')).toBeEnabled()
+    expect(screen.getByRole('radio', { name: 'Bài viết' })).toBeChecked()
+  })
+  it('publishes a post with no topic and sends no kind (older backends default to POST)', async () => {
+    const community = api()
+    await mount(community)
+    await screen.findByText(fixturePost.content)
+    await press('Viết chia sẻ')
+    await fireEvent.changeText(
+      screen.getByLabelText('Nội dung chia sẻ'),
+      'Chỉ có chữ',
+    )
+    await press('Đăng chia sẻ')
+    await waitFor(() =>
+      expect(community.create).toHaveBeenCalledWith(
+        {
+          content: 'Chỉ có chữ',
+          topics: [],
+          mediaIds: [],
+          authorMode: 'PROFILE',
+          resourceId: null,
+          sensitiveContentWarning: null,
+        },
+        expect.any(String),
+      ),
+    )
+  })
+  it('publishes a media-only post: no text and no topic', async () => {
+    const community = api({
+      uploadIntent: jest
+        .fn()
+        .mockResolvedValue({ mediaId: fixturePostId, state: 'PENDING' }),
+      finalize: jest.fn().mockResolvedValue({
+        mediaId: fixturePostId,
+        mediaType: 'VIDEO',
+        state: 'READY',
+        version: 1,
+      }),
+    })
+    const props = await mount(community)
+    props.props.media.pick.mockResolvedValue({
+      uri: 'file:///clip.mp4',
+      request: {
+        fileName: 'clip.mp4',
+        mediaType: 'VIDEO',
+        mimeType: 'video/mp4',
+        sizeBytes: 100,
+      },
+    })
+    await screen.findByText(fixturePost.content)
+    await press('Viết chia sẻ')
+    expect(
+      screen.getByText('Viết nội dung hoặc thêm ảnh, video để đăng.'),
+    ).toBeOnTheScreen()
     expect(screen.getByTestId('community-post-save')).toBeDisabled()
+    await press('Chọn ảnh hoặc video')
+    await screen.findByText('Tệp sẵn sàng để đăng')
+    expect(props.props.media.pick).toHaveBeenCalledWith(false)
+    // The kind cannot change once a file is attached.
+    expect(screen.getByRole('radio', { name: 'Reels' })).toBeDisabled()
+    await press('Đăng chia sẻ')
+    await waitFor(() =>
+      expect(community.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          content: '',
+          topics: [],
+          mediaIds: [fixturePostId],
+        }),
+        expect.any(String),
+      ),
+    )
+  })
+  it('renders a feed card without text or topic without an empty text block or topic row', async () => {
+    const bare = {
+      ...fixtureSummary,
+      contentPreview: '',
+      topics: [],
+      media: [
+        {
+          mediaId: fixturePostId,
+          type: 'IMAGE' as const,
+          url: 'https://cdn.example.test/a.jpg',
+          width: null,
+          height: null,
+          durationSeconds: null,
+          altText: null,
+        },
+      ],
+      mediaAvailability: 'READY' as const,
+    }
+    await mount(api({ feed: jest.fn().mockResolvedValue(page([bare])) }))
+    await screen.findByTestId('community-post-media')
+    expect(screen.queryByTestId(`community-open-${fixturePostId}`)).toBeNull()
+    expect(screen.queryByText(/ · /)).toBeNull()
   })
   it('shows topic skeletons then an empty-topics line in the composer', async () => {
     await mount(api({ topics: jest.fn().mockResolvedValue([]) }))

@@ -1,5 +1,6 @@
 // Ported from mentalbridge/features/mam/ChipRadioGroup.tsx; keep in sync.
-import { Text, View } from 'react-native'
+import { View } from 'react-native'
+import { Text } from '@/components/Text'
 
 import { PressableScale } from '@/components/PressableScale'
 

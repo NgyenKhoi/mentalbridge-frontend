@@ -222,6 +222,8 @@ describe('mobile reassessment journey', () => {
       await fireEvent.press(view.getByTestId('reassessment-submit'))
       expect(await view.findByText('Các nguồn hiện có')).toBeTruthy()
       expect(view.getByText('Tạm thời không khả dụng')).toBeTruthy()
+      // No grant here: the profile section is the way on.
+      expect(view.getByTestId('ai-consent-link')).toBeTruthy()
       expect(care.createReport).toHaveBeenCalledTimes(1)
       expect(care.compose).not.toHaveBeenCalled()
     },

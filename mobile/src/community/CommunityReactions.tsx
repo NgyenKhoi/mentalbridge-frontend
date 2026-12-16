@@ -2,11 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import {
   Modal,
   StyleSheet,
-  Text,
   useWindowDimensions,
   View,
   type GestureResponderEvent,
 } from 'react-native'
+import { Text } from '@/components/Text'
 import { Pressable } from '@/mam/Pressable'
 import Animated, {
   Easing,

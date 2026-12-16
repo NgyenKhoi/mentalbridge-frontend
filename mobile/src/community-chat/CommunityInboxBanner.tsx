@@ -22,7 +22,7 @@ import { createCommunityChatApi } from './community-chat-api'
 import type { CommunityConversation } from './community-chat-contract'
 import { conversationName } from './community-chat-ui'
 
-const POLL_MS = 12_000
+const POLL_MS = 30_000
 // An unavailable endpoint (staging returns 404) is retried slowly instead of hammered.
 const ERROR_POLL_MS = 60_000
 const DISMISS_MS = 9_000

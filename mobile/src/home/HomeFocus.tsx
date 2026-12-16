@@ -1,6 +1,7 @@
 // Ported from mentalbridge/features/home/HomeFocus.tsx; keep in sync.
 import { useState } from 'react'
-import { Text, View } from 'react-native'
+import { View } from 'react-native'
+import { Text } from '@/components/Text'
 
 import { PressableScale } from '@/components/PressableScale'
 import { GOAL_LABEL } from '@/mam/core/companion-copy'

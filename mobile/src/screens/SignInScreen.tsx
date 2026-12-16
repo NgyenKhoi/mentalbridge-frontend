@@ -5,18 +5,16 @@ import {
   Platform,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   View,
   useWindowDimensions,
 } from 'react-native'
+import { Text, TextInput } from '@/components/Text'
 import { Pressable } from '@/mam/Pressable'
 import { SafeAreaView } from 'react-native-safe-area-context'
 
 import { ApiError } from '@/api/api-error'
 import { GoogleSignInButton } from '@/auth/GoogleSignInButton'
 import { useSession } from '@/auth/session-context'
-import { useResourceFonts } from '@/resources/useResourceFonts'
 import { colors } from '@/theme/tokens'
 
 import { SignInBreathing } from './sign-in-breathing'
@@ -35,7 +33,6 @@ function signInErrorMessage(error: unknown) {
 
 export function SignInScreen() {
   const { notice, signIn } = useSession()
-  const fonts = useResourceFonts()
   const { width, height, fontScale } = useWindowDimensions()
   const wide = width >= 820 && height >= 580 && fontScale <= 1.2
   const breathingSize =
@@ -107,18 +104,17 @@ export function SignInScreen() {
                     style={[
                       styles.title,
                       !wide && styles.compactTitle,
-                      fonts && styles.serif,
+                      styles.serif,
                     ]}
                   >
                     Chào mừng trở lại
                   </Text>
-                  <Text style={[styles.description, fonts && styles.sans]}>
+                  <Text style={[styles.description, styles.sans]}>
                     Đăng nhập để tiếp tục hành trình chăm sóc sức khỏe tinh thần
                     của bạn.
                   </Text>
                 </View>
                 <SignInBreathing
-                  fonts={fonts}
                   {...(!wide && { compactSize: breathingSize })}
                 />
               </View>
@@ -151,7 +147,7 @@ export function SignInScreen() {
                       returnKeyType="next"
                       placeholder="Nhập email của bạn"
                       placeholderTextColor={colors.inkFaint}
-                      style={[styles.input, fonts && styles.sans]}
+                      style={[styles.input, styles.sans]}
                       value={email}
                     />
                   </View>
@@ -192,7 +188,7 @@ export function SignInScreen() {
                       secureTextEntry={!passwordVisible}
                       placeholder="Nhập mật khẩu của bạn"
                       placeholderTextColor={colors.inkFaint}
-                      style={[styles.input, fonts && styles.sans]}
+                      style={[styles.input, styles.sans]}
                       value={password}
                     />
                     <Pressable

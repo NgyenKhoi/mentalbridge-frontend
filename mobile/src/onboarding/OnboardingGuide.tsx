@@ -1,5 +1,6 @@
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useRef,
@@ -7,7 +8,8 @@ import {
   type ReactNode,
 } from 'react'
 import { router, usePathname } from 'expo-router'
-import { BackHandler, Text, View, useWindowDimensions } from 'react-native'
+import { BackHandler, View, useWindowDimensions } from 'react-native'
+import { Text } from '@/components/Text'
 import { Pressable } from '@/mam/Pressable'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useSession } from '@/auth/session-context'
@@ -155,8 +157,14 @@ function AccountGuide({
     setUnavailable(false)
     setIndex(next)
     setActive(true)
-    if (pathname !== target.route) router.replace(target.href)
+    if (pathname !== target.route) router.navigate(target.href)
   }
+  // The replay handed to the tree stays one function, so a route change does not re-render its consumers.
+  const latestGo = useRef(go)
+  useEffect(() => {
+    latestGo.current = go
+  })
+  const replay = useCallback(() => latestGo.current(0), [])
   useEffect(() => {
     if (!visible) return
     const subscription = BackHandler.addEventListener(
@@ -244,7 +252,7 @@ function AccountGuide({
     measurementKey,
   ])
   return (
-    <ReplayContext.Provider value={() => go(0)}>
+    <ReplayContext.Provider value={replay}>
       <TourActiveContext.Provider value={visible}>
         <View
           ref={root}

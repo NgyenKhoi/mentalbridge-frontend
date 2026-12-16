@@ -6,10 +6,9 @@ import {
   Platform,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   View,
 } from 'react-native'
+import { Text, TextInput } from '@/components/Text'
 import { Pressable } from '@/mam/Pressable'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { z } from 'zod'
@@ -19,7 +18,6 @@ import { useSession } from '@/auth/session-context'
 import { PrimaryButton } from '@/components/PrimaryButton'
 import { USER_TAB_BAR_HEIGHT } from '@/navigation/UserTabBar'
 import { colors, radii, spacing } from '@/theme/tokens'
-import { useDashboardFonts } from '@/theme/useDashboardFonts'
 
 import { passwordStyles as styles } from './password-styles'
 import {
@@ -118,7 +116,6 @@ export function ChangePasswordScreen({
   onClose,
 }: Readonly<{ onClose: () => void }>) {
   const { changePassword, requestPasswordRecovery } = useSession()
-  const fontsLoaded = useDashboardFonts()
   const insets = useSafeAreaInsets()
   const submitting = useRef(false)
   const [currentPassword, setCurrentPassword] = useState('')
@@ -225,7 +222,7 @@ export function ChangePasswordScreen({
               </View>
               <Text
                 accessibilityRole="header"
-                style={[sheet.title, fontsLoaded && sheet.serif]}
+                style={[sheet.title, sheet.serif]}
               >
                 {recovering ? 'Quên mật khẩu' : 'Đổi mật khẩu'}
               </Text>

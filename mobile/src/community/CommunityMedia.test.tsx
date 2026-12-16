@@ -88,6 +88,24 @@ describe('READY-only native Community attachments', () => {
       expect(props.onChange).toHaveBeenLastCalledWith([], false),
     )
   })
+  it('asks for a video only and stops at one file when it edits a reel', async () => {
+    const props = setup('READY')
+    await render(
+      <CommunityMediaEditor
+        {...props}
+        reel
+        initialMedia={[]}
+        disabled={false}
+      />,
+    )
+    expect(
+      screen.getByRole('header', { name: 'Video cho Reels' }),
+    ).toBeOnTheScreen()
+    await fireEvent.press(screen.getByRole('button', { name: 'Chọn video' }))
+    await screen.findByText('Tệp sẵn sàng để đăng')
+    expect(props.transport.pick).toHaveBeenCalledWith(true)
+    expect(screen.getByRole('button', { name: 'Chọn video' })).toBeDisabled()
+  })
   it.each(['PROCESSING', 'REJECTED', 'PENDING', 'EXPIRED', 'DELETED'] as const)(
     'never attaches %s or enables publish with an unresolved file',
     async (state) => {

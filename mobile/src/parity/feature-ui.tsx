@@ -4,16 +4,14 @@ import {
   ActivityIndicator,
   StyleSheet,
   type ScrollView,
-  Text,
-  TextInput,
   View,
   type TextInputProps,
 } from 'react-native'
+import { Text, TextInput } from '@/components/Text'
 import { Pressable } from '@/mam/Pressable'
 import { Screen } from '@/components/Screen'
 import { colors, radii, spacing } from '@/theme/tokens'
 import { ApiError } from '@/api/api-error'
-import { useDashboardFonts } from '@/theme/useDashboardFonts'
 
 export const VN_TIMEZONE = 'Asia/Ho_Chi_Minh'
 export const money = (amount: number) =>
@@ -54,7 +52,6 @@ export function FeatureScreen({
   scrollRef?: Ref<ScrollView>
   contentRef?: Ref<View>
 }) {
-  const fontsLoaded = useDashboardFonts()
   return (
     <Screen
       layout="dashboard"
@@ -69,7 +66,7 @@ export function FeatureScreen({
       </View>
       <Text
         accessibilityRole="header"
-        style={[s.title, fontsLoaded && { fontFamily: 'DashboardSerif' }]}
+        style={[s.title, { fontFamily: 'DashboardSerif' }]}
       >
         {title}
       </Text>

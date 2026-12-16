@@ -324,6 +324,7 @@ function assessmentApi(overrides: Partial<AssessmentApi> = {}): AssessmentApi {
     listSupportGuides: jest
       .fn()
       .mockResolvedValue({ items: [], nextCursor: null, hasMore: false }),
+    getGuideMeaning: jest.fn().mockResolvedValue(null),
     lookupSafetyDirectory: jest.fn().mockResolvedValue({
       trigger: 'POSITIVE_ITEM_9',
       state: 'RESULTS',
@@ -437,11 +438,8 @@ describe('mobile assessment and support-guide journey', () => {
     stopMoments()
     stopGuide()
     setMamAccountId(null)
-    await fireEvent.press(
-      screen.getByRole('button', { name: 'Gợi ý hỗ trợ sau sàng lọc' }),
-    )
     expect(
-      screen.getByText(
+      await screen.findByText(
         'Ưu tiên xem hỗ trợ an toàn trước các tài nguyên bổ sung.',
       ),
     ).toBeOnTheScreen()
@@ -721,7 +719,11 @@ describe('mobile assessment and support-guide journey', () => {
         'Chưa tải được bước tiếp theo. Kết quả và gợi ý của bạn vẫn được lưu.',
       ),
     ).toBeOnTheScreen()
-    expect(screen.getByText('Gợi ý hỗ trợ sau sàng lọc')).toBeOnTheScreen()
+    expect(
+      await screen.findByText(
+        'Ưu tiên hàng đầu là kết nối hỗ trợ an toàn ngay',
+      ),
+    ).toBeOnTheScreen()
     expect(
       screen.queryByRole('button', { name: 'Tìm chuyên gia phù hợp' }),
     ).toBeNull()
@@ -766,7 +768,9 @@ describe('mobile assessment and support-guide journey', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Thử lại' }))
 
     expect(
-      await screen.findByText('Gợi ý hỗ trợ sau sàng lọc'),
+      await screen.findByText(
+        'Ưu tiên hàng đầu là kết nối hỗ trợ an toàn ngay',
+      ),
     ).toBeOnTheScreen()
     expect(api.ensureEpisodeSupportGuide).toHaveBeenCalledTimes(2)
     expect(api.submitEpisodeAssessment).not.toHaveBeenCalled()
@@ -909,11 +913,8 @@ describe('mobile assessment and support-guide journey', () => {
     )
 
     expect(await screen.findByText('Gợi ý hỗ trợ của bạn')).toBeOnTheScreen()
-    await fireEvent.press(
-      screen.getByRole('button', { name: 'Gợi ý hỗ trợ sau sàng lọc' }),
-    )
     expect(
-      screen.getByText(
+      await screen.findByText(
         'Ưu tiên xem hỗ trợ an toàn trước các tài nguyên bổ sung.',
       ),
     ).toBeOnTheScreen()

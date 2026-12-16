@@ -7,10 +7,9 @@ import {
   Linking,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   View,
 } from 'react-native'
+import { Text, TextInput } from '@/components/Text'
 import { Pressable } from '@/mam/Pressable'
 
 import type { AppointmentApi } from '@/appointments/appointment-api'
@@ -19,7 +18,6 @@ import { PrimaryButton } from '@/components/PrimaryButton'
 import { Screen } from '@/components/Screen'
 import { CRISIS_SUPPORT_CONTENT } from '@/crisis-support/crisis-support-content'
 import { localDateInTimeZone, shiftLocalDate } from '@/resources/resource-model'
-import { useDashboardFonts } from '@/theme/useDashboardFonts'
 import { colors, radii, spacing, typography } from '@/theme/tokens'
 
 import type { DiscoveryApi } from './discovery-api'
@@ -155,7 +153,6 @@ function AccountDiscoveryScreen({
   const [blocked, setBlocked] = useState(false)
   const [notice, setNotice] = useState('')
   const [searchKeyword, setSearchKeyword] = useState('')
-  const fontsLoaded = useDashboardFonts()
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(false)
   const sequence = useRef(0)
   // Mầm assist (Plus+): free slots, one booking, only after her confirm button.
@@ -356,7 +353,6 @@ function AccountDiscoveryScreen({
           !onBook
         }
         credits={isRescheduling ? undefined : remainingCredits}
-        fontsLoaded={fontsLoaded}
         onClose={() => {
           discardSelection()
           setBlocked(false)
@@ -391,9 +387,7 @@ function AccountDiscoveryScreen({
                 ✿
               </Text>
             </View>
-            <Text style={[styles.brandTitle, fontsLoaded && styles.serif]}>
-              MentalBridge
-            </Text>
+            <Text style={[styles.brandTitle, styles.serif]}>MentalBridge</Text>
           </View>
 
           <Pressable
@@ -448,7 +442,7 @@ function AccountDiscoveryScreen({
           <View style={styles.sectionTitleCol}>
             <Text
               accessibilityRole="header"
-              style={[styles.mainTitle, fontsLoaded && styles.serif]}
+              style={[styles.mainTitle, styles.serif]}
             >
               Chuyên gia tâm lý
             </Text>
@@ -851,12 +845,7 @@ function AccountDiscoveryScreen({
                     {/* Info */}
                     <View style={styles.cardInfoCol}>
                       <View style={styles.nameBadgeRow}>
-                        <Text
-                          style={[
-                            styles.specialistNameText,
-                            fontsLoaded && styles.serif,
-                          ]}
-                        >
+                        <Text style={[styles.specialistNameText, styles.serif]}>
                           {specialist.displayName}
                         </Text>
                         <View style={styles.verifiedPill}>

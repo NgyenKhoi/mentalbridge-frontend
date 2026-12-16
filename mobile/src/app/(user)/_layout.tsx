@@ -6,7 +6,10 @@ import { mamRouteMode } from '@/mam/core/mam-routes'
 import { MamDockHost } from '@/mam/MamDockHost'
 import { MamDockSpace } from '@/mam/mam-dock-space'
 import { emitMamTouch } from '@/mam/mam-input'
+import { screenFocusListeners } from '@/mam/use-screen-focused'
 import { isUserTabPath, UserTabBar } from '@/navigation/UserTabBar'
+
+const STACK_OPTIONS = { animation: 'none', headerShown: false } as const
 
 export default function UserLayout() {
   const pathname = usePathname()
@@ -33,7 +36,10 @@ export default function UserLayout() {
             })
           }
         >
-          <Stack screenOptions={{ animation: 'none', headerShown: false }} />
+          <Stack
+            screenOptions={STACK_OPTIONS}
+            screenListeners={screenFocusListeners}
+          />
           {showTabs && <UserTabBar pathname={pathname} />}
           <MamDockHost />
         </View>

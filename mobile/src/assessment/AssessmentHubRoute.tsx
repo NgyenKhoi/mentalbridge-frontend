@@ -2,7 +2,8 @@ import { NotificationBell } from '@/notifications/NotificationBell'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router'
 import { useCallback, useMemo, useState } from 'react'
-import { ActivityIndicator, Modal, StyleSheet, Text, View } from 'react-native'
+import { ActivityIndicator, Modal, StyleSheet, View } from 'react-native'
+import { Text } from '@/components/Text'
 import { Pressable } from '@/mam/Pressable'
 
 import { createApiClient } from '@/api/api-client'
@@ -11,7 +12,6 @@ import { Screen } from '@/components/Screen'
 import { useRuntimeConfig } from '@/config/runtime-config-context'
 import { secureCredentialStore } from '@/security/credential-store'
 import { colors } from '@/theme/tokens'
-import { useDashboardFonts } from '@/theme/useDashboardFonts'
 
 import { ReassessmentJourneyRoute } from '@/reassessment/ReassessmentJourneyRoute'
 
@@ -51,7 +51,12 @@ type Tab = (typeof tabs)[number]
 type Filter = 'all' | ScreeningEpisode['purpose']
 type Detail =
   | { kind: 'episode'; row: ScreeningHistoryEpisode }
-  | { kind: 'guide'; id: string; evaluationId: string }
+  | {
+      kind: 'guide'
+      id: string
+      evaluationId: string
+      presentationEvaluationId: string
+    }
   | { kind: 'assessment'; id: string }
   | { kind: 'support' }
 
@@ -193,7 +198,11 @@ function EpisodeCard({
               onDetail({
                 kind: 'guide',
                 id: guideId,
-                evaluationId: meaning.supportEvaluationId,
+                // A guide belongs to its domain evaluation (web load-guide-scores rule); the presentation id reads the meaning.
+                evaluationId:
+                  meaning.domainSupportEvaluationId ??
+                  meaning.supportEvaluationId,
+                presentationEvaluationId: meaning.supportEvaluationId,
               })
             }
           />
@@ -262,8 +271,7 @@ export function AssessmentHubRoute() {
   const config = useRuntimeConfig()
   const { session } = useSession()
   const subject = session?.subject
-  const fonts = useDashboardFonts()
-  const headingFont = fonts ? 'DashboardSerif' : undefined
+  const headingFont = 'DashboardSerif'
   const titleStyle = [s.title, { fontFamily: headingFont }]
   const api = useMemo(() => {
     const client = createApiClient({
@@ -567,8 +575,13 @@ export function AssessmentHubRoute() {
                       : undefined
                   }
                   onResult={(row) => setDetail({ kind: 'episode', row })}
-                  onGuide={(id, evaluationId) =>
-                    setDetail({ kind: 'guide', id, evaluationId })
+                  onGuide={(id, evaluationId, presentationEvaluationId) =>
+                    setDetail({
+                      kind: 'guide',
+                      id,
+                      evaluationId,
+                      presentationEvaluationId,
+                    })
                   }
                 />
               )}
@@ -658,7 +671,12 @@ export function AssessmentHubRoute() {
                 </View>
               )}
             {detail?.kind === 'guide' && remoteDetail?.kind === 'guide' && (
-              <GuidePanel api={api} guide={remoteDetail.guide} />
+              <GuidePanel
+                api={api}
+                guide={remoteDetail.guide}
+                historical
+                presentationEvaluationId={detail.presentationEvaluationId}
+              />
             )}
           </View>
         </Screen>

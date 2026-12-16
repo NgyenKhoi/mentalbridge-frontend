@@ -1,18 +1,12 @@
 import { randomUUID } from 'expo-crypto'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import {
-  ActivityIndicator,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native'
+import { ActivityIndicator, StyleSheet, View } from 'react-native'
+import { Text, TextInput } from '@/components/Text'
 import { Pressable } from '@/mam/Pressable'
 
 import { ApiError } from '@/api/api-error'
 import { PrimaryButton } from '@/components/PrimaryButton'
 import { AppIcon } from '@/components/AppIcon'
-import { useDashboardFonts } from '@/theme/useDashboardFonts'
 import { Screen } from '@/components/Screen'
 import {
   dispatchMamEvent,
@@ -21,6 +15,7 @@ import {
 } from '@/mam/core/mam-events'
 import type { JournalApi } from '@/journal/journal-api'
 import type { TrendJob } from '@/journal/journal-contract'
+import { AiConsentLink } from '@/profile/AiConsentLink'
 import { colors, radii, spacing, typography } from '@/theme/tokens'
 
 import type { ReassessmentApi } from './reassessment-api'
@@ -44,7 +39,12 @@ const experienceLabel = Object.fromEntries(experiences) as Record<
 >
 
 type AuthorityState = 'LOADING' | 'FRESH' | 'STALE' | 'ERROR'
-type JournalGap = Readonly<{ reason: string; retryLabel: string }>
+type JournalGap = Readonly<{
+  reason: string
+  retryLabel: string
+  /** The gap is a missing AI level: the profile section is the way on. */
+  consent?: boolean
+}>
 
 type Props = Readonly<{
   api: ReassessmentApi
@@ -94,6 +94,7 @@ function journalGap(error: unknown): JournalGap {
       reason:
         'Bạn chưa cho phép hoặc đã thu hồi quyền xử lý AI cho Nhật ký. Câu trả lời tự báo cáo vẫn được lưu và ứng dụng không tự xin quyền thay bạn.',
       retryLabel: 'Kiểm tra lại nguồn Nhật ký',
+      consent: true,
     }
   return {
     reason: 'Chưa tải được nguồn nhật ký. Câu trả lời của bạn vẫn được lưu.',
@@ -158,6 +159,7 @@ function AvailableSources({
       <DimensionCard title="2. Bối cảnh nhật ký">
         <Text style={styles.state}>Tạm thời không khả dụng</Text>
         <Text style={styles.quiet}>{gap.reason}</Text>
+        {gap.consent && <AiConsentLink label="Mở quyền AI trong Hồ sơ" quiet />}
       </DimensionCard>
       <DimensionCard title="3. Mức độ tham gia kế hoạch">
         <Text style={styles.state}>Đang chờ tổng hợp</Text>
@@ -187,8 +189,7 @@ export function ReassessmentJourneyScreen({
   wait = (milliseconds) =>
     new Promise((resolve) => setTimeout(resolve, milliseconds)),
 }: Props) {
-  const fonts = useDashboardFonts()
-  const serif = fonts ? 'DashboardSerif' : undefined
+  const serif = 'DashboardSerif'
   const [context, setContext] = useState<ReassessmentContext | null>(null)
   const [report, setReport] = useState<ReassessmentSelfReport | null>(null)
   const [summary, setSummary] = useState<ReassessmentSummary | null>(null)

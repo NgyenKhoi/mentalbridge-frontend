@@ -8,10 +8,10 @@ import {
   Platform,
   ScrollView,
   StyleSheet,
-  Text,
   useWindowDimensions,
   View,
 } from 'react-native'
+import { Text } from '@/components/Text'
 import { Pressable } from '@/mam/Pressable'
 import { SafeAreaView } from 'react-native-safe-area-context'
 
@@ -65,10 +65,10 @@ const shortcuts = [
     tint: '#FFF9E7',
   },
   {
-    id: 'analytics',
-    label: 'Thống kê',
-    hint: 'Thống kê & Phân tích',
-    href: '/(user)/analytics',
+    id: 'lookBack',
+    label: 'Nhìn lại',
+    hint: 'Nhìn lại hành trình',
+    href: '/(user)/look-back',
     icon: require('../../assets/home-shortcuts/analytics.png'),
     tint: '#F8F1FF',
   },
@@ -79,12 +79,6 @@ const defaultOrder = shortcuts.map(({ id }) => id)
 type ShortcutId = (typeof defaultOrder)[number]
 
 const additionalLinks = [
-  {
-    label: 'Nhìn lại hành trình',
-    href: '/(user)/look-back',
-    icon: require('../../assets/home-shortcuts/analytics.png'),
-    tint: '#E2EEE8',
-  },
   {
     label: 'Gói dịch vụ',
     href: '/(user)/subscription',

@@ -56,7 +56,7 @@ export function createChatApi(
     async eligibility(operation: ChatOperation) {
       const value = eligibilitySchema.parse(
         (
-          await client.get(`/internal/v1/appointments/${id}/chat-eligibility`, {
+          await client.get(`/api/v1/appointments/${id}/chat-eligibility`, {
             params: { operation },
           })
         ).data,
@@ -73,7 +73,7 @@ export function createChatApi(
     },
     async credential() {
       return credentialSchema.parse(
-        (await client.post('/internal/v1/socket-credentials')).data,
+        (await client.post('/api/v1/socket-credentials')).data,
       )
     },
     async history(cursor?: string) {

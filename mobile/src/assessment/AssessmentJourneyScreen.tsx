@@ -1,17 +1,17 @@
 import { randomUUID } from 'expo-crypto'
 import { router } from 'expo-router'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import {
-  ActivityIndicator,
-  Image,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native'
+import { ActivityIndicator, Image, StyleSheet, View } from 'react-native'
+import { Text, TextInput } from '@/components/Text'
 import { Pressable } from '@/mam/Pressable'
 
 import { ScreeningQuestion } from './ScreeningQuestion'
+import {
+  SupportGuideCard,
+  SupportGuideSkeleton,
+  useGuideMeaning,
+  type GuideContinuation,
+} from './SupportGuideCard'
 
 import { ApiError } from '@/api/api-error'
 import { useSession } from '@/auth/session-context'
@@ -23,7 +23,6 @@ import { mamToday } from '@/mam/core/mam-time'
 import { AppIcon } from '@/components/AppIcon'
 import { Screen } from '@/components/Screen'
 import { colors, radii, spacing, typography } from '@/theme/tokens'
-import { useResourceFonts } from '@/resources/useResourceFonts'
 
 import type { AssessmentApi } from './assessment-api'
 import type {
@@ -439,13 +438,34 @@ export function GuidePanel({
   api,
   guide,
   showSafety = true,
+  historical = false,
+  journey,
+  presentationEvaluationId,
 }: Readonly<{
   api: AssessmentApi
   guide: SupportGuide
   showSafety?: boolean
+  historical?: boolean
+  journey?: GuidedJourney | null
+  presentationEvaluationId?: string | null
 }>) {
   const positive = guide.safety.status === 'POSITIVE_SAFETY_SCREEN'
-  const resourceStatus = guide.resourceResolution.status
+  const { state, retry } = useGuideMeaning(
+    api,
+    guide.supportEvaluationId,
+    presentationEvaluationId,
+  )
+  const nextAction = currentNextAction(journey ?? null, guide)
+  const next = continuationFor(nextAction, guide)
+  const continuation: GuideContinuation | null | undefined = next
+    ? {
+        label: next.label,
+        onPress: () => router.push(next.path),
+        professional: nextAction === 'FIND_SPECIALIST',
+      }
+    : nextAction
+      ? null
+      : undefined
 
   return (
     <View style={resultStyles.section}>
@@ -456,62 +476,18 @@ export function GuidePanel({
           guidance={guide.safety.guidance}
         />
       )}
-
-      <Details title="Gợi ý hỗ trợ sau sàng lọc">
-        <Text style={styles.body}>{guide.explanation.text}</Text>
-        {!positive && (
-          <Text style={styles.supportingText}>{guide.safety.guidance}</Text>
-        )}
-      </Details>
-
-      <View>
-        <Text style={styles.sectionTitle}>Tài nguyên phù hợp</Text>
-        {resourceStatus === 'STALE' && (
-          <StateMessage message="Danh sách tài nguyên có thể chưa phải bản mới nhất." />
-        )}
-        {resourceStatus === 'UNAVAILABLE' && (
-          <StateMessage
-            message="Tài nguyên bổ sung tạm thời chưa khả dụng. Hướng dẫn an toàn phía trên vẫn được giữ nguyên."
-            tone="error"
-          />
-        )}
-        {guide.resources.length === 0 ? (
-          <Text style={styles.supportingText}>
-            Chưa có tài nguyên phù hợp cho lượt sàng lọc này.
-          </Text>
-        ) : (
-          guide.resources.map((resource) => (
-            <Pressable
-              key={resource.resourceId}
-              accessibilityRole="button"
-              accessibilityLabel={`Mở tài nguyên: ${resource.title}`}
-              onPress={() =>
-                router.push(
-                  `./resources/${encodeURIComponent(resource.resourceId)}`,
-                )
-              }
-              style={resultStyles.resource}
-            >
-              <View style={resultStyles.resourceIcon}>
-                <AppIcon name="book" size={22} />
-              </View>
-              <View style={resultStyles.resourceCopy}>
-                <Text style={styles.itemTitle}>{resource.title}</Text>
-                <Text numberOfLines={2} style={resultStyles.meta}>
-                  {resource.summary}
-                </Text>
-              </View>
-              <AppIcon name="chevron" size={18} />
-            </Pressable>
-          ))
-        )}
-      </View>
-
-      <Details title="Thông tin bản lưu">
-        <Text style={styles.supportingText}>
-          Phiên bản {guide.guideVersion} · {formatDate(guide.generatedAt)}
-        </Text>
-      </Details>
+      {state.status === 'loading' ? (
+        <SupportGuideSkeleton />
+      ) : (
+        <SupportGuideCard
+          guide={guide}
+          meaning={state.status === 'ready' ? state.meaning : null}
+          meaningFailed={state.status === 'error'}
+          onRetryMeaning={retry}
+          historical={historical}
+          continuation={continuation}
+        />
+      )}
     </View>
   )
 }
@@ -530,21 +506,8 @@ function JourneyContinuation({
   onRetry: () => void
 }>) {
   const nextAction = currentNextAction(journey, guide)
-  const continuation = continuationFor(nextAction, guide)
   return (
     <>
-      {continuation && (
-        <View style={resultStyles.continuation}>
-          <Text accessibilityRole="header" style={styles.sectionTitle}>
-            Tiếp tục hành trình
-          </Text>
-          <PrimaryButton
-            label={continuation.label}
-            tone="dashboard"
-            onPress={() => router.push(continuation.path)}
-          />
-        </View>
-      )}
       {nextAction && journey?.entitlementStatus === 'UNAVAILABLE' && (
         <View style={styles.guidePanel}>
           <StateMessage message="Chưa kiểm tra được quyền lợi gói của bạn, nên MentalBridge gợi ý bắt đầu với các bài tập miễn phí." />
@@ -577,7 +540,6 @@ export function AssessmentJourneyScreen({
   reassessment?: boolean
   onReassessmentComplete?: () => void
 }>) {
-  const overviewFonts = useResourceFonts()
   const { session, signOut } = useSession()
   const [overview, setOverview] = useState<Overview | null>(null)
   const [view, setView] = useState<ViewState>({ name: 'overview' })
@@ -1093,7 +1055,13 @@ export function AssessmentJourneyScreen({
           </Text>
         </Details>
         {completed.guide ? (
-          <GuidePanel api={api} guide={completed.guide} showSafety={false} />
+          <GuidePanel
+            api={api}
+            guide={completed.guide}
+            showSafety={false}
+            journey={completed.journey}
+            presentationEvaluationId={completed.evaluation.supportEvaluationId}
+          />
         ) : (
           <View style={styles.guidePanel}>
             <StateMessage
@@ -1150,7 +1118,19 @@ export function AssessmentJourneyScreen({
         <Text style={styles.description}>
           Xem lại những gợi ý đã lưu từ lượt sàng lọc của bạn.
         </Text>
-        <GuidePanel api={api} guide={view.data} />
+        <GuidePanel
+          api={api}
+          guide={view.data}
+          historical={
+            overview?.journey?.supportGuideId !== view.data.supportGuideId
+          }
+          journey={overview?.journey ?? null}
+          presentationEvaluationId={
+            overview?.journey?.supportGuideId === view.data.supportGuideId
+              ? overview.journey.presentationEvaluationId
+              : null
+          }
+        />
         <JourneyContinuation
           guide={view.data}
           journey={overview?.journey ?? null}
@@ -1203,7 +1183,7 @@ export function AssessmentJourneyScreen({
         <Text style={overviewStyles.pill}>✓ Không gian cá nhân</Text>
         <Text
           accessibilityRole="header"
-          style={[overviewStyles.title, overviewFonts && overviewStyles.serif]}
+          style={[overviewStyles.title, overviewStyles.serif]}
         >
           {reassessment
             ? 'Kiểm tra lại cho giai đoạn này'
@@ -1284,10 +1264,7 @@ export function AssessmentJourneyScreen({
               <View style={overviewStyles.historyCopy}>
                 <Text
                   accessibilityRole="header"
-                  style={[
-                    overviewStyles.historyTitle,
-                    overviewFonts && overviewStyles.serif,
-                  ]}
+                  style={[overviewStyles.historyTitle, overviewStyles.serif]}
                 >
                   Kết quả sàng lọc gần đây
                 </Text>
@@ -1297,10 +1274,10 @@ export function AssessmentJourneyScreen({
               </View>
               <Pressable
                 accessibilityRole="link"
-                onPress={() => router.push('/(user)/analytics')}
+                onPress={() => router.push('/(user)/look-back')}
                 style={overviewStyles.navPill}
               >
-                <Text style={overviewStyles.link}>Biểu đồ ›</Text>
+                <Text style={overviewStyles.link}>Nhìn lại ›</Text>
               </Pressable>
             </View>
             {historyUnavailable.assessments ? (

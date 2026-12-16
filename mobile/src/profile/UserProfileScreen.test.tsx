@@ -23,6 +23,7 @@ let mockSessionSubject = '11111111-1111-4111-8111-111111111111'
 
 jest.mock('expo-router', () => ({
   router: { back: () => mockBack(), push: (path: string) => mockPush(path) },
+  useLocalSearchParams: () => ({}),
 }))
 
 jest.mock('@/auth/session-context', () => ({

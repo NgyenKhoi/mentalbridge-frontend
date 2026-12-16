@@ -1,11 +1,6 @@
 import { useState } from 'react'
-import {
-  ActivityIndicator,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native'
+import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native'
+import { Text } from '@/components/Text'
 import { Pressable } from '@/mam/Pressable'
 import { AppIcon, type AppIconName } from '@/components/AppIcon'
 import { PushInviteCard } from '@/home/PushInviteCard'

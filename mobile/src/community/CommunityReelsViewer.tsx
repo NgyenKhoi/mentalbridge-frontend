@@ -9,10 +9,10 @@ import {
   Image,
   Modal,
   StyleSheet,
-  Text,
   View,
   type ViewToken,
 } from 'react-native'
+import { Text } from '@/components/Text'
 import { Pressable } from '@/mam/Pressable'
 import { SafeAreaView } from 'react-native-safe-area-context'
 
@@ -226,7 +226,7 @@ function ReelPage({
               )}
               <Text style={s.authorName}>{post.author.displayName}</Text>
             </View>
-            {!unavailable && (
+            {!unavailable && post.contentPreview !== '' && (
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={

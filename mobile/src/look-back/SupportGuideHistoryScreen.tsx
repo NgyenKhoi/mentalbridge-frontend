@@ -115,7 +115,11 @@ export default function SupportGuideHistoryScreen() {
                     </Note>
                   </Card>
                 )}
-              <GuidePanel api={api} guide={supportGuideSchema.parse(chosen)} />
+              <GuidePanel
+                api={api}
+                guide={supportGuideSchema.parse(chosen)}
+                historical
+              />
             </>
           ) : (
             items.map((item, index) => (

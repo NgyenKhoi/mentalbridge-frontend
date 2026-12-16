@@ -5,7 +5,7 @@ import {
   waitFor,
 } from '@testing-library/react-native'
 import type { ComponentProps } from 'react'
-import { Text } from 'react-native'
+import { Text } from '@/components/Text'
 import * as reanimated from 'react-native-reanimated'
 
 import { Avatar, relativeTime } from './community-avatar'

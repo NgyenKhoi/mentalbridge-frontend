@@ -1,4 +1,4 @@
-import { Text } from 'react-native'
+import { Text } from '@/components/Text'
 import type { VideoMediaProps } from './video-media-props'
 import { videoStyles } from './video-styles'
 
