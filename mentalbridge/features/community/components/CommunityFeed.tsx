@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { Disclosure } from '@/components/ui/Disclosure'
 import {
   getCommunityFeed,
+  getCommunityReels,
   getCommunitySavedPosts,
   getCommunityTopics,
   type CommunityPostDetail,
@@ -55,7 +56,11 @@ export default function CommunityFeed({
   const feedGeneration = useRef(0)
   const [order, setOrder] = useState<'topics' | 'latest' | 'support'>('latest')
   const [suggestion, setSuggestion] = useState('')
-  const [mediaComposeRequest, setMediaComposeRequest] = useState(0)
+  const [reels, setReels] = useState<FeedPost[]>([])
+  const [reelsCursor, setReelsCursor] = useState<string | null>(null)
+  const [reelsLoading, setReelsLoading] = useState(!savedView)
+  const [reelsLoadingMore, setReelsLoadingMore] = useState(false)
+  const [reelRequest, setReelRequest] = useState(0)
   const [discussion, setDiscussion] = useState<{
     postId: string
     authorName: string
@@ -207,6 +212,40 @@ export default function CommunityFeed({
     }
   }, [])
 
+  const loadMoreReels = useCallback(async (cursor: string) => {
+    setReelsLoadingMore(true)
+    try {
+      const page = await getCommunityReels(cursor)
+      setReels((current) => {
+        const known = new Set(current.map((item) => item.postId))
+        return [...current, ...page.items.filter((i) => !known.has(i.postId))]
+      })
+      setReelsCursor(page.nextCursor)
+    } catch {
+      // The strip keeps what is loaded; "Khám phá thêm" stays available to retry.
+    } finally {
+      setReelsLoadingMore(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (savedView) return
+    let active = true
+    void getCommunityReels()
+      .then((page) => {
+        if (!active) return
+        setReels(page.items)
+        setReelsCursor(page.nextCursor)
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (active) setReelsLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [savedView])
+
   useEffect(() => {
     let active = true
     void getCommunityTopics()
@@ -298,13 +337,13 @@ export default function CommunityFeed({
         {!savedView && (
           <>
             <CommunityMoments
-              posts={items}
+              reels={reels}
               openViewer={openReels}
-              onCreate={() => setMediaComposeRequest((current) => current + 1)}
-              loading={loading}
-              loadingMore={loadingMore}
+              onCreate={() => setReelRequest((current) => current + 1)}
+              loading={reelsLoading}
+              loadingMore={reelsLoadingMore}
               onLoadMore={
-                nextCursor ? () => void load(nextCursor, true) : undefined
+                reelsCursor ? () => void loadMoreReels(reelsCursor) : undefined
               }
             />
             <CommunityPrompt
@@ -316,7 +355,7 @@ export default function CommunityFeed({
             <CommunityPostComposer
               topics={topics}
               suggestion={suggestion}
-              mediaRequest={mediaComposeRequest}
+              reelRequest={reelRequest}
             />
           </>
         )}
@@ -381,8 +420,8 @@ export default function CommunityFeed({
                 </div>
               ) : topics.length === 0 ? (
                 <p className="community-topic-status" role="status">
-                  Chưa có chủ đề đang hoạt động. Bạn vẫn có thể đọc bảng tin
-                  nhưng chưa thể lọc hoặc đăng bài mới.
+                  Chưa có chủ đề đang hoạt động. Bạn vẫn có thể đọc và đăng bài,
+                  nhưng chưa thể lọc theo chủ đề.
                 </p>
               ) : (
                 <p className="community-topic-status" aria-live="polite">

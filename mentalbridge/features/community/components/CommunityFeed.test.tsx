@@ -6,6 +6,7 @@ import type { CommunityFeedPage } from '@/lib/community/community-validation'
 
 const api = vi.hoisted(() => ({
   feed: vi.fn(),
+  reels: vi.fn(),
   saved: vi.fn(),
   topics: vi.fn(),
   deleteBookmark: vi.fn(),
@@ -14,6 +15,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }))
 
 vi.mock('@/features/community/api/browser-community', () => ({
   getCommunityFeed: api.feed,
+  getCommunityReels: api.reels,
   getCommunitySavedPosts: api.saved,
   getCommunityTopics: api.topics,
   createCommunityPost: vi.fn(),
@@ -34,6 +36,7 @@ const topics = [
 ]
 const post: CommunityFeedPage['items'][number] = {
   postId: '20000000-0000-4000-8000-000000000009',
+  kind: 'POST',
   author: {
     communityProfileId: '10000000-0000-4000-8000-000000000002',
     avatarPreset: null,
@@ -68,6 +71,7 @@ describe('CommunityFeed', () => {
       nextCursor: null,
       hasMore: false,
     })
+    api.reels.mockResolvedValue({ items: [], nextCursor: null, hasMore: false })
     api.saved.mockResolvedValue({
       items: [{ ...post, viewerState: { reaction: null, bookmarked: true } }],
       nextCursor: null,
@@ -258,8 +262,62 @@ describe('CommunityFeed', () => {
     expect(
       await screen.findByText(/Chưa có chủ đề đang hoạt động/),
     ).toBeVisible()
-    expect(screen.getByRole('button', { name: 'Viết bài' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Viết bài' })).toBeEnabled()
     expect(screen.getByText(post.contentPreview)).toBeVisible()
+  })
+
+  it('renders a media-only post without an empty paragraph or topic chip', async () => {
+    api.feed.mockResolvedValue({
+      items: [{ ...post, contentPreview: '', topics: [] }],
+      nextCursor: null,
+      hasMore: false,
+    })
+    const { container } = render(<CommunityFeed />)
+
+    await screen.findByRole('article')
+    expect(container.querySelector('.community-card-copy')).toBeNull()
+    expect(container.querySelector('.community-post-topic')).toBeNull()
+  })
+
+  it('fills the Reels strip from the reels endpoint, not from feed videos', async () => {
+    const video = {
+      mediaId: '30000000-0000-4000-8000-000000000002',
+      type: 'VIDEO' as const,
+      url: 'https://media.example.test/reel.mp4',
+      width: null,
+      height: null,
+      durationSeconds: 12,
+      altText: null,
+    }
+    api.feed.mockResolvedValue({
+      items: [{ ...post, media: [video] }],
+      nextCursor: null,
+      hasMore: false,
+    })
+    api.reels.mockResolvedValue({
+      items: [
+        {
+          ...post,
+          postId: '20000000-0000-4000-8000-000000000010',
+          kind: 'REEL',
+          topics: [],
+          contentPreview: 'Lời nhắn của Reels',
+          media: [
+            { ...video, mediaId: '30000000-0000-4000-8000-000000000003' },
+          ],
+        },
+      ],
+      nextCursor: null,
+      hasMore: false,
+    })
+    render(<CommunityFeed />)
+
+    const strip = await screen.findAllByRole('button', {
+      name: /Xem video của/,
+    })
+    expect(strip).toHaveLength(1)
+    expect(api.reels).toHaveBeenCalledTimes(1)
+    expect(screen.getByText('Lời nhắn của Reels')).toBeInTheDocument()
   })
 
   it('shows a recoverable topic-catalogue failure independently from the feed', async () => {

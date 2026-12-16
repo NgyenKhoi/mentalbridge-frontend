@@ -593,6 +593,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/community/reels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["browseCommunityReels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/community/saved-posts": {
         parameters: {
             query?: never;
@@ -1278,6 +1294,11 @@ export interface components {
         /** @enum {string} */
         CommunityPostAuthorMode: "PROFILE" | "ANONYMOUS";
         /**
+         * @description `POST` is an article-feed post: zero to three topics and non-blank text or at least one media item. `REEL` is a Reels-feed post: exactly one `VIDEO` media item, no topics, and an optional caption. Posts created before contract 1.19, including video posts, are `POST`.
+         * @enum {string}
+         */
+        CommunityPostKind: "POST" | "REEL";
+        /**
          * @description Optional non-clinical Community presentation warning. Absence means no warning; the value is never inferred from sentiment, distress language, screening, Journal, Care, or AI data.
          * @enum {string}
          */
@@ -1301,7 +1322,9 @@ export interface components {
         CommunityPostSummary: {
             /** Format: uuid */
             postId: string;
+            kind: components["schemas"]["CommunityPostKind"];
             author: components["schemas"]["CommunityAuthor"];
+            /** @description Empty string when the post or reel has no text. */
             contentPreview: string;
             topics: components["schemas"]["CommunityTopicCode"][];
             media: components["schemas"]["CommunityMedia"][];
@@ -1319,7 +1342,9 @@ export interface components {
         CommunityPostDetail: {
             /** Format: uuid */
             postId: string;
+            kind: components["schemas"]["CommunityPostKind"];
             author: components["schemas"]["CommunityAuthor"];
+            /** @description Empty string when the post or reel has no text. */
             content: string;
             topics: components["schemas"]["CommunityTopicCode"][];
             media: components["schemas"]["CommunityMedia"][];
@@ -1339,7 +1364,11 @@ export interface components {
             nextCursor: string | null;
             hasMore: boolean;
         };
+        /** @description A `POST` needs non-blank `content` or at least one media ID; topics are optional. A `REEL` needs exactly one READY `VIDEO` media ID and an empty `topics` array; `content` is an optional caption. Violations return `COMMUNITY_POST_INVALID`. */
         CreatePostRequest: {
+            /** @description Defaults to POST when omitted on create. On update, omission preserves the current kind and a different kind is rejected; kind never changes after create. */
+            kind?: components["schemas"]["CommunityPostKind"];
+            /** @description Post text or reel caption. May be empty or whitespace-only when media is attached; the stored value is trimmed. */
             content: string;
             topics: components["schemas"]["CommunityTopicCode"][];
             mediaIds: string[];
@@ -4247,7 +4276,34 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Newest-first active posts visible to the authenticated USER. */
+            /** @description Newest-first active `POST`-kind posts visible to the authenticated USER. Reels are never listed here. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommunityFeedPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    browseCommunityReels: {
+        parameters: {
+            query?: {
+                /** @description Opaque continuation cursor for deterministic `(publishedAt, postId)` descending order. */
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newest-first active `REEL`-kind posts visible to the authenticated USER, with the same block, hide, and moderation rules as the article feed. */
             200: {
                 headers: {
                     [name: string]: unknown;

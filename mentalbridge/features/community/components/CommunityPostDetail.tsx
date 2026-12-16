@@ -145,12 +145,11 @@ export default function CommunityPostDetail({
     if (!post || version === null) return
     const normalized = content.trim()
     if (
-      !normalized ||
+      (!normalized && post.media.length === 0) ||
       [...normalized].length > 5000 ||
-      selected.length < 1 ||
       selected.length > 3
     ) {
-      setMessage('Hãy nhập nội dung và chọn từ một đến ba chủ đề.')
+      setMessage('Hãy nhập nội dung hoặc giữ ít nhất một ảnh hay video.')
       return
     }
     setSaving(true)
@@ -333,24 +332,26 @@ export default function CommunityPostDetail({
               onChange={(event) => setContent(event.target.value)}
             />
             <span>{[...content].length}/5000 ký tự</span>
-            <fieldset>
-              <legend>Chọn 1–3 chủ đề</legend>
-              <div className="community-topic-choices">
-                {topics.map((topic) => (
-                  <label key={topic.code}>
-                    <input
-                      type="checkbox"
-                      checked={selected.includes(topic.code)}
-                      disabled={
-                        !selected.includes(topic.code) && selected.length >= 3
-                      }
-                      onChange={() => toggleTopic(topic.code)}
-                    />
-                    <span>{topic.label}</span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
+            {post.kind !== 'REEL' && (
+              <fieldset>
+                <legend>Chủ đề (không bắt buộc, tối đa 3)</legend>
+                <div className="community-topic-choices">
+                  {topics.map((topic) => (
+                    <label key={topic.code}>
+                      <input
+                        type="checkbox"
+                        checked={selected.includes(topic.code)}
+                        disabled={
+                          !selected.includes(topic.code) && selected.length >= 3
+                        }
+                        onChange={() => toggleTopic(topic.code)}
+                      />
+                      <span>{topic.label}</span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            )}
             <fieldset className="community-identity-choices">
               <legend>Danh tính hiển thị cho bài viết</legend>
               <p>Bạn có thể đổi lựa chọn này riêng cho bài viết hiện tại.</p>
@@ -436,17 +437,22 @@ export default function CommunityPostDetail({
           </div>
         ) : (
           <>
-            <div className="community-card-topics">
-              {post.topics.map((topic) => (
-                <span key={topic}>
-                  {topics.find((value) => value.code === topic)?.label ?? topic}
-                </span>
-              ))}
-            </div>
+            {post.topics.length > 0 && (
+              <div className="community-card-topics">
+                {post.topics.map((topic) => (
+                  <span key={topic}>
+                    {topics.find((value) => value.code === topic)?.label ??
+                      topic}
+                  </span>
+                ))}
+              </div>
+            )}
             <CommunitySensitiveContent
               warned={post.sensitiveContentWarning === 'SENSITIVE_CONTENT'}
             >
-              <p className="community-detail-copy">{post.content}</p>
+              {post.content && (
+                <p className="community-detail-copy">{post.content}</p>
+              )}
               <CommunityMedia media={post.media} />
               {post.resourceAttachment && (
                 <CommunityResourceAttachment

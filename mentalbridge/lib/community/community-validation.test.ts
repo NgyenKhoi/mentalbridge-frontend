@@ -23,6 +23,7 @@ import {
 
 const post = {
   postId: '20000000-0000-4000-8000-000000000009',
+  kind: 'POST',
   author: {
     communityProfileId: '10000000-0000-4000-8000-000000000002',
     avatarPreset: 'LEAF',
@@ -49,6 +50,75 @@ const post = {
 }
 
 describe('Community response validation', () => {
+  it('accepts text-free, topic-free posts, reads a missing kind as POST and rejects an unknown kind', () => {
+    expect(
+      parseCommunityPostDetail({ ...post, content: '', topics: [] }),
+    ).not.toBeNull()
+    expect(
+      parseCommunityPostDetail({
+        ...post,
+        kind: 'REEL',
+        content: '',
+        topics: [],
+      }),
+    ).toMatchObject({ kind: 'REEL' })
+    const withoutKind = { ...post, content: 'x' }
+    Reflect.deleteProperty(withoutKind, 'kind')
+    // An older backend sends no kind: the post is a POST.
+    expect(parseCommunityPostDetail(withoutKind)).toMatchObject({
+      kind: 'POST',
+    })
+    expect(
+      parseCommunityPostDetail({ ...post, kind: 'STORY', content: 'x' }),
+    ).toBeNull()
+    expect(
+      parseCommunityPostDetail({
+        ...post,
+        content: 'x',
+        topics: ['MY_STORY', 'SMALL_MILESTONE', 'PEER_QUESTION', 'MY_STORY'],
+      }),
+    ).toBeNull()
+  })
+
+  it('mirrors the POST and REEL write rules with optional topics', () => {
+    const video = '30000000-0000-4000-8000-000000000002'
+    expect(
+      parseCommunityPostWrite({
+        content: 'Chỉ có chữ',
+        topics: [],
+        mediaIds: [],
+      }),
+    ).not.toBeNull()
+    expect(
+      parseCommunityPostWrite({ content: '', topics: [], mediaIds: [video] }),
+    ).not.toBeNull()
+    expect(
+      parseCommunityPostWrite({ content: '  ', topics: [], mediaIds: [] }),
+    ).toBeNull()
+    expect(
+      parseCommunityPostWrite({
+        kind: 'REEL',
+        content: '',
+        topics: [],
+        mediaIds: [video],
+      }),
+    ).not.toBeNull()
+    for (const reel of [
+      { content: 'Chú thích', topics: [], mediaIds: [] },
+      { content: '', topics: [], mediaIds: [video, video] },
+      { content: '', topics: ['MY_STORY'], mediaIds: [video] },
+    ])
+      expect(parseCommunityPostWrite({ kind: 'REEL', ...reel })).toBeNull()
+    expect(
+      parseCommunityPostWrite({
+        kind: 'STORY',
+        content: 'x',
+        topics: [],
+        mediaIds: [],
+      }),
+    ).toBeNull()
+  })
+
   it('accepts only an owned-media selection shape, never a photo URL or another owner', () => {
     const mediaId = '30000000-0000-4000-8000-000000000001'
     expect(parseCommunityAvatarInput({ mediaId })).toEqual({ mediaId })

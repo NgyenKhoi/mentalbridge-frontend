@@ -22,6 +22,7 @@ import {
   putCommunityBookmark,
   deleteCommunityBookmark,
   getCommunityFeed,
+  getCommunityReels,
   getCommunitySavedPosts,
   putCommunityAvatar,
   type CommunityUploadSession,
@@ -59,6 +60,21 @@ describe('Community feed browser API', () => {
     })
     expect(api.get.mock.calls[0][1].params.toString()).toBe(
       'limit=12&topic=MY_STORY&topic=SMALL_MILESTONE&cursor=opaque-cursor',
+    )
+  })
+
+  it('pages the Reels feed with an opaque cursor and no topic filter', async () => {
+    api.get.mockResolvedValue({
+      data: { items: [], nextCursor: null, hasMore: false },
+    })
+
+    await getCommunityReels('opaque-reel-cursor')
+
+    expect(api.get).toHaveBeenCalledWith('/community/reels', {
+      params: expect.any(URLSearchParams),
+    })
+    expect(api.get.mock.calls[0][1].params.toString()).toBe(
+      'limit=12&cursor=opaque-reel-cursor',
     )
   })
 
