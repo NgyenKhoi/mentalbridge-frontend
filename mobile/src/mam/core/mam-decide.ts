@@ -3,6 +3,8 @@
 // Pure: what the first FULL-route visit of the local day does, from levels, enums and dates only. First match
 // wins; the last row is silence. Guide and moments keep their higher priority and never come through here.
 import type { CompanionCommitment, CompanionState } from './companion-contract'
+import type { MamLineAction } from './mam-lines'
+import { activeStressChapter, chapterDay } from '@/stress/stress-model'
 import { COMMITMENT_PHRASE, dueCommitment } from './companion-copy'
 import type { MamIntent } from './mam-orchestrator'
 import {
@@ -32,7 +34,10 @@ export type MamDecisionInput = Readonly<{
   /** The look-back allows cheering (mam-trajectory-source `mamCheerable`). */
   cheerable: boolean
   /** The signed-in account's companion state; null when it could not be read (rows 2 and 4 stay silent). */
-  companion: Pick<CompanionState, 'focus' | 'commitments'> | null
+  companion:
+    | (Pick<CompanionState, 'focus' | 'commitments'> &
+        Partial<Pick<CompanionState, 'chapters' | 'sessions'>>)
+    | null
   /** Home's safety state: Mầm only says the lines that are about her own objective when it is not. */
   safety: boolean
   /** Care says the 14-day review is due. */
@@ -48,9 +53,10 @@ export type MamDecision =
   | Readonly<{ kind: 'state'; row: 1 | 5; state: MamTrajectoryState }>
   | Readonly<{
       kind: 'line'
-      row: 2 | 3 | 4
+      row: 2 | '2b' | '2c' | 3 | 4
       intent: MamIntent
       text: string
+      action?: MamLineAction
     }>
 
 /** Row 2's line: the lời hẹn due yesterday or today. */
@@ -79,6 +85,34 @@ export function decideMamDaily(input: MamDecisionInput): MamDecision | null {
       row: 2,
       intent: 'LISTEN',
       text: commitmentAskLine(due, today),
+    }
+  const yesterday = companion?.sessions
+    ?.filter(
+      (item) =>
+        daysBetween(item.localDate, today) === 1 &&
+        item.after !== null &&
+        item.before - item.after >= 2,
+    )
+    .at(-1)
+  if (yesterday && !input.safety)
+    return {
+      kind: 'line',
+      row: '2b',
+      intent: 'LISTEN',
+      text: 'Hôm qua gỡ cùng Mầm xong bạn nhẹ đi. Hôm nay thử lại không?',
+      action: { href: '/go-stress', label: 'Gỡ cùng Mầm' },
+    }
+  const stressChapter =
+    companion?.chapters && !input.safety
+      ? activeStressChapter(companion.chapters, today)
+      : null
+  if (stressChapter && chapterDay(stressChapter.startedOn, today) >= 7)
+    return {
+      kind: 'line',
+      row: '2c',
+      intent: 'LISTEN',
+      text: 'Tròn bảy ngày gỡ stress rồi nè. Mình xem phiếu chặng nhé?',
+      action: { href: '/go-stress', label: 'Xem phiếu chặng' },
     }
   // Row 3 needs no companion state: Care's Home step alone says the review is due.
   if (!input.safety && input.reviewDue)

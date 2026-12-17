@@ -1,4 +1,6 @@
 // Ported from mentalbridge/lib/companion-state/validation.ts; keep in sync.
+import { z } from 'zod'
+
 import type {
   CompanionChapter,
   CompanionChapterConnected,
@@ -13,6 +15,7 @@ import type {
   CompanionFocus,
   CompanionFocusGoal,
   CompanionState,
+  CompanionStressSession,
   CreateCompanionCommitmentRequest,
   ResolveCompanionCommitmentRequest,
   UpdateCompanionStateRequest,
@@ -120,6 +123,43 @@ const optional = (allowed: ReadonlySet<string>, value: unknown) =>
   value === undefined || oneOf(allowed, value)
 const timestamp = (value: unknown) =>
   typeof value === 'string' && !Number.isNaN(Date.parse(value))
+const isWho5 = (value: unknown) =>
+  Array.isArray(value) &&
+  value.length === 5 &&
+  value.every(
+    (answer) => Number.isInteger(answer) && answer >= 0 && answer <= 5,
+  )
+const stressSessionSchema = z
+  .object({
+    id: z.uuid(),
+    localDate: z.iso.date(),
+    before: z.number().int().min(0).max(10),
+    after: z.number().int().min(0).max(10).nullable(),
+    factors: z
+      .array(
+        z.enum([
+          'sleep',
+          'work',
+          'study',
+          'family',
+          'friends',
+          'health',
+          'other',
+        ]),
+      )
+      .max(3),
+    tool: z.enum(['BREATHE', 'STRETCH', 'WRITE_OFF', 'NONE']).nullable(),
+    createdAt: z.iso.datetime({ offset: true }),
+    updatedAt: z.iso.datetime({ offset: true }),
+  })
+  .strict()
+
+export function parseCompanionStressSession(
+  value: unknown,
+): CompanionStressSession | null {
+  const parsed = stressSessionSchema.safeParse(value)
+  return parsed.success ? parsed.data : null
+}
 
 export const isCommitmentId = (value: unknown): value is string =>
   typeof value === 'string' && uuid.test(value)
@@ -138,8 +178,22 @@ function parseFocus(value: unknown): CompanionFocus | null {
 
 function parseChapterInput(value: unknown): CompanionChapterInput | null {
   return object(value) &&
-    exact(value, ['startedOn', 'goal', 'rating', 'obstacle', 'connected']) &&
+    exact(value, [
+      'startedOn',
+      'goal',
+      'rating',
+      'obstacle',
+      'connected',
+      'kind',
+      'who5Start',
+      'who5End',
+    ]) &&
     isLocalDate(value.startedOn) &&
+    (value.kind === undefined ||
+      value.kind === 'PLAN' ||
+      value.kind === 'STRESS') &&
+    (value.who5Start === undefined || isWho5(value.who5Start)) &&
+    (value.who5End === undefined || isWho5(value.who5End)) &&
     optional(goals, value.goal) &&
     optional(ratings, value.rating) &&
     optional(obstacles, value.obstacle) &&
@@ -226,6 +280,11 @@ export function parseCompanionCommitment(
 const isChapter = (value: unknown): value is CompanionChapter =>
   object(value) &&
   isLocalDate(value.startedOn) &&
+  (value.kind === undefined ||
+    value.kind === 'PLAN' ||
+    value.kind === 'STRESS') &&
+  (value.who5Start === undefined || isWho5(value.who5Start)) &&
+  (value.who5End === undefined || isWho5(value.who5End)) &&
   optional(goals, value.goal) &&
   optional(ratings, value.rating) &&
   optional(obstacles, value.obstacle) &&
@@ -234,6 +293,8 @@ const isChapter = (value: unknown): value is CompanionChapter =>
 
 /** Response check, used by the BFF client and the browser client. */
 export function parseCompanionState(value: unknown): CompanionState | null {
+  if (object(value) && value.sessions === undefined)
+    value = { ...value, sessions: [] }
   if (
     !object(value) ||
     !(value.focus === null || parseFocus(value.focus)) ||
@@ -241,6 +302,8 @@ export function parseCompanionState(value: unknown): CompanionState | null {
     !value.chapters.every(isChapter) ||
     !Array.isArray(value.commitments) ||
     !value.commitments.every((item) => parseCompanionCommitment(item)) ||
+    !Array.isArray(value.sessions) ||
+    !value.sessions.every((item) => parseCompanionStressSession(item)) ||
     !object(value.ui) ||
     !(
       value.ui.guide === null ||

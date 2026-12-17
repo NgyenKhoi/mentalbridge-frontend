@@ -12,6 +12,7 @@ const ROUTES: Readonly<Record<string, Href>> = {
   '/support-plan': '/(user)/support-plan',
   '/dashboard': '/(user)/user',
   '/achievements': '/(user)/rewards',
+  '/go-stress': '/(user)/go-stress',
   '/profile': '/(user)/profile',
 }
 

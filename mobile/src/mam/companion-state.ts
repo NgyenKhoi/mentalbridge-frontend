@@ -9,9 +9,12 @@ import { ApiError } from '@/api/api-error'
 import type {
   CompanionCommitment,
   CompanionState,
+  CompanionStressSession,
   CreateCompanionCommitmentRequest,
+  CreateCompanionStressSessionRequest,
   ResolveCompanionCommitmentRequest,
   UpdateCompanionStateRequest,
+  UpdateCompanionStressSessionRequest,
 } from './core/companion-contract'
 import { createMamBus } from './core/mam-bus'
 import {
@@ -20,6 +23,7 @@ import {
   SEEN_KEY,
   parseCompanionCommitment,
   parseCompanionState,
+  parseCompanionStressSession,
 } from './core/companion-validation'
 
 const stateBus = createMamBus<string>()
@@ -112,6 +116,42 @@ export async function patchCompanionState(
     const parsed = parseCompanionState(data)
     if (parsed) publish(accountId, parsed)
     return parsed
+  } catch {
+    return null
+  }
+}
+
+/** Stress sessions use the same authenticated client and validate server responses. */
+export async function createCompanionStressSession(
+  accountId: string,
+  body: CreateCompanionStressSessionRequest,
+): Promise<CompanionStressSession | null> {
+  try {
+    const { data } = await client().post<unknown>(
+      '/api/v1/companion-state/sessions',
+      body,
+    )
+    const session = parseCompanionStressSession(data)
+    if (session) void refreshCompanionState(accountId)
+    return session
+  } catch {
+    return null
+  }
+}
+
+export async function updateCompanionStressSession(
+  accountId: string,
+  sessionId: string,
+  body: UpdateCompanionStressSessionRequest,
+): Promise<CompanionStressSession | null> {
+  try {
+    const { data } = await client().patch<unknown>(
+      `/api/v1/companion-state/sessions/${sessionId}`,
+      body,
+    )
+    const session = parseCompanionStressSession(data)
+    if (session) void refreshCompanionState(accountId)
+    return session
   } catch {
     return null
   }

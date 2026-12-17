@@ -77,7 +77,7 @@ const shortcuts = [
     label: 'Gỡ stress 7 ngày',
     hint: 'Mỗi ngày một khoảng dừng cùng Mầm',
     href: '/(user)/go-stress',
-    icon: require('../../assets/home-shortcuts/emotion.png'),
+    icon: require('../../assets/icons/clock.png'),
     tint: '#E2EEE8',
   },
 ] as const

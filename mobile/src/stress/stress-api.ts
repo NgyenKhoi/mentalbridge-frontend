@@ -1,61 +1,107 @@
-import type { AxiosInstance } from 'axios'
-
 import type {
   CompanionChapter,
   CompanionState,
   CompanionStressSession,
   CreateCompanionStressSessionRequest,
-  UpdateCompanionStateRequest,
   UpdateCompanionStressSessionRequest,
 } from '@/mam/core/companion-contract'
+import {
+  createCompanionStressSession,
+  patchCompanionState,
+  refreshCompanionState,
+  updateCompanionStressSession,
+} from '@/mam/companion-state'
+
+import { activeStressChapter } from './stress-model'
+import { daysBetween } from '@/mam/core/mam-trajectory'
 
 export type StressState = Readonly<{
   state: CompanionState
   chapter: CompanionChapter | null
+  reportChapter: CompanionChapter | null
   sessions: readonly CompanionStressSession[]
 }>
 
+const latestReport = (state: CompanionState, today: string) =>
+  state.chapters
+    .filter(
+      (chapter) =>
+        chapter.kind === 'STRESS' &&
+        chapter.who5End &&
+        daysBetween(chapter.startedOn, today) >= 0 &&
+        daysBetween(chapter.startedOn, today) <= 13,
+    )
+    .sort((a, b) => a.startedOn.localeCompare(b.startedOn))
+    .at(-1) ?? null
+
 export async function loadStressState(
-  client: AxiosInstance,
+  accountId: string,
+  today: string,
 ): Promise<StressState> {
-  const { data } = await client.get<CompanionState>('/api/v1/companion-state')
+  const state = await refreshCompanionState(accountId)
+  if (!state) throw new Error('STRESS_STATE_UNAVAILABLE')
   return {
-    state: data,
-    chapter: data.chapters.find((chapter) => chapter.kind === 'STRESS') ?? null,
-    sessions: data.sessions,
+    state,
+    chapter: activeStressChapter(state.chapters, today),
+    reportChapter: latestReport(state, today),
+    sessions: state.sessions,
   }
 }
 
 export async function startStressChapter(
-  client: AxiosInstance,
+  accountId: string,
   startedOn: string,
+  who5Start: number[],
 ) {
-  const body: UpdateCompanionStateRequest = {
-    chapter: { startedOn, kind: 'STRESS' },
+  const state = await patchCompanionState(accountId, {
+    chapter: { startedOn, kind: 'STRESS', who5Start },
+  })
+  if (!state) throw new Error('STRESS_CHAPTER_UNAVAILABLE')
+  return {
+    state,
+    chapter: activeStressChapter(state.chapters, startedOn),
+    reportChapter: latestReport(state, startedOn),
+    sessions: state.sessions,
   }
-  await client.patch('/api/v1/companion-state', body)
-  return loadStressState(client)
+}
+
+export async function finishStressChapter(
+  accountId: string,
+  startedOn: string,
+  who5End: number[],
+  today: string,
+) {
+  const state = await patchCompanionState(accountId, {
+    chapter: { startedOn, kind: 'STRESS', who5End },
+  })
+  if (!state) throw new Error('STRESS_CHAPTER_UNAVAILABLE')
+  return {
+    state,
+    chapter: activeStressChapter(state.chapters, today),
+    reportChapter: latestReport(state, today),
+    sessions: state.sessions,
+  }
 }
 
 export async function createStressSession(
-  client: AxiosInstance,
+  accountId: string,
   request: CreateCompanionStressSessionRequest,
 ) {
-  const { data } = await client.post<CompanionStressSession>(
-    '/api/v1/companion-state/sessions',
-    request,
-  )
-  return data
+  const session = await createCompanionStressSession(accountId, request)
+  if (!session) throw new Error('STRESS_SESSION_UNAVAILABLE')
+  return session
 }
 
 export async function finishStressSession(
-  client: AxiosInstance,
+  accountId: string,
   sessionId: string,
   request: UpdateCompanionStressSessionRequest,
 ) {
-  const { data } = await client.patch<CompanionStressSession>(
-    `/api/v1/companion-state/sessions/${sessionId}`,
+  const session = await updateCompanionStressSession(
+    accountId,
+    sessionId,
     request,
   )
-  return data
+  if (!session) throw new Error('STRESS_SESSION_UNAVAILABLE')
+  return session
 }
