@@ -21,6 +21,7 @@ import type {
   ResourceBookmark,
   ResourceReward,
 } from './reward-contract'
+import { AchievementGarden } from './AchievementGarden'
 
 type BookmarkLookup =
   | { status: 'AVAILABLE'; title: string }
@@ -30,6 +31,8 @@ type BookmarkView = ResourceBookmark & { lookup: BookmarkLookup }
 type SourceName = 'achievements' | 'rewards' | 'bookmarks' | 'bingo'
 type Errors = Partial<Record<SourceName, string>>
 
+// Kept for compatibility with existing collection status labels.
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const achievementStatus = {
   EARNED: 'Đã ghi nhận',
   UNEARNED: 'Chưa ghi nhận',
@@ -502,7 +505,9 @@ export function RewardCollectionScreen({
               achievements.collection.items.length === 0 ? (
                 <Text style={styles.body}>Chưa có dấu mốc để hiển thị.</Text>
               ) : (
-                achievements.collection.items.map((item) => (
+                <>
+                  <AchievementGarden items={achievements.collection.items} />
+                  {/* achievements.collection.items.map((item) => (
                   <View key={item.definitionId} style={styles.card}>
                     <Text style={styles.cardTitle}>{item.title}</Text>
                     <Text style={styles.body}>{item.description}</Text>
@@ -516,7 +521,8 @@ export function RewardCollectionScreen({
                       {item.ruleVersion} · {item.privacy.toLowerCase()}
                     </Text>
                   </View>
-                ))
+                )) */}
+                </>
               )
             ) : null}
             {achievements ? (
