@@ -234,7 +234,7 @@ export default function SafetyDirectoryFlow({
   return (
     <main className="safety-directory-page">
       <header className="safety-directory-hero sd-rise">
-        <h1>Tìm nơi hỗ trợ gần bạn</h1>
+        <h1>Tìm nơi hỗ trợ theo khu vực</h1>
         <p>
           Chọn khu vực của bạn để xem cơ sở và đường dây đã được rà soát.
           MentalBridge không tự xác định vị trí của bạn.
@@ -306,7 +306,7 @@ export default function SafetyDirectoryFlow({
                 if (event.target.value) setProvinceCode('')
               }}
               maxLength={120}
-              placeholder="Ví dụ: Ba Đình, Hà Nội"
+              placeholder="Ví dụ: Đà Nẵng"
               aria-describedby={hasChoice ? undefined : 'sd-need-area'}
             />
           </label>
@@ -373,7 +373,7 @@ export default function SafetyDirectoryFlow({
             <h2>Chưa xác định được khu vực</h2>
             <p>
               MentalBridge chưa nhận ra khu vực bạn nhập. Hãy chọn tỉnh/thành
-              phố trong danh sách hoặc nhập lại tên tỉnh/thành, quận/huyện.
+              phố trong danh sách hoặc nhập lại tên tỉnh/thành phố.
             </p>
           </div>
         )}
