@@ -180,6 +180,17 @@ describe('AI Companion suggestion and quota v2', () => {
     ).not.toBeNull()
   })
 
+  it('accepts safetyReply true only', () => {
+    expect(parseSend({ ...send, safetyReply: true })?.safetyReply).toBe(true)
+    expect(
+      parseConversation(conversation({ safetyReply: true })),
+    ).not.toBeNull()
+    for (const safetyReply of [false, 'true', null]) {
+      expect(parseSend({ ...send, safetyReply })).toBeNull()
+      expect(parseConversation(conversation({ safetyReply }))).toBeNull()
+    }
+  })
+
   it('fails closed for a malformed suggestion', () => {
     for (const suggestion of [
       { ...resource, destination: 'SETTINGS' },

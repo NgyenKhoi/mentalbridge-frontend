@@ -153,6 +153,18 @@ function SuggestionAction({
   )
 }
 
+// The fixed crisis reply points to "Cần trợ giúp ngay"; same destination as the header link.
+function SafetyReplyAction() {
+  return (
+    <div className={`${styles.messageSuggestion} ${styles.safetyAction}`}>
+      <Link href="/safety-directory">
+        Mở trang hỗ trợ
+        <ArrowIcon />
+      </Link>
+    </div>
+  )
+}
+
 function SparkIcon() {
   return (
     <Icon>
@@ -529,6 +541,7 @@ export default function AiCompanionChat({
                   createdAt: result.createdAt,
                   contextKinds: result.contextKinds,
                   suggestion: result.suggestion ?? null,
+                  ...(result.safetyReply ? { safetyReply: true as const } : {}),
                 },
               ],
               updatedAt: result.createdAt,
@@ -1029,7 +1042,10 @@ export default function AiCompanionChat({
                       </p>
                       {/* The action arrives only once the reply has finished streaming. */}
                       {streamingId === item.messageId ? null : (
-                        <SuggestionAction suggestion={item.suggestion} />
+                        <>
+                          <SuggestionAction suggestion={item.suggestion} />
+                          {item.safetyReply ? <SafetyReplyAction /> : null}
+                        </>
                       )}
                       {/* A quiet lời hẹn offer under the latest reply, once the talk has some depth. */}
                       {item.messageId === offerAfter ? (

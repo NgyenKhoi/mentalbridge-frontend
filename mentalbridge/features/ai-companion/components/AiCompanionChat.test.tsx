@@ -687,6 +687,38 @@ describe('AiCompanionChat', () => {
     ).toHaveLength(1)
   })
 
+  it('shows one "Mở trang hỗ trợ" link only under a safetyReply message', async () => {
+    vi.mocked(companionBrowserClient.get).mockResolvedValueOnce({
+      ...conversation,
+      messages: [
+        {
+          messageId: '55555555-5555-4555-8555-555555555555',
+          role: 'ASSISTANT',
+          content: 'Hãy bấm Cần trợ giúp ngay để chúng mình hỗ trợ bạn.',
+          createdAt: '2026-11-03T08:01:00Z',
+          contextKinds: [],
+          safetyReply: true,
+        },
+        {
+          messageId: '77777777-7777-4777-8777-777777777777',
+          role: 'ASSISTANT',
+          content: 'Mình vẫn ở đây nè.',
+          createdAt: '2026-11-03T08:02:00Z',
+          contextKinds: [],
+        },
+      ],
+    })
+    render(<AiCompanionChat accountId={accountId} />)
+    const links = await screen.findAllByRole('link', {
+      name: 'Mở trang hỗ trợ',
+    })
+    expect(links).toHaveLength(1)
+    expect(links[0]).toHaveAttribute('href', '/safety-directory')
+    expect(
+      screen.getByRole('link', { name: 'Cần trợ giúp ngay' }),
+    ).toHaveAttribute('href', '/safety-directory')
+  })
+
   describe('resend and drafts (MB-829)', () => {
     const sent = {
       conversationId: conversation.conversationId,
