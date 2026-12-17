@@ -33,6 +33,7 @@ export type CompanionMessage = Readonly<{
   createdAt: string
   contextKinds: CompanionContextKind[]
   suggestion?: CompanionSuggestion | null
+  safetyReply?: true
   channel?: 'VOICE'
 }>
 
@@ -75,6 +76,7 @@ export type CompanionSend = Readonly<{
   contextKinds: CompanionContextKind[]
   quota: CompanionQuota
   suggestion?: CompanionSuggestion | null
+  safetyReply?: true
 }>
 
 export type CompanionSendInput = Readonly<{

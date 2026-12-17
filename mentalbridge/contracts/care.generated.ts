@@ -567,6 +567,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/screening-episodes/anonymous-session-claims": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save an unexpired anonymous session's completed assessments to the signed-in user's Care record
+         * @description Runs only when the signed-in USER explicitly asks to save the anonymous result; Care never
+         *     attaches anonymous results silently. The caller proves both the account (bearer) and the
+         *     session (X-Anonymous-Session-Token). For each instrument the latest non-voided anonymous
+         *     PHQ-9 and/or GAD-7 is submitted again through the authenticated assessment path (same
+         *     definition, answers, scoring, consent and disclosure checks) and attached to the user's
+         *     open empty INITIAL_CHECK episode, or a new one. A claimed GAD-7 may precede PHQ-9 in that
+         *     episode. When both are attached Care completes the episode through the normal support
+         *     evaluation, creating the SupportEvaluation pair. The anonymous rows are not moved; the
+         *     session is closed and records the claim. Without a Care profile nothing is saved and the
+         *     response says PROFILE_REQUIRED, so the client can complete the profile and claim again
+         *     before the session expires. The session is the idempotency identity: the same user
+         *     retrying a claimed session receives the current outcome; another account gets 409
+         *     ANONYMOUS_SESSION_ALREADY_CLAIMED. An expired session returns 410 and saves nothing.
+         *     Other 409 codes: ANONYMOUS_SESSION_EMPTY, SCREENING_EPISODE_IN_PROGRESS (an open episode
+         *     already holds evidence), PRIVACY_DISCLOSURE_REQUIRED, QUESTIONNAIRE_VERSION_UNAVAILABLE.
+         */
+        post: operations["claimAnonymousAssessmentSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/screening-episodes/{episodeId}/support-evaluation": {
         parameters: {
             query?: never;
@@ -2053,9 +2087,9 @@ export interface paths {
         /**
          * Submit and score a complete published assessment inside one anonymous session
          * @description Session ownership is proven by the anonymous token, never by the path UUID
-         *     alone. The result expires with the session and cannot be claimed by a later
-         *     authenticated account. Scoring and atomic persistence are identical to the
-         *     authenticated flow.
+         *     alone. The result expires with the session; a signed-in user may save it only
+         *     through the explicit anonymous-session claim before expiry. Scoring and atomic
+         *     persistence are identical to the authenticated flow.
          */
         post: operations["submitAnonymousAssessment"];
         delete?: never;
@@ -3198,6 +3232,22 @@ export interface components {
             supportPlanId: string;
             /** Format: date-time */
             completedAt: string;
+        };
+        AnonymousSessionClaimRequest: {
+            /** Format: uuid */
+            sessionId: string;
+        };
+        /** @description screeningEpisode is present only when CLAIMED. A COMPLETED episode carries presentationEvaluationId (combined meaning) and supportEvaluationId; an IN_PROGRESS episode shows the instrument still missing. */
+        AnonymousSessionClaim: {
+            /**
+             * @description PROFILE_REQUIRED saved nothing; create the Care profile, then claim again before expiry.
+             * @enum {string}
+             */
+            status: "CLAIMED" | "PROFILE_REQUIRED";
+            profileExists: boolean;
+            /** @description The user's saved PHQ9 then GAD7 assessments created by this claim; empty when PROFILE_REQUIRED. */
+            assessments: components["schemas"]["Assessment"][];
+            screeningEpisode?: components["schemas"]["ScreeningEpisode"];
         };
         ScreeningEpisodeEvaluationOutcome: {
             episode: components["schemas"]["ScreeningEpisode"];
@@ -5973,6 +6023,38 @@ export interface operations {
             403: components["responses"]["ForbiddenProblem"];
             404: components["responses"]["NotFoundProblem"];
             409: components["responses"]["ConflictProblem"];
+        };
+    };
+    claimAnonymousAssessmentSession: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Caller correlation identifier; the server generates one when omitted */
+                "X-Correlation-Id"?: components["parameters"]["CorrelationId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnonymousSessionClaimRequest"];
+            };
+        };
+        responses: {
+            /** @description Claim outcome and what the user's Care record now holds */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnonymousSessionClaim"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["InvalidAnonymousSessionProblem"];
+            403: components["responses"]["ForbiddenProblem"];
+            409: components["responses"]["ConflictProblem"];
+            410: components["responses"]["ExpiredAnonymousSessionProblem"];
         };
     };
     completeScreeningEpisodeEvaluation: {

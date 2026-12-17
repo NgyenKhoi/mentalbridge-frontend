@@ -35,6 +35,7 @@ import {
   parseAppointmentList,
   parseAppointmentDispute,
   parseAppointmentDisputeList,
+  parseDisputeEvidenceImage,
   parseAppointmentChatEligibility,
   parseBookableSlotList,
   parsePendingProfiles,
@@ -83,6 +84,7 @@ import {
   type AppointmentRating,
   type AppointmentList,
   type AppointmentDispute,
+  type AppointmentDisputeEvidenceImage,
   type AppointmentDisputeList,
   type OpenAppointmentDisputeInput,
   type ResolveAppointmentDisputeInput,
@@ -538,6 +540,23 @@ export const consultationClient = {
       body,
       idempotencyKey,
       parse: parseAppointmentDispute,
+    })
+  },
+  uploadDisputeEvidenceImage(
+    token: string,
+    correlationId: string,
+    appointmentId: string,
+    body: FormData,
+    idempotencyKey: string,
+  ) {
+    return request<AppointmentDisputeEvidenceImage>({
+      method: 'POST',
+      path: `/api/v1/appointments/${encodeURIComponent(appointmentId)}/dispute/evidence-images`,
+      token,
+      correlationId,
+      body,
+      idempotencyKey,
+      parse: parseDisputeEvidenceImage,
     })
   },
   appointmentDisputes(

@@ -379,6 +379,8 @@ export type OpenAppointmentDisputeInput =
 export type ResolveAppointmentDisputeInput =
   ConsultationSchemas['ResolveAppointmentDispute']
 export type AppointmentDispute = ConsultationSchemas['AppointmentDispute']
+export type AppointmentDisputeEvidenceImage =
+  ConsultationSchemas['AppointmentDisputeEvidenceImage']
 export type AppointmentDisputeList =
   ConsultationSchemas['AppointmentDisputeList']
 export type Appointment = Readonly<{
@@ -2450,6 +2452,7 @@ const DISPUTE_REASONS = [
   'PARTICIPATION_EVIDENCE_INCORRECT',
   'SESSION_DELIVERY_NOT_RECOGNIZED',
   'TECHNICAL_FAILURE',
+  'SPECIALIST_CONDUCT',
 ] as const
 const DISPUTE_EVIDENCE_TYPES = [
   'ACCESS_LOG',
@@ -2513,6 +2516,35 @@ export function parseResolveAppointmentDisputeInput(
   return input as ResolveAppointmentDisputeInput
 }
 
+export function parseDisputeEvidenceImage(
+  value: unknown,
+): AppointmentDisputeEvidenceImage | null {
+  const item = record(value)
+  if (
+    !item ||
+    !exactKeys(item, [
+      'id',
+      'mediaType',
+      'fileBytes',
+      'createdAt',
+      'url',
+      'urlExpiresAt',
+    ]) ||
+    !uuid(item.id) ||
+    !['image/jpeg', 'image/png', 'image/webp'].includes(
+      String(item.mediaType),
+    ) ||
+    !Number.isSafeInteger(item.fileBytes) ||
+    Number(item.fileBytes) < 1 ||
+    Number(item.fileBytes) > 5_242_880 ||
+    !utcInstant(item.createdAt) ||
+    !(item.url === null || typeof item.url === 'string') ||
+    !(item.urlExpiresAt === null || utcInstant(item.urlExpiresAt))
+  )
+    return null
+  return item as AppointmentDisputeEvidenceImage
+}
+
 export function parseAppointmentDispute(
   value: unknown,
 ): AppointmentDispute | null {
@@ -2540,7 +2572,11 @@ export function parseAppointmentDispute(
       'resultingSessionOutcome',
       'creditAction',
       'version',
+      'evidenceImages',
     ]) ||
+    !Array.isArray(item.evidenceImages) ||
+    item.evidenceImages.length > 3 ||
+    !item.evidenceImages.every((image) => parseDisputeEvidenceImage(image)) ||
     !uuid(item.id) ||
     !uuid(item.appointmentId) ||
     !Number.isSafeInteger(item.appointmentVersion) ||

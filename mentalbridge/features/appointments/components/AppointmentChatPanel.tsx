@@ -200,6 +200,7 @@ export default function AppointmentChatPanel({
     null,
   )
   const [reportReason, setReportReason] = useState<ChatReportReason | ''>('')
+  const [reportContext, setReportContext] = useState('')
   const [reportError, setReportError] = useState('')
   const [moderatingMessageId, setModeratingMessageId] = useState<string>()
   const [moderationNotice, setModerationNotice] = useState('')
@@ -577,12 +578,16 @@ export default function AppointmentChatPanel({
     }
   }
 
-  async function reportMessage(message: ChatMessage, reason: ChatReportReason) {
+  async function reportMessage(
+    message: ChatMessage,
+    reason: ChatReportReason,
+    context: string,
+  ) {
     if (!eligibility || moderatingMessageId) return
     setModeratingMessageId(message.messageId)
     setModerationNotice('')
     setReportError('')
-    const fingerprint = `REPORT_MESSAGE:${message.messageId}:${reason}`
+    const fingerprint = `REPORT_MESSAGE:${message.messageId}:${reason}:${context}`
     const idempotencyKey =
       moderationKeys.current.get(fingerprint) ?? crypto.randomUUID()
     moderationKeys.current.set(fingerprint, idempotencyKey)
@@ -592,6 +597,7 @@ export default function AppointmentChatPanel({
         message.messageId,
         idempotencyKey,
         reason,
+        context || undefined,
       )
       moderationKeys.current.delete(fingerprint)
       setModerationNotice('Báo cáo đã được gửi để xem xét.')
@@ -830,6 +836,7 @@ export default function AppointmentChatPanel({
           if (own) setMessageToDelete(message)
           else {
             setReportReason('')
+            setReportContext('')
             setReportError('')
             setMessageToReport(message)
           }
@@ -859,7 +866,11 @@ export default function AppointmentChatPanel({
           onSubmit={(event) => {
             event.preventDefault()
             if (messageToReport && reportReason)
-              void reportMessage(messageToReport, reportReason)
+              void reportMessage(
+                messageToReport,
+                reportReason,
+                reportContext.trim(),
+              )
           }}
         >
           <h2 id={reportTitleId}>Báo cáo tin nhắn</h2>
@@ -878,6 +889,16 @@ export default function AppointmentChatPanel({
               </label>
             ))}
           </fieldset>
+          <label className={styles.reportContext}>
+            Điều bạn muốn quản trị viên biết (không bắt buộc)
+            <textarea
+              value={reportContext}
+              maxLength={1000}
+              rows={3}
+              disabled={Boolean(moderatingMessageId)}
+              onChange={(event) => setReportContext(event.target.value)}
+            />
+          </label>
           {reportError ? (
             <p className={styles.reportError} role="alert">
               {reportError}

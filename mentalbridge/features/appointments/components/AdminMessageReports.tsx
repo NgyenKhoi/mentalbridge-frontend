@@ -23,7 +23,7 @@ const REASONS: Record<MessageReportReason, string> = {
 }
 
 const RESOLUTIONS: Record<MessageReportResolution, string> = {
-  NO_ACTION: 'Không xử lý',
+  NO_ACTION: 'Giữ nguyên',
   MESSAGE_REMOVED: 'Gỡ tin nhắn',
 }
 

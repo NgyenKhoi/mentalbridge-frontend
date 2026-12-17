@@ -1,11 +1,32 @@
 import { http, HttpResponse } from 'msw'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { mockServer } from '@/tests/mocks/server'
 
+import { hasPendingAnonymousClaim } from '@/features/assessment/api/anonymous-claim'
+
 import AnonymousScreening from './AnonymousScreening'
+
+// The river canvas needs a real browser; the host only passes where the boat sits.
+vi.mock(
+  '@/features/initial-check/components/screening-river/ScreeningRiverStage',
+  () => ({
+    ScreeningRiverStage: (props: {
+      stepIndex: number
+      answered: number[]
+      startAtDock: boolean
+    }) => (
+      <div
+        data-testid="river"
+        data-step={props.stepIndex}
+        data-answered={props.answered.join(',')}
+        data-dock={String(props.startAtDock)}
+      />
+    ),
+  }),
+)
 
 const bands = [
   { screeningLevel: 'MINIMAL', minimumScore: 0, maximumScore: 4 },
@@ -171,6 +192,8 @@ async function answerAndSubmit(button: RegExp) {
 }
 
 describe('AnonymousScreening', () => {
+  beforeEach(() => window.localStorage.clear())
+
   it('takes both tests in turn and shows the two results together', async () => {
     const submitted: string[] = []
     const combinedRequests: URL[] = []
@@ -211,7 +234,38 @@ describe('AnonymousScreening', () => {
     expect(
       screen.queryByRole('link', { name: /lịch sử sàng lọc/ }),
     ).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Tạo tài khoản' })).toBeVisible()
+    // One next step: the save action is primary and only a tap on it records the intent to claim.
+    expect(
+      screen.getByRole('heading', { name: 'Bước tiếp theo' }),
+    ).toBeVisible()
+    expect(hasPendingAnonymousClaim()).toBe(false)
+    const save = screen.getByRole('link', {
+      name: 'Tạo tài khoản để lưu kết quả',
+    })
+    expect(save).toHaveAttribute('href', '/register')
+    expect(screen.getByRole('link', { name: 'Đăng nhập' })).toHaveAttribute(
+      'href',
+      '/login',
+    )
+    save.addEventListener('click', (event) => event.preventDefault())
+    await userEvent.click(save)
+    expect(hasPendingAnonymousClaim()).toBe(true)
+  })
+
+  it('shows plain-word choices with the recommended pair first and "Bài 1/2" in the flow', async () => {
+    mockCare([])
+    mockCombined([])
+    render(<AnonymousScreening />)
+
+    const radios = screen.getAllByRole('radio')
+    expect(radios.map((radio) => radio.closest('label')?.textContent)).toEqual([
+      expect.stringContaining('Cả hai bài (nên chọn)'),
+      expect.stringContaining('Tâm trạng'),
+      expect.stringContaining('Lo âu'),
+    ])
+    expect(screen.getAllByRole('button', { name: 'Bắt đầu' })).toHaveLength(1)
+    await userEvent.click(screen.getByRole('button', { name: 'Bắt đầu' }))
+    expect(await screen.findByText('Bài 1/2')).toBeVisible()
   })
 
   it('tells the user to sign in before the specialist step of a professional-support meaning', async () => {
@@ -267,6 +321,19 @@ describe('AnonymousScreening', () => {
     ).toBeVisible()
   })
 
+  it('puts the river boat at the chosen instrument and keeps the finished part answered', async () => {
+    mockCare([])
+    mockCombined([])
+    render(<AnonymousScreening />)
+
+    await userEvent.click(screen.getByRole('radio', { name: /^Lo âu/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Bắt đầu' }))
+    const river = await screen.findByTestId('river')
+    expect(river).toHaveAttribute('data-step', '9')
+    expect(river).toHaveAttribute('data-dock', 'true')
+    expect(screen.queryByText(/^Bài \d\/\d$/)).not.toBeInTheDocument()
+  })
+
   it('offers the other test after a single one and keeps the first result', async () => {
     const submitted: string[] = []
     const combinedRequests: URL[] = []
@@ -274,9 +341,7 @@ describe('AnonymousScreening', () => {
     mockCombined(combinedRequests)
     render(<AnonymousScreening />)
 
-    await userEvent.click(
-      screen.getByRole('radio', { name: /Tâm trạng \(PHQ-9\)/ }),
-    )
+    await userEvent.click(screen.getByRole('radio', { name: /^Tâm trạng/ }))
     await userEvent.click(screen.getByRole('button', { name: 'Bắt đầu' }))
     await answerAndSubmit(/Xem kết quả/)
 

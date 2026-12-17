@@ -228,6 +228,61 @@ describe('AppointmentChatPanel', () => {
     )
   })
 
+  it('sends the optional context with the report and moves through the menu with arrow keys', async () => {
+    api.chatEligibility.mockResolvedValue({
+      ...baseDecision,
+      phase: 'ACTIVE',
+      sendAllowed: true,
+    })
+    api.chatHistory.mockResolvedValue({
+      items: [
+        {
+          messageId: '55555555-5555-4555-8555-555555555555',
+          conversationId: appointmentId,
+          senderId: baseDecision.specialistAccountId,
+          clientMessageId: '66666666-6666-4666-8666-666666666666',
+          type: 'TEXT',
+          content: 'report target',
+          sentAt: '2099-09-27T02:05:00Z',
+          state: 'VISIBLE',
+          deletedAt: null,
+          schemaVersion: 1,
+        },
+      ],
+      nextCursor: null,
+      hasMore: false,
+    })
+    api.reportChatMessage.mockResolvedValue({
+      reportId: '77777777-7777-4777-8777-777777777777',
+      state: 'OPEN',
+      duplicate: false,
+    })
+    render(<AppointmentChatPanel appointmentId={appointmentId} />)
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Tùy chọn tin nhắn' }),
+    )
+    const item = screen.getByRole('menuitem', { name: 'Báo cáo tin nhắn' })
+    await waitFor(() => expect(item).toHaveFocus())
+    fireEvent.keyDown(document, { key: 'ArrowDown' })
+    expect(item).toHaveFocus()
+    fireEvent.click(item)
+    fireEvent.click(screen.getByRole('radio', { name: 'Tin rác' }))
+    fireEvent.change(screen.getByRole('textbox', { name: /không bắt buộc/ }), {
+      target: { value: '  Gửi liên tục  ' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi báo cáo' }))
+
+    await waitFor(() => expect(api.reportChatMessage).toHaveBeenCalledTimes(1))
+    expect(api.reportChatMessage.mock.calls[0]?.slice(3)).toEqual([
+      'SPAM',
+      'Gửi liên tục',
+    ])
+    expect(
+      await screen.findByText('Báo cáo đã được gửi để xem xét.'),
+    ).toBeVisible()
+  })
+
   it('keeps a deleted message from the other side reportable, but not your own', async () => {
     api.chatEligibility.mockResolvedValue({
       ...baseDecision,

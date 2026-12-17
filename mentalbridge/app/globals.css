@@ -5068,3 +5068,6 @@ nav {
   outline: 3px dashed var(--teal);
   outline-offset: 1px;
 }
+
+/* Visually hidden, still read by screen readers; global because public routes (anonymous screening, safety directory) use it too. */
+.sr-only{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}

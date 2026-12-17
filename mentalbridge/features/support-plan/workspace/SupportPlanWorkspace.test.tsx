@@ -5,7 +5,6 @@ import { nativeSupportPlanReviewFixture } from '../testing/native-support-plan-r
 import {
   isMamFeatureHiding,
   isMamFeatureSuppressed,
-  useMamSuppress,
 } from '@/features/mam/mam-suppression'
 import {
   findMamTarget,
@@ -184,11 +183,6 @@ vi.mock('../components/ProfessionalSupportPath', () => ({
 }))
 import SupportPlanWorkspace from './SupportPlanWorkspace'
 import { addDays } from './workspace-model'
-
-function HideMam() {
-  useMamSuppress(true, 'hide')
-  return null
-}
 
 const evaluationId = '90000000-0000-4000-8000-000000000669'
 const notFound = () =>
@@ -2427,10 +2421,10 @@ describe('SupportPlan workspace day boundary', () => {
       await user.click(
         screen.getByRole('button', { name: 'Tạm dừng kế hoạch' }),
       )
-      const retry = await screen.findByRole('button', {
-        name: 'Tải lại kế hoạch',
-      })
+      await screen.findByRole('button', { name: 'Tải lại kế hoạch' })
       await user.click(screen.getByRole('tab', { name: 'Hôm nay' }))
+      // On Adjust the reason sits in that tab; Today shows it above the tabs.
+      const retry = screen.getByRole('button', { name: 'Tải lại kế hoạch' })
 
       const pending = deferred<SupportPlanV3>()
       api.getCurrentSupportPlanActions.mockReturnValueOnce(pending.promise)
@@ -2650,7 +2644,7 @@ describe('SupportPlan workspace replacement', () => {
     expect(api.changeNativeSupportPlanStatus).not.toHaveBeenCalled()
   })
 
-  it('opens the review reading inline with the global Mầm, with no model call and no mutation', async () => {
+  it('keeps the review outcome in the adjust dialog, where the global Mầm stays away (modal rule)', async () => {
     const user = userEvent.setup()
     api.reviewNativeSupportPlanReplacement.mockResolvedValue({
       ...nativeSupportPlanReviewFixture(),
@@ -2658,81 +2652,17 @@ describe('SupportPlan workspace replacement', () => {
       proposedPlan: replacement,
     })
     await reachConfirmation(user, true)
-    const toggle = screen.getByRole('button', {
-      name: 'Mầm xem lại tuần của bạn',
-    })
-    expect(toggle).toHaveAttribute('aria-expanded', 'false')
     expect(
-      screen.queryByRole('region', { name: 'Mầm xem lại tuần của bạn' }),
-    ).toBeNull()
-
-    await user.click(toggle)
-    expect(toggle).toHaveAttribute('aria-expanded', 'true')
-    const reading = await screen.findByRole('region', {
-      name: 'Mầm xem lại tuần của bạn',
-    })
-    expect(toggle).toHaveAttribute('aria-controls', reading.id)
-    // The reading fades in; wait for it instead of racing the first frame.
-    await waitFor(() =>
-      expect(
-        within(reading).getByText('Điều MentalBridge đã ghi nhận'),
-      ).toBeVisible(),
-    )
+      within(screen.getByRole('dialog')).getByRole('status'),
+    ).toHaveTextContent(/phương án khác phù hợp|không còn phù hợp|chưa khác/)
+    // ADR Mầm V2: a modal removes her unless it is an approved companion dialog.
     expect(
-      within(reading).queryByRole('button', {
-        name: /Xem chi tiết tại mục Điều chỉnh/,
-      }),
+      screen.queryByRole('button', { name: 'Mầm xem lại tuần của bạn' }),
     ).toBeNull()
     expect(
       legacy.requestSupportPlanActionCompanionExplanation,
     ).not.toHaveBeenCalled()
     expect(api.replaceWithNativeSupportPlan).not.toHaveBeenCalled()
-    expect(api.changeNativeSupportPlanStatus).not.toHaveBeenCalled()
-
-    await user.click(within(reading).getByRole('button', { name: 'Thu gọn' }))
-    await waitFor(() =>
-      expect(
-        screen.queryByRole('region', { name: 'Mầm xem lại tuần của bạn' }),
-      ).toBeNull(),
-    )
-    expect(toggle).toHaveFocus()
-    expect(toggle).toHaveAttribute('aria-expanded', 'false')
-  })
-
-  it('keeps the inline review named and focus on its card when Mầm goes away', async () => {
-    const user = userEvent.setup()
-    api.reviewNativeSupportPlanReplacement.mockResolvedValue({
-      ...nativeSupportPlanReviewFixture(),
-      currentPlan: current,
-      proposedPlan: replacement,
-    })
-    await reachConfirmation(user, true)
-    await user.click(
-      screen.getByRole('button', { name: 'Mầm xem lại tuần của bạn' }),
-    )
-    const reading = await screen.findByRole('region', {
-      name: 'Mầm xem lại tuần của bạn',
-    })
-    const collapse = within(reading).getByRole('button', { name: 'Thu gọn' })
-    // A safety state hides Mầm; the open reading keeps its name without the button.
-    render(<HideMam />)
-    await waitFor(() =>
-      expect(
-        screen.queryByRole('button', { name: 'Mầm xem lại tuần của bạn' }),
-      ).toBeNull(),
-    )
-    expect(
-      screen.getByRole('region', { name: 'Mầm xem lại tuần của bạn' }),
-    ).toBeInTheDocument()
-    await user.click(collapse)
-    await waitFor(() =>
-      expect(
-        screen.queryByRole('region', { name: 'Mầm xem lại tuần của bạn' }),
-      ).toBeNull(),
-    )
-    expect(document.activeElement).toBe(
-      document.querySelector('.mbw-mam-review'),
-    )
   })
 
   it('has no Mầm review button with the legacy presentation', async () => {
@@ -2760,6 +2690,11 @@ describe('SupportPlan workspace replacement', () => {
     )
     const [first, second] = api.replaceWithNativeSupportPlan.mock.calls
     expect(second).toEqual(first)
+    await waitFor(() =>
+      expect(feedback.showActionToast).toHaveBeenCalledWith({
+        title: 'Đã chuyển sang kế hoạch mới',
+      }),
+    )
     expect(first.slice(0, 3)).toEqual([
       otherDraftId,
       replacement.version,

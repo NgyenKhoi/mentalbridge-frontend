@@ -5,19 +5,28 @@
 }
 
 .trigger {
+  position: relative;
   display: inline-grid;
-  width: 2.5rem;
-  height: 2.5rem;
+  width: 32px;
+  height: 32px;
   place-items: center;
   border: 0;
-  border-radius: var(--radius-control);
+  border-radius: 50%;
   background: transparent;
   color: var(--ink-soft);
   cursor: pointer;
   transition:
     background var(--motion-fast) var(--ease-standard),
     color var(--motion-fast) var(--ease-standard),
+    opacity var(--motion-fast) var(--ease-standard),
     transform var(--motion-instant) var(--ease-standard);
+}
+
+/* The 32px circle keeps a 44px touch target. */
+.trigger::after {
+  position: absolute;
+  inset: -6px;
+  content: '';
 }
 
 .trigger:hover,
@@ -78,6 +87,18 @@
   from {
     opacity: 0;
     transform: translateY(var(--motion-distance-sm));
+  }
+}
+
+/* Mouse: show the button on hover or focus; touch keeps it visible. */
+@media (hover: hover) and (pointer: fine) {
+  .trigger {
+    opacity: 0;
+  }
+
+  .trigger:focus-visible,
+  .trigger[aria-expanded='true'] {
+    opacity: 1;
   }
 }
 

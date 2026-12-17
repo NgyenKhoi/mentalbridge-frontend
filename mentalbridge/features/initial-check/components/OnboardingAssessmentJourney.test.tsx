@@ -1123,6 +1123,36 @@ describe('OnboardingAssessmentJourney river crossing and resume', () => {
     ).toBeInTheDocument()
   })
 
+  it('after a GAD-7-only claim, asks PHQ-9 only and finishes the episode without redoing GAD-7', async () => {
+    consented()
+    vi.mocked(getInitialCheckState).mockResolvedValue({
+      phase: 'PHQ9',
+      gad7: { result: { totalScore: 5 } },
+    } as never)
+    render(<OnboardingAssessmentJourney />)
+    await screen.findByText('PHQ-9 — Sàng lọc triệu chứng')
+    expect(document.querySelectorAll('.sr-st.done')).toHaveLength(7)
+    for (let i = 0; i < 9; i++) {
+      fireEvent.click(screen.getByText(i < 8 ? 'Vài ngày' : 'Không có gì'))
+      fireEvent.click(
+        screen.getByText(
+          i < 8
+            ? 'Câu tiếp theo →'
+            : 'Nộp bài & Xem phân tích ý nghĩa kết quả →',
+        ),
+      )
+    }
+
+    expect(await screen.findByText(/^5 \/ 21 Điểm/)).toBeInTheDocument()
+    expect(
+      vi.mocked(submitInitialCheckAssessment).mock.calls.map(([code]) => code),
+    ).toEqual(['PHQ9'])
+    expect(createInitialCheckEvaluation).toHaveBeenCalledWith('INITIAL_CHECK')
+    expect(
+      screen.queryByText('GAD-7 — Sàng lọc triệu chứng lo âu'),
+    ).not.toBeInTheDocument()
+  })
+
   it('starts at PHQ-9 item 1 when Care holds nothing, and when it cannot be read', async () => {
     consented()
     const { unmount } = render(<OnboardingAssessmentJourney />)

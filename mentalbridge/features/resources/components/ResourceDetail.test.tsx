@@ -23,7 +23,6 @@ vi.mock('@/features/mam/mam-events', async (importOriginal) => ({
 
 const api = vi.hoisted(() => ({
   getResourceDetail: vi.fn(),
-  getResourceCatalogue: vi.fn(),
   getResourceProgress: vi.fn(),
   saveResourceProgress: vi.fn(),
   resolveResourcePlanOrigin: vi.fn(),
@@ -57,7 +56,6 @@ const youtube = vi.hoisted(() => {
 vi.mock('../api/browser-resources', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/browser-resources')>()),
   getResourceDetail: api.getResourceDetail,
-  getResourceCatalogue: api.getResourceCatalogue,
 }))
 vi.mock('../api/browser-resource-progress', () => ({
   getResourceProgress: api.getResourceProgress,
@@ -138,10 +136,6 @@ describe('ResourceDetail', () => {
       value: vi.fn(),
     })
     api.getResourceDetail.mockResolvedValue(resource)
-    api.getResourceCatalogue.mockResolvedValue({
-      items: [resource],
-      hasMore: false,
-    })
     api.getResourceProgress.mockResolvedValue([])
     api.resolveResourcePlanOrigin.mockReset()
     api.reconcileTodayResourceCompletion.mockReset()
@@ -163,7 +157,7 @@ describe('ResourceDetail', () => {
     vi.useRealTimers()
   })
 
-  it('renders reviewed detail, embedded video, TOC, and catalogue return', async () => {
+  it('renders reviewed detail, embedded video and TOC', async () => {
     const user = userEvent.setup()
     render(<ResourceDetail resourceId={resource.id} />)
 
@@ -285,10 +279,6 @@ describe('ResourceDetail', () => {
       completionMode: 'STEPS' as const,
     }
     api.getResourceDetail.mockResolvedValue(checklistResource)
-    api.getResourceCatalogue.mockResolvedValue({
-      items: [checklistResource],
-      hasMore: false,
-    })
     const user = userEvent.setup()
     render(
       <ResourceDetail
@@ -319,10 +309,6 @@ describe('ResourceDetail', () => {
       completionMode: 'STEPS' as const,
     }
     api.getResourceDetail.mockResolvedValue(checklistResource)
-    api.getResourceCatalogue.mockResolvedValue({
-      items: [checklistResource],
-      hasMore: false,
-    })
     const user = userEvent.setup()
 
     render(
@@ -445,10 +431,6 @@ describe('ResourceDetail', () => {
       },
     }
     api.getResourceDetail.mockResolvedValue(worksheetResource)
-    api.getResourceCatalogue.mockResolvedValue({
-      items: [worksheetResource],
-      hasMore: false,
-    })
 
     render(<ResourceDetail resourceId={worksheetResource.id} />)
 
@@ -477,10 +459,6 @@ describe('ResourceDetail', () => {
       },
     }
     api.getResourceDetail.mockResolvedValue(activationResource)
-    api.getResourceCatalogue.mockResolvedValue({
-      items: [activationResource],
-      hasMore: false,
-    })
 
     render(<ResourceDetail resourceId={activationResource.id} />)
 
@@ -509,10 +487,6 @@ describe('ResourceDetail', () => {
       },
     }
     api.getResourceDetail.mockResolvedValue(structuredResource)
-    api.getResourceCatalogue.mockResolvedValue({
-      items: [structuredResource],
-      hasMore: false,
-    })
 
     render(<ResourceDetail resourceId={structuredResource.id} />)
 
@@ -529,6 +503,21 @@ describe('ResourceDetail', () => {
       screen.getByText(/chọn một bước vừa sức trong kế hoạch/i),
     ).toBeVisible()
     expect(screen.queryByText(resource.contentBody)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Resource (trước|tiếp theo)/)).toBeNull()
+    expect(screen.getByRole('link', { name: 'Khám phá thêm' })).toHaveAttribute(
+      'href',
+      '/resources',
+    )
+
+    const user = userEvent.setup()
+    await user.click(
+      screen.getByRole('button', { name: 'Đánh dấu hoàn thành' }),
+    )
+    await user.click(
+      await screen.findByRole('button', { name: 'Xác nhận hoàn thành' }),
+    )
+    const done = await screen.findByRole('button', { name: 'Đã hoàn thành' })
+    expect(done).toBeDisabled()
   })
 
   it('highlights each timed practice cue as the session advances', async () => {
@@ -562,10 +551,6 @@ describe('ResourceDetail', () => {
       sourceReviewStatus: 'REVIEWED' as const,
     }
     api.getResourceDetail.mockResolvedValue(timedResource)
-    api.getResourceCatalogue.mockResolvedValue({
-      items: [timedResource],
-      hasMore: false,
-    })
 
     render(
       <ResourceDetail

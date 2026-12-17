@@ -61,6 +61,7 @@ const openDispute = {
   resultingSessionOutcome: null,
   creditAction: null,
   version: 0,
+  evidenceImages: [] as unknown[],
 }
 
 async function openDialog(user: ReturnType<typeof userEvent.setup>) {
@@ -224,6 +225,62 @@ describe('AppointmentDisputePanel', () => {
     await waitFor(() => expect(client.openDispute).not.toHaveBeenCalled())
     expect(
       screen.queryByText(/ACCESS_LOG|CONNECTION_INCIDENT/),
+    ).not.toBeInTheDocument()
+  })
+
+  it('offers the conduct reason to the user only', async () => {
+    const user = userEvent.setup()
+    const { unmount } = render(
+      <AppointmentDisputePanel
+        appointment={appointment}
+        role="USER"
+        generatedAt="2099-09-27T04:00:00Z"
+      />,
+    )
+    await openDialog(user)
+    expect(
+      screen.getByRole('radio', { name: /Thái độ của chuyên gia/ }),
+    ).toBeInTheDocument()
+    unmount()
+    render(
+      <AppointmentDisputePanel
+        appointment={appointment}
+        role="SPECIALIST"
+        generatedAt="2099-09-27T04:00:00Z"
+      />,
+    )
+    await openDialog(user)
+    expect(
+      screen.queryByRole('radio', { name: /Thái độ của chuyên gia/ }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('lets the user add evidence images to their open dispute only', async () => {
+    client.dispute.mockResolvedValue({
+      ...openDispute,
+      reasonCode: 'SPECIALIST_CONDUCT',
+    })
+    const { unmount } = render(
+      <AppointmentDisputePanel
+        appointment={appointment}
+        role="USER"
+        generatedAt="2099-09-27T04:00:00Z"
+      />,
+    )
+    expect(
+      await screen.findByRole('button', { name: 'Chọn ảnh' }),
+    ).toBeInTheDocument()
+    unmount()
+    render(
+      <AppointmentDisputePanel
+        appointment={appointment}
+        role="SPECIALIST"
+        generatedAt="2099-09-27T04:00:00Z"
+      />,
+    )
+    await screen.findByText('Yêu cầu đang được xem xét')
+    expect(
+      screen.queryByRole('button', { name: 'Chọn ảnh' }),
     ).not.toBeInTheDocument()
   })
 })

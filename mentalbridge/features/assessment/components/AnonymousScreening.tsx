@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { ArrowRight, Info, RotateCcw, ShieldCheck } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
 import { Disclosure } from '@/components/ui/Disclosure'
 import type { Instrument } from '@/features/assessment/api/care-contract'
@@ -12,7 +12,14 @@ import {
   type AssessmentView,
 } from '@/features/assessment/api/browser-care'
 import type { AnonymousCombinedScreeningMeaning } from '@/features/assessment/api/care-contract'
-import AssessmentFlow, { screeningMeanings } from './AssessmentFlow'
+import { savePendingAnonymousClaim } from '@/features/assessment/api/anonymous-claim'
+import { ScreeningRiverStage } from '@/features/initial-check/components/screening-river/ScreeningRiverStage'
+import { isCalmMode } from '@/features/initial-check/components/screening-river/river-mam-cues'
+import { useReactiveReducedMotion } from '@/lib/animations/use-reduced-motion'
+import AssessmentFlow, {
+  screeningMeanings,
+  type AssessmentProgress,
+} from './AssessmentFlow'
 import { CombinedMeaningCard, SeverityBand } from './CombinedMeaningCard'
 
 import './combined-meaning-card.css'
@@ -21,12 +28,20 @@ import './anonymous-screening.css'
 type Choice = Instrument | 'BOTH'
 
 const choices: ReadonlyArray<{ value: Choice; label: string; hint: string }> = [
-  { value: 'BOTH', label: 'Cả hai bài', hint: 'Tâm trạng và lo âu · 16 câu' },
-  { value: 'PHQ9', label: 'Tâm trạng (PHQ-9)', hint: '9 câu' },
-  { value: 'GAD7', label: 'Lo âu (GAD-7)', hint: '7 câu' },
+  {
+    value: 'BOTH',
+    label: 'Cả hai bài (nên chọn)',
+    hint: 'Tâm trạng và lo âu · 16 câu',
+  },
+  { value: 'PHQ9', label: 'Tâm trạng', hint: 'Bài PHQ-9 · 9 câu' },
+  { value: 'GAD7', label: 'Lo âu', hint: 'Bài GAD-7 · 7 câu' },
 ]
 const names: Record<Instrument, string> = { PHQ9: 'PHQ-9', GAD7: 'GAD-7' }
 const order: readonly Instrument[] = ['PHQ9', 'GAD7']
+// Each instrument's first station on the screening river (PHQ-9 has 9 questions, GAD-7 has 7).
+const riverStart: Record<Instrument, number> = { PHQ9: 0, GAD7: 9 }
+const riverCount: Record<Instrument, number> = { PHQ9: 9, GAD7: 7 }
+const noop = () => undefined
 
 function Actions({
   missing,
@@ -40,23 +55,45 @@ function Actions({
   return (
     <>
       <div className="combined-meaning-actions">
-        {missing && (
-          <button
-            className="combined-meaning-primary"
-            type="button"
-            onClick={onAddOther}
-          >
-            Làm thêm bài {names[missing]} <ArrowRight aria-hidden="true" />
-          </button>
-        )}
         <Link className="combined-meaning-secondary" href="/safety-directory">
           Tôi cần hỗ trợ ngay
         </Link>
       </div>
+      <section
+        className="anonymous-next"
+        aria-labelledby="anonymous-next-title"
+      >
+        <h2 id="anonymous-next-title">Bước tiếp theo</h2>
+        <p>
+          Kết quả này chưa được lưu. Tạo tài khoản để giữ lại và xem lại sau.
+        </p>
+        <div className="anonymous-next-actions">
+          <Link
+            className="combined-meaning-primary"
+            href="/register"
+            onClick={() => savePendingAnonymousClaim()}
+          >
+            Tạo tài khoản để lưu kết quả
+          </Link>
+          <Link
+            className="combined-meaning-quiet"
+            href="/login"
+            onClick={() => savePendingAnonymousClaim()}
+          >
+            Đăng nhập
+          </Link>
+        </div>
+      </section>
       <div className="combined-meaning-utility">
-        <Link className="combined-meaning-quiet" href="/register">
-          Tạo tài khoản
-        </Link>
+        {missing && (
+          <button
+            className="combined-meaning-quiet"
+            type="button"
+            onClick={onAddOther}
+          >
+            Làm thêm bài {names[missing]}
+          </button>
+        )}
         <button
           className="combined-meaning-quiet"
           type="button"
@@ -162,7 +199,6 @@ function Result({
           <p className="combined-meaning-disclaimer">
             <Info aria-hidden="true" />
             Dựa trên câu trả lời trong 14 ngày qua, không phải chẩn đoán y khoa.
-            Kết quả ẩn danh không được lưu vào tài khoản.
           </p>
           {combinedNote && (
             <p className="combined-meaning-disclaimer" role="status">
@@ -232,15 +268,7 @@ function Results({
     return (
       <CombinedMeaningCard
         meaning={combined}
-        afterActions={
-          <>
-            <Actions onAddOther={onAddOther} onRestart={onRestart} />
-            <p className="combined-meaning-disclaimer">
-              <Info aria-hidden="true" />
-              Kết quả ẩn danh không được lưu vào tài khoản.
-            </p>
-          </>
-        }
+        afterActions={<Actions onAddOther={onAddOther} onRestart={onRestart} />}
       />
     )
   return (
@@ -264,6 +292,8 @@ export default function AnonymousScreening() {
   const [choice, setChoice] = useState<Choice | null>(null)
   const [results, setResults] = useState<AssessmentView[]>([])
   const [starting, setStarting] = useState(false)
+  const [progress, setProgress] = useState<AssessmentProgress | null>(null)
+  const reducedMotion = useReactiveReducedMotion()
 
   const start = async () => {
     setStarting(true)
@@ -273,9 +303,14 @@ export default function AnonymousScreening() {
     setChoice(pick)
     setStarting(false)
   }
+  const onProgress = useCallback(
+    (value: AssessmentProgress) => setProgress(value),
+    [],
+  )
   const reset = () => {
     setChoice(null)
     setResults([])
+    setProgress(null)
   }
 
   if (!choice) {
@@ -286,7 +321,10 @@ export default function AnonymousScreening() {
       >
         <header>
           <h1 id="anonymous-choose-title">Bạn muốn làm bài nào?</h1>
-          <p>Không cần đăng nhập. Kết quả không được lưu vào tài khoản.</p>
+          <p>
+            Không cần đăng nhập. Làm xong, bạn có thể tạo tài khoản để lưu kết
+            quả.
+          </p>
         </header>
         <fieldset className="care-question">
           <legend className="sr-only">Chọn bài sàng lọc</legend>
@@ -331,6 +369,12 @@ export default function AnonymousScreening() {
 
   const instruments = choice === 'BOTH' ? order : [choice]
   const next = instruments.find((i) => !results.some((r) => r.instrument === i))
+  const live = next ? progress : null
+  const stations = (instrument: Instrument) =>
+    Array.from(
+      { length: riverCount[instrument] },
+      (_, i) => riverStart[instrument] + i,
+    )
 
   return (
     <div className="anonymous-screening">
@@ -346,12 +390,40 @@ export default function AnonymousScreening() {
             </button>
             {instruments.length > 1 && (
               <p>
-                Bài {results.length + 1} / {instruments.length}
+                Bài {results.length + 1}/{instruments.length}
               </p>
             )}
           </div>
+          <div className="anonymous-river">
+            <ScreeningRiverStage
+              stepIndex={riverStart[next] + (live?.step ?? 0)}
+              answered={[
+                ...results.flatMap((item) => stations(item.instrument)),
+                ...(live?.answered ?? []).map((i) => riverStart[next] + i),
+              ]}
+              calm={
+                isCalmMode(live?.item9) ||
+                results.some(
+                  (item) =>
+                    item.result.safetyStatus === 'POSITIVE_SAFETY_SCREEN',
+                )
+              }
+              submitting={live?.submitting ?? false}
+              submitFailed={false}
+              pickTick={live?.answered.length ?? 0}
+              mamVisible
+              reducedMotion={reducedMotion}
+              finishing={
+                (live?.submitting ?? false) &&
+                next === instruments[instruments.length - 1]
+              }
+              startAtDock={choice === 'GAD7'}
+              onCrossed={noop}
+            />
+          </div>
           <AssessmentFlow
             key={next}
+            onProgress={onProgress}
             mode="anonymous"
             instrument={next}
             returnHref="/"
@@ -360,9 +432,10 @@ export default function AnonymousScreening() {
                 ? 'Sang bài tiếp theo'
                 : 'Xem kết quả'
             }
-            onCompleted={(assessment) =>
+            onCompleted={(assessment) => {
+              setProgress(null)
               setResults((current) => [...current, assessment])
-            }
+            }}
           />
         </>
       ) : (

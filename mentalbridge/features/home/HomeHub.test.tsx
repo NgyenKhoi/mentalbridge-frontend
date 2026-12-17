@@ -23,7 +23,9 @@ import {
 } from './testing/home-next-step-fixture'
 
 const location = vi.hoisted(() => ({ query: '' }))
+const router = vi.hoisted(() => ({ replace: vi.fn() }))
 vi.mock('next/navigation', () => ({
+  useRouter: () => router,
   useSearchParams: () => new URLSearchParams(location.query),
 }))
 vi.mock('./browser-home-next-step', () => ({ getHomeNextStep: vi.fn() }))
@@ -110,6 +112,20 @@ beforeEach(() => {
 })
 
 describe('HomeHub', () => {
+  it('sends a pending anonymous-result save to the claim step (Google sign-in lands here), and nothing else', () => {
+    const { unmount } = render(<HomeHub />)
+    expect(router.replace).not.toHaveBeenCalled()
+    unmount()
+
+    window.localStorage.setItem(
+      'mentalbridge.anonymous-claim',
+      String(Date.now() + 60_000),
+    )
+    render(<HomeHub />)
+    expect(router.replace).toHaveBeenCalledWith('/assessment/anonymous/claim')
+    window.localStorage.removeItem('mentalbridge.anonymous-claim')
+  })
+
   it('keeps every section in approved reading order while the next step loads', () => {
     vi.mocked(getHomeNextStep).mockReturnValue(new Promise(() => {}))
     const { container } = render(<HomeHub />)

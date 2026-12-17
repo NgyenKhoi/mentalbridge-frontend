@@ -32,3 +32,30 @@
   display: grid;
   gap: 2px;
 }
+.anonymous-river {
+  position: relative;
+  height: min(32svh, 280px);
+  min-height: 190px;
+}
+.anonymous-next {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card, 16px);
+  background: var(--surface);
+}
+.anonymous-next h2,
+.anonymous-next p {
+  margin: 0;
+}
+.anonymous-next p {
+  color: var(--ink-soft);
+  line-height: 1.6;
+}
+.anonymous-next-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}

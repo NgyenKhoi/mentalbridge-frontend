@@ -149,8 +149,10 @@ export const parseConversation = (
         'createdAt',
         'contextKinds',
         'suggestion',
+        'safetyReply',
         'channel',
       ]) ||
+      (message.safetyReply !== undefined && message.safetyReply !== true) ||
       (message.channel !== undefined && message.channel !== 'VOICE') ||
       typeof message.messageId !== 'string' ||
       !uuid.test(message.messageId) ||
@@ -224,7 +226,9 @@ export const parseSend = (value: unknown): CompanionSend | null => {
       'contextKinds',
       'quota',
       'suggestion',
+      'safetyReply',
     ]) ||
+    (value.safetyReply !== undefined && value.safetyReply !== true) ||
     typeof value.conversationId !== 'string' ||
     !uuid.test(value.conversationId) ||
     (value.title !== undefined && !validTitle(value.title)) ||

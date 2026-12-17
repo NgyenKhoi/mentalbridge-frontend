@@ -2,14 +2,16 @@ import Link from 'next/link'
 import { Check } from 'lucide-react'
 
 import type { GuidedJourney } from '@/features/assessment/api/care-contract'
+import { hasRunningPlan } from './guided-continuation'
 
 export default function GuidedJourneySteps({
   journey,
   onRetry,
 }: Readonly<{ journey: GuidedJourney; onRetry: () => void }>) {
+  const planStarted = hasRunningPlan(journey)
   return (
     <nav className="support-guide-steps" aria-label="Các bước sau sàng lọc">
-      <ol>
+      <ol className={planStarted ? 'plan-started' : undefined}>
         <li className="completed">
           <Link
             className="support-guide-step"
@@ -37,15 +39,29 @@ export default function GuidedJourneySteps({
             </span>
           </span>
         </li>
-        <li>
-          <span className="support-guide-step">
-            <span className="support-guide-step-marker">3</span>
-            <span className="support-guide-step-copy">
-              <strong>Bước tiếp theo</strong>
-              <small>Sau khi xem gợi ý</small>
+        {planStarted ? (
+          <li className="completed">
+            <Link className="support-guide-step" href="/support-plan">
+              <span className="support-guide-step-marker support-guide-step-done">
+                <Check aria-hidden="true" />
+              </span>
+              <span className="support-guide-step-copy">
+                <strong>Bước tiếp theo</strong>
+                <small>Đã có kế hoạch · mở kế hoạch</small>
+              </span>
+            </Link>
+          </li>
+        ) : (
+          <li>
+            <span className="support-guide-step">
+              <span className="support-guide-step-marker">3</span>
+              <span className="support-guide-step-copy">
+                <strong>Bước tiếp theo</strong>
+                <small>Sau khi xem gợi ý</small>
+              </span>
             </span>
-          </span>
-        </li>
+          </li>
+        )}
       </ol>
       {journey.entitlementStatus === 'UNAVAILABLE' && (
         <p className="support-guide-steps-note" role="status">

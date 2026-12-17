@@ -137,3 +137,76 @@ describe('AdaptiveReview preferred option', () => {
     expect(screen.queryByText('Hợp với điều bạn vừa chọn')).toBeNull()
   })
 })
+
+describe('AdaptiveReview adjust and specialist paths', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    api.getAdaptiveSupportPlanReview.mockResolvedValue(adaptiveReviewFixture())
+  })
+
+  it('offers adjusting the plan and opens the adjust dialog on request', async () => {
+    const onAdjust = vi.fn()
+    renderReview({ onAdjust })
+    fireEvent.click(
+      await screen.findByRole('radio', { name: /Điều chỉnh kế hoạch/ }),
+    )
+    expect(screen.getByText(/Thay đổi áp dụng từ ngày mai/)).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Mở phần điều chỉnh' }))
+    expect(onAdjust).toHaveBeenCalledOnce()
+    expect(api.confirmAdaptiveReviewOption).not.toHaveBeenCalled()
+  })
+
+  it('never offers talking to a specialist as a choice', async () => {
+    renderReview({ onAdjust: vi.fn() })
+    await screen.findByRole('radio', { name: /Điều chỉnh kế hoạch/ })
+    expect(screen.queryByRole('radio', { name: /chuyên gia/i })).toBeNull()
+    expect(screen.queryByText(/Trao đổi với chuyên gia/)).toBeNull()
+  })
+
+  it('keeps one quiet link to specialists when the latest band is moderate or higher', async () => {
+    const review = adaptiveReviewFixture()
+    const summary = review.reassessment.summary!
+    const [phq9, gad7] = summary.screening.trends
+    api.getAdaptiveSupportPlanReview.mockResolvedValue({
+      ...review,
+      reassessment: {
+        ...review.reassessment,
+        summary: {
+          ...summary,
+          screening: {
+            ...summary.screening,
+            trends: [
+              {
+                ...phq9,
+                current: { ...phq9.current!, screeningLevel: 'MODERATE' },
+              },
+              gad7,
+            ],
+          },
+        },
+      },
+    })
+    renderReview()
+    expect(
+      await screen.findByRole('link', { name: 'Tìm chuyên gia' }),
+    ).toHaveAttribute('href', '/specialists')
+  })
+
+  it('shows no specialist link for a mild band', async () => {
+    renderReview()
+    await screen.findByText('Giữ kế hoạch này thêm 14 ngày', { exact: false })
+    expect(screen.queryByRole('link', { name: 'Tìm chuyên gia' })).toBeNull()
+  })
+
+  it('says why a new plan waits while a change is unsaved', async () => {
+    renderReview({ onProposeReplacement: vi.fn(), locked: true })
+    fireEvent.click(
+      await screen.findByRole('radio', { name: /Lập kế hoạch mới/ }),
+    )
+    expect(
+      screen.getByRole('button', { name: label }),
+    ).toHaveAccessibleDescription(
+      'Hãy lưu hoặc hoàn tác thay đổi đang dở trước khi lập kế hoạch mới.',
+    )
+  })
+})
