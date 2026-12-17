@@ -1,30 +1,30 @@
-import { useEffect, useMemo, type RefObject } from 'react'
+import { useEffect, useMemo, useState, type RefObject } from 'react'
 import {
-  LayoutAnimation,
+  Animated,
   StyleSheet,
   Vibration,
   View,
+  type LayoutChangeEvent,
   type ScrollView,
 } from 'react-native'
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons'
 
 import { Text } from '@/components/Text'
 import { MamCharacter } from '@/mam/MamCharacter'
 import { useMamShot } from '@/mam/use-mam-shot'
-import { Pressable } from '@/mam/Pressable'
 import { useReactiveReducedMotion } from '@/mam/use-reduced-motion'
 import { colors, radii, spacing, typography } from '@/theme/tokens'
 
 import { ScreeningQuestion } from './ScreeningQuestion'
 import type { Questionnaire } from './assessment-contract'
+import { riverMamBehavior, riverMamOneShot } from './river-mam-cues'
 
 export type RiverAction = Readonly<{
   kind: 'select' | 'next' | 'back'
   key: string
+  from?: number
+  to?: number
 }>
-
-export function riverMamBehavior(item9Positive: boolean) {
-  return item9Positive ? 'gentle' : 'curious'
-}
 
 export function ScreeningRiverStage({
   questionnaire,
@@ -47,6 +47,10 @@ export function ScreeningRiverStage({
 }>) {
   const { shot, play } = useMamShot('screening-river')
   const reducedMotion = useReactiveReducedMotion()
+  const [boatY] = useState(() => new Animated.Value(0))
+  const [stageY, setStageY] = useState(0)
+  const [mapY, setMapY] = useState(0)
+  const [stationY, setStationY] = useState<Record<number, number>>({})
   const stationCount = questionnaire.questions.length
   const stationLabels = useMemo(
     () =>
@@ -56,31 +60,39 @@ export function ScreeningRiverStage({
 
   useEffect(() => {
     if (!action) return
-    const kind = item9Positive
-      ? action.kind === 'back'
-        ? 'look_around'
-        : 'nod'
-      : action.kind === 'back'
-        ? 'look_around'
-        : action.kind === 'next'
-          ? 'wave'
-          : 'nod'
-    play(kind)
+    play(
+      riverMamOneShot(
+        action.kind === 'select'
+          ? { type: 'pick' }
+          : { type: 'sail', from: action.from ?? step, to: action.to ?? step },
+        item9Positive,
+      ),
+    )
     if (action.kind === 'select') Vibration.vibrate(8)
-  }, [action, item9Positive, play])
+  }, [action, item9Positive, play, step])
 
   useEffect(() => {
-    if (!reducedMotion)
-      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut)
+    const target = stationY[step]
+    if (target === undefined) return
+    if (reducedMotion) boatY.setValue(target)
+    else
+      Animated.timing(boatY, {
+        toValue: target,
+        duration: 420,
+        useNativeDriver: true,
+      }).start()
     scrollRef?.current?.scrollTo({
-      y: Math.max(0, step * 92 - 120),
+      y: Math.max(0, stageY + mapY + target - 120),
       animated: !reducedMotion,
     })
-  }, [reducedMotion, scrollRef, step])
+  }, [boatY, mapY, reducedMotion, scrollRef, stageY, stationY, step])
 
   return (
     <View
       accessibilityLabel="Hành trình Thuyền lá qua sông"
+      onLayout={(event: LayoutChangeEvent) =>
+        setStageY(event.nativeEvent.layout.y)
+      }
       style={styles.stage}
     >
       <View style={styles.hero}>
@@ -92,13 +104,6 @@ export function ScreeningRiverStage({
           <Text style={styles.heroBody}>
             Mầm đi cùng bạn từng bước. Bạn có thể quay lại bất cứ lúc nào.
           </Text>
-        </View>
-        <View style={styles.mamDock}>
-          <MamCharacter
-            size={92}
-            behavior={riverMamBehavior(item9Positive)}
-            oneShot={shot}
-          />
         </View>
       </View>
 
@@ -119,14 +124,51 @@ export function ScreeningRiverStage({
         accessibilityLabel="Bản đồ tiến trình sàng lọc"
         accessibilityRole="progressbar"
         accessibilityValue={{ min: 0, max: stationCount, now: step + 1 }}
+        onLayout={(event: LayoutChangeEvent) =>
+          setMapY(event.nativeEvent.layout.y)
+        }
         style={styles.map}
       >
         <View style={styles.riverLine} />
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.boat,
+            {
+              opacity: stationY[step] === undefined ? 0 : 1,
+              transform: [{ translateY: boatY }],
+            },
+          ]}
+        >
+          <MamCharacter
+            size={44}
+            behavior={riverMamBehavior({
+              calm: item9Positive,
+              submitting: busy,
+              submitFailed: false,
+            })}
+            oneShot={shot}
+          />
+          <MaterialCommunityIcons
+            name="sail-boat"
+            size={25}
+            color={colors.tealDeep}
+          />
+        </Animated.View>
         {stationLabels.map((label, index) => {
           const active = index === step
           const complete = index < step
           return (
-            <View key={label} style={styles.stationRow}>
+            <View
+              key={label}
+              style={styles.stationRow}
+              onLayout={(event: LayoutChangeEvent) => {
+                const y = event.nativeEvent.layout.y
+                setStationY((current) =>
+                  current[index] === y ? current : { ...current, [index]: y },
+                )
+              }}
+            >
               <View
                 style={[
                   styles.station,
@@ -140,7 +182,15 @@ export function ScreeningRiverStage({
                     (active || complete) && styles.stationNumberActive,
                   ]}
                 >
-                  {active ? '⛵' : complete ? '✓' : index + 1}
+                  {complete ? (
+                    <MaterialCommunityIcons
+                      name="check"
+                      size={18}
+                      color={colors.tealDeep}
+                    />
+                  ) : active ? null : (
+                    index + 1
+                  )}
                 </Text>
               </View>
               <Text
@@ -164,14 +214,6 @@ export function ScreeningRiverStage({
           busy={busy}
           onSelect={onSelect}
         />
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Tạm dừng hành trình"
-          style={styles.pause}
-          onPress={() => play('look_around')}
-        >
-          <Text style={styles.pauseText}>Tạm dừng một chút</Text>
-        </Pressable>
       </View>
     </View>
   )
@@ -181,8 +223,8 @@ const styles = StyleSheet.create({
   stage: { gap: spacing.lg, paddingBottom: spacing.lg },
   hero: {
     alignItems: 'center',
-    backgroundColor: '#EAF5ED',
-    borderColor: '#D5E9D9',
+    backgroundColor: colors.surfaceSoft,
+    borderColor: colors.tealPale,
     borderRadius: radii.panel,
     flexDirection: 'row',
     gap: spacing.md,
@@ -208,7 +250,6 @@ const styles = StyleSheet.create({
     fontSize: typography.body,
     lineHeight: typography.bodyLineHeight,
   },
-  mamDock: { alignItems: 'center', justifyContent: 'center', width: 94 },
   map: {
     gap: 4,
     minHeight: 120,
@@ -217,7 +258,7 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   riverLine: {
-    backgroundColor: '#B6D6CB',
+    backgroundColor: colors.tealPale,
     borderRadius: 3,
     bottom: 14,
     left: 28,
@@ -229,12 +270,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     flexDirection: 'row',
     gap: spacing.md,
-    minHeight: 38,
+    minHeight: 64,
+  },
+  boat: {
+    alignItems: 'center',
+    position: 'absolute',
+    right: spacing.sm,
+    top: 0,
+    zIndex: 2,
   },
   station: {
     alignItems: 'center',
-    backgroundColor: '#F0F4EF',
-    borderColor: '#B7CFC6',
+    backgroundColor: colors.background,
+    borderColor: colors.tealPale,
     borderRadius: 18,
     borderWidth: 2,
     height: 32,
@@ -247,8 +295,8 @@ const styles = StyleSheet.create({
     borderColor: colors.teal,
   },
   stationActive: {
-    backgroundColor: '#FFF2D9',
-    borderColor: '#D89E38',
+    backgroundColor: colors.surfaceSoft,
+    borderColor: colors.amber,
     transform: [{ scale: 1.12 }],
   },
   stationNumber: { color: colors.inkSoft, fontSize: 12, fontWeight: '800' },
@@ -257,8 +305,8 @@ const styles = StyleSheet.create({
   stationLabelActive: { color: colors.ink, fontWeight: '800' },
   questionCard: { gap: spacing.xs },
   branchPoint: {
-    backgroundColor: '#FFF8E8',
-    borderColor: '#F0D99B',
+    backgroundColor: colors.surfaceSoft,
+    borderColor: colors.amber,
     borderRadius: radii.panel,
     borderWidth: 1,
     gap: spacing.xs,
@@ -266,15 +314,4 @@ const styles = StyleSheet.create({
   },
   branchTitle: { color: colors.ink, fontSize: 14, fontWeight: '800' },
   branchBody: { color: colors.inkSoft, fontSize: 13, lineHeight: 19 },
-  pause: {
-    alignSelf: 'center',
-    minHeight: 40,
-    justifyContent: 'center',
-    paddingHorizontal: spacing.md,
-  },
-  pauseText: {
-    color: colors.inkSoft,
-    fontSize: 13,
-    textDecorationLine: 'underline',
-  },
 })

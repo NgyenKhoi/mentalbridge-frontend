@@ -12,6 +12,7 @@ import { Text, TextInput } from '@/components/Text'
 import { Pressable } from '@/mam/Pressable'
 
 import { ScreeningRiverStage, type RiverAction } from './ScreeningRiverStage'
+import { screeningCalmMode } from './river-mam-cues'
 import {
   SupportGuideCard,
   SupportGuideSkeleton,
@@ -562,21 +563,23 @@ export function AssessmentJourneyScreen({
   const [step, setStep] = useState(0)
   const [acknowledged, setAcknowledged] = useState(false)
   const [riverAction, setRiverAction] = useState<RiverAction | undefined>()
+  const [phq9SafetyPositive, setPhq9SafetyPositive] = useState(false)
   const riverScrollRef = useRef<ScrollView>(null)
   const consentKey = useRef(randomUUID())
   const assessmentKey = useRef(randomUUID())
 
   const subject = session?.subject
-  // Safety results still use the dedicated support flow. During item 9, Mầm switches to a gentle pose instead of celebrating.
+  // Keep the river as the sole companion during questions and preserve the safety result flow.
   const item9 =
     view.name === 'questionnaire'
       ? view.data.questionnaire.questions.find((q) => q.itemNumber === 9)
       : undefined
   useMamSuppress(
-    !reassessment &&
-      view.name === 'completed' &&
-      (view.data.evaluation.supportTier === 'SAFETY_FOLLOW_UP_RECOMMENDED' ||
-        view.data.guide?.safety.status === 'POSITIVE_SAFETY_SCREEN'),
+    view.name === 'questionnaire' ||
+      (!reassessment &&
+        view.name === 'completed' &&
+        (view.data.evaluation.supportTier === 'SAFETY_FOLLOW_UP_RECOMMENDED' ||
+          view.data.guide?.safety.status === 'POSITIVE_SAFETY_SCREEN')),
     'hide',
   )
 
@@ -646,6 +649,13 @@ export function AssessmentJourneyScreen({
     ])
     if (questionnaire.instrument !== instrument) {
       throw new Error('Questionnaire instrument mismatch')
+    }
+    if (instrument === 'PHQ9') setPhq9SafetyPositive(false)
+    else if (episode.phq9AssessmentId) {
+      const phq9 = await api.getAssessment(episode.phq9AssessmentId)
+      setPhq9SafetyPositive(
+        phq9.result.safetyStatus === 'POSITIVE_SAFETY_SCREEN',
+      )
     }
     setAnswers({})
     setStep(0)
@@ -816,6 +826,12 @@ export function AssessmentJourneyScreen({
         assessmentKey.current,
       )
       submissionConfirmed = true
+      if (questionnaire.instrument === 'PHQ9') {
+        const nine = questionnaire.questions.find((q) => q.itemNumber === 9)
+        setPhq9SafetyPositive(
+          Boolean(nine && (answers[nine.questionId] ?? 0) > 0),
+        )
+      }
       // Halfway through: Mầm says so once a day, but never after an answer to item 9 (thoughts of self-harm).
       if (!reassessment && questionnaire.instrument === 'PHQ9') {
         const nine = questionnaire.questions.find((q) => q.itemNumber === 9)
@@ -931,7 +947,7 @@ export function AssessmentJourneyScreen({
     )
 
     return (
-      <Screen key={step} scrollRef={riverScrollRef}>
+      <Screen scrollRef={riverScrollRef}>
         <BackButton onPress={returnToOverview} />
         <Text style={styles.eyebrow}>SÀNG LỌC CÁ NHÂN</Text>
         <Text accessibilityRole="header" style={styles.title}>
@@ -942,11 +958,11 @@ export function AssessmentJourneyScreen({
           step={step}
           selected={selectedValue}
           busy={working}
-          item9Positive={
-            questionnaire.instrument === 'PHQ9' &&
-            item9 !== undefined &&
-            (answers[item9.questionId] ?? 0) > 0
-          }
+          item9Positive={screeningCalmMode(
+            questionnaire.instrument,
+            phq9SafetyPositive,
+            item9 ? answers[item9.questionId] : undefined,
+          )}
           action={riverAction}
           scrollRef={riverScrollRef}
           onSelect={(value) => {
@@ -1000,6 +1016,8 @@ export function AssessmentJourneyScreen({
             onPress={() => {
               setRiverAction({
                 kind: 'back',
+                from: step,
+                to: step - 1,
                 key: `back:${step}:${Date.now()}`,
               })
               setStep((current) => current - 1)
@@ -1018,6 +1036,8 @@ export function AssessmentJourneyScreen({
               onPress={() => {
                 setRiverAction({
                   kind: 'next',
+                  from: step,
+                  to: step + 1,
                   key: `next:${step}:${Date.now()}`,
                 })
                 setStep((current) => current + 1)
