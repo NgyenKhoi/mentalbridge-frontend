@@ -61,6 +61,7 @@ test.describe('consolidated admin console', () => {
       '/admin/specialists',
       '/admin/content',
       '/admin/moderation',
+      '/admin/safety-directory',
       '/admin/appointments',
       '/admin/payments',
       '/admin/payouts',
