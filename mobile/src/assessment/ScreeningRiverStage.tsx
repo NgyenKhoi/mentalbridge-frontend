@@ -1,0 +1,280 @@
+import { useEffect, useMemo, type RefObject } from 'react'
+import {
+  LayoutAnimation,
+  StyleSheet,
+  Vibration,
+  View,
+  type ScrollView,
+} from 'react-native'
+
+import { Text } from '@/components/Text'
+import { MamCharacter } from '@/mam/MamCharacter'
+import { useMamShot } from '@/mam/use-mam-shot'
+import { Pressable } from '@/mam/Pressable'
+import { useReactiveReducedMotion } from '@/mam/use-reduced-motion'
+import { colors, radii, spacing, typography } from '@/theme/tokens'
+
+import { ScreeningQuestion } from './ScreeningQuestion'
+import type { Questionnaire } from './assessment-contract'
+
+export type RiverAction = Readonly<{
+  kind: 'select' | 'next' | 'back'
+  key: string
+}>
+
+export function riverMamBehavior(item9Positive: boolean) {
+  return item9Positive ? 'gentle' : 'curious'
+}
+
+export function ScreeningRiverStage({
+  questionnaire,
+  step,
+  selected,
+  busy,
+  item9Positive,
+  action,
+  scrollRef,
+  onSelect,
+}: Readonly<{
+  questionnaire: Questionnaire
+  step: number
+  selected: number | undefined
+  busy: boolean
+  item9Positive: boolean
+  action?: RiverAction | undefined
+  scrollRef?: RefObject<ScrollView | null>
+  onSelect: (value: number) => void
+}>) {
+  const { shot, play } = useMamShot('screening-river')
+  const reducedMotion = useReactiveReducedMotion()
+  const stationCount = questionnaire.questions.length
+  const stationLabels = useMemo(
+    () =>
+      questionnaire.questions.map((question) => `Trạm ${question.itemNumber}`),
+    [questionnaire.questions],
+  )
+
+  useEffect(() => {
+    if (!action) return
+    const kind = item9Positive
+      ? action.kind === 'back'
+        ? 'look_around'
+        : 'nod'
+      : action.kind === 'back'
+        ? 'look_around'
+        : action.kind === 'next'
+          ? 'wave'
+          : 'nod'
+    play(kind)
+    if (action.kind === 'select') Vibration.vibrate(8)
+  }, [action, item9Positive, play])
+
+  useEffect(() => {
+    if (!reducedMotion)
+      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut)
+    scrollRef?.current?.scrollTo({
+      y: Math.max(0, step * 92 - 120),
+      animated: !reducedMotion,
+    })
+  }, [reducedMotion, scrollRef, step])
+
+  return (
+    <View
+      accessibilityLabel="Hành trình Thuyền lá qua sông"
+      style={styles.stage}
+    >
+      <View style={styles.hero}>
+        <View style={styles.heroCopy}>
+          <Text style={styles.eyebrow}>THUYỀN LÁ QUA SÔNG</Text>
+          <Text accessibilityRole="header" style={styles.heroTitle}>
+            Mỗi câu trả lời là một trạm nhỏ
+          </Text>
+          <Text style={styles.heroBody}>
+            Mầm đi cùng bạn từng bước. Bạn có thể quay lại bất cứ lúc nào.
+          </Text>
+        </View>
+        <View style={styles.mamDock}>
+          <MamCharacter
+            size={92}
+            behavior={riverMamBehavior(item9Positive)}
+            oneShot={shot}
+          />
+        </View>
+      </View>
+
+      {questionnaire.instrument === 'GAD7' && (
+        <View
+          accessibilityLabel="Điểm rẽ giữa hai chặng"
+          style={styles.branchPoint}
+        >
+          <Text style={styles.branchTitle}>Điểm rẽ hành trình</Text>
+          <Text style={styles.branchBody}>
+            Bạn đã đi qua nửa đầu. Mầm cùng bạn tiếp tục sang chặng mới, từng
+            câu một.
+          </Text>
+        </View>
+      )}
+
+      <View
+        accessibilityLabel="Bản đồ tiến trình sàng lọc"
+        accessibilityRole="progressbar"
+        accessibilityValue={{ min: 0, max: stationCount, now: step + 1 }}
+        style={styles.map}
+      >
+        <View style={styles.riverLine} />
+        {stationLabels.map((label, index) => {
+          const active = index === step
+          const complete = index < step
+          return (
+            <View key={label} style={styles.stationRow}>
+              <View
+                style={[
+                  styles.station,
+                  complete && styles.stationComplete,
+                  active && styles.stationActive,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.stationNumber,
+                    (active || complete) && styles.stationNumberActive,
+                  ]}
+                >
+                  {active ? '⛵' : complete ? '✓' : index + 1}
+                </Text>
+              </View>
+              <Text
+                style={[
+                  styles.stationLabel,
+                  active && styles.stationLabelActive,
+                ]}
+              >
+                {label}
+              </Text>
+            </View>
+          )
+        })}
+      </View>
+
+      <View style={styles.questionCard}>
+        <ScreeningQuestion
+          questionnaire={questionnaire}
+          step={step}
+          selected={selected}
+          busy={busy}
+          onSelect={onSelect}
+        />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Tạm dừng hành trình"
+          style={styles.pause}
+          onPress={() => play('look_around')}
+        >
+          <Text style={styles.pauseText}>Tạm dừng một chút</Text>
+        </Pressable>
+      </View>
+    </View>
+  )
+}
+
+const styles = StyleSheet.create({
+  stage: { gap: spacing.lg, paddingBottom: spacing.lg },
+  hero: {
+    alignItems: 'center',
+    backgroundColor: '#EAF5ED',
+    borderColor: '#D5E9D9',
+    borderRadius: radii.panel,
+    flexDirection: 'row',
+    gap: spacing.md,
+    justifyContent: 'space-between',
+    overflow: 'hidden',
+    padding: spacing.lg,
+  },
+  heroCopy: { flex: 1, gap: spacing.xs },
+  eyebrow: {
+    color: colors.tealDeep,
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 1,
+  },
+  heroTitle: {
+    color: colors.ink,
+    fontSize: 21,
+    fontWeight: '800',
+    lineHeight: 27,
+  },
+  heroBody: {
+    color: colors.inkSoft,
+    fontSize: typography.body,
+    lineHeight: typography.bodyLineHeight,
+  },
+  mamDock: { alignItems: 'center', justifyContent: 'center', width: 94 },
+  map: {
+    gap: 4,
+    minHeight: 120,
+    paddingLeft: spacing.sm,
+    paddingVertical: spacing.sm,
+    position: 'relative',
+  },
+  riverLine: {
+    backgroundColor: '#B6D6CB',
+    borderRadius: 3,
+    bottom: 14,
+    left: 28,
+    position: 'absolute',
+    top: 14,
+    width: 6,
+  },
+  stationRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: spacing.md,
+    minHeight: 38,
+  },
+  station: {
+    alignItems: 'center',
+    backgroundColor: '#F0F4EF',
+    borderColor: '#B7CFC6',
+    borderRadius: 18,
+    borderWidth: 2,
+    height: 32,
+    justifyContent: 'center',
+    width: 32,
+    zIndex: 1,
+  },
+  stationComplete: {
+    backgroundColor: colors.tealPale,
+    borderColor: colors.teal,
+  },
+  stationActive: {
+    backgroundColor: '#FFF2D9',
+    borderColor: '#D89E38',
+    transform: [{ scale: 1.12 }],
+  },
+  stationNumber: { color: colors.inkSoft, fontSize: 12, fontWeight: '800' },
+  stationNumberActive: { color: colors.tealDeep },
+  stationLabel: { color: colors.inkSoft, fontSize: 12 },
+  stationLabelActive: { color: colors.ink, fontWeight: '800' },
+  questionCard: { gap: spacing.xs },
+  branchPoint: {
+    backgroundColor: '#FFF8E8',
+    borderColor: '#F0D99B',
+    borderRadius: radii.panel,
+    borderWidth: 1,
+    gap: spacing.xs,
+    padding: spacing.md,
+  },
+  branchTitle: { color: colors.ink, fontSize: 14, fontWeight: '800' },
+  branchBody: { color: colors.inkSoft, fontSize: 13, lineHeight: 19 },
+  pause: {
+    alignSelf: 'center',
+    minHeight: 40,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.md,
+  },
+  pauseText: {
+    color: colors.inkSoft,
+    fontSize: 13,
+    textDecorationLine: 'underline',
+  },
+})

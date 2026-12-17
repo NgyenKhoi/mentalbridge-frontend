@@ -1,11 +1,17 @@
 import { randomUUID } from 'expo-crypto'
 import { router } from 'expo-router'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { ActivityIndicator, Image, StyleSheet, View } from 'react-native'
+import {
+  ActivityIndicator,
+  Image,
+  StyleSheet,
+  View,
+  type ScrollView,
+} from 'react-native'
 import { Text, TextInput } from '@/components/Text'
 import { Pressable } from '@/mam/Pressable'
 
-import { ScreeningQuestion } from './ScreeningQuestion'
+import { ScreeningRiverStage, type RiverAction } from './ScreeningRiverStage'
 import {
   SupportGuideCard,
   SupportGuideSkeleton,
@@ -555,25 +561,22 @@ export function AssessmentJourneyScreen({
   const [answers, setAnswers] = useState<Record<string, number>>({})
   const [step, setStep] = useState(0)
   const [acknowledged, setAcknowledged] = useState(false)
+  const [riverAction, setRiverAction] = useState<RiverAction | undefined>()
+  const riverScrollRef = useRef<ScrollView>(null)
   const consentKey = useRef(randomUUID())
   const assessmentKey = useRef(randomUUID())
 
   const subject = session?.subject
-  // Safety never shares the screen with Mầm: a nonzero answer to PHQ-9 item 9, or a SAFETY result, hides her.
+  // Safety results still use the dedicated support flow. During item 9, Mầm switches to a gentle pose instead of celebrating.
   const item9 =
     view.name === 'questionnaire'
       ? view.data.questionnaire.questions.find((q) => q.itemNumber === 9)
       : undefined
   useMamSuppress(
     !reassessment &&
-      ((view.name === 'questionnaire' &&
-        view.data.questionnaire.instrument === 'PHQ9' &&
-        item9 !== undefined &&
-        (answers[item9.questionId] ?? 0) > 0) ||
-        (view.name === 'completed' &&
-          (view.data.evaluation.supportTier ===
-            'SAFETY_FOLLOW_UP_RECOMMENDED' ||
-            view.data.guide?.safety.status === 'POSITIVE_SAFETY_SCREEN'))),
+      view.name === 'completed' &&
+      (view.data.evaluation.supportTier === 'SAFETY_FOLLOW_UP_RECOMMENDED' ||
+        view.data.guide?.safety.status === 'POSITIVE_SAFETY_SCREEN'),
     'hide',
   )
 
@@ -646,6 +649,7 @@ export function AssessmentJourneyScreen({
     }
     setAnswers({})
     setStep(0)
+    setRiverAction(undefined)
     setAcknowledged(false)
     assessmentKey.current = randomUUID()
     setView({
@@ -927,23 +931,34 @@ export function AssessmentJourneyScreen({
     )
 
     return (
-      <Screen key={step}>
+      <Screen key={step} scrollRef={riverScrollRef}>
         <BackButton onPress={returnToOverview} />
         <Text style={styles.eyebrow}>SÀNG LỌC CÁ NHÂN</Text>
         <Text accessibilityRole="header" style={styles.title}>
           {questionnaire.title}
         </Text>
-        <ScreeningQuestion
+        <ScreeningRiverStage
           questionnaire={questionnaire}
           step={step}
           selected={selectedValue}
           busy={working}
-          onSelect={(value) =>
+          item9Positive={
+            questionnaire.instrument === 'PHQ9' &&
+            item9 !== undefined &&
+            (answers[item9.questionId] ?? 0) > 0
+          }
+          action={riverAction}
+          scrollRef={riverScrollRef}
+          onSelect={(value) => {
+            setRiverAction({
+              kind: 'select',
+              key: `${question.questionId}:${value}:${Date.now()}`,
+            })
             setAnswers((current) => ({
               ...current,
               [question.questionId]: value,
             }))
-          }
+          }}
         />
 
         {isLast && (
@@ -982,7 +997,13 @@ export function AssessmentJourneyScreen({
           <SecondaryButton
             disabled={step === 0 || working}
             label="Câu trước"
-            onPress={() => setStep((current) => current - 1)}
+            onPress={() => {
+              setRiverAction({
+                kind: 'back',
+                key: `back:${step}:${Date.now()}`,
+              })
+              setStep((current) => current - 1)
+            }}
           />
           {isLast ? (
             <PrimaryButton
@@ -994,7 +1015,13 @@ export function AssessmentJourneyScreen({
             <PrimaryButton
               disabled={selectedValue === undefined || working}
               label="Câu tiếp theo"
-              onPress={() => setStep((current) => current + 1)}
+              onPress={() => {
+                setRiverAction({
+                  kind: 'next',
+                  key: `next:${step}:${Date.now()}`,
+                })
+                setStep((current) => current + 1)
+              }}
             />
           )}
         </View>
