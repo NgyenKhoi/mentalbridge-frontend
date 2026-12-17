@@ -52,7 +52,7 @@ export function EarlierSessionSummaries({
 }: Readonly<{
   appointments: readonly Appointment[]
   disabled: boolean
-  /** Why the button is off, shown under the list; empty while the cause is momentary (saving). */
+  /** Why the button is off, shown right under each summary's button; empty while the cause is momentary (saving). */
   disabledReason?: string
   onUse: (text: string) => void
 }>) {
@@ -62,7 +62,7 @@ export function EarlierSessionSummaries({
   const [pending, setPending] = useState<string | null>(null)
   const [consentError, setConsentError] = useState('')
   const headingId = useId()
-  const reasonId = useId()
+  const reasonBaseId = useId()
   const ids = appointments.map((appointment) => appointment.id).join(',')
 
   useEffect(() => {
@@ -175,6 +175,7 @@ export function EarlierSessionSummaries({
           const note =
             item.summary.specialistNoteForUser || item.summary.progressSummary
           const approved = item.summary.reuseConsent?.approved ?? false
+          const reasonId = `${reasonBaseId}-${item.summary.id}`
           return (
             <li key={item.summary.id} className={styles.item}>
               <div className={styles.itemHead}>
@@ -221,15 +222,15 @@ export function EarlierSessionSummaries({
                   Đưa vào tóm tắt
                 </button>
               </div>
+              {disabled && disabledReason && (
+                <p id={reasonId} className={styles.state}>
+                  {disabledReason}
+                </p>
+              )}
             </li>
           )
         })}
       </ul>
-      {disabled && disabledReason && (
-        <p id={reasonId} className={styles.state}>
-          {disabledReason}
-        </p>
-      )}
       {consentError && (
         <p className={styles.state} role="alert">
           {consentError}

@@ -19,6 +19,7 @@ const dispute = {
   evidenceOccurredAt: null,
   openedAt: '2099-09-27T04:00:00Z',
   version: 0,
+  evidenceImages: [],
 }
 const report = (reportId: string) => ({
   reportId,

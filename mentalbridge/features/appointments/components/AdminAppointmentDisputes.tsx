@@ -7,6 +7,7 @@ import type {
   ResolveAppointmentDisputeInput,
 } from '@/lib/consultation/consultation-validation'
 import { appointmentBrowserClient } from '../api/browser-client'
+import { DisputeEvidenceGallery } from './DisputeEvidence'
 import styles from './AdminAppointmentDisputes.module.css'
 
 const OPEN_REASONS: Record<AppointmentDispute['reasonCode'], string> = {
@@ -14,6 +15,7 @@ const OPEN_REASONS: Record<AppointmentDispute['reasonCode'], string> = {
   PARTICIPATION_EVIDENCE_INCORRECT: 'Thông tin tham gia chưa đúng',
   SESSION_DELIVERY_NOT_RECOGNIZED: 'Không nhận ra phiên tư vấn',
   TECHNICAL_FAILURE: 'Sự cố kỹ thuật',
+  SPECIALIST_CONDUCT: 'Thái độ của chuyên gia',
 }
 
 const EVIDENCE_LABELS: Record<
@@ -240,6 +242,9 @@ export default function AdminAppointmentDisputes({
                       </dd>
                     </div>
                   </dl>
+                  {item.evidenceImages.length > 0 && (
+                    <DisputeEvidenceGallery images={item.evidenceImages} />
+                  )}
                 </div>
 
                 {item.status === 'OPEN' ? (

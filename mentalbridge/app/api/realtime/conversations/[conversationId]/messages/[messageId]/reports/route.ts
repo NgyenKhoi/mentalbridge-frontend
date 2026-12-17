@@ -32,13 +32,17 @@ export async function POST(
   const idempotencyKey = request.headers.get('idempotency-key')
   const body = (await request.json().catch(() => null)) as {
     reason?: unknown
+    context?: unknown
   } | null
+  const note =
+    typeof body?.context === 'string' ? body.context.trim() : undefined
   if (
     !validId(conversationId) ||
     !validId(messageId) ||
     !idempotencyKey ||
     typeof body?.reason !== 'string' ||
-    !reasons.has(body.reason)
+    !reasons.has(body.reason) ||
+    (body.context !== undefined && (!note || note.length > 1000))
   )
     return localProblem(
       400,
@@ -64,7 +68,7 @@ export async function POST(
           conversationId,
           messageId,
           idempotencyKey,
-          { reason: body.reason },
+          { reason: body.reason, ...(note ? { context: note } : {}) },
         ),
         correlationId,
       ),

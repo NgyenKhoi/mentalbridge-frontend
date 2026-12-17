@@ -83,6 +83,7 @@ export async function reportChatMessage(
   messageId: string,
   idempotencyKey: string,
   reason: ChatReportReason,
+  context?: string,
 ) {
   return (
     await browserApiClient.post<{
@@ -91,7 +92,7 @@ export async function reportChatMessage(
       duplicate: boolean
     }>(
       `/realtime/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}/reports`,
-      { reason },
+      { reason, ...(context ? { context } : {}) },
       { headers: { 'Idempotency-Key': idempotencyKey } },
     )
   ).data
