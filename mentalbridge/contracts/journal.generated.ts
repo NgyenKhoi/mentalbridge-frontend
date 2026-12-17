@@ -1717,6 +1717,11 @@ export interface components {
              * @enum {string}
              */
             channel?: "VOICE";
+            /**
+             * @description Present (true) only on an assistant reply to a TEXT turn the server classified as a self-harm, suicide or immediate-danger cue (response mode SAFETY). Clients show their help-now action under it. It is a delivery marker, not a safety decision or risk assessment; absent means an ordinary reply.
+             * @constant
+             */
+            safetyReply?: true;
         };
         AiConversation: {
             /** Format: uuid */
@@ -1771,6 +1776,11 @@ export interface components {
             contextKinds: components["schemas"]["AiContextKind"][];
             quota: components["schemas"]["AiQuota"];
             suggestion: components["schemas"]["AiCompanionSuggestion"];
+            /**
+             * @description Same marker as AiMessage.safetyReply for the assistant reply; replays keep it.
+             * @constant
+             */
+            safetyReply?: true;
         };
         /**
          * @description Self-selected, non-clinical label shared with Journal authoring.

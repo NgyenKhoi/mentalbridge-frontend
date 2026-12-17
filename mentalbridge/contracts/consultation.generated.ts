@@ -672,6 +672,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/appointments/{conversationId}/chat-eligibility": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The appointment UUID is the stable one-to-one conversation identifier. */
+                conversationId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Public-edge twin of getAppointmentChatEligibility for native clients that call the API directly. The actor and role come only from the end-user bearer; only the assigned USER or SPECIALIST receives a decision, and any other actor receives the same not-found problem. Decision rules and response shape are identical to the internal route. */
+        get: operations["getNativeAppointmentChatEligibility"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/internal/v1/appointments/{appointmentId}/chat-evidence": {
         parameters: {
             query?: never;
@@ -927,11 +947,30 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** @description Returns the one dispute for an owned appointment without exposing the other participant's account identity or private evidence. */
+        /** @description Returns the one dispute for an owned appointment without exposing the other participant's account identity. Evidence images the user attached are listed with five-minute signed links; never cache or log the links. */
         get: operations["getOwnAppointmentDispute"];
         put?: never;
-        /** @description Opens the single dispute for an eligible settled appointment within 24 hours. The command records only stable reason and optional bounded operational evidence metadata; it gates specialist earning eligibility and never carries chat, brief, Journal, assessment, recording, or clinical content. */
+        /** @description Opens the single dispute for an eligible settled appointment within 24 hours. The command records only stable reason and optional bounded operational evidence metadata; it gates specialist earning eligibility and never carries chat, brief, Journal, assessment, recording, or clinical content. SPECIALIST_CONDUCT is accepted only from the user. */
         post: operations["openOwnAppointmentDispute"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/appointments/{appointmentId}/dispute/evidence-images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appointmentId: components["parameters"]["AppointmentId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Stores one JPEG, PNG or WebP image (at most 5 MiB, detected from file content) in authenticated private storage and attaches it to the open dispute the user opened. At most three images per dispute. Only the submitting user and ADMIN can view them, through five-minute signed links. Same key and file replays the stored image; a different file or appointment returns 409 IDEMPOTENCY_KEY_REUSED. */
+        post: operations["addOwnAppointmentDisputeEvidenceImage"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1431,7 +1470,7 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** @description Returns the one dispute only when the authenticated specialist is assigned to the appointment. */
+        /** @description Returns the one dispute only when the authenticated specialist is assigned to the appointment. Evidence images are never returned to the specialist (evidenceImages is empty). */
         get: operations["getAssignedAppointmentDispute"];
         put?: never;
         /** @description Opens the single dispute for an eligible assigned appointment within 24 hours using the same minimized participant contract as the user flow. */
@@ -1449,7 +1488,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Lists a bounded operational dispute queue without participant identity, raw session content, or private evidence. */
+        /** @description Lists a bounded operational dispute queue without participant identity or raw session content. User-attached evidence images are listed with five-minute signed links; never cache or log the links. */
         get: operations["listAppointmentDisputesForAdmin"];
         put?: never;
         post?: never;
@@ -4289,7 +4328,7 @@ export interface components {
         };
         OpenAppointmentDispute: {
             /** @enum {string} */
-            reasonCode: "OUTCOME_INCORRECT" | "PARTICIPATION_EVIDENCE_INCORRECT" | "SESSION_DELIVERY_NOT_RECOGNIZED" | "TECHNICAL_FAILURE";
+            reasonCode: "OUTCOME_INCORRECT" | "PARTICIPATION_EVIDENCE_INCORRECT" | "SESSION_DELIVERY_NOT_RECOGNIZED" | "TECHNICAL_FAILURE" | "SPECIALIST_CONDUCT";
             /** @enum {string|null} */
             evidenceType?: "ACCESS_LOG" | "CONNECTION_INCIDENT" | "PROVIDER_INCIDENT" | null;
             /** Format: date-time */
@@ -4313,7 +4352,7 @@ export interface components {
             /** @enum {string} */
             openedByRole: "USER" | "SPECIALIST";
             /** @enum {string} */
-            reasonCode: "OUTCOME_INCORRECT" | "PARTICIPATION_EVIDENCE_INCORRECT" | "SESSION_DELIVERY_NOT_RECOGNIZED" | "TECHNICAL_FAILURE";
+            reasonCode: "OUTCOME_INCORRECT" | "PARTICIPATION_EVIDENCE_INCORRECT" | "SESSION_DELIVERY_NOT_RECOGNIZED" | "TECHNICAL_FAILURE" | "SPECIALIST_CONDUCT";
             /** @enum {string|null} */
             evidenceType: "ACCESS_LOG" | "CONNECTION_INCIDENT" | "PROVIDER_INCIDENT" | null;
             /** Format: date-time */
@@ -4337,6 +4376,25 @@ export interface components {
             creditAction: "NONE" | "ALREADY_AVAILABLE" | "ADJUSTED_RELEASED" | null;
             /** Format: int64 */
             version: number;
+            /** @description User-attached images; returned to the submitting user and ADMIN only, empty for the specialist. */
+            evidenceImages: components["schemas"]["AppointmentDisputeEvidenceImage"][];
+        };
+        AppointmentDisputeEvidenceImage: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            mediaType: "image/jpeg" | "image/png" | "image/webp";
+            /** Format: int64 */
+            fileBytes: number;
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * Format: uri
+             * @description Five-minute signed link; null while private storage is unavailable. Never cache or log it.
+             */
+            url: string | null;
+            /** Format: date-time */
+            urlExpiresAt: string | null;
         };
         AppointmentDisputeList: {
             items: components["schemas"]["AppointmentDispute"][];
@@ -5903,6 +5961,34 @@ export interface operations {
             404: components["responses"]["AppointmentNotFoundProblem"];
         };
     };
+    getNativeAppointmentChatEligibility: {
+        parameters: {
+            query: {
+                operation: "SUBSCRIBE" | "SEND" | "HISTORY" | "CHECK_IN" | "DELETE" | "REPORT";
+            };
+            header?: never;
+            path: {
+                /** @description The appointment UUID is the stable one-to-one conversation identifier. */
+                conversationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current appointment-scoped chat decision */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppointmentChatEligibility"];
+                };
+            };
+            401: components["responses"]["UnauthorizedProblem"];
+            403: components["responses"]["ForbiddenProblem"];
+            404: components["responses"]["AppointmentNotFoundProblem"];
+        };
+    };
     recordAppointmentChatEvidence: {
         parameters: {
             query?: never;
@@ -6489,6 +6575,46 @@ export interface operations {
             401: components["responses"]["UnauthorizedProblem"];
             404: components["responses"]["NotFoundProblem"];
             409: components["responses"]["ConflictProblem"];
+        };
+    };
+    addOwnAppointmentDisputeEvidenceImage: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Printable caller key scoped to the authenticated actor and retained with the command outcome. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                appointmentId: components["parameters"]["AppointmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description JPEG, PNG or WebP; at most 5 MiB.
+                     */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Stored evidence image or exact command replay */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppointmentDisputeEvidenceImage"];
+                };
+            };
+            400: components["responses"]["ValidationProblem"];
+            401: components["responses"]["UnauthorizedProblem"];
+            404: components["responses"]["NotFoundProblem"];
+            409: components["responses"]["ConflictProblem"];
+            503: components["responses"]["UnavailableProblem"];
         };
     };
     getOwnAppointmentRating: {
