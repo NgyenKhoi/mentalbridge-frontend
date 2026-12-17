@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { isMamFeatureHiding } from '@/features/mam/mam-suppression'
@@ -311,11 +311,12 @@ describe('CombinedMeaningCard', () => {
       retry.focus()
       fireEvent.click(retry)
 
-      expect(await screen.findByRole('status')).toHaveFocus()
+      // Focus moves in an effect after each element renders, so wait for it.
+      const status = await screen.findByRole('status')
+      await waitFor(() => expect(status).toHaveFocus())
       resolve({ supportGuideId: '90000000-0000-4000-8000-000000000202' })
-      expect(
-        await screen.findByRole('link', { name: /Xem gợi ý đã lưu/ }),
-      ).toHaveFocus()
+      const link = await screen.findByRole('link', { name: /Xem gợi ý đã lưu/ })
+      await waitFor(() => expect(link).toHaveFocus())
     })
 
     it('does not steal focus when the user moved outside the card', async () => {
