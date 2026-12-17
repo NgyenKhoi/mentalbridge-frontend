@@ -512,6 +512,28 @@ describe('Native SupportPlan mobile transport', () => {
       }).success,
     ).toBe(false)
   })
+  it('accepts the cycle-review decision Care records on a completed reassessment reminder', () => {
+    const decided = {
+      ...occurrenceFixture(),
+      actionType: 'REASSESSMENT_SCREENING',
+      state: 'COMPLETED',
+      displayState: 'COMPLETED',
+      outcomeRecordedAt: '2026-10-13T12:02:00Z',
+      completionEvidence: {
+        ownerDomain: 'CARE',
+        kind: 'OWNER_REVIEW_DECISION',
+        factId: '60000000-0000-4000-8000-000000000642',
+        factRevision: null,
+        occurredAt: '2026-10-13T12:01:00Z',
+        verifiedAt: '2026-10-13T12:02:00Z',
+      },
+    }
+    expect(actionOccurrenceSchema.safeParse(decided).success).toBe(true)
+    expect(
+      actionOccurrenceSchema.safeParse({ ...decided, actionType: 'JOURNAL' })
+        .success,
+    ).toBe(false)
+  })
   it('does not retry uncertain owner failure automatically', async () => {
     let calls = 0
     const adapter: AxiosAdapter = async () => {
