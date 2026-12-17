@@ -85,6 +85,12 @@
   align-content: start;
   gap: var(--space-3);
 }
+/* Header, scale, explanation and answers line up across the two results. */
+.combined-meaning-scores
+  > .combined-meaning-score:has(> .combined-meaning-explanation) {
+  grid-row: span 4;
+  grid-template-rows: subgrid;
+}
 .combined-meaning-score header {
   display: flex;
   align-items: center;
