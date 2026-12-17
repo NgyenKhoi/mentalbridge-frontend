@@ -76,7 +76,10 @@ describe('SafetyDirectoryFlow', () => {
       within(strip).getByRole('link', { name: /^Gọi Tổng đài khẩn cấp/ }),
     ).toHaveAttribute('href', 'tel:112')
     expect(
-      screen.getByRole('heading', { name: 'Tìm nơi hỗ trợ gần bạn', level: 1 }),
+      screen.getByRole('heading', {
+        name: 'Tìm nơi hỗ trợ theo khu vực',
+        level: 1,
+      }),
     ).toBeVisible()
     const search = screen.getByRole('button', { name: 'Tra cứu' })
     expect(search).toHaveAttribute('aria-disabled', 'true')
