@@ -302,7 +302,7 @@ describe('SafetyDirectoryFlow with the device location', () => {
 
   it('says so and keeps only the few closest places when none is near', async () => {
     const far = [150, 320, 480, 606].map((distanceKm, index) => ({
-      ...nearPayload.entries[0],
+      ...(nearPayload.entries[0] as object),
       directoryEntryId: `123e4567-e89b-42d3-a456-42661417401${index}`,
       name: `Cơ sở xa ${index}`,
       distanceKm,
