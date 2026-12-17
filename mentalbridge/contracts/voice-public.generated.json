@@ -54,7 +54,7 @@
           "format": "date-time"
         },
         "voiceConsentVersion": {
-          "const": "ai-voice-processing-capstone-v2"
+          "const": "ai-voice-processing-capstone-v3"
         },
         "textContextHandoffEnabled": {
           "type": "boolean",
@@ -434,7 +434,7 @@
         "selectedPairs": {
           "type": "integer",
           "minimum": 1,
-          "maximum": 2
+          "maximum": 4
         },
         "policyVersion": {
           "const": "text-voice-handoff-v1"
@@ -458,9 +458,10 @@
           "type": "string",
           "enum": [
             "ai-voice-processing-capstone-v1",
-            "ai-voice-processing-capstone-v2"
+            "ai-voice-processing-capstone-v2",
+            "ai-voice-processing-capstone-v3"
           ],
-          "description": "v2 for current reads/new decisions; v1 only for an exact immutable historical POST replay, always current=false."
+          "description": "v3 for current reads/new decisions; v1/v2 only for an exact immutable historical POST replay, always current=false."
         },
         "current": {
           "type": "boolean"
@@ -542,9 +543,10 @@
           "type": "string",
           "enum": [
             "ai-voice-processing-capstone-v1",
-            "ai-voice-processing-capstone-v2"
+            "ai-voice-processing-capstone-v2",
+            "ai-voice-processing-capstone-v3"
           ],
-          "description": "New decisions require v2. v1 is accepted only when the owner-scoped idempotency key and exact historical intent already exist; it never appends/restores a grant."
+          "description": "New decisions require v3. v1/v2 are accepted only when the owner-scoped idempotency key and exact historical intent already exist; they never append or restore a current grant."
         },
         "granted": {
           "type": "boolean"
@@ -566,7 +568,7 @@
           "const": "AI_VOICE_PROCESSING"
         },
         "consentVersion": {
-          "const": "ai-voice-processing-capstone-v2"
+          "const": "ai-voice-processing-capstone-v3"
         },
         "language": {
           "const": "vi-VN"

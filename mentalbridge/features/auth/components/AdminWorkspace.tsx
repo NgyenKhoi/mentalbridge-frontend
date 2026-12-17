@@ -17,6 +17,7 @@ import {
   Coins,
   ArrowLeftRight,
   User,
+  MapPin,
 } from 'lucide-react'
 
 import SessionActions from './SessionActions'
@@ -24,6 +25,7 @@ import WorkspaceSwitcher from './WorkspaceSwitcher'
 import AdminContentSection from './AdminContentSection'
 import AdminSpecialistReviewSection from '@/features/specialist-profile/components/AdminSpecialistReviewSection'
 import AdminAccountManager from './AdminAccountManager'
+import AdminSafetyDirectory from '@/features/admin-safety-directory/AdminSafetyDirectory'
 import AdminCommunityModerationSection from '@/features/community/components/AdminCommunityModerationSection'
 import AdminAuditLog from '@/features/audit/components/AdminAuditLog'
 import AdminOperationsDashboard from '@/features/dashboard/components/AdminOperationsDashboard'
@@ -66,6 +68,10 @@ export const SECTIONS = {
   moderation: {
     label: 'Kiểm duyệt cộng đồng',
     icon: ShieldCheck,
+  },
+  'safety-directory': {
+    label: 'Cơ sở hỗ trợ',
+    icon: MapPin,
   },
   appointments: {
     label: 'Lịch hẹn',
@@ -124,6 +130,8 @@ function AdminSectionContent({ section }: Readonly<{ section: AdminSection }>) {
       return <AdminContentSection />
     case 'moderation':
       return <AdminCommunityModerationSection />
+    case 'safety-directory':
+      return <AdminSafetyDirectory />
     case 'appointments':
       return <AdminAppointmentMonitor />
     case 'audit':

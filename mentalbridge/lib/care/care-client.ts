@@ -425,6 +425,7 @@ export const careClient = {
       provinceCode?: string
       districtCode?: string
       manualLocation?: string
+      nearLocation?: { latitude: number; longitude: number }
     },
     correlationId: string,
   ): Promise<SafetyDirectoryResponse> {
