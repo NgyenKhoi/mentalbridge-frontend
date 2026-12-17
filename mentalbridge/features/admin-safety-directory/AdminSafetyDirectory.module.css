@@ -199,7 +199,7 @@
 }
 
 .search input::placeholder {
-  color: #7d8a80;
+  color: var(--ink-soft);
 }
 
 .iconButton {
@@ -498,6 +498,10 @@
   font-size: 13.5px;
   font-weight: 650;
   cursor: pointer;
+}
+
+.inspector:focus {
+  outline: none;
 }
 
 .inspector {
@@ -829,7 +833,9 @@
 }
 
 @media (pointer: coarse) {
-  .tabs button {
+  .tabs button,
+  .search input,
+  .alert button {
     min-height: 44px;
   }
 }

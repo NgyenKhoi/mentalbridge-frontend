@@ -42,6 +42,10 @@ const GEOLOCATION_OPTIONS = {
 // prompt would hide the area picker for good. This timer hands the choice back.
 const PROMPT_GIVE_UP_MS = 12_000
 
+// Beyond this, "gần bạn" would mislead: say so and show only the few closest places.
+const NEAR_KM = 100
+const FAR_COUNT = 3
+
 // ~1 km: all the lookup needs, and less than the device knows.
 const roundCoordinate = (value: number) => Math.round(value * 100) / 100
 
@@ -183,6 +187,7 @@ export default function SafetyDirectoryFlow({
   const requestSeq = useRef(0)
   const copyTimer = useRef<number | undefined>(undefined)
   const areaTitle = useRef<HTMLHeadingElement>(null)
+  const stopLocating = useRef<() => void>(() => undefined)
 
   useEffect(() => () => window.clearTimeout(copyTimer.current), [])
 
@@ -197,6 +202,11 @@ export default function SafetyDirectoryFlow({
       settled = true
       setPosition('failed')
     }, PROMPT_GIVE_UP_MS)
+    // Choosing an area while the prompt is open wins over a late position.
+    stopLocating.current = () => {
+      settled = true
+      window.clearTimeout(giveUp)
+    }
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
         if (settled) return
@@ -272,6 +282,14 @@ export default function SafetyDirectoryFlow({
     setNeedArea(true)
   }
 
+  function choosePicker() {
+    if (position === 'pending') {
+      stopLocating.current()
+      setPosition('ok')
+    }
+    setPickArea(true)
+  }
+
   function chooseProvince(code: string) {
     setProvinceCode(code)
     setManualLocation('')
@@ -302,7 +320,10 @@ export default function SafetyDirectoryFlow({
         note: null,
       })),
   ]
-  const areaEntries = entries.filter((e) => !isNationwide(e))
+  const listed = entries.filter((e) => !isNationwide(e))
+  const close = listed.filter((e) => (e.distanceKm ?? 0) <= NEAR_KM)
+  const onlyFar = listed.length > 0 && close.length === 0
+  const areaEntries = onlyFar ? listed.slice(0, FAR_COUNT) : close
   const shown =
     typeFilter === 'ALL'
       ? areaEntries
@@ -375,6 +396,11 @@ export default function SafetyDirectoryFlow({
           <p className="sd-privacy">
             Vị trí chỉ dùng một lần để tìm nơi gần bạn và không được lưu lại.
           </p>
+        )}
+        {position === 'pending' && (
+          <button type="button" className="sd-link" onClick={choosePicker}>
+            Chọn khu vực
+          </button>
         )}
       </div>
 
@@ -493,7 +519,7 @@ export default function SafetyDirectoryFlow({
           <div className="safety-directory-state sd-rise">
             <h2>
               {nearRequest
-                ? 'Chưa có cơ sở đã rà soát gần bạn.'
+                ? 'Chưa có cơ sở đã rà soát gần bạn'
                 : 'Chưa có cơ sở đã rà soát ở khu vực này'}
             </h2>
             <p>
@@ -511,11 +537,15 @@ export default function SafetyDirectoryFlow({
               <div>
                 <h2 className="sd-results-title">
                   {nearRequest
-                    ? 'Nơi hỗ trợ gần bạn'
+                    ? onlyFar
+                      ? `Chưa có nơi đã rà soát trong ${NEAR_KM} km quanh bạn`
+                      : 'Nơi hỗ trợ gần bạn'
                     : `Nơi hỗ trợ tại ${areaLabel}`}
                 </h2>
                 <p className="sd-count">
-                  {shown.length} kết quả · {result.areaWording}
+                  {onlyFar
+                    ? `${shown.length} nơi có khoảng cách ngắn nhất`
+                    : `${shown.length} kết quả · ${result.areaWording}`}
                 </p>
               </div>
               {hasBothTypes && (
@@ -540,7 +570,7 @@ export default function SafetyDirectoryFlow({
                 <button
                   type="button"
                   className="sd-link"
-                  onClick={() => setPickArea(true)}
+                  onClick={choosePicker}
                 >
                   Chọn khu vực khác
                 </button>

@@ -1356,16 +1356,11 @@ export function parseNotificationBulkReadResult(
   return result as NotificationBulkReadResult
 }
 
-// Local shapes until contracts:sync brings the content safety-directory schemas (sd-geo-1218).
 export type SafetyDirectoryReviewState =
-  'UNREVIEWED' | 'CURRENT' | 'STALE' | 'INACTIVE'
-export type SafetyDirectoryCoverage = Readonly<{
-  level: 'NATIONWIDE' | 'PROVINCE' | 'DISTRICT'
-  provinceCode: string | null
-  provinceName: string | null
-  districtCode: string | null
-  districtName: string | null
-}>
+  components['schemas']['SafetyDirectoryReviewState']
+export type SafetyDirectoryCoverage = Readonly<
+  components['schemas']['SafetyDirectoryCoverage']
+>
 export type SafetyDirectoryAdminEntry = Readonly<{
   directoryEntryId: string
   recordVersion: number
@@ -1395,6 +1390,22 @@ const DIRECTORY_REVIEW_STATES = new Set([
   'INACTIVE',
 ])
 
+const COVERAGE_LEVELS = new Set(['NATIONWIDE', 'PROVINCE', 'DISTRICT'])
+
+function safetyDirectoryCoverage(value: unknown) {
+  const item = record(value)
+  return (
+    item !== null &&
+    COVERAGE_LEVELS.has(String(item.level)) &&
+    [
+      item.provinceCode,
+      item.provinceName,
+      item.districtCode,
+      item.districtName,
+    ].every((part) => part === null || typeof part === 'string')
+  )
+}
+
 export function parseSafetyDirectoryAdminEntry(
   value: unknown,
 ): SafetyDirectoryAdminEntry | null {
@@ -1411,6 +1422,9 @@ export function parseSafetyDirectoryAdminEntry(
     typeof item.phone !== 'string' ||
     !(item.address === null || typeof item.address === 'string') ||
     !Array.isArray(item.coverage) ||
+    item.coverage.length < 1 ||
+    item.coverage.length > 100 ||
+    !item.coverage.every(safetyDirectoryCoverage) ||
     !(
       location === undefined ||
       location === null ||

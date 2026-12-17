@@ -300,6 +300,45 @@ describe('SafetyDirectoryFlow with the device location', () => {
     vi.useRealTimers()
   })
 
+  it('says so and keeps only the few closest places when none is near', async () => {
+    const far = [150, 320, 480, 606].map((distanceKm, index) => ({
+      ...nearPayload.entries[0],
+      directoryEntryId: `123e4567-e89b-42d3-a456-42661417401${index}`,
+      name: `Cơ sở xa ${index}`,
+      distanceKm,
+    }))
+    serve({ ...nearPayload, entries: far }, [])
+    stubGeolocation((success) =>
+      success({ coords: { latitude: 12.24, longitude: 109.19 } }),
+    )
+    render(<SafetyDirectoryFlow trigger="HELP_NOW" />)
+
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Chưa có nơi đã rà soát trong 100 km quanh bạn',
+      }),
+    ).toBeVisible()
+    expect(screen.getByText('3 nơi có khoảng cách ngắn nhất')).toBeVisible()
+    expect(screen.queryByText('Cơ sở xa 3')).toBeNull()
+  })
+
+  it('lets the person choose an area while the browser still asks, and ignores a late position', async () => {
+    const seen: unknown[] = []
+    serve(nearPayload, seen)
+    let answer: Resolve = () => undefined
+    stubGeolocation((success) => {
+      answer = success
+    })
+    const user = userEvent.setup()
+    render(<SafetyDirectoryFlow trigger="HELP_NOW" />)
+
+    await user.click(screen.getByRole('button', { name: 'Chọn khu vực' }))
+    expect(screen.getByLabelText('Hoặc nhập khu vực')).toBeVisible()
+    answer({ coords: { latitude: 16.05, longitude: 108.2 } })
+    expect(screen.queryByText(/Đang tìm nơi hỗ trợ/)).toBeNull()
+    expect(seen).toEqual([])
+  })
+
   it('asks once for a coarse fix, sends it rounded and lists places by distance', async () => {
     const seen: unknown[] = []
     serve(nearPayload, seen)
@@ -422,7 +461,7 @@ describe('SafetyDirectoryFlow with the device location', () => {
 
     expect(
       await screen.findByRole('heading', {
-        name: 'Chưa có cơ sở đã rà soát gần bạn.',
+        name: 'Chưa có cơ sở đã rà soát gần bạn',
       }),
     ).toBeVisible()
     expect(screen.getByLabelText('Hoặc nhập khu vực')).toBeVisible()

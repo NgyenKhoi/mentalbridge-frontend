@@ -83,10 +83,9 @@ export default function SafetyDirectoryForm({
     const result = validateForm(values, lockedCoverage)
     if (result.errors) {
       setErrors(result.errors)
-      const first = Object.keys(result.errors)[0]
       requestAnimationFrame(() =>
         formRef.current
-          ?.querySelector<HTMLElement>(`[name="${first}"]`)
+          ?.querySelector<HTMLElement>('[aria-invalid="true"]')
           ?.focus(),
       )
       return

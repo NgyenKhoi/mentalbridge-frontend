@@ -64,6 +64,7 @@ function request(
       method: init.method ?? 'GET',
       headers: {
         cookie: `${ACCESS_COOKIE_NAME}=access-token`,
+        origin: 'http://localhost',
         ...(init.json === undefined
           ? {}
           : { 'content-type': 'application/json' }),
@@ -121,6 +122,42 @@ describe('admin safety directory BFF', () => {
     ).toBe(403)
     expect(directory.list).not.toHaveBeenCalled()
     expect(directory.create).not.toHaveBeenCalled()
+    expect(directory.transition).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['a foreign origin', 'http://untrusted.localhost'],
+    ['no origin', ''],
+  ])('refuses every mutation from %s', async (_label, origin) => {
+    const headers = { origin, 'Idempotency-Key': 'key_1' }
+    const responses = await Promise.all([
+      POST(request('', { method: 'POST', json: body, headers })),
+      PATCH(
+        request(`/${ENTRY_ID}?version=4`, {
+          method: 'PATCH',
+          json: body,
+          headers,
+        }),
+        target,
+      ),
+      REVIEW(
+        request(`/${ENTRY_ID}/review?version=4`, { method: 'POST', headers }),
+        target,
+      ),
+      DEACTIVATE(
+        request(`/${ENTRY_ID}/deactivate?version=4`, {
+          method: 'POST',
+          headers,
+        }),
+        target,
+      ),
+    ])
+    expect(responses.map((response) => response.status)).toEqual([
+      403, 403, 403, 403,
+    ])
+    expect(sessionMocks.resolveSession).not.toHaveBeenCalled()
+    expect(directory.create).not.toHaveBeenCalled()
+    expect(directory.update).not.toHaveBeenCalled()
     expect(directory.transition).not.toHaveBeenCalled()
   })
 

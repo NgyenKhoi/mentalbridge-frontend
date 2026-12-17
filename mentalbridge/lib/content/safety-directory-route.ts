@@ -4,6 +4,7 @@ import type { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { correlationIdFrom } from '@/lib/auth/bff-response'
 import { RequestBodyError } from '@/lib/auth/request-body'
+import { isSameOrigin } from '@/lib/auth/same-origin'
 import { zodViolations } from './admin-input'
 import {
   authenticatedContentAdmin,
@@ -13,7 +14,7 @@ import {
 import { contentErrorResponse, localProblem } from './bff-response'
 import { isResourceId } from './content-validation'
 
-// ADMIN guard, session carry and error mapping shared by the four directory routes.
+// Same-origin check for mutations, ADMIN guard, session carry and error mapping shared by the four directory routes.
 export async function safetyDirectoryAdminRoute(
   request: NextRequest,
   run: (context: {
@@ -22,6 +23,14 @@ export async function safetyDirectoryAdminRoute(
   }) => Promise<NextResponse>,
 ) {
   const correlationId = correlationIdFrom(request)
+  if (request.method !== 'GET' && !isSameOrigin(request)) {
+    return localProblem(
+      403,
+      'FORBIDDEN',
+      'Hãy thao tác từ trang quản trị.',
+      correlationId,
+    )
+  }
   let admin: Awaited<ReturnType<typeof authenticatedContentAdmin>>
   try {
     admin = await authenticatedContentAdmin(request, correlationId)

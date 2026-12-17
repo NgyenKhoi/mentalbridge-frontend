@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   CircleAlert,
   ExternalLink,
@@ -100,6 +100,8 @@ export default function AdminSafetyDirectory() {
   // One retry key per create attempt, so a repeated submit cannot add the entry twice.
   const idempotencyKey = useRef('')
   const detailRef = useRef<HTMLElement>(null)
+  // The button that opened the dialog disappears with the state change, so focus goes to the detail.
+  const focusDetail = useCallback(() => detailRef.current, [])
 
   async function load() {
     const request = ++loadRequest.current
@@ -208,7 +210,7 @@ export default function AdminSafetyDirectory() {
       tone: 'danger',
     })
     if (!approved) return
-    await mutate(
+    const ok = await mutate(
       () =>
         safetyDirectoryAdminApi.deactivate(
           entry.directoryEntryId,
@@ -216,6 +218,7 @@ export default function AdminSafetyDirectory() {
         ),
       'Đã tắt cơ sở.',
     )
+    if (ok) detailRef.current?.focus()
   }
 
   function select(id: string) {
@@ -425,6 +428,7 @@ export default function AdminSafetyDirectory() {
 
         <aside
           ref={detailRef}
+          tabIndex={-1}
           className={styles.inspector}
           aria-label="Chi tiết cơ sở đã chọn"
         >
@@ -471,6 +475,7 @@ export default function AdminSafetyDirectory() {
         onOpenChange={(open) => !open && !busy && setActivating(null)}
         labelledBy="sd-activate-title"
         describedBy="sd-activate-description"
+        restoreFocusTo={focusDetail}
         className={styles.confirmDialog}
       >
         {activating && (
