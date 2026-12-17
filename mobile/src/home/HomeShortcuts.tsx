@@ -72,6 +72,14 @@ const shortcuts = [
     icon: require('../../assets/home-shortcuts/analytics.png'),
     tint: '#F8F1FF',
   },
+  {
+    id: 'stressChapter',
+    label: 'Gỡ stress 7 ngày',
+    hint: 'Mỗi ngày một khoảng dừng cùng Mầm',
+    href: '/(user)/go-stress',
+    icon: require('../../assets/home-shortcuts/emotion.png'),
+    tint: '#E2EEE8',
+  },
 ] as const
 
 const allIcon = require('../../assets/home-shortcuts/all.png')
