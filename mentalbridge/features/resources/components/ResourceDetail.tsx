@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { CircleAlert, CloudOff } from 'lucide-react'
+import { Check, CircleAlert, CloudOff } from 'lucide-react'
 import {
   useCallback,
   useEffect,
@@ -30,11 +30,9 @@ import {
   saveResourceProgress,
 } from '../api/browser-resource-progress'
 import {
-  getResourceCatalogue,
   getResourceDetail,
   ResourceBrowserError,
   type PublicResourceDetail,
-  type PublicResourceSummary,
 } from '../api/browser-resources'
 import {
   difficultyLabels,
@@ -232,11 +230,6 @@ export default function ResourceDetail({
   const reconcileKey = `${requestKey}:${supportPlanOrigin?.occurrenceId ?? ''}`
   const [result, setResult] = useState<LoadResult>()
   const [loadAttempt, setLoadAttempt] = useState(0)
-  const [catalogueResult, setCatalogueResult] = useState<{
-    requestKey: string
-    items: PublicResourceSummary[]
-    unavailable: boolean
-  }>()
   const [progressResult, setProgressResult] = useState<ProgressLoadResult>()
   const [progressRetryCount, setProgressRetryCount] = useState(0)
   const [completedActionIds, setCompletedActionIds] = useState<string[]>([])
@@ -305,22 +298,6 @@ export default function ResourceDetail({
         })
       })
 
-    void getResourceCatalogue(controller.signal, 'vi-VN')
-      .then((catalogue) => {
-        if (active) {
-          setCatalogueResult({
-            requestKey,
-            items: catalogue.unavailable ? [] : catalogue.items,
-            unavailable: Boolean(catalogue.unavailable),
-          })
-        }
-      })
-      .catch(() => {
-        if (active) {
-          setCatalogueResult({ requestKey, items: [], unavailable: true })
-        }
-      })
-
     return () => {
       active = false
       controller.abort()
@@ -348,10 +325,6 @@ export default function ResourceDetail({
   const loadState = result?.requestKey === requestKey ? result.state : 'loading'
   const resource =
     result?.requestKey === requestKey ? result.resource : undefined
-  const catalogue =
-    catalogueResult?.requestKey === requestKey ? catalogueResult.items : []
-  const catalogueUnavailable =
-    catalogueResult?.requestKey === requestKey && catalogueResult.unavailable
   const progressLoadState =
     progressResult?.requestKey === requestKey ? progressResult.state : 'loading'
   const progressReady = progressLoadState === 'ready'
@@ -724,12 +697,6 @@ export default function ResourceDetail({
   const externalUrl = safeHttpUrl(resource.externalUrl)
   const sourceUrl = safeHttpUrl(resource.sourceUrl)
   const embedUrl = videoEmbedUrl(resource.externalUrl ?? resource.sourceUrl)
-  const resourceIndex = catalogue.findIndex((item) => item.id === resource.id)
-  const previous = resourceIndex > 0 ? catalogue[resourceIndex - 1] : undefined
-  const next =
-    resourceIndex >= 0 && resourceIndex < catalogue.length - 1
-      ? catalogue[resourceIndex + 1]
-      : undefined
   const isBreathing = interaction?.mode === 'breathing'
   const isTimed = interaction?.mode === 'timed'
   const isPractice = isBreathing || isTimed
@@ -1151,14 +1118,21 @@ export default function ResourceDetail({
               {!isVideoResource(resource) && (
                 <button
                   type="button"
-                  className={styles.completeButton}
+                  className={`${styles.completeButton} ${
+                    progressReady && status === 'COMPLETED'
+                      ? styles.completeDone
+                      : ''
+                  }`}
                   disabled={!progressReady || saving || status === 'COMPLETED'}
                   onClick={() => void markComplete()}
                 >
+                  {progressReady && status === 'COMPLETED' && (
+                    <Check aria-hidden="true" />
+                  )}
                   {!progressReady
                     ? 'Chưa thể ghi nhận tiến độ'
                     : status === 'COMPLETED'
-                      ? '✓ Đã hoàn thành'
+                      ? 'Đã hoàn thành'
                       : saving
                         ? 'Đang lưu…'
                         : 'Đánh dấu hoàn thành'}
@@ -1587,27 +1561,11 @@ export default function ResourceDetail({
           </div>
         </div>
 
-        <nav className={styles.resourceNavigation} aria-label="Tài nguyên khác">
-          {catalogueUnavailable && (
-            <p role="status">Chưa tải được danh sách tài nguyên khác.</p>
-          )}
-          {previous ? (
-            <Link
-              href={`/resources/${previous.id}?from=resources&date=${date}`}
-            >
-              <span>← Resource trước</span>
-              <strong>{previous.title}</strong>
-            </Link>
-          ) : (
-            <span />
-          )}
-          {next && (
-            <Link href={`/resources/${next.id}?from=resources&date=${date}`}>
-              <span>Resource tiếp theo →</span>
-              <strong>{next.title}</strong>
-            </Link>
-          )}
-        </nav>
+        <div className={styles.exploreMore}>
+          <Link href="/resources" className={styles.exploreMoreLink}>
+            Khám phá thêm
+          </Link>
+        </div>
       </article>
 
       <Dialog
