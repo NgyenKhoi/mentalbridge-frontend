@@ -17,6 +17,10 @@ import type { RewardApi } from './reward-api'
 import { RewardCollectionScreen } from './RewardCollectionScreen'
 import { achievements, bingo, bookmark, rewards } from './reward-test-fixtures'
 
+jest.mock('@/mam/use-reduced-motion', () => ({
+  useReactiveReducedMotion: () => false,
+}))
+
 let mockSession: AppSession | null = {
   subject: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
   role: 'USER',

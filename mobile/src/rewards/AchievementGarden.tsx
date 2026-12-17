@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import { Animated, Modal, StyleSheet, View } from 'react-native'
+import Svg, { Circle, Ellipse, Path } from 'react-native-svg'
 import { Text } from '@/components/Text'
 import { Pressable } from '@/mam/Pressable'
+import { mamStoreReady, readMamStore, writeMamStore } from '@/mam/mam-store'
+import { useReactiveReducedMotion } from '@/mam/use-reduced-motion'
 import { colors, radii, spacing, typography } from '@/theme/tokens'
 
 import type { AchievementCollection } from './reward-contract'
 
 type Achievement = AchievementCollection['items'][number]
 
-const statusLabels: Record<Achievement['status'], string> = {
+export const statusLabels: Record<Achievement['status'], string> = {
   EARNED: 'Đã ghi nhận',
   UNEARNED: 'Chưa ghi nhận',
   SOURCE_UNAVAILABLE: 'Nguồn chưa thể xác minh',
@@ -19,14 +22,17 @@ const statusLabels: Record<Achievement['status'], string> = {
 function GardenPlant({
   item,
   onPress,
-}: Readonly<{ item: Achievement; onPress: () => void }>) {
+  animate,
+}: Readonly<{ item: Achievement; onPress: () => void; animate: boolean }>) {
   const [scale] = useState(() => new Animated.Value(1))
   const hasAnimated = useRef(false)
   const earned = item.status === 'EARNED'
+  const reducedMotion = useReactiveReducedMotion()
 
   useEffect(() => {
-    if (!earned || hasAnimated.current) return
+    if (!earned || !animate || hasAnimated.current) return
     hasAnimated.current = true
+    if (reducedMotion) return
     Animated.sequence([
       Animated.timing(scale, {
         toValue: 0.82,
@@ -40,12 +46,19 @@ function GardenPlant({
         useNativeDriver: true,
       }),
     ]).start()
-  }, [earned, scale])
+  }, [animate, earned, reducedMotion, scale])
+
+  useEffect(() => {
+    if (reducedMotion) {
+      scale.stopAnimation()
+      scale.setValue(1)
+    }
+  }, [reducedMotion, scale])
 
   return (
     <Pressable
       accessibilityHint="Mở chi tiết dấu mốc"
-      accessibilityLabel={`${item.title}, ${earned ? 'Đã đạt' : 'Chưa đạt'}`}
+      accessibilityLabel={`${item.title}, ${statusLabels[item.status]}${item.progress ? `, ${item.progress.current} trên ${item.progress.target}` : ''}`}
       accessibilityRole="button"
       onPress={onPress}
       style={({ pressed }) => [styles.plot, pressed && styles.pressed]}
@@ -53,34 +66,73 @@ function GardenPlant({
       <Animated.View
         style={[styles.plant, earned && { transform: [{ scale }] }]}
       >
-        <View
-          style={[
-            styles.crown,
-            earned ? styles.crownEarned : styles.crownEmpty,
-          ]}
-        >
-          <Text style={styles.crownGlyph}>{earned ? '✦' : '·'}</Text>
-        </View>
-        <View style={[styles.soil, earned && styles.soilEarned]} />
+        <Svg width={58} height={50} viewBox="0 0 58 50" aria-hidden>
+          <Ellipse cx={29} cy={46} rx={23} ry={4} fill={colors.terracotta} />
+          {earned && (
+            <>
+              <Path
+                d="M29 44V24"
+                stroke={colors.tealDeep}
+                strokeWidth={4}
+                strokeLinecap="round"
+              />
+              <Circle cx={29} cy={18} r={13} fill={colors.teal} />
+              <Circle cx={20} cy={23} r={8} fill={colors.tealPale} />
+              <Circle cx={38} cy={23} r={8} fill={colors.tealPale} />
+            </>
+          )}
+        </Svg>
       </Animated.View>
-      <Text style={styles.plotStatus}>
-        {earned ? 'Đã ghi nhận' : 'Chưa ghi nhận'}
-      </Text>
       <Text style={styles.plotStatus}>{statusLabels[item.status]}</Text>
       <Text numberOfLines={2} style={styles.plotTitle}>
         {item.title}
       </Text>
-      <Text style={styles.plotStatus}>
-        {earned ? 'Đã đạt' : 'Đang vun trồng'}
-      </Text>
+      {!earned && item.progress && (
+        <Text style={styles.plotStatus}>
+          {item.progress.current}/{item.progress.target}
+        </Text>
+      )}
     </Pressable>
   )
 }
 
 export function AchievementGarden({
   items,
-}: Readonly<{ items: AchievementCollection['items'] }>) {
+  accountId,
+}: Readonly<{ items: AchievementCollection['items']; accountId: string }>) {
   const [selected, setSelected] = useState<Achievement | null>(null)
+  const [newlyEarned, setNewlyEarned] = useState<ReadonlySet<string>>(new Set())
+  const earnedIds = items
+    .filter((item) => item.status === 'EARNED')
+    .map((item) => item.definitionId)
+  const earnedKey = earnedIds.join('|')
+
+  useEffect(() => {
+    let live = true
+    void mamStoreReady().then(() => {
+      if (!live) return
+      const key = `mentalbridge_achievement_seen:${accountId}`
+      const stored = readMamStore(key)
+      let seen: string[] = []
+      if (stored) {
+        try {
+          const parsed: unknown = JSON.parse(stored)
+          if (Array.isArray(parsed))
+            seen = parsed.filter((id): id is string => typeof id === 'string')
+        } catch {
+          // A damaged record is treated as a first visit, never as newly earned.
+        }
+      }
+      const earned = earnedKey ? earnedKey.split('|') : []
+      setNewlyEarned(
+        stored ? new Set(earned.filter((id) => !seen.includes(id))) : new Set(),
+      )
+      writeMamStore(key, JSON.stringify([...new Set([...seen, ...earned])]))
+    })
+    return () => {
+      live = false
+    }
+  }, [accountId, earnedKey])
 
   if (items.length === 0) return null
 
@@ -95,19 +147,25 @@ export function AchievementGarden({
             <GardenPlant
               key={item.definitionId}
               item={item}
+              animate={newlyEarned.has(item.definitionId)}
               onPress={() => setSelected(item)}
             />
           ))}
         </View>
       </View>
       <Modal
-        accessibilityViewIsModal
         animationType="slide"
         onRequestClose={() => setSelected(null)}
         transparent
         visible={selected !== null}
       >
         <View style={styles.modalBackdrop}>
+          <Pressable
+            accessibilityLabel="Đóng chi tiết"
+            accessibilityRole="button"
+            onPress={() => setSelected(null)}
+            style={styles.backdropTap}
+          />
           {selected ? (
             <View accessibilityViewIsModal style={styles.detail}>
               <Text accessibilityRole="header" style={styles.detailTitle}>
@@ -117,7 +175,7 @@ export function AchievementGarden({
                 {selected.description}
               </Text>
               <Text style={styles.detailStatus}>
-                {selected.status === 'EARNED' ? 'Đã đạt' : 'Chưa đạt'}
+                {statusLabels[selected.status]}
                 {selected.progress
                   ? ` · ${selected.progress.current}/${selected.progress.target}`
                   : ''}
@@ -127,6 +185,7 @@ export function AchievementGarden({
               </Text>
               <Pressable
                 accessibilityLabel="Đóng chi tiết"
+                accessibilityRole="button"
                 onPress={() => setSelected(null)}
                 style={styles.close}
               >
@@ -161,25 +220,7 @@ const styles = StyleSheet.create({
     minHeight: 126,
     padding: spacing.sm,
   },
-  plant: { alignItems: 'center', height: 48, justifyContent: 'flex-end' },
-  crown: {
-    alignItems: 'center',
-    borderRadius: radii.pill,
-    height: 34,
-    justifyContent: 'center',
-    width: 34,
-  },
-  crownEarned: { backgroundColor: colors.tealPale },
-  crownEmpty: { backgroundColor: colors.backgroundDeep },
-  crownGlyph: { color: colors.tealDeep, fontSize: 22, fontWeight: '800' },
-  soil: {
-    backgroundColor: colors.terracotta,
-    borderRadius: radii.pill,
-    height: 8,
-    marginTop: -2,
-    width: 42,
-  },
-  soilEarned: { backgroundColor: colors.teal },
+  plant: { alignItems: 'center', height: 50, justifyContent: 'flex-end' },
   plotTitle: {
     color: colors.ink,
     fontSize: 13,
@@ -194,6 +235,7 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'flex-end',
   },
+  backdropTap: { bottom: 0, left: 0, position: 'absolute', right: 0, top: 0 },
   detail: {
     backgroundColor: colors.surface,
     borderTopLeftRadius: radii.panel,

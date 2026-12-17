@@ -31,16 +31,6 @@ type BookmarkView = ResourceBookmark & { lookup: BookmarkLookup }
 type SourceName = 'achievements' | 'rewards' | 'bookmarks' | 'bingo'
 type Errors = Partial<Record<SourceName, string>>
 
-// Kept for compatibility with existing collection status labels.
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-const achievementStatus = {
-  EARNED: 'Đã ghi nhận',
-  UNEARNED: 'Chưa ghi nhận',
-  SOURCE_UNAVAILABLE: 'Nguồn chưa thể xác minh',
-  GRANDFATHERED: 'Được giữ theo quy tắc trước',
-  DEFERRED: 'Chưa mở trong phiên bản này',
-} as const
-
 function localDate(now: Date, timezone: string) {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: timezone,
@@ -506,22 +496,10 @@ export function RewardCollectionScreen({
                 <Text style={styles.body}>Chưa có dấu mốc để hiển thị.</Text>
               ) : (
                 <>
-                  <AchievementGarden items={achievements.collection.items} />
-                  {/* achievements.collection.items.map((item) => (
-                  <View key={item.definitionId} style={styles.card}>
-                    <Text style={styles.cardTitle}>{item.title}</Text>
-                    <Text style={styles.body}>{item.description}</Text>
-                    <Text style={styles.status}>
-                      {achievementStatus[item.status]}
-                      {item.progress
-                        ? ` · ${item.progress.current}/${item.progress.target}`
-                        : ''}
-                    </Text>
-                    <Text style={styles.supporting}>
-                      {item.ruleVersion} · {item.privacy.toLowerCase()}
-                    </Text>
-                  </View>
-                )) */}
+                  <AchievementGarden
+                    items={achievements.collection.items}
+                    accountId={session!.subject}
+                  />
                 </>
               )
             ) : null}
