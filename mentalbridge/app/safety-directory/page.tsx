@@ -4,7 +4,7 @@ import type { SafetyDirectoryTrigger } from '@/features/assessment/api/care-cont
 import SafetyDirectoryFlow from '@/features/safety-directory/components/SafetyDirectoryFlow'
 
 export const metadata: Metadata = {
-  title: 'Tìm nơi hỗ trợ gần bạn | MentalBridge',
+  title: 'Tìm nơi hỗ trợ theo khu vực | MentalBridge',
 }
 
 export default async function SafetyDirectoryPage({
