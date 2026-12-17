@@ -33,23 +33,46 @@ const resultsResponse = {
 }
 
 test.describe('reviewed safety directory consumer flow', () => {
-  test('uses explicit manual selection and renders facility actions without geolocation', async ({
+  test('lists the facilities nearest to the device after one location read', async ({
     page,
+    context,
   }) => {
-    await page.addInitScript(() => {
-      Object.defineProperty(navigator, 'geolocation', {
-        configurable: true,
-        value: {
-          getCurrentPosition: () => {
-            throw new Error('background geolocation must not be used')
-          },
-          watchPosition: () => {
-            throw new Error('background geolocation must not be used')
-          },
-        },
+    await context.grantPermissions(['geolocation'])
+    await context.setGeolocation({ latitude: 16.06789, longitude: 108.22083 })
+    const requests: Record<string, unknown>[] = []
+    await page.route('**/api/care/safety-directory', async (route) => {
+      requests.push(route.request().postDataJSON())
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          ...resultsResponse,
+          entries: [{ ...resultsResponse.entries[0], distanceKm: 2.34 }],
+        }),
       })
     })
 
+    await page.goto('/safety-directory')
+
+    await expect(
+      page.getByRole('heading', { name: 'Nơi hỗ trợ gần bạn' }),
+    ).toBeVisible()
+    await expect(page.getByText(/cách khoảng 2,3 km/)).toBeVisible()
+    expect(requests).toEqual([
+      {
+        trigger: 'HELP_NOW',
+        nearLocation: { latitude: 16.07, longitude: 108.22 },
+      },
+    ])
+    await page.getByRole('button', { name: 'Chọn khu vực khác' }).click()
+    await expect(
+      page.getByRole('button', { name: 'Đà Nẵng', exact: true }),
+    ).toBeVisible()
+  })
+
+  test('falls back to choosing an area when the location is refused', async ({
+    page,
+  }) => {
     let requestBody: Record<string, unknown> | undefined
     await page.route('**/api/care/safety-directory', async (route) => {
       requestBody = route.request().postDataJSON()
@@ -61,27 +84,25 @@ test.describe('reviewed safety directory consumer flow', () => {
     })
 
     await page.goto('/safety-directory')
-    await page.getByRole('combobox', { name: 'Tỉnh/thành phố' }).click()
-    await page.getByRole('option', { name: 'Hà Nội' }).click()
+    await expect(
+      page.getByText('Không lấy được vị trí. Chọn khu vực bên dưới.'),
+    ).toBeVisible()
+    await page.getByRole('button', { name: 'Hà Nội', exact: true }).click()
     await page.getByRole('button', { name: 'Tra cứu', exact: true }).click()
 
     await expect(
-      page.getByRole('heading', {
-        name: resultsResponse.areaWording,
-        level: 2,
-      }),
+      page.getByRole('heading', { name: 'Nơi hỗ trợ tại Hà Nội' }),
     ).toBeVisible()
+    const facility = page
+      .getByRole('listitem')
+      .filter({ hasText: 'Cơ sở hỗ trợ tổng hợp' })
     await expect(
-      page.getByRole('heading', { name: 'Cơ sở hỗ trợ tổng hợp' }),
-    ).toBeVisible()
-    await expect(
-      page.getByRole('link', { name: 'Gọi số này' }).first(),
+      facility.getByRole('link', { name: /^Gọi Cơ sở hỗ trợ tổng hợp/ }),
     ).toHaveAttribute('href', 'tel:0240000000')
     await expect(
-      page.getByRole('button', { name: 'Sao chép số' }).first(),
+      facility.getByRole('button', { name: /^Sao chép số/ }),
     ).toBeVisible()
     expect(requestBody).toEqual({ trigger: 'HELP_NOW', provinceCode: '01' })
-    expect(await page.getByText(/gần nhất|nearest/i).count()).toBe(0)
   })
 
   test('renders an invalid-area response without inventing a facility', async ({
@@ -129,11 +150,9 @@ test.describe('reviewed safety directory consumer flow', () => {
     await page.getByRole('button', { name: 'Tra cứu', exact: true }).click()
 
     await expect(
-      page.getByRole('heading', { name: 'Tra cứu tạm thời chưa khả dụng' }),
+      page.getByRole('heading', { name: 'Chưa tra cứu được lúc này' }),
     ).toBeVisible()
-    await expect(
-      page.getByText(/Không thể tải danh sách hỗ trợ lúc này/),
-    ).toBeVisible()
+    await expect(page.getByText(/Danh sách chưa tải được/)).toBeVisible()
   })
 
   test('preserves the positive item-9 trigger from the assessment entry link', async ({
@@ -156,8 +175,7 @@ test.describe('reviewed safety directory consumer flow', () => {
 
     await page.goto('/safety-directory?trigger=positive-item-9')
     await expect(page.getByText(/Mục an toàn PHQ-9 đã mở/)).toBeVisible()
-    await page.getByRole('combobox', { name: 'Tỉnh/thành phố' }).click()
-    await page.getByRole('option', { name: 'Hà Nội' }).click()
+    await page.getByRole('button', { name: 'Hà Nội', exact: true }).click()
     await page.getByRole('button', { name: 'Tra cứu', exact: true }).click()
 
     expect(requestBody).toEqual({

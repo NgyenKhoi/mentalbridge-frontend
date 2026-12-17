@@ -5,6 +5,9 @@ import {
   parseAdminResourceDetail,
   parseResourceReviewDecision,
   parseContentProblem,
+  parseSafetyDirectoryAdminEntry,
+  parseSafetyDirectoryAdminList,
+  type SafetyDirectoryAdminEntry,
   parseResourceList,
   parsePublicResourceDetail,
   parseResourceSummary,
@@ -57,7 +60,7 @@ const MAX_CONTENT_RESPONSE_BYTES = 128 * 1024
 type RequestOptions<T> = Readonly<{
   method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   path: string
-  expectedStatus: number
+  expectedStatus: number | readonly number[]
   accessToken?: string
   correlationId: string
   body?: unknown
@@ -199,7 +202,7 @@ async function contentRequest<T>(options: RequestOptions<T>): Promise<T> {
       }
       throw new ContentServiceError(problem)
     }
-    if (response.status !== options.expectedStatus) {
+    if (![options.expectedStatus].flat().includes(response.status)) {
       throw localError(
         502,
         'CONTENT_MALFORMED_RESPONSE',
@@ -805,6 +808,77 @@ export const contentAdminClient = {
       accessToken,
       correlationId,
       parseSuccess: parseNotificationOperationsSummary,
+    })
+  },
+}
+
+const SAFETY_DIRECTORY_ADMIN = '/api/v1/safety-directory/admin/entries'
+
+export const safetyDirectoryAdminClient = {
+  list(accessToken: string, correlationId: string) {
+    return contentRequest<SafetyDirectoryAdminEntry[]>({
+      method: 'GET',
+      path: SAFETY_DIRECTORY_ADMIN,
+      expectedStatus: 200,
+      accessToken,
+      correlationId,
+      parseSuccess: parseSafetyDirectoryAdminList,
+    })
+  },
+  create(
+    accessToken: string,
+    body: unknown,
+    idempotencyKey: string,
+    correlationId: string,
+  ) {
+    return contentRequest<SafetyDirectoryAdminEntry>({
+      method: 'POST',
+      path: SAFETY_DIRECTORY_ADMIN,
+      expectedStatus: 201,
+      accessToken,
+      correlationId,
+      idempotencyKey,
+      body,
+      parseSuccess: parseSafetyDirectoryAdminEntry,
+      mutation: true,
+    })
+  },
+  update(
+    accessToken: string,
+    id: string,
+    version: number,
+    body: unknown,
+    correlationId: string,
+  ) {
+    return contentRequest<SafetyDirectoryAdminEntry>({
+      method: 'PATCH',
+      path: `${SAFETY_DIRECTORY_ADMIN}/${encodeURIComponent(id)}?version=${String(version)}`,
+      expectedStatus: 200,
+      accessToken,
+      correlationId,
+      body,
+      parseSuccess: parseSafetyDirectoryAdminEntry,
+      mutation: true,
+    })
+  },
+  // Review and deactivate take no body: the admin identity comes from the bearer.
+  // The contract says 200 but Nest answers a bare @Post with 201, so accept both.
+  transition(
+    action: 'review' | 'deactivate',
+    accessToken: string,
+    id: string,
+    version: number,
+    correlationId: string,
+  ) {
+    return contentRequest<SafetyDirectoryAdminEntry>({
+      method: 'POST',
+      path: `${SAFETY_DIRECTORY_ADMIN}/${encodeURIComponent(id)}/${action}?version=${String(version)}`,
+      expectedStatus: [200, 201],
+      accessToken,
+      correlationId,
+      body: {},
+      parseSuccess: parseSafetyDirectoryAdminEntry,
+      mutation: true,
     })
   },
 }

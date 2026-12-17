@@ -115,6 +115,8 @@ export function isUuid(value: unknown): value is string {
 }
 
 const AREA_WORDING_CONSTANT = 'Cơ sở trong khu vực đã chọn' as const
+// Only a lookup by the device position may say "gần" (ADR 0055).
+const NEAR_WORDING_CONSTANT = 'Cơ sở gần vị trí bạn chia sẻ' as const
 const SAFETY_GUIDANCE_CONSTANT =
   'Nếu bạn cảm thấy mình không an toàn hoặc có nguy cơ gây hại cho bản thân, hãy chủ động liên hệ dịch vụ khẩn cấp hoặc cơ sở y tế phù hợp tại khu vực của bạn.' as const
 const LIMITATION_CONSTANT =
@@ -135,7 +137,8 @@ export function parseSafetyDirectory(
     !states.has(state) ||
     // Enforce the exact approved constant — rejects any "nearest" or other
     // deviation that would violate ADR 0018 / MB-554.
-    value.areaWording !== AREA_WORDING_CONSTANT ||
+    (value.areaWording !== AREA_WORDING_CONSTANT &&
+      value.areaWording !== NEAR_WORDING_CONSTANT) ||
     value.safetyGuidance !== SAFETY_GUIDANCE_CONSTANT ||
     value.limitation !== LIMITATION_CONSTANT ||
     !Array.isArray(value.entries)
@@ -158,7 +161,12 @@ export function parseSafetyDirectory(
         typeof entry.sourceName === 'string' &&
         typeof entry.sourceReference === 'string' &&
         typeof entry.reviewedAt === 'string' &&
-        typeof entry.verifiedAt === 'string'
+        typeof entry.verifiedAt === 'string' &&
+        (entry.distanceKm === undefined ||
+          entry.distanceKm === null ||
+          (typeof entry.distanceKm === 'number' &&
+            Number.isFinite(entry.distanceKm) &&
+            entry.distanceKm >= 0))
       )
     },
   )
@@ -167,7 +175,7 @@ export function parseSafetyDirectory(
   return {
     trigger: value.trigger as SafetyDirectoryResponse['trigger'],
     state: value.state as SafetyDirectoryResponse['state'],
-    areaWording: AREA_WORDING_CONSTANT,
+    areaWording: value.areaWording as SafetyDirectoryResponse['areaWording'],
     safetyGuidance: SAFETY_GUIDANCE_CONSTANT,
     limitation: LIMITATION_CONSTANT,
     entries,

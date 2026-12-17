@@ -161,3 +161,41 @@ export function zodViolations(error: z.ZodError) {
     code: 'INVALID_VALUE',
   }))
 }
+
+export const SAFETY_DIRECTORY_BODY_LIMIT = 8 * 1024
+
+const directoryText = (max: number) => z.string().trim().min(1).max(max)
+const directoryCoverage = z
+  .object({
+    level: z.enum(['NATIONWIDE', 'PROVINCE', 'DISTRICT']),
+    provinceCode: directoryText(32).nullable(),
+    provinceName: directoryText(120).nullable(),
+    districtCode: directoryText(32).nullable(),
+    districtName: directoryText(120).nullable(),
+  })
+  .strict()
+
+// Mirrors the content write schema; coverage/level consistency stays with the owner (422 with fields).
+export const safetyDirectoryEntrySchema = z
+  .object({
+    name: directoryText(200),
+    type: z.enum(['FACILITY', 'HOTLINE']),
+    phone: directoryText(64),
+    address: directoryText(500).nullable(),
+    coverage: z.array(directoryCoverage).min(1).max(100),
+    location: z
+      .object({
+        latitude: z.number().min(-90).max(90),
+        longitude: z.number().min(-180).max(180),
+      })
+      .strict()
+      .nullable()
+      .optional(),
+    sourceName: directoryText(200),
+    sourceReference: httpUrl.max(2000),
+    sourceRetrievedAt: z.iso.datetime({ offset: true }),
+  })
+  .strict()
+  .refine((entry) => entry.type !== 'FACILITY' || entry.address !== null, {
+    path: ['address'],
+  })

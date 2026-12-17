@@ -611,8 +611,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Resolve active reviewed current records for one deliberate coarse area
-         * @description Public read-only owner lookup used by Care. Manual text is matched only against reviewed area labels; no geocoding, proximity, or location sharing occurs.
+         * Resolve CURRENT reviewed records for an area or opt-in location
+         * @description Public read-only owner lookup used by Care. Manual text is matched only against reviewed area labels. Alternatively nearLocation is rounded to two decimals in memory for SQL haversine ordering; no user coordinates are logged, stored or returned. At most 20 coordinate-bearing facilities precede CURRENT nationwide entries. No geocoding or third-party location sharing occurs.
          */
         post: operations["lookupSafetyDirectory"];
         delete?: never;
@@ -972,6 +972,10 @@ export interface components {
             districtCode: string | null;
             districtName: string | null;
         };
+        SafetyDirectoryLocation: {
+            latitude: number;
+            longitude: number;
+        };
         SafetyDirectoryEntryWrite: {
             name: string;
             type: components["schemas"]["SafetyDirectoryEntryType"];
@@ -983,6 +987,8 @@ export interface components {
             /** Format: date-time */
             sourceRetrievedAt: string;
             sourceChecksum?: string | null;
+            /** @description Facility coordinates; null clears them. Omission preserves location on PATCH. Every PATCH invalidates review. */
+            location?: components["schemas"]["SafetyDirectoryLocation"] | null;
         };
         /** @enum {string} */
         SafetyDirectoryReviewState: "UNREVIEWED" | "CURRENT" | "STALE" | "INACTIVE";
@@ -1000,40 +1006,57 @@ export interface components {
             reviewedAt: string;
             /** Format: date-time */
             verifiedAt: string;
+            /** @description Approximate great-circle kilometres for nearLocation results; null for area and nationwide entries. */
+            distanceKm?: number | null;
         };
-        SafetyDirectoryAdminEntry: components["schemas"]["SafetyDirectoryPublicEntry"] & ({
+        SafetyDirectoryAdminEntry: {
+            /** Format: uuid */
+            directoryEntryId: string;
             /** Format: int64 */
             recordVersion: number;
+            name: string;
+            type: components["schemas"]["SafetyDirectoryEntryType"];
+            phone: string;
+            address: string | null;
+            location: components["schemas"]["SafetyDirectoryLocation"] | null;
+            coverage: components["schemas"]["SafetyDirectoryCoverage"][];
             active: boolean;
             reviewState: components["schemas"]["SafetyDirectoryReviewState"];
-            /** Format: uuid */
-            reviewedBy: string | null;
-            /** Format: uuid */
-            verifiedBy: string | null;
+            sourceName: string;
+            sourceReference: string;
             /** Format: date-time */
             sourceRetrievedAt: string;
             sourceChecksum: string | null;
+            /** Format: uuid */
+            reviewedBy: string | null;
+            /** Format: date-time */
+            reviewedAt: string | null;
+            /** Format: uuid */
+            verifiedBy: string | null;
+            /** Format: date-time */
+            verifiedAt: string | null;
             readonly seedKey: string | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
-        } & {
-            [key: string]: unknown;
-        });
+        };
+        /** @description Exactly one location input. nearLocation is used once in memory, rounded to two decimals before querying, never logged, persisted or emitted in events. */
         SafetyDirectoryLookupRequest: {
             provinceCode?: string;
             districtCode?: string;
             manualLocation?: string;
-        } & (unknown | unknown);
+            nearLocation?: components["schemas"]["SafetyDirectoryLocation"];
+        } & (unknown | unknown | unknown);
         /** @enum {string} */
         SafetyDirectoryLookupState: "RESULTS" | "EMPTY" | "INVALID_AREA";
         SafetyDirectoryLookupResponse: {
             state: components["schemas"]["SafetyDirectoryLookupState"];
-            /** @constant */
-            wording: "Cơ sở trong khu vực đã chọn";
+            /** @enum {string} */
+            wording: "Cơ sở trong khu vực đã chọn" | "Cơ sở gần vị trí bạn chia sẻ";
             resolvedProvinceCode: string | null;
             resolvedDistrictCode: string | null;
+            /** @description Area results have at most 100 entries. nearLocation returns at most 20 coordinate-bearing facilities ordered by distance then UUID, followed by CURRENT nationwide entries with null distanceKm. With no eligible coordinate-bearing facilities, nearLocation returns EMPTY and no entries. Area codes are null for nearLocation. */
             entries: components["schemas"]["SafetyDirectoryPublicEntry"][];
         } & {
             [key: string]: unknown;
