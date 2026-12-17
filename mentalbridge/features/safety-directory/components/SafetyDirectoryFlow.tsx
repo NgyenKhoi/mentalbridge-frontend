@@ -4,7 +4,6 @@ import { Check, Copy, MapPin, Phone, Search } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
 import { CRISIS_SUPPORT_CONTENT } from '@/components/crisis-support/crisis-support-content'
-import LightSelect from '@/components/LightSelect'
 import type {
   SafetyDirectoryEntry,
   SafetyDirectoryResponse,
@@ -83,49 +82,46 @@ function httpUrl(reference: string) {
 
 type CopyState = { id: string; status: 'copied' | 'failed' } | null
 
-function PhoneActions({
+function CallRow({
   id,
   phone,
-  copyLabel,
-  callLabel,
-  primary,
+  label,
   copyState,
   onCopy,
 }: {
   id: string
   phone: string
-  copyLabel: string
-  callLabel: string
-  primary?: boolean
+  label: string
   copyState: CopyState
   onCopy: (id: string, phone: string) => void
 }) {
   const copied = copyState?.id === id && copyState.status === 'copied'
   return (
     <>
-      <div className="sd-actions">
+      <div className="sd-callrow">
+        <a
+          className="sd-call"
+          href={`tel:${compact(phone)}`}
+          aria-label={`Gọi ${label}, ${phone}`}
+        >
+          <Phone aria-hidden="true" size={18} />
+          {phone}
+        </a>
         <button
           type="button"
-          className="sd-btn"
+          className="sd-copy"
+          aria-label={`Sao chép số ${label}`}
           onClick={() => onCopy(id, phone)}
         >
           {copied ? (
-            <Check aria-hidden="true" size={16} />
+            <Check aria-hidden="true" size={18} />
           ) : (
-            <Copy aria-hidden="true" size={16} />
+            <Copy aria-hidden="true" size={18} />
           )}
-          <span>{copied ? 'Đã sao chép' : copyLabel}</span>
         </button>
         <span className="sr-only" role="status">
           {copied ? 'Đã sao chép số điện thoại' : ''}
         </span>
-        <a
-          className={`sd-btn ${primary ? 'sd-btn-solid' : 'sd-btn-tonal'}`}
-          href={`tel:${compact(phone)}`}
-        >
-          <Phone aria-hidden="true" size={16} />
-          <span>{callLabel}</span>
-        </a>
       </div>
       {copyState?.id === id && copyState.status === 'failed' && (
         <p className="sd-copy-failed" role="alert">
@@ -230,15 +226,18 @@ export default function SafetyDirectoryFlow({
       ? areaEntries
       : areaEntries.filter((e) => e.type === typeFilter)
   const unavailable = error || result?.state === 'UNAVAILABLE'
+  const hasChoice = Boolean(provinceCode || manualLocation.trim())
+  const hasBothTypes =
+    areaEntries.some((e) => e.type === 'FACILITY') &&
+    areaEntries.some((e) => e.type === 'HOTLINE')
 
   return (
     <main className="safety-directory-page">
-      <header className="safety-directory-hero">
-        <h1>Cơ sở &amp; đường dây hỗ trợ an toàn</h1>
+      <header className="safety-directory-hero sd-rise">
+        <h1>Tìm nơi hỗ trợ gần bạn</h1>
         <p>
-          Chọn khu vực thủ công để xem các cơ sở và đường dây đã được rà soát.
-          MentalBridge không xác định vị trí nền, không tự động gọi và không
-          liên hệ bên thứ ba.
+          Chọn khu vực của bạn để xem cơ sở và đường dây đã được rà soát.
+          MentalBridge không tự xác định vị trí của bạn.
         </p>
         {trigger === 'POSITIVE_ITEM_9' && (
           <p className="safety-directory-trigger" role="status">
@@ -248,20 +247,25 @@ export default function SafetyDirectoryFlow({
         )}
       </header>
 
-      <section className="sd-hotlines" aria-labelledby="sd-hotlines-title">
+      <section
+        className="sd-hotlines sd-rise"
+        style={{ '--i': 1 } as React.CSSProperties}
+        aria-labelledby="sd-hotlines-title"
+      >
         <h2 id="sd-hotlines-title">Đường dây toàn quốc</h2>
         <ul>
           {nationwide.map((hotline) => (
             <li key={hotline.id}>
-              <h3>{hotline.name}</h3>
-              <div className="sd-number">{hotline.phone}</div>
-              {hotline.note && <div className="sd-note">{hotline.note}</div>}
-              <PhoneActions
+              <div className="sd-hotline-name">
+                <h3>{hotline.name}</h3>
+                {hotline.note && (
+                  <span className="sd-note">{hotline.note}</span>
+                )}
+              </div>
+              <CallRow
                 id={hotline.id}
                 phone={hotline.phone}
-                copyLabel="Sao chép"
-                callLabel="Gọi trực tiếp"
-                primary
+                label={hotline.name}
                 copyState={copyState}
                 onCopy={(id, phone) => void copyPhone(id, phone)}
               />
@@ -270,103 +274,93 @@ export default function SafetyDirectoryFlow({
         </ul>
       </section>
 
-      <form className="sd-search" onSubmit={lookup} noValidate>
+      <form
+        className="sd-search sd-rise"
+        style={{ '--i': 2 } as React.CSSProperties}
+        onSubmit={lookup}
+        noValidate
+      >
+        <h2 id="sd-area-title">Khu vực của bạn</h2>
+        <div role="group" aria-labelledby="sd-area-title" className="sd-chips">
+          {provinces.map(([code, name]) => (
+            <button
+              key={code}
+              type="button"
+              className="sd-chip"
+              aria-pressed={provinceCode === code}
+              onClick={() => chooseProvince(code)}
+            >
+              {name}
+            </button>
+          ))}
+        </div>
         <div className="sd-search-row">
-          <div className="sd-field">
-            <span id="sd-province-label">Tỉnh/thành phố</span>
-            <LightSelect
-              id="sd-province"
-              labelledBy="sd-province-label"
-              value={provinceCode}
-              placeholder="Chọn tỉnh/thành phố"
-              options={provinces.map(([value, label]) => ({ value, label }))}
-              onChange={chooseProvince}
+          <label className="sd-input">
+            <Search aria-hidden="true" size={18} />
+            <input
+              aria-label="Hoặc nhập khu vực"
+              value={manualLocation}
+              onChange={(event) => {
+                setManualLocation(event.target.value)
+                setNeedArea(false)
+                if (event.target.value) setProvinceCode('')
+              }}
+              maxLength={120}
+              placeholder="Ví dụ: Ba Đình, Hà Nội"
+              aria-describedby={hasChoice ? undefined : 'sd-need-area'}
             />
-          </div>
-          <label className="sd-field">
-            <span>Hoặc nhập khu vực</span>
-            <span className="sd-input">
-              <Search aria-hidden="true" size={16} />
-              <input
-                value={manualLocation}
-                onChange={(event) => {
-                  setManualLocation(event.target.value)
-                  setNeedArea(false)
-                  if (event.target.value) setProvinceCode('')
-                }}
-                maxLength={120}
-                placeholder="Ví dụ: Quận Ba Đình, Hà Nội"
-                aria-describedby={needArea ? 'sd-need-area' : undefined}
-              />
-            </span>
           </label>
-          <button className="btn btn-primary sd-submit" type="submit">
+          <button
+            className="btn btn-primary sd-submit"
+            type="submit"
+            aria-disabled={!hasChoice || undefined}
+            data-idle={!hasChoice || undefined}
+            aria-describedby={hasChoice ? undefined : 'sd-need-area'}
+          >
             {loading ? 'Đang tra cứu…' : 'Tra cứu'}
           </button>
         </div>
-        {needArea && (
-          <p id="sd-need-area" className="sd-need-area" role="alert">
+        {!hasChoice && (
+          <p
+            id="sd-need-area"
+            className="sd-need-area"
+            role={needArea ? 'alert' : undefined}
+            data-attention={needArea || undefined}
+          >
             Hãy chọn một tỉnh/thành phố hoặc nhập khu vực để tra cứu.
           </p>
         )}
-        <div className="sd-filters">
-          <div role="group" aria-label="Chọn nhanh tỉnh/thành phố">
-            {provinces.map(([code, name]) => (
-              <button
-                key={code}
-                type="button"
-                className="sd-chip"
-                aria-pressed={provinceCode === code}
-                onClick={() => chooseProvince(code)}
-              >
-                {name}
-              </button>
-            ))}
-          </div>
-          <div className="sd-segment" role="group" aria-label="Lọc theo loại">
-            {typeOptions.map(([value, label]) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={typeFilter === value}
-                onClick={() => setTypeFilter(value)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
       </form>
 
       <section className="sd-results" aria-live="polite" aria-busy={loading}>
         {loading && (
           <>
-            <p className="sd-status" role="status">
+            <p className="sr-only" role="status">
               Đang tra cứu…
             </p>
             <div className="sd-grid" aria-hidden="true">
-              {[0, 1, 2, 3].map((i) => (
-                <div key={i} className="sd-skeleton" />
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="sd-skeleton">
+                  <span style={{ width: '60%' }} />
+                  <span style={{ width: '35%' }} />
+                  <span style={{ width: '80%' }} />
+                  <span style={{ width: '45%', height: 44 }} />
+                </div>
               ))}
             </div>
           </>
         )}
-        {!loading && !result && !error && (
-          <p className="sd-status">
-            Chọn một khu vực rồi bấm Tra cứu để xem kết quả.
-          </p>
-        )}
         {!loading && unavailable && (
-          <div className="safety-directory-state" role="alert">
-            <h2>Tra cứu tạm thời chưa khả dụng</h2>
+          <div className="safety-directory-state sd-rise" role="alert">
+            <h2>Chưa tra cứu được lúc này</h2>
             <p>
-              Không thể tải danh sách hỗ trợ lúc này. Bạn có thể thử lại hoặc
-              chủ động tìm hỗ trợ trực tiếp tại khu vực của mình.
+              Danh sách chưa tải được. Bạn có thể thử lại, hoặc gọi 112 (khẩn
+              cấp) và 115 (cấp cứu y tế) ở trên.
             </p>
             {lastRequest && (
               <button
                 type="button"
-                className="sd-btn sd-btn-solid"
+                className="sd-btn"
                 onClick={() => void run(lastRequest)}
               >
                 Thử lại
@@ -375,7 +369,7 @@ export default function SafetyDirectoryFlow({
           </div>
         )}
         {!loading && result?.state === 'INVALID_AREA' && (
-          <div className="safety-directory-state">
+          <div className="safety-directory-state sd-rise">
             <h2>Chưa xác định được khu vực</h2>
             <p>
               MentalBridge chưa nhận ra khu vực bạn nhập. Hãy chọn tỉnh/thành
@@ -384,22 +378,45 @@ export default function SafetyDirectoryFlow({
           </div>
         )}
         {!loading && result?.state === 'EMPTY' && (
-          <div className="safety-directory-state">
-            <h2>Chưa có cơ sở đã rà soát tại {areaLabel}</h2>
+          <div className="safety-directory-state sd-rise">
+            <h2>Chưa có cơ sở đã rà soát ở khu vực này</h2>
             <p>
-              Bạn có thể gọi các đường dây toàn quốc ở đầu trang trong khi chúng
-              tôi bổ sung thêm.
+              Chúng tôi chưa có nơi đã rà soát tại {areaLabel}. Bạn vẫn có thể
+              gọi <a href="tel:112">112</a> (khẩn cấp) hoặc{' '}
+              <a href="tel:115">115</a> (cấp cứu y tế) bất cứ lúc nào.
             </p>
           </div>
         )}
         {!loading && result?.state === 'RESULTS' && (
           <>
-            <h2 className="sd-results-title">{result.areaWording}</h2>
-            <p className="sd-count">
-              {shown.length} kết quả · {areaLabel}
-            </p>
+            <div className="sd-results-head sd-rise">
+              <div>
+                <h2 className="sd-results-title">Nơi hỗ trợ tại {areaLabel}</h2>
+                <p className="sd-count">
+                  {shown.length} kết quả · {result.areaWording}
+                </p>
+              </div>
+              {hasBothTypes && (
+                <div
+                  className="sd-segment"
+                  role="group"
+                  aria-label="Lọc theo loại"
+                >
+                  {typeOptions.map(([value, label]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      aria-pressed={typeFilter === value}
+                      onClick={() => setTypeFilter(value)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
             {shown.length === 0 ? (
-              <div className="safety-directory-state">
+              <div className="safety-directory-state sd-rise">
                 <p>
                   {areaEntries.length === 0
                     ? 'Khu vực này chưa có cơ sở hoặc đường dây riêng đã rà soát. Bạn có thể gọi các đường dây toàn quốc ở đầu trang.'
@@ -408,7 +425,7 @@ export default function SafetyDirectoryFlow({
                 {areaEntries.length > 0 && (
                   <button
                     type="button"
-                    className="sd-btn sd-btn-tonal"
+                    className="sd-btn"
                     onClick={() => setTypeFilter('ALL')}
                   >
                     Xem tất cả loại
@@ -417,20 +434,32 @@ export default function SafetyDirectoryFlow({
               </div>
             ) : (
               <ul className="sd-grid">
-                {shown.map((entry) => {
+                {shown.map((entry, index) => {
                   const source = httpUrl(entry.sourceReference)
                   const date = reviewedDate(entry)
                   return (
-                    <li key={entry.directoryEntryId} className="sd-entry">
-                      <div className="sd-meta">{areaLine(entry)}</div>
+                    <li
+                      key={entry.directoryEntryId}
+                      className="sd-entry sd-rise"
+                      style={{ '--i': index } as React.CSSProperties}
+                    >
                       <h3>{entry.name}</h3>
+                      <p className="sd-meta">{areaLine(entry)}</p>
                       {entry.address && (
-                        <div className="sd-address">
+                        <p className="sd-address">
                           <MapPin aria-hidden="true" size={16} />
                           <span>{entry.address}</span>
-                        </div>
+                        </p>
                       )}
-                      <div className="sd-source">
+                      <CallRow
+                        id={entry.directoryEntryId}
+                        phone={entry.phone}
+                        label={entry.name}
+                        copyState={copyState}
+                        onCopy={(id, phone) => void copyPhone(id, phone)}
+                      />
+                      <p className="sd-source">
+                        {date && <span>Đã rà soát {date} · </span>}
                         {source ? (
                           <a href={source} target="_blank" rel="noreferrer">
                             {entry.sourceName}
@@ -438,19 +467,7 @@ export default function SafetyDirectoryFlow({
                         ) : (
                           <span>{entry.sourceName}</span>
                         )}
-                        {date && <span> · Đã rà soát {date}</span>}
-                      </div>
-                      <div className="sd-number sd-number-sm">
-                        {entry.phone}
-                      </div>
-                      <PhoneActions
-                        id={entry.directoryEntryId}
-                        phone={entry.phone}
-                        copyLabel="Sao chép số"
-                        callLabel="Gọi số này"
-                        copyState={copyState}
-                        onCopy={(id, phone) => void copyPhone(id, phone)}
-                      />
+                      </p>
                     </li>
                   )
                 })}

@@ -66,20 +66,26 @@ function serve(body: unknown, seen: unknown[] = [], status = 200) {
 }
 
 describe('SafetyDirectoryFlow', () => {
-  it('shows the fixed national contacts and a readable, enabled lookup button before any lookup', () => {
+  it('shows the fixed national contacts and a lookup button that says why it is idle', () => {
     render(<SafetyDirectoryFlow trigger="HELP_NOW" />)
 
     const strip = screen.getByRole('region', { name: 'Đường dây toàn quốc' })
     expect(within(strip).getByText('112')).toBeInTheDocument()
     expect(within(strip).getByText('115')).toBeInTheDocument()
     expect(
-      within(strip).getAllByRole('link', { name: 'Gọi trực tiếp' })[0],
+      within(strip).getByRole('link', { name: /^Gọi Tổng đài khẩn cấp/ }),
     ).toHaveAttribute('href', 'tel:112')
-    expect(screen.getByRole('button', { name: 'Tra cứu' })).toBeEnabled()
-    expect(screen.getByText(/Chọn một khu vực rồi bấm Tra cứu/)).toBeVisible()
+    expect(
+      screen.getByRole('heading', { name: 'Tìm nơi hỗ trợ gần bạn', level: 1 }),
+    ).toBeVisible()
+    const search = screen.getByRole('button', { name: 'Tra cứu' })
+    expect(search).toHaveAttribute('aria-disabled', 'true')
+    expect(search).toHaveAccessibleDescription(
+      'Hãy chọn một tỉnh/thành phố hoặc nhập khu vực để tra cứu.',
+    )
   })
 
-  it('explains why nothing was looked up instead of disabling the button', async () => {
+  it('looks enabled once an area is chosen and sends nothing before that', async () => {
     const seen: unknown[] = []
     serve(results, seen)
     const user = userEvent.setup()
@@ -91,6 +97,11 @@ describe('SafetyDirectoryFlow', () => {
       'Hãy chọn một tỉnh/thành phố hoặc nhập khu vực để tra cứu.',
     )
     expect(seen).toEqual([])
+
+    await user.click(screen.getByRole('button', { name: 'Hà Nội' }))
+    expect(screen.getByRole('button', { name: 'Tra cứu' })).not.toHaveAttribute(
+      'aria-disabled',
+    )
   })
 
   it('looks up a province chip, splits nationwide from area entries and filters by type', async () => {
@@ -104,12 +115,14 @@ describe('SafetyDirectoryFlow', () => {
 
     expect(
       await screen.findByRole('heading', {
-        name: 'Cơ sở trong khu vực đã chọn',
+        name: 'Nơi hỗ trợ tại Hà Nội',
         level: 2,
       }),
     ).toBeVisible()
     expect(seen).toEqual([{ trigger: 'HELP_NOW', provinceCode: '01' }])
-    expect(screen.getByText('2 kết quả · Hà Nội')).toBeVisible()
+    expect(
+      screen.getByText('2 kết quả · Cơ sở trong khu vực đã chọn'),
+    ).toBeVisible()
     // Nationwide 111 joins the strip; the directory 115 duplicates the fixed one.
     const strip = screen.getByRole('region', { name: 'Đường dây toàn quốc' })
     expect(within(strip).getByText('Đường dây 111')).toBeVisible()
@@ -120,11 +133,15 @@ describe('SafetyDirectoryFlow', () => {
       screen.getAllByRole('link', { name: 'Nguồn kiểm thử' })[0],
     ).toHaveAttribute('href', 'https://example.org/nguon')
     expect(
-      screen.getAllByRole('link', { name: 'Gọi số này' })[0],
+      screen.getByRole('link', {
+        name: 'Gọi Bệnh viện kiểm thử, 024 000 0000',
+      }),
     ).toHaveAttribute('href', 'tel:0240000000')
 
     await user.click(screen.getByRole('button', { name: 'Cơ sở' }))
-    expect(screen.getByText('1 kết quả · Hà Nội')).toBeVisible()
+    expect(
+      screen.getByText('1 kết quả · Cơ sở trong khu vực đã chọn'),
+    ).toBeVisible()
     expect(screen.queryByText('Đường dây kiểm thử')).toBeNull()
 
     await user.click(screen.getByRole('button', { name: 'Đường dây' }))
@@ -158,11 +175,21 @@ describe('SafetyDirectoryFlow', () => {
 
     expect(
       await screen.findByRole('heading', {
-        name: 'Chưa có cơ sở đã rà soát tại Đà Nẵng',
+        name: 'Chưa có cơ sở đã rà soát ở khu vực này',
       }),
     ).toBeVisible()
-    expect(screen.getByText(/gọi các đường dây toàn quốc/)).toBeVisible()
-    expect(screen.getByText('112')).toBeVisible()
+    expect(screen.getByText(/tại Đà Nẵng/)).toBeVisible()
+    const state = screen.getByRole('heading', {
+      name: 'Chưa có cơ sở đã rà soát ở khu vực này',
+    }).parentElement as HTMLElement
+    expect(within(state).getByRole('link', { name: '112' })).toHaveAttribute(
+      'href',
+      'tel:112',
+    )
+    expect(within(state).getByRole('link', { name: '115' })).toHaveAttribute(
+      'href',
+      'tel:115',
+    )
   })
 
   it('asks to pick from the list when the area is not recognised', async () => {
@@ -193,7 +220,7 @@ describe('SafetyDirectoryFlow', () => {
     await user.click(screen.getByRole('button', { name: 'Tra cứu' }))
     expect(
       await screen.findByRole('heading', {
-        name: 'Tra cứu tạm thời chưa khả dụng',
+        name: 'Chưa tra cứu được lúc này',
       }),
     ).toBeVisible()
 
@@ -216,9 +243,15 @@ describe('SafetyDirectoryFlow', () => {
       value: { writeText },
     })
 
-    await user.click(screen.getAllByRole('button', { name: 'Sao chép' })[0])
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Sao chép số Tổng đài khẩn cấp quốc gia',
+      }),
+    )
 
     expect(writeText).toHaveBeenCalledWith('112')
-    expect(await screen.findByText('Đã sao chép')).toBeVisible()
+    expect(
+      await screen.findByText('Đã sao chép số điện thoại'),
+    ).toBeInTheDocument()
   })
 })
