@@ -74,8 +74,7 @@ export interface ChapterData {
   insight?: string | undefined
   support?: { completed: number; skipped: number } | undefined
   connected?: ConnectionChoice | null
-  conversations?:
-    readonly { title: string; localDate: string }[] | undefined
+  conversations?: readonly { title: string; localDate: string }[] | undefined
 }
 export interface RunningChapterData {
   number: number
