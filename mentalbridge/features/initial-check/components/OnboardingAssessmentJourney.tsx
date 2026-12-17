@@ -31,6 +31,7 @@ import {
   createInitialCheckEvaluation,
   getInitialCheckState,
 } from '@/features/assessment/api/browser-care'
+import { hasPendingAnonymousClaim } from '@/features/assessment/api/anonymous-claim'
 import type { SupportTier } from '@/features/assessment/api/care-contract'
 import { ReassessmentReview } from '@/features/assessment/components/ReassessmentReview'
 import { getHomeNextStep } from '@/features/home/browser-home-next-step'
@@ -281,6 +282,8 @@ export default function OnboardingAssessmentJourney({
     score: number
     item9Positive: boolean
   } | null>(null)
+  // A claimed anonymous GAD-7 is already in Care's episode: PHQ-9 becomes the last questionnaire.
+  const [resumedGad7, setResumedGad7] = useState<{ score: number } | null>(null)
   // Part change: PHQ-9 is saved and Mầm is crossing the bridge to GAD-7.
   const [crossing, setCrossing] = useState(false)
   const { motionOff } = useMamPreferences()
@@ -367,6 +370,8 @@ export default function OnboardingAssessmentJourney({
             })
             setAssessmentPhase('GAD7')
             setQuestionIndex(0)
+          } else if (state?.phase === 'PHQ9' && state.gad7) {
+            setResumedGad7({ score: state.gad7.result.totalScore })
           }
         }
       } catch {
@@ -428,6 +433,11 @@ export default function OnboardingAssessmentJourney({
         title: 'Đã lưu thông tin hồ sơ thành công',
         tone: 'success',
       })
+      // The profile was the missing piece for saving an anonymous result the user asked to keep.
+      if (hasPendingAnonymousClaim()) {
+        router.replace('/assessment/anonymous/claim')
+        return
+      }
       setCurrentStep(2)
       setAssessmentPhase('PHQ9')
       setQuestionIndex(0)
@@ -542,8 +552,12 @@ export default function OnboardingAssessmentJourney({
 
   // Submit all assessments (GAD-7 done) and advance to Step 3
   const handleSubmitAllAssessments = async () => {
-    const currentQ = GAD7_QUESTIONS[questionIndex]
-    if (currentQ && gad7Answers[currentQ.id] === undefined) {
+    // Usually GAD-7; PHQ-9 when a claimed GAD-7 is already saved in the episode.
+    const code = assessmentPhase
+    const questions = code === 'PHQ9' ? PHQ9_QUESTIONS : GAD7_QUESTIONS
+    const answers = code === 'PHQ9' ? phq9Answers : gad7Answers
+    const currentQ = questions[questionIndex]
+    if (currentQ && answers[currentQ.id] === undefined) {
       showActionToast({
         title: 'Vui lòng chọn đáp án trước khi nộp bài',
         tone: 'warning',
@@ -554,19 +568,19 @@ export default function OnboardingAssessmentJourney({
     setSubmitting(true)
     setSubmitFailed(false)
     try {
-      const questionnaire = await getCurrentQuestionnaire('GAD7')
+      const questionnaire = await getCurrentQuestionnaire(code)
       const submissionPayload = {
         questionnaireDefinitionId: questionnaire.definitionId,
         privacyPolicyVersion,
         privacyDisclosureAcknowledged: true as const,
-        answers: serverAnswers(questionnaire, GAD7_QUESTIONS, gad7Answers),
+        answers: serverAnswers(questionnaire, questions, answers),
       }
 
       try {
         await submitInitialCheckAssessment(
-          'GAD7',
+          code,
           submissionPayload,
-          submissionKey('GAD7'),
+          submissionKey(code),
           purpose,
         )
       } catch {
@@ -616,8 +630,11 @@ export default function OnboardingAssessmentJourney({
   }, [phq9Answers, resumedPhq9])
 
   const gad7Score = useMemo(() => {
-    return Object.values(gad7Answers).reduce((acc, curr) => acc + curr, 0)
-  }, [gad7Answers])
+    return (
+      resumedGad7?.score ??
+      Object.values(gad7Answers).reduce((acc, curr) => acc + curr, 0)
+    )
+  }, [gad7Answers, resumedGad7])
 
   // Stations that have any answer (the river never shows which value).
   const answeredStations = useMemo(
@@ -626,10 +643,10 @@ export default function OnboardingAssessmentJourney({
         resumedPhq9 || q.id in phq9Answers ? [i] : [],
       ),
       ...GAD7_QUESTIONS.flatMap((q, i) =>
-        q.id in gad7Answers ? [PHQ9_QUESTIONS.length + i] : [],
+        resumedGad7 || q.id in gad7Answers ? [PHQ9_QUESTIONS.length + i] : [],
       ),
     ],
-    [phq9Answers, gad7Answers, resumedPhq9],
+    [phq9Answers, gad7Answers, resumedPhq9, resumedGad7],
   )
 
   // Leaving with answers that are not saved yet asks first; a saved questionnaire or a send in flight does not.
@@ -752,6 +769,7 @@ export default function OnboardingAssessmentJourney({
     setPhq9Answers({})
     setGad7Answers({})
     setResumedPhq9(null)
+    setResumedGad7(null)
     setAssessmentPhase('PHQ9')
     setQuestionIndex(0)
     setCurrentStep(2)
@@ -1369,7 +1387,7 @@ export default function OnboardingAssessmentJourney({
                       </button>
 
                       {isLastQuestionOfCurrent ? (
-                        assessmentPhase === 'PHQ9' ? (
+                        assessmentPhase === 'PHQ9' && !resumedGad7 ? (
                           <button
                             className="btn btn-primary"
                             type="button"

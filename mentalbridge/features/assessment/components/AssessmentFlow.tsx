@@ -406,6 +406,13 @@ async function initializeCare(mode: AssessmentMode, instrument: Instrument) {
   throw lastError
 }
 
+export type AssessmentProgress = Readonly<{
+  step: number
+  answered: number[]
+  item9?: number
+  submitting: boolean
+}>
+
 export default function AssessmentFlow({
   mode,
   instrument,
@@ -413,6 +420,7 @@ export default function AssessmentFlow({
   workflow = 'standalone',
   screeningPurpose = 'INITIAL_CHECK',
   onCompleted,
+  onProgress,
   returnHref,
   completionLabel = 'Xem kết quả',
   completionPendingLabel = 'Đang gửi…',
@@ -423,6 +431,8 @@ export default function AssessmentFlow({
   workflow?: 'standalone' | 'initial-check'
   screeningPurpose?: 'INITIAL_CHECK' | 'REASSESSMENT'
   onCompleted?: (assessment: AssessmentView) => void
+  /** Lets a host draw the screening river: current step, answered steps, item 9 answer, sending. */
+  onProgress?: (progress: AssessmentProgress) => void
   returnHref?: string
   completionLabel?: string
   completionPendingLabel?: string
@@ -512,6 +522,23 @@ export default function AssessmentFlow({
         .length,
     [answers, questions],
   )
+
+  useEffect(() => {
+    onProgress?.({
+      step,
+      answered: questions.flatMap((question, index) =>
+        answers[question.questionId] === undefined ? [] : [index],
+      ),
+      item9:
+        instrument === 'PHQ9'
+          ? answers[
+              questions.find((question) => question.itemNumber === 9)
+                ?.questionId ?? ''
+            ]
+          : undefined,
+      submitting,
+    })
+  }, [onProgress, step, questions, answers, instrument, submitting])
 
   const restart = async () => {
     if (mode === 'anonymous') {

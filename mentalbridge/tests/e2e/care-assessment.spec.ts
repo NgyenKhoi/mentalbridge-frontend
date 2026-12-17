@@ -18,7 +18,7 @@ const anonymousCookieNames = new Set([
 
 async function startAnonymousPhq9(page: Page) {
   await page.goto('/assessment/anonymous')
-  await page.getByRole('radio', { name: /Tâm trạng \(PHQ-9\)/ }).check()
+  await page.getByRole('radio', { name: /^Tâm trạng Bài PHQ-9/ }).check()
   await page.getByRole('button', { name: 'Bắt đầu', exact: true }).click()
 }
 

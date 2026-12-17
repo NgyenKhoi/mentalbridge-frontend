@@ -17,6 +17,8 @@ vi.mock('@/features/auth/api/browser-auth', () => ({
   loginErrorMessage: () => 'Không thể đăng nhập.',
 }))
 
+import { savePendingAnonymousClaim } from '@/features/assessment/api/anonymous-claim'
+
 import LoginForm from './LoginForm'
 
 describe('LoginForm', () => {
@@ -63,5 +65,22 @@ describe('LoginForm', () => {
 
     expect(mocks.replace).toHaveBeenCalledWith('/specialist/dashboard')
     expect(mocks.refresh).toHaveBeenCalledOnce()
+  })
+
+  it('sends a USER who asked to save an anonymous result to the claim step', async () => {
+    window.localStorage.clear()
+    savePendingAnonymousClaim()
+    mocks.login.mockResolvedValue({ path: '/dashboard' })
+    const user = userEvent.setup()
+    const { container } = render(<LoginForm />)
+
+    await user.type(screen.getByLabelText('Email'), 'member@example.com')
+    await user.type(screen.getByLabelText('Mật khẩu'), 'secret')
+    await act(async () => {
+      fireEvent.submit(container.querySelector('form')!)
+    })
+
+    expect(mocks.replace).toHaveBeenCalledWith('/assessment/anonymous/claim')
+    window.localStorage.clear()
   })
 })

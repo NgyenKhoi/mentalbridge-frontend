@@ -4,6 +4,8 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { useRef, useState } from 'react'
 
+import { hasPendingAnonymousClaim } from '@/features/assessment/api/anonymous-claim'
+
 import {
   loginAndResolveWorkspace,
   loginErrorMessage,
@@ -30,7 +32,12 @@ export default function LoginForm({
 
     try {
       const session = await loginAndResolveWorkspace({ email, password })
-      router.replace(session.path)
+      // A USER who asked to save an anonymous result goes to the explicit claim step first.
+      router.replace(
+        session.path === '/dashboard' && hasPendingAnonymousClaim()
+          ? '/assessment/anonymous/claim'
+          : session.path,
+      )
       router.refresh()
     } catch (caught) {
       setError(loginErrorMessage(caught))

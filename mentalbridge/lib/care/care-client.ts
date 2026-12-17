@@ -5,6 +5,7 @@ import { isProblemDetails } from '@/lib/api/problem-details'
 import type {
   AnonymousAssessment,
   AnonymousSession,
+  AnonymousSessionClaim,
   Assessment,
   AssessmentSubmissionRequest,
   Questionnaire,
@@ -81,6 +82,7 @@ import {
 
 import {
   parseAnonymousAssessment,
+  parseAnonymousSessionClaim,
   parseAnonymousSession,
   parseAssessment,
   parseQuestionnaire,
@@ -626,6 +628,23 @@ export const careClient = {
       anonymousSessionToken: sessionToken,
       parseSuccess: (value) =>
         parseAnonymousCombinedScreeningMeaning(value, assessmentIds),
+    })
+  },
+
+  claimAnonymousSession(
+    accessToken: string,
+    sessionId: string,
+    sessionToken: string,
+    correlationId: string,
+  ): Promise<AnonymousSessionClaim> {
+    return careRequest({
+      method: 'POST',
+      path: '/api/v1/screening-episodes/anonymous-session-claims',
+      correlationId,
+      authorization: accessToken,
+      anonymousSessionToken: sessionToken,
+      body: { sessionId },
+      parseSuccess: parseAnonymousSessionClaim,
     })
   },
 

@@ -148,6 +148,25 @@ describe('GET /api/care/initial-check', () => {
     )
   })
 
+  it('asks for PHQ-9 and carries the saved GAD-7 when a claim opened the episode with GAD-7 only', async () => {
+    const gad7 = assessment('GAD7')
+    careMocks.currentScreeningEpisode.mockResolvedValue({
+      status: 'IN_PROGRESS',
+      phq9AssessmentId: null,
+      gad7AssessmentId,
+    })
+    careMocks.getAuthenticated.mockResolvedValue(gad7)
+
+    const response = await GET(request())
+
+    expect(await response.json()).toEqual({ phase: 'PHQ9', gad7 })
+    expect(careMocks.getAuthenticated).toHaveBeenCalledWith(
+      'identity-access-secret',
+      gad7AssessmentId,
+      expect.any(String),
+    )
+  })
+
   it('reopens a completed result only when its evidence matches both saved assessments', async () => {
     const phq9 = assessment('PHQ9')
     const gad7 = assessment('GAD7')

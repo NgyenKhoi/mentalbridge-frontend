@@ -20,6 +20,7 @@ import type {
   AssessmentProgressPoint,
   ScoreDirection,
   ScreeningEpisode,
+  AnonymousSessionClaim,
   ScreeningEpisodeEvaluationOutcome,
   SupportEvaluation,
   SupportEvaluationHistoryPage,
@@ -903,6 +904,25 @@ export function parseScreeningEpisode(value: unknown): ScreeningEpisode | null {
   }
 
   return value as ScreeningEpisode
+}
+
+export function parseAnonymousSessionClaim(
+  value: unknown,
+): AnonymousSessionClaim | null {
+  if (
+    !isRecord(value) ||
+    (value.status !== 'CLAIMED' && value.status !== 'PROFILE_REQUIRED') ||
+    typeof value.profileExists !== 'boolean' ||
+    !Array.isArray(value.assessments) ||
+    value.assessments.length > 2 ||
+    value.assessments.some((item) => parseAssessment(item) === null) ||
+    (value.screeningEpisode !== undefined &&
+      parseScreeningEpisode(value.screeningEpisode) === null)
+  ) {
+    return null
+  }
+
+  return value as AnonymousSessionClaim
 }
 
 export function parseScreeningEpisodeEvaluationOutcome(
