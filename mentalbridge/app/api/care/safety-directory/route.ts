@@ -12,6 +12,24 @@ import { careClient } from '@/lib/care/care-client'
 
 const LOCATION_PATTERN = /^[^\u0000-\u001f\u007f]+$/
 
+// Device position is used once and rounded to ~1 km here as well as in the browser.
+function parseNearLocation(value: unknown) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+  const { latitude, longitude, ...rest } = value as Record<string, unknown>
+  if (
+    Object.keys(rest).length > 0 ||
+    typeof latitude !== 'number' ||
+    typeof longitude !== 'number' ||
+    !Number.isFinite(latitude) ||
+    !Number.isFinite(longitude) ||
+    Math.abs(latitude) > 90 ||
+    Math.abs(longitude) > 180
+  )
+    return null
+  const round = (n: number) => Math.round(n * 100) / 100
+  return { latitude: round(latitude), longitude: round(longitude) }
+}
+
 function parseRequest(value: unknown) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null
   const body = value as Record<string, unknown>
@@ -33,7 +51,16 @@ function parseRequest(value: unknown) {
 
   const selected = typeof body.provinceCode === 'string'
   const manual = typeof body.manualLocation === 'string'
-  if (selected === manual || (body.districtCode !== undefined && !selected)) {
+  const nearLocation =
+    body.nearLocation === undefined
+      ? null
+      : parseNearLocation(body.nearLocation)
+  if (body.nearLocation !== undefined && !nearLocation) return null
+  // Exactly one way of choosing the area.
+  if (
+    [selected, manual, nearLocation !== null].filter(Boolean).length !== 1 ||
+    (body.districtCode !== undefined && !selected)
+  ) {
     return null
   }
   return {
@@ -43,6 +70,7 @@ function parseRequest(value: unknown) {
       ? { districtCode: body.districtCode as string }
       : {}),
     ...(manual ? { manualLocation: body.manualLocation as string } : {}),
+    ...(nearLocation ? { nearLocation } : {}),
   }
 }
 

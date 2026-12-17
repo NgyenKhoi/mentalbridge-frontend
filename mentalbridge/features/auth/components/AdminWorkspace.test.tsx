@@ -72,6 +72,10 @@ vi.mock('@/features/retention/components/AdminRetentionGovernance', () => ({
   default: () => <section aria-label="retention-authority" />,
 }))
 
+vi.mock('@/features/admin-safety-directory/AdminSafetyDirectory', () => ({
+  default: () => <section aria-label="safety-directory-authority" />,
+}))
+
 import AdminWorkspace, { type AdminSection } from './AdminWorkspace'
 
 const workspaces = [
@@ -89,7 +93,7 @@ describe('AdminWorkspace', () => {
       name: 'Điều hướng quản trị',
     })
 
-    expect(within(navigation).getAllByRole('link')).toHaveLength(8)
+    expect(within(navigation).getAllByRole('link')).toHaveLength(9)
     expect(
       within(navigation)
         .getAllByRole('link')
@@ -100,6 +104,7 @@ describe('AdminWorkspace', () => {
       '/admin/specialists',
       '/admin/content',
       '/admin/moderation',
+      '/admin/safety-directory',
       '/admin/appointments',
       '/admin/payments',
       '/admin/payouts',
@@ -144,6 +149,7 @@ describe('AdminWorkspace', () => {
     ['specialists', 'specialists-authority'],
     ['content', 'content-authority'],
     ['moderation', 'moderation-authority'],
+    ['safety-directory', 'safety-directory-authority'],
     ['appointments', 'appointments-authority'],
     ['audit', 'audit-authority'],
     ['reports', 'reports-authority'],

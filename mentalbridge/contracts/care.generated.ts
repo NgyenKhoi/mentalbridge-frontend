@@ -2150,12 +2150,15 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Return Care-owned safety fallback with optional current area-directory results
+         * Return Care-owned safety fallback with optional CURRENT area or nearby facilities
          * @description Positive PHQ-9 item 9 and the explicit help-now action enter this same
          *     flow. Calling this public endpoint is itself an explicit help-now action;
          *     the trigger value is presentation provenance and never a risk label.
          *     Care always returns local reviewed fallback even when Content is empty,
          *     malformed, timed out, circuit-open, or unavailable.
+         *     Exactly one of provinceCode, manualLocation or nearLocation is accepted.
+         *     nearLocation is validated and rounded to two decimals before forwarding;
+         *     user coordinates are never logged, persisted or returned.
          */
         post: operations["lookupReviewedSafetyDirectory"];
         delete?: never;
@@ -2860,12 +2863,18 @@ export interface components {
          * @enum {string}
          */
         SafetyDirectoryTrigger: "POSITIVE_ITEM_9" | "HELP_NOW";
+        CareSafetyDirectoryLocation: {
+            latitude: number;
+            longitude: number;
+        };
+        /** @description Exactly one location input. nearLocation is rounded to two decimals for a single lookup; user coordinates never enter storage, logs, errors, analytics or events. */
         CareSafetyDirectoryLookupRequest: {
             trigger: components["schemas"]["SafetyDirectoryTrigger"];
             provinceCode?: string;
             districtCode?: string;
             manualLocation?: string;
-        } & (unknown | unknown);
+            nearLocation?: components["schemas"]["CareSafetyDirectoryLocation"];
+        } & (unknown | unknown | unknown);
         /** @enum {string} */
         CareSafetyDirectoryState: "RESULTS" | "EMPTY" | "INVALID_AREA" | "UNAVAILABLE";
         CareSafetyDirectoryEntry: {
@@ -2885,14 +2894,16 @@ export interface components {
             reviewedAt: string;
             /** Format: date-time */
             verifiedAt: string;
+            /** @description Approximate great-circle kilometres for nearLocation results; null for area and nationwide entries. */
+            distanceKm?: number | null;
         } & {
             [key: string]: unknown;
         };
         CareSafetyDirectoryLookupResponse: {
             trigger: components["schemas"]["SafetyDirectoryTrigger"];
             state: components["schemas"]["CareSafetyDirectoryState"];
-            /** @constant */
-            areaWording: "Cơ sở trong khu vực đã chọn";
+            /** @enum {string} */
+            areaWording: "Cơ sở trong khu vực đã chọn" | "Cơ sở gần vị trí bạn chia sẻ";
             /** @constant */
             safetyGuidance: "Nếu bạn cảm thấy mình không an toàn hoặc có nguy cơ gây hại cho bản thân, hãy chủ động liên hệ dịch vụ khẩn cấp hoặc cơ sở y tế phù hợp tại khu vực của bạn.";
             /** @constant */

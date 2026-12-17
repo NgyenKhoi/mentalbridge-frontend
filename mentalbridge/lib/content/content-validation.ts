@@ -1356,6 +1356,93 @@ export function parseNotificationBulkReadResult(
   return result as NotificationBulkReadResult
 }
 
+// Local shapes until contracts:sync brings the content safety-directory schemas (sd-geo-1218).
+export type SafetyDirectoryReviewState =
+  'UNREVIEWED' | 'CURRENT' | 'STALE' | 'INACTIVE'
+export type SafetyDirectoryCoverage = Readonly<{
+  level: 'NATIONWIDE' | 'PROVINCE' | 'DISTRICT'
+  provinceCode: string | null
+  provinceName: string | null
+  districtCode: string | null
+  districtName: string | null
+}>
+export type SafetyDirectoryAdminEntry = Readonly<{
+  directoryEntryId: string
+  recordVersion: number
+  name: string
+  type: 'FACILITY' | 'HOTLINE'
+  phone: string
+  address: string | null
+  coverage: readonly SafetyDirectoryCoverage[]
+  location?: { latitude: number; longitude: number } | null
+  active: boolean
+  reviewState: SafetyDirectoryReviewState
+  sourceName: string
+  sourceReference: string
+  sourceRetrievedAt: string
+  reviewedBy: string | null
+  reviewedAt: string | null
+  verifiedBy: string | null
+  verifiedAt: string | null
+  createdAt: string
+  updatedAt: string
+}>
+
+const DIRECTORY_REVIEW_STATES = new Set([
+  'UNREVIEWED',
+  'CURRENT',
+  'STALE',
+  'INACTIVE',
+])
+
+export function parseSafetyDirectoryAdminEntry(
+  value: unknown,
+): SafetyDirectoryAdminEntry | null {
+  const item = record(value)
+  const location = item?.location
+  const point = record(location)
+  if (
+    !item ||
+    typeof item.directoryEntryId !== 'string' ||
+    !UUID.test(item.directoryEntryId) ||
+    !Number.isSafeInteger(item.recordVersion) ||
+    typeof item.name !== 'string' ||
+    (item.type !== 'FACILITY' && item.type !== 'HOTLINE') ||
+    typeof item.phone !== 'string' ||
+    !(item.address === null || typeof item.address === 'string') ||
+    !Array.isArray(item.coverage) ||
+    !(
+      location === undefined ||
+      location === null ||
+      (point !== null &&
+        Number.isFinite(point.latitude) &&
+        Number.isFinite(point.longitude))
+    ) ||
+    typeof item.active !== 'boolean' ||
+    !DIRECTORY_REVIEW_STATES.has(String(item.reviewState)) ||
+    typeof item.sourceName !== 'string' ||
+    typeof item.sourceReference !== 'string' ||
+    !dateTime(item.sourceRetrievedAt) ||
+    !nullableDateTime(item.reviewedAt) ||
+    !nullableDateTime(item.verifiedAt) ||
+    !dateTime(item.createdAt) ||
+    !dateTime(item.updatedAt)
+  ) {
+    return null
+  }
+  return item as SafetyDirectoryAdminEntry
+}
+
+export function parseSafetyDirectoryAdminList(
+  value: unknown,
+): SafetyDirectoryAdminEntry[] | null {
+  if (!Array.isArray(value) || value.length > 500) return null
+  const entries = value.map(parseSafetyDirectoryAdminEntry)
+  return entries.every((entry) => entry !== null)
+    ? (entries as SafetyDirectoryAdminEntry[])
+    : null
+}
+
 export type ContentProblem = Readonly<{
   type: string
   title: string

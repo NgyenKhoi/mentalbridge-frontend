@@ -1,7 +1,7 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { mockServer } from '@/tests/mocks/server'
 
@@ -256,5 +256,179 @@ describe('SafetyDirectoryFlow', () => {
     expect(
       await screen.findByText('Đã sao chép số điện thoại'),
     ).toBeInTheDocument()
+  })
+})
+
+describe('SafetyDirectoryFlow with the device location', () => {
+  const nearPayload = {
+    ...payload('RESULTS', [
+      {
+        ...entry('1', 'FACILITY', 'Bệnh viện gần', '0240000001'),
+        distanceKm: 3.42,
+      },
+      {
+        ...entry('2', 'FACILITY', 'Bệnh viện xa', '0240000002'),
+        distanceKm: 12.6,
+      },
+    ]),
+    areaWording: 'Cơ sở gần vị trí bạn chia sẻ',
+  }
+  const LOCATING = 'Đang tìm nơi hỗ trợ gần bạn…'
+  const FAILED = 'Không lấy được vị trí. Chọn khu vực bên dưới.'
+
+  type Resolve = (position: {
+    coords: { latitude: number; longitude: number }
+  }) => void
+  type Reject = (error: { code: number }) => void
+
+  function stubGeolocation(
+    behave: (success: Resolve, failure: Reject) => void = () => undefined,
+  ) {
+    const getCurrentPosition = vi.fn(
+      (...[success, failure]: [Resolve, Reject, unknown?]) =>
+        behave(success, failure),
+    )
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: { getCurrentPosition },
+    })
+    return getCurrentPosition
+  }
+
+  afterEach(() => {
+    Reflect.deleteProperty(navigator, 'geolocation')
+    vi.useRealTimers()
+  })
+
+  it('asks once for a coarse fix, sends it rounded and lists places by distance', async () => {
+    const seen: unknown[] = []
+    serve(nearPayload, seen)
+    const getCurrentPosition = stubGeolocation((success) =>
+      success({ coords: { latitude: 16.054407, longitude: 108.202167 } }),
+    )
+    const user = userEvent.setup()
+    render(<SafetyDirectoryFlow trigger="HELP_NOW" />)
+
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Nơi hỗ trợ gần bạn',
+        level: 2,
+      }),
+    ).toBeVisible()
+    expect(getCurrentPosition).toHaveBeenCalledTimes(1)
+    expect(getCurrentPosition.mock.calls[0][2]).toEqual({
+      enableHighAccuracy: false,
+      timeout: 8000,
+      maximumAge: 600000,
+    })
+    expect(seen).toEqual([
+      {
+        trigger: 'HELP_NOW',
+        nearLocation: { latitude: 16.05, longitude: 108.2 },
+      },
+    ])
+    expect(
+      screen.getByText('Cơ sở · Hà Nội · cách khoảng 3,4 km'),
+    ).toBeVisible()
+    expect(screen.getByText('Cơ sở · Hà Nội · cách khoảng 13 km')).toBeVisible()
+    expect(
+      screen.getByText('2 kết quả · Cơ sở gần vị trí bạn chia sẻ'),
+    ).toBeVisible()
+    // The picker waits behind one quiet button.
+    expect(screen.queryByLabelText('Hoặc nhập khu vực')).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: 'Chọn khu vực khác' }))
+    expect(screen.getByLabelText('Hoặc nhập khu vực')).toBeVisible()
+    expect(
+      screen.getByRole('heading', { name: 'Khu vực của bạn' }),
+    ).toHaveFocus()
+    expect(
+      screen.queryByRole('button', { name: 'Chọn khu vực khác' }),
+    ).toBeNull()
+
+    serve(results, seen)
+    await user.click(screen.getByRole('button', { name: 'Hà Nội' }))
+    await user.click(screen.getByRole('button', { name: 'Tra cứu' }))
+    expect(
+      await screen.findByRole('heading', { name: 'Nơi hỗ trợ tại Hà Nội' }),
+    ).toBeVisible()
+    expect(seen[1]).toEqual({ trigger: 'HELP_NOW', provinceCode: '01' })
+  })
+
+  it('shows a calm locating line with the privacy note while it waits, hotlines first', () => {
+    stubGeolocation()
+    render(<SafetyDirectoryFlow trigger="HELP_NOW" />)
+
+    // A live region, so assistive tech hears it without focus moving.
+    expect(screen.getByText(LOCATING)).toHaveAttribute('role', 'status')
+    expect(
+      screen.getByText(
+        'Vị trí chỉ dùng một lần để tìm nơi gần bạn và không được lưu lại.',
+      ),
+    ).toBeVisible()
+    expect(screen.queryByLabelText('Hoặc nhập khu vực')).toBeNull()
+    expect(
+      screen.getByRole('region', { name: 'Đường dây toàn quốc' }),
+    ).toBeVisible()
+  })
+
+  it.each([
+    ['denied', { code: 1 }],
+    ['unavailable', { code: 2 }],
+    ['timed out', { code: 3 }],
+  ])(
+    'falls back to the picker when the position is %s, without moving focus',
+    async (_label, failure) => {
+      const seen: unknown[] = []
+      serve(results, seen)
+      stubGeolocation((_success, fail) => fail(failure))
+      render(<SafetyDirectoryFlow trigger="HELP_NOW" />)
+
+      expect(await screen.findByText(FAILED)).toBeVisible()
+      expect(screen.getByLabelText('Hoặc nhập khu vực')).toBeVisible()
+      expect(screen.queryByText(LOCATING)).toBeNull()
+      expect(document.body).toHaveFocus()
+      expect(seen).toEqual([])
+    },
+  )
+
+  it('falls back when the browser has no geolocation', async () => {
+    render(<SafetyDirectoryFlow trigger="HELP_NOW" />)
+
+    expect(await screen.findByText(FAILED)).toBeVisible()
+    expect(screen.getByLabelText('Hoặc nhập khu vực')).toBeVisible()
+  })
+
+  it('gives the choice back when the permission prompt is left unanswered', () => {
+    vi.useFakeTimers()
+    stubGeolocation()
+    render(<SafetyDirectoryFlow trigger="HELP_NOW" />)
+    expect(screen.getByText(LOCATING)).toBeVisible()
+
+    act(() => {
+      vi.advanceTimersByTime(12_000)
+    })
+
+    expect(screen.getByText(FAILED)).toBeVisible()
+    expect(screen.getByLabelText('Hoặc nhập khu vực')).toBeVisible()
+  })
+
+  it('says so and shows the picker when nothing reviewed is near', async () => {
+    serve(payload('EMPTY'))
+    stubGeolocation((success) =>
+      success({ coords: { latitude: 21.03, longitude: 105.85 } }),
+    )
+    render(<SafetyDirectoryFlow trigger="HELP_NOW" />)
+
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Chưa có cơ sở đã rà soát gần bạn.',
+      }),
+    ).toBeVisible()
+    expect(screen.getByLabelText('Hoặc nhập khu vực')).toBeVisible()
+    expect(screen.getByRole('link', { name: '112' })).toHaveAttribute(
+      'href',
+      'tel:112',
+    )
   })
 })
