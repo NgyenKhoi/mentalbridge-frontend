@@ -79,7 +79,7 @@ describe('Mobile Delivery Contract v1', () => {
     expect(nativeRegistration).toContain('setLogLevel(LogLevel.silent)')
   })
 
-  it('keeps dev mobile PRs lightweight and staging milestones complete', () => {
+  it('keeps dev mobile PRs lightweight and the staging gate web-first', () => {
     const developmentWorkflow = readFileSync(
       resolve(repositoryRoot, '.github/workflows/frontend-quality.yml'),
       'utf8',
@@ -92,8 +92,6 @@ describe('Mobile Delivery Contract v1', () => {
     const promotionPolicy = workflowJob(stagingWorkflow, 'promotion-policy')
     const provenance = workflowJob(stagingWorkflow, 'milestone-provenance')
     const mobileQuality = workflowJob(stagingWorkflow, 'mobile-release-quality')
-    const android = workflowJob(stagingWorkflow, 'mobile-android-smoke')
-    const ios = workflowJob(stagingWorkflow, 'mobile-ios-smoke')
     const stagingGate = workflowJob(stagingWorkflow, 'staging-quality-gate')
     const milestoneScript = readFileSync(
       resolve(mobileRoot, 'scripts/run-staging-android-milestone.sh'),
@@ -123,31 +121,11 @@ describe('Mobile Delivery Contract v1', () => {
     )
     expect(mobileQuality).toContain('runs-on: ubuntu-24.04')
     expect(mobileQuality).toContain("node-version: '22.13.0'")
-    expect(android).not.toContain('if: ${{ false }}')
-    expect(android).toContain('environment: staging-mobile-e2e')
-    expect(android).toContain('EVIDENCE_COMMIT_SHA: ${{ github.sha }}')
-    expect(android).toContain(
-      'BACKEND_COMMIT_SHA: ${{ needs.milestone-provenance.outputs.backend_sha }}',
-    )
-    expect(android).toContain('node scripts/write-staging-provenance.mjs')
-    expect(android).toContain(
-      'test "$(git rev-parse HEAD)" = "$EVIDENCE_COMMIT_SHA"',
-    )
-    expect(android).toContain('runs-on: ubuntu-24.04')
-    expect(android).toContain("node-version: '22.13.0'")
-    expect(android).toContain('distribution: temurin')
-    expect(android).toContain("java-version: '17.0.20+8'")
-    expect(android).toContain('cache: gradle')
-    expect(android).toContain('api-level: 36')
-    expect(android).toContain('arch: x86_64')
-    expect(android).toContain('target: google_apis')
-    expect(android).toContain('profile: pixel_6')
-    expect(android).toContain(
-      'reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d',
-    )
-    expect(android).toContain('script: npm run milestone:android')
+    // Web ships first: native smoke runs locally until protected staging-mobile-e2e secrets exist.
+    expect(stagingWorkflow).not.toContain('  mobile-android-smoke:')
+    expect(stagingWorkflow).not.toContain('  mobile-ios-smoke:')
     expect(stagingGate).toContain(
-      "needs.mobile-android-smoke.result != 'success'",
+      "needs.mobile-release-quality.result != 'success'",
     )
     expect(stagingGate).not.toContain("result != 'skipped'")
 
@@ -170,19 +148,6 @@ describe('Mobile Delivery Contract v1', () => {
     expect(timingScript.indexOf('exit_code="$?"')).toBeLessThan(
       timingScript.indexOf('return "$exit_code"'),
     )
-
-    expect(ios).toContain('runs-on: macos-26')
-    expect(ios).toContain("node-version: '22.13.0'")
-    expect(ios).toContain("XCODE_VERSION: '26.4.1'")
-    expect(ios).toContain("XCODE_BUILD: '17E202'")
-    expect(ios).toContain(
-      'XCODE_DEVELOPER_DIR: /Applications/Xcode_26.4.1.app/Contents/Developer',
-    )
-    expect(ios).toContain(
-      'IOS_RUNTIME_ID: com.apple.CoreSimulator.SimRuntime.iOS-26-4',
-    )
-    expect(ios).toContain("IOS_RUNTIME_VERSION: '26.4.1'")
-    expect(ios).toContain('IOS_DEVICE_NAME: iPhone 17')
   })
 
   it('exposes one public API edge and no secret-shaped public setting', () => {
