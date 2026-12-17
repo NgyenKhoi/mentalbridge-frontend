@@ -19,6 +19,9 @@ export const ADMIN_SECTIONS = {
   moderation: {
     label: 'Kiểm duyệt cộng đồng',
   },
+  'safety-directory': {
+    label: 'Cơ sở hỗ trợ',
+  },
   appointments: {
     label: 'Lịch hẹn',
   },

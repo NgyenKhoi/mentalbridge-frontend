@@ -333,6 +333,10 @@ describe('AiCompanionChat', () => {
       name: 'Bật “AI trò chuyện” để Mầm trả lời',
     })
     expect(card).toHaveFocus()
+    // The card replaces the empty-chat welcome so the two never overlap.
+    expect(
+      screen.queryByRole('heading', { name: 'Mình đang lắng nghe' }),
+    ).toBeNull()
     expect(
       within(card).getByRole('link', {
         name: 'Bật “AI trò chuyện” trong Hồ sơ',

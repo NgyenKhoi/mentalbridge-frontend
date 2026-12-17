@@ -95,7 +95,7 @@ export function momentSpec(moment: MamMoment): MamBubbleSpec {
       return {
         kind: 'story',
         text: 'Bạn đánh giá giúp Mầm 1 chút nhé, để lần sau Mầm dẫn bạn đi đúng hơn. Không cần viết dài đâu, chọn sao thôi cũng được.',
-        motion: { loop: 'listening', shot: 'point' },
+        motion: { loop: 'explaining', shot: 'point' },
       }
     case 'guide-open':
       return {

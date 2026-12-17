@@ -492,7 +492,7 @@ export default function VoiceDialog({
                 />
                 <span>
                   Tiếp tục cuộc trò chuyện “{conversation.title}” bằng giọng
-                  nói. Dùng tối đa hai lượt trao đổi gần đây, không lấy thêm
+                  nói. Dùng tối đa bốn lượt trao đổi gần đây, không lấy thêm
                   nhật ký hoặc dữ liệu riêng khác.
                 </span>
               </label>

@@ -17,6 +17,7 @@ import {
   parseResourceProgressList,
   parseResourceProgressUpdate,
   parseResourceSummary,
+  parseSafetyDirectoryAdminEntry,
 } from './content-validation'
 
 const requiredSummary = {
@@ -544,6 +545,51 @@ describe('Content response validation', () => {
         hasMore: true,
         unreadCount: 1,
       }),
+    ).toBeNull()
+  })
+})
+describe('parseSafetyDirectoryAdminEntry', () => {
+  const coverage = {
+    level: 'PROVINCE',
+    provinceCode: '48',
+    provinceName: 'Đà Nẵng',
+    districtCode: null,
+    districtName: null,
+  }
+  const entry = {
+    directoryEntryId: '123e4567-e89b-42d3-a456-426614174000',
+    recordVersion: 1,
+    name: 'Cơ sở kiểm thử',
+    type: 'FACILITY',
+    phone: '0240000000',
+    address: 'Địa chỉ',
+    coverage: [coverage],
+    location: null,
+    active: false,
+    reviewState: 'UNREVIEWED',
+    sourceName: 'Nguồn',
+    sourceReference: 'https://example.org',
+    sourceRetrievedAt: '2026-12-10T00:00:00Z',
+    reviewedBy: null,
+    reviewedAt: null,
+    verifiedBy: null,
+    verifiedAt: null,
+    createdAt: '2026-12-10T00:00:00Z',
+    updatedAt: '2026-12-10T00:00:00Z',
+  }
+
+  it('accepts a complete entry', () => {
+    expect(parseSafetyDirectoryAdminEntry(entry)).toEqual(entry)
+  })
+
+  it.each([
+    ['empty coverage', []],
+    ['a null element', [null]],
+    ['an unknown level', [{ ...coverage, level: 'WARD' }]],
+    ['a missing field', [{ level: 'PROVINCE' }]],
+  ])('rejects %s', (_label, value) => {
+    expect(
+      parseSafetyDirectoryAdminEntry({ ...entry, coverage: value }),
     ).toBeNull()
   })
 })

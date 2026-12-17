@@ -109,7 +109,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   release-quality:
-    name: Staging frontend and fixture browser checks
+    name: Staging frontend quality and realtime browser checks
     # Web must not wait on mobile provenance; staging-quality-gate still requires both.
     needs: [promotion-policy]
     runs-on: ubuntu-24.04
@@ -152,14 +152,65 @@ jobs:
       - name: Install Chromium
         run: npm run test:e2e:install
 
-      - name: Run full staging release suite
-        run: npm run ci:staging
+      - name: Run quality and realtime browser checks
+        run: npm run quality && npm run test:browser
 
       - name: Upload Playwright report
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: staging-playwright-report
+          path: |
+            mentalbridge/playwright-report
+            mentalbridge/test-results
+          if-no-files-found: warn
+
+  release-e2e:
+    name: Staging fixture E2E (shard ${{ matrix.shard }}/4)
+    # One runner per shard: the fixture servers keep in-memory state, so shards never share them.
+    needs: [promotion-policy]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    defaults:
+      run:
+        working-directory: mentalbridge
+    env:
+      CI: 'true'
+      E2E_RUNTIME: fixture
+      IDENTITY_API_BASE_URL: http://127.0.0.1:9
+      CONTENT_SERVICE_URL: http://127.0.0.1:3003
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: mentalbridge/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Chromium
+        run: npm run test:e2e:install
+
+      - name: Build standalone frontend
+        run: npm run build
+
+      - name: Run fixture E2E shard
+        run: npm run test:e2e -- --shard=${{ matrix.shard }}/4
+
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: staging-playwright-report-shard-${{ matrix.shard }}
           path: |
             mentalbridge/playwright-report
             mentalbridge/test-results
@@ -203,12 +254,13 @@ jobs:
         promotion-policy,
         milestone-provenance,
         release-quality,
+        release-e2e,
         mobile-release-quality,
       ]
     runs-on: ubuntu-24.04
     steps:
       - name: Require staging release checks
-        if: needs.promotion-policy.result != 'success' || needs.milestone-provenance.result != 'success' || needs.release-quality.result != 'success' || needs.mobile-release-quality.result != 'success'
+        if: needs.promotion-policy.result != 'success' || needs.milestone-provenance.result != 'success' || needs.release-quality.result != 'success' || needs.release-e2e.result != 'success' || needs.mobile-release-quality.result != 'success'
         run: exit 1
       - name: Confirm staging quality gate
         run: echo "All required staging release checks passed."

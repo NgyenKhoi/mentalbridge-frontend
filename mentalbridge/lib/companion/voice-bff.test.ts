@@ -158,7 +158,7 @@ describe('closed Voice BFF', () => {
         ['consent'],
         {
           consentType: 'AI_VOICE_PROCESSING',
-          consentVersion: 'ai-voice-processing-capstone-v2',
+          consentVersion: 'ai-voice-processing-capstone-v3',
           granted: true,
           current: true,
           acceptedAt: new Date().toISOString(),
@@ -173,7 +173,7 @@ describe('closed Voice BFF', () => {
           'POST',
           parts[0] === 'consent'
             ? {
-                consentVersion: 'ai-voice-processing-capstone-v2',
+                consentVersion: 'ai-voice-processing-capstone-v3',
                 granted: true,
               }
             : {},
