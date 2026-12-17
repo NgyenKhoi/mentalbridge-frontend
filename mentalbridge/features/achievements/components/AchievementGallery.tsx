@@ -648,8 +648,12 @@ export default function AchievementGallery() {
               Cảm ơn, mình đã nhận lấy
             </button>
             {pending.length > 1 && (
-              <button type="button" onClick={() => closeCelebration(true)}>
-                Bỏ qua ({pending.length} đóa hoa còn lại)
+              <button
+                type="button"
+                className={styles.textAction}
+                onClick={() => closeCelebration(true)}
+              >
+                Nhận tất cả (còn {pending.length})
               </button>
             )}
           </div>
