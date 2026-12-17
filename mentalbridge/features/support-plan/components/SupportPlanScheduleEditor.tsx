@@ -65,6 +65,25 @@ const daypartOptions = [
   { value: 'FLEXIBLE', label: 'Linh hoạt' },
 ]
 
+/** Reasons Care gives that a retry or reload cannot fix; the user reads why the save was refused. */
+function scheduleProblem(error: unknown) {
+  if (!(error instanceof ApiError)) return undefined
+  if (error.status === 401)
+    return 'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại để lưu lịch.'
+  if (error.status === 402 || error.status === 403)
+    return 'Gói hiện tại chưa cho đổi lịch kế hoạch.'
+  if (error.code === 'PLAN_ACTION_UNSCHEDULABLE')
+    return 'Hoạt động này chỉ làm một lần, không đặt lịch lặp lại được.'
+  if (
+    error.code === 'SUPPORT_PLAN_SCHEDULE_NOT_MUTABLE' ||
+    error.code === 'PLAN_ACTION_SCHEDULE_NOT_MUTABLE'
+  )
+    return 'Lịch của hoạt động này không đổi được lúc này, vì kế hoạch đang tạm dừng hoặc đã kết thúc.'
+  if (error.status === 400)
+    return 'Lịch này chưa hợp lệ. Hãy kiểm tra số ngày, giờ và thời lượng rồi lưu lại.'
+  return undefined
+}
+
 const fieldId = (actionId: string, field: string) =>
   `support-plan-${actionId}-${field}`
 
@@ -366,11 +385,16 @@ function SupportPlanScheduleEditorState({
       setMessages((current) => ({
         ...current,
         [action.actionId]: form.enabled
-          ? 'Đã lưu lịch cho các hoạt động tương lai.'
+          ? plan.status === 'ACTIVE'
+            ? 'Đã lưu. Lịch mới áp dụng từ ngày mai.'
+            : 'Đã lưu lịch cho các hoạt động tương lai.'
           : 'Đã bỏ lịch tương lai. Điều này không ảnh hưởng đến kết quả kế hoạch.',
       }))
     } catch (error) {
-      if (
+      const reason = scheduleProblem(error)
+      if (reason) {
+        setMessages((current) => ({ ...current, [action.actionId]: reason }))
+      } else if (
         error instanceof ApiError &&
         (error.status === 409 || error.status === 412)
       ) {

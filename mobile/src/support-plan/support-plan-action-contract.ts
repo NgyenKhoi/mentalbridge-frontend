@@ -225,6 +225,8 @@ const evidenceKinds = {
   APPOINTMENT_FULFILMENT: 'CONSULTATION',
   ASSESSMENT_HISTORY: 'CARE',
   SELF_REPORT_REVIEW: 'CARE',
+  // Care completes the cycle-review reminder with the owner's keep/replace decision (care-service changelog 035).
+  OWNER_REVIEW_DECISION: 'CARE',
   RESOURCE_PRACTICE_SESSION: 'CONTENT',
   RESOURCE_COMPLETION: 'CONTENT',
 } as const
@@ -237,6 +239,7 @@ export const completionEvidenceSchema = z
       'APPOINTMENT_FULFILMENT',
       'ASSESSMENT_HISTORY',
       'SELF_REPORT_REVIEW',
+      'OWNER_REVIEW_DECISION',
       'RESOURCE_PRACTICE_SESSION',
       'RESOURCE_COMPLETION',
     ]),
@@ -344,7 +347,9 @@ export const actionOccurrenceSchema = z
                   'RESOURCE_PRACTICE_SESSION',
                   'RESOURCE_COMPLETION',
                 ]
-              : [actionEvidence[value.actionType]]
+              : value.actionType === 'REASSESSMENT_SCREENING'
+                ? ['ASSESSMENT_HISTORY', 'OWNER_REVIEW_DECISION']
+                : [actionEvidence[value.actionType]]
           ).includes(value.completionEvidence.kind)
         : value.completionEvidence !== null)
     )

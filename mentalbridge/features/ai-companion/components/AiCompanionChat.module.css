@@ -742,6 +742,10 @@
     transform var(--motion-instant) var(--ease-standard);
 }
 
+.safetyAction a {
+  min-height: 44px;
+}
+
 .messageSuggestion a:hover {
   border-color: color-mix(in srgb, var(--teal) 55%, var(--line));
   background: var(--teal-pale);

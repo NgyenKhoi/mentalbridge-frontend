@@ -41,12 +41,21 @@ type Props = Readonly<{
   onRefreshPlan: () => Promise<void> | void
   /** Prepares a replacement draft from the reassessment result; the plan changes only after the owner confirms. */
   onProposeReplacement?: () => void
+  /** Opens the adjust dialog (schedule, priority, alternatives); nothing changes until the user saves there. */
+  onAdjust?: () => void
   /** Shows the prepared replacement where it is checked and applied. */
   onOpenAlternatives?: () => void
 }>
 
 /** Choices the page adds beside Care's options; they only navigate or prepare a draft, never apply. */
 const NEW_PLAN = 'local:new-plan'
+const ADJUST = 'local:adjust'
+/** Bands from which the review keeps a quiet way to a specialist. */
+const SPECIALIST_BANDS: readonly string[] = [
+  'MODERATE',
+  'MODERATELY_SEVERE',
+  'SEVERE',
+]
 
 const domain = { PHQ9: 'Dấu hiệu trầm cảm', GAD7: 'Dấu hiệu lo âu' } as const
 const shortDomain = { PHQ9: 'Trầm cảm', GAD7: 'Lo âu' } as const
@@ -432,6 +441,7 @@ export default function AdaptiveReview({
   onRefreshPlan,
   onProposeReplacement,
   onOpenAlternatives,
+  onAdjust,
 }: Props) {
   const [review, setReview] = useState<Review>()
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>(
@@ -663,7 +673,7 @@ export default function AdaptiveReview({
     (option) => option.kind === 'KEEP_CURRENT',
   )
   const hasSelfReport = Boolean(selfReport(review)?.source)
-  // The professional-support step is not offered in this list (owner, 2026-12-04): the Adjust tab and the safety paths keep it.
+  // The professional-support step is never a choice here (owner, 2026-12-04 and 12-17); a moderate or higher band keeps one quiet link below.
   const options = review.options.filter(
     (option) => option.kind !== 'PROFESSIONAL_SUPPORT_NEXT_STEP',
   )
@@ -677,6 +687,12 @@ export default function AdaptiveReview({
   )
   const offerNewPlan =
     reassessmentState === 'AVAILABLE' && !!onProposeReplacement
+  const offerAdjust = !!onAdjust
+  const specialistLink = (
+    review.reassessment?.summary?.screening.trends ?? []
+  ).some((trend) =>
+    SPECIALIST_BANDS.includes(trend.current?.screeningLevel ?? ''),
+  )
   // A draft no Care option prepared here is the plan made from the reassessment.
   const proposal = draftOptionId ? undefined : pendingDraft
 
@@ -719,7 +735,7 @@ export default function AdaptiveReview({
         </p>
       )}
 
-      {(options.length > 0 || offerNewPlan) && !showCompare && (
+      {(options.length > 0 || offerNewPlan || offerAdjust) && !showCompare && (
         <fieldset
           className="mbw-options"
           disabled={submitting || loadState !== 'ready' || stale !== undefined}
@@ -740,6 +756,23 @@ export default function AdaptiveReview({
                   {proposal
                     ? 'Đã có phương án mới, chưa áp dụng.'
                     : 'Dựa trên kết quả bài đánh giá lại của bạn.'}
+                </span>
+              </span>
+            </label>
+          )}
+          {offerAdjust && (
+            <label className="mbw-option">
+              <input
+                type="radio"
+                name={`adaptive-option-${review.supportPlanId}`}
+                value={ADJUST}
+                checked={choice === ADJUST}
+                onChange={() => choose(ADJUST)}
+              />
+              <span>
+                <strong>Điều chỉnh kế hoạch</strong>
+                <span className="mbw-quiet">
+                  Đổi lịch, thời lượng, điều ưu tiên hoặc chọn phương án khác.
                 </span>
               </span>
             </label>
@@ -813,6 +846,11 @@ export default function AdaptiveReview({
               ? `${replacementDiff(plan, proposal).summary}. Kế hoạch hiện tại không đổi cho đến khi bạn áp dụng.`
               : 'Bạn sẽ xem phương án mới trước. Kế hoạch hiện tại không đổi cho đến khi bạn xác nhận.'}
           </p>
+          {locked && !proposal && (
+            <p id={lockedNoteId} className="mbw-quiet">
+              Hãy lưu hoặc hoàn tác thay đổi đang dở trước khi lập kế hoạch mới.
+            </p>
+          )}
           <div className="mbw-actions">
             {proposal && onOpenAlternatives ? (
               <button
@@ -827,11 +865,33 @@ export default function AdaptiveReview({
                 type="button"
                 className="mbw-primary"
                 disabled={locked}
+                aria-describedby={locked ? lockedNoteId : undefined}
                 onClick={onProposeReplacement}
               >
                 Lập kế hoạch mới từ kết quả đánh giá
               </button>
             )}
+          </div>
+        </div>
+      )}
+
+      {choice === ADJUST && onAdjust && (
+        <div ref={checkRef} className="mbw-check" aria-live="polite">
+          <p>
+            <strong>Bạn chọn:</strong> Điều chỉnh kế hoạch.
+          </p>
+          <p className="mbw-quiet">
+            Bạn xem điều sẽ đổi trước khi lưu. Thay đổi áp dụng từ ngày mai.
+          </p>
+          <div className="mbw-actions">
+            <button
+              type="button"
+              className="mbw-primary"
+              aria-haspopup="dialog"
+              onClick={onAdjust}
+            >
+              Mở phần điều chỉnh
+            </button>
           </div>
         </div>
       )}
@@ -954,6 +1014,12 @@ export default function AdaptiveReview({
             ))}
           </ul>
         </details>
+      )}
+
+      {specialistLink && (
+        <Link className="mbw-text-link" href="/specialists">
+          Tìm chuyên gia
+        </Link>
       )}
 
       {message && !selected && <ReviewMessage message={message} alert />}

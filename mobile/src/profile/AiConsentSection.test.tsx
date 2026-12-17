@@ -61,7 +61,9 @@ describe('AiConsentSection', () => {
     const { client } = api([])
     await show(client)
     expect(await screen.findByText('Mầm được dùng AI đến đâu')).toBeTruthy()
-    expect(screen.getByText(/Đang tắt — Mầm chưa trả lời bằng AI/)).toBeTruthy()
+    expect(
+      await screen.findByText(/Đang tắt — Mầm chưa trả lời bằng AI/),
+    ).toBeTruthy()
     expect(
       screen.getByText('Bật “AI trò chuyện” trước, rồi mới bật được mục này.'),
     ).toBeTruthy()
@@ -102,7 +104,9 @@ describe('AiConsentSection', () => {
     expect(
       await screen.findByText('Chưa lưu được lựa chọn. Bạn thử lại nhé.'),
     ).toBeTruthy()
-    expect(screen.getByText(/Đang tắt — Mầm chưa trả lời bằng AI/)).toBeTruthy()
+    expect(
+      await screen.findByText(/Đang tắt — Mầm chưa trả lời bằng AI/),
+    ).toBeTruthy()
   })
 
   it('pauses the context level when chat AI is off and offers the way back', async () => {

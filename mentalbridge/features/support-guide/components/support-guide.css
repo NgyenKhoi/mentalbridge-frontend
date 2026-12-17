@@ -74,8 +74,47 @@
   background: var(--line);
 }
 .support-guide-steps ol::after {
-  width: 50%;
+  right: 0;
   background: var(--teal);
+  transform: scaleX(0.5);
+  transform-origin: left;
+  transition: transform var(--motion-slow) var(--ease-standard);
+}
+.support-guide-steps ol.plan-started::after {
+  transform: scaleX(1);
+}
+.support-guide-step-done {
+  animation: support-guide-step-done var(--motion-base) var(--ease-emphasis) both;
+}
+.support-guide-step-done svg {
+  stroke-dasharray: 24;
+  animation: support-guide-step-check var(--motion-slow) var(--ease-standard)
+    var(--motion-fast) both;
+}
+@keyframes support-guide-step-done {
+  from {
+    transform: scale(0.8);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+@keyframes support-guide-step-check {
+  from {
+    stroke-dashoffset: 24;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .support-guide-steps ol::after {
+    transition: none;
+  }
+  .support-guide-step-done,
+  .support-guide-step-done svg {
+    animation: none;
+  }
 }
 .support-guide-steps li {
   display: flex;

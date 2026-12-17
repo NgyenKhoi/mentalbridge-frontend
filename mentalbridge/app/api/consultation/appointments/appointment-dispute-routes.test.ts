@@ -23,6 +23,7 @@ vi.mock('@/lib/auth/session-service', () => ({
 }))
 
 import { POST as openUser } from './[appointmentId]/dispute/route'
+import { POST as openSpecialist } from '../specialist/appointments/[appointmentId]/dispute/route'
 import { GET as listAdmin } from '../admin/appointment-disputes/route'
 import { POST as resolveAdmin } from '../admin/appointment-disputes/[disputeId]/resolve/route'
 
@@ -49,6 +50,7 @@ const dispute = {
   resultingSessionOutcome: null,
   creditAction: null,
   version: 0,
+  evidenceImages: [] as unknown[],
 }
 
 function request(
@@ -167,5 +169,19 @@ describe('appointment dispute BFF routes', () => {
       '"0"',
       'resolve-browser-key-001',
     )
+  })
+
+  it('rejects SPECIALIST_CONDUCT from a specialist before calling Consultation', async () => {
+    const response = await openSpecialist(
+      request(
+        `/api/consultation/specialist/appointments/${appointmentId}/dispute`,
+        'POST',
+        { reasonCode: 'SPECIALIST_CONDUCT' },
+        { 'Idempotency-Key': 'dispute-browser-key-0003' },
+      ),
+      { params: Promise.resolve({ appointmentId }) },
+    )
+    expect(response.status).toBe(400)
+    expect(consultationMocks.openAppointmentDispute).not.toHaveBeenCalled()
   })
 })

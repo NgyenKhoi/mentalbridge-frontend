@@ -9,6 +9,10 @@ import type {
   OpenAppointmentDisputeInput,
 } from '@/lib/consultation/consultation-validation'
 import { appointmentBrowserClient } from '../api/browser-client'
+import {
+  DisputeEvidenceGallery,
+  DisputeEvidenceUploader,
+} from './DisputeEvidence'
 import styles from './AppointmentDisputePanel.module.css'
 
 type Reason = OpenAppointmentDisputeInput['reasonCode']
@@ -36,6 +40,13 @@ const REASONS: ReadonlyArray<{ value: Reason; label: string; hint: string }> = [
     hint: 'Cuộc gọi hoặc tin nhắn bị gián đoạn do lỗi kỹ thuật.',
   },
 ]
+
+// Only the user may report specialist conduct (contract).
+const CONDUCT_REASON = {
+  value: 'SPECIALIST_CONDUCT',
+  label: 'Thái độ của chuyên gia',
+  hint: 'Chuyên gia có thái độ hoặc lời nói khiến bạn thấy không phù hợp. Bạn có thể thêm ảnh sau khi gửi.',
+} as const
 
 const EVIDENCE: ReadonlyArray<{ value: EvidenceType; label: string }> = [
   { value: 'ACCESS_LOG', label: 'Không truy cập được phòng' },
@@ -216,6 +227,7 @@ export function AppointmentDisputePanel({
   }
 
   const copy = dispute ? statusCopy(dispute) : null
+  const reasons = role === 'USER' ? [...REASONS, CONDUCT_REASON] : REASONS
 
   return (
     <>
@@ -235,6 +247,25 @@ export function AppointmentDisputePanel({
               appointment.timezone,
             )}
           </small>
+          {role === 'USER' &&
+            dispute.openedByRole === 'USER' &&
+            (dispute.status === 'OPEN' ? (
+              <DisputeEvidenceUploader
+                appointmentId={appointment.id}
+                uploaded={dispute.evidenceImages}
+                onUploaded={(image) =>
+                  setDispute(
+                    (current) =>
+                      current && {
+                        ...current,
+                        evidenceImages: [...current.evidenceImages, image],
+                      },
+                  )
+                }
+              />
+            ) : (
+              <DisputeEvidenceGallery images={dispute.evidenceImages} />
+            ))}
         </section>
       ) : (
         <div className={styles.entry}>
@@ -267,7 +298,7 @@ export function AppointmentDisputePanel({
 
           <fieldset className={styles.reasons} disabled={submitting}>
             <legend>Vấn đề gặp phải</legend>
-            {REASONS.map((reason) => (
+            {reasons.map((reason) => (
               <label key={reason.value} className={styles.reason}>
                 <input
                   type="radio"

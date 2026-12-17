@@ -411,8 +411,9 @@ export function AppointmentDetailView({
             <section className={styles.block} aria-labelledby="detail-dispute">
               <h2 id="detail-dispute">Báo lỗi buổi tư vấn</h2>
               <p>
-                Nếu kết quả phiên chưa đúng hoặc có sự cố kỹ thuật, bạn có thể
-                báo lỗi trong 24 giờ sau khi có kết quả.
+                Nếu kết quả phiên chưa đúng, có sự cố kỹ thuật hoặc thái độ
+                chuyên gia chưa phù hợp, bạn có thể báo lỗi trong 24 giờ sau khi
+                có kết quả.
               </p>
               <AppointmentDisputePanel
                 appointment={appointment}

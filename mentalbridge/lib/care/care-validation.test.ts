@@ -13,6 +13,7 @@ import {
   parseSupportEvaluation,
   parseSupportEvaluationRequest,
   validateProfileUpdate,
+  parseAnonymousSessionClaim,
 } from './care-validation'
 
 const definitionId = '10000000-0000-4000-8000-000000000001'
@@ -733,5 +734,25 @@ describe('parseSafetyDirectory', () => {
     expect(
       parseSafetyDirectory({ ...validResults(), entries: undefined }),
     ).toBeNull()
+  })
+})
+
+describe('parseAnonymousSessionClaim', () => {
+  it('accepts a profile-required outcome and rejects unknown shapes', () => {
+    const claim = {
+      status: 'PROFILE_REQUIRED',
+      profileExists: false,
+      assessments: [],
+    }
+    expect(parseAnonymousSessionClaim(claim)).toEqual(claim)
+    for (const bad of [
+      null,
+      { ...claim, status: 'SAVED' },
+      { ...claim, profileExists: 'no' },
+      { ...claim, assessments: [{ assessmentId: 'x' }] },
+      { ...claim, assessments: [{}, {}, {}] },
+      { ...claim, screeningEpisode: { episodeId: 'x' } },
+    ])
+      expect(parseAnonymousSessionClaim(bad)).toBeNull()
   })
 })

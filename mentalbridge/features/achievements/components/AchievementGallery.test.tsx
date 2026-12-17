@@ -199,7 +199,7 @@ describe('AchievementGallery', () => {
     ).toHaveLength(5)
   })
 
-  it('skips the remaining celebration queue at once', async () => {
+  it('accepts the whole celebration queue at once', async () => {
     vi.useFakeTimers()
     localStorage.setItem(SEEN_ACHIEVEMENTS_KEY, '[]')
     render(<AchievementGallery />)
@@ -209,7 +209,7 @@ describe('AchievementGallery', () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1000)
     })
-    fireEvent.click(screen.getByRole('button', { name: /^Bỏ qua/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Nhận tất cả (còn 4)' }))
     await act(async () => {
       await vi.advanceTimersByTimeAsync(200)
     })

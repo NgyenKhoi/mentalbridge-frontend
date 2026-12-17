@@ -372,6 +372,15 @@
   color: var(--color-on-primary);
   background: var(--color-primary-action);
 }
+.celebration .textAction {
+  min-height: 44px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--teal-deep);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .celebration .close {
   position: absolute;
   top: 4px;

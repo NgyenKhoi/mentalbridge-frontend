@@ -30,6 +30,7 @@ const open = {
   resultingSessionOutcome: null,
   creditAction: null,
   version: 0,
+  evidenceImages: [] as unknown[],
 }
 
 describe('AdminAppointmentDisputes', () => {
@@ -79,5 +80,44 @@ describe('AdminAppointmentDisputes', () => {
     expect(
       await screen.findByText(/Quyết định đã được ghi nhận/),
     ).toBeInTheDocument()
+  })
+
+  it('shows the conduct reason with its evidence images, or a placeholder', async () => {
+    client.disputes.mockResolvedValue({
+      items: [
+        {
+          ...open,
+          reasonCode: 'SPECIALIST_CONDUCT',
+          evidenceType: null,
+          evidenceOccurredAt: null,
+          evidenceImages: [
+            {
+              id: '50a7e5d8-7960-42fb-9706-e642f849b781',
+              mediaType: 'image/png',
+              fileBytes: 4,
+              createdAt: '2099-09-27T04:01:00Z',
+              url: 'https://files.test/1',
+              urlExpiresAt: '2099-09-27T04:06:00Z',
+            },
+            {
+              id: '50a7e5d8-7960-42fb-9706-e642f849b782',
+              mediaType: 'image/png',
+              fileBytes: 4,
+              createdAt: '2099-09-27T04:01:00Z',
+              url: null,
+              urlExpiresAt: null,
+            },
+          ],
+        },
+      ],
+      count: 1,
+      generatedAt: '2099-09-27T04:10:00Z',
+    })
+    render(<AdminAppointmentDisputes />)
+    expect(
+      await screen.findByText('Thái độ của chuyên gia'),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Ảnh minh chứng 1' })).toBeVisible()
+    expect(screen.getByText('Ảnh tạm thời chưa xem được')).toBeVisible()
   })
 })

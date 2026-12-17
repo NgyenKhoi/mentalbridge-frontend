@@ -103,6 +103,10 @@ describe('EarlierSessionSummaries', () => {
     expect(button).toHaveAccessibleDescription(
       'Đã đến giờ hẹn nên không thể đưa thêm vào tóm tắt.',
     )
+    // The reason sits in the same summary as the button, not at the end of the list.
+    expect(button.closest('li')).toHaveTextContent(
+      'Đã đến giờ hẹn nên không thể đưa thêm vào tóm tắt.',
+    )
   })
 
   it('saves reuse consent for that summary', async () => {

@@ -5,6 +5,7 @@ import type {
   AppointmentModality,
   AppointmentRating,
   AppointmentDispute,
+  AppointmentDisputeEvidenceImage,
   AppointmentDisputeList,
   BookableSlotList,
   OpenAppointmentDisputeInput,
@@ -32,6 +33,29 @@ export const appointmentBrowserClient = {
         `/consultation${prefix}/appointments/${encodeURIComponent(appointmentId)}/dispute`,
         body,
         { headers: { 'Idempotency-Key': idempotencyKey } },
+      )
+    ).data
+  },
+  async uploadDisputeEvidence(
+    appointmentId: string,
+    file: File,
+    idempotencyKey: string,
+    onProgress?: (percent: number) => void,
+  ) {
+    const body = new FormData()
+    body.set('file', file)
+    return (
+      await browserApiClient.post<AppointmentDisputeEvidenceImage>(
+        `/consultation/appointments/${encodeURIComponent(appointmentId)}/dispute/evidence-images`,
+        body,
+        {
+          headers: { 'Idempotency-Key': idempotencyKey },
+          timeout: 60_000,
+          onUploadProgress: (event) => {
+            if (event.total)
+              onProgress?.(Math.round((event.loaded / event.total) * 100))
+          },
+        },
       )
     ).data
   },

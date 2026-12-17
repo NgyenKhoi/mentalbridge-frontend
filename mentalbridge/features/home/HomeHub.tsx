@@ -1,8 +1,9 @@
 'use client'
 
-import { useSearchParams } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
+import { hasPendingAnonymousClaim } from '@/features/assessment/api/anonymous-claim'
 import type { HomeNextStep } from '@/features/assessment/api/care-contract'
 import type { PublicResourceSummary } from '@/features/resources/api/browser-resources'
 import { PlanEmotionCheckIn } from '@/features/emotion-check-in/PlanEmotionCheckIn'
@@ -77,6 +78,12 @@ export function HomeLoading() {
 }
 
 export function HomeHub() {
+  const router = useRouter()
+  // Google sign-in lands here from the server: like LoginForm, a pending "save my result" goes to the claim step.
+  useEffect(() => {
+    if (hasPendingAnonymousClaim())
+      router.replace('/assessment/anonymous/claim')
+  }, [router])
   const search = useSearchParams()
   const planEmotion = ['occurrenceId', 'actionId', 'localDate'].some((key) =>
     search.has(key),

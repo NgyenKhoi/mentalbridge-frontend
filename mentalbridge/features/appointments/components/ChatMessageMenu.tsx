@@ -54,6 +54,24 @@ export function ChatMessageMenu({
         event.preventDefault()
         close(true)
       } else if (event.key === 'Tab') close(false)
+      else if (
+        ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key) &&
+        menuRef.current
+      ) {
+        event.preventDefault()
+        const items = [
+          ...menuRef.current.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+        ]
+        const at = items.indexOf(document.activeElement as HTMLElement)
+        const next =
+          event.key === 'Home'
+            ? 0
+            : event.key === 'End'
+              ? items.length - 1
+              : (at + (event.key === 'ArrowDown' ? 1 : -1) + items.length) %
+                items.length
+        items[next]?.focus()
+      }
     }
     const pointerdown = (event: PointerEvent) => {
       const target = event.target as Node

@@ -120,7 +120,22 @@ export async function GET(request: NextRequest) {
     }
 
     if (!episode.phq9AssessmentId || !isUuid(episode.phq9AssessmentId)) {
-      return stateResponse({ phase: 'PHQ9' }, correlationId, user)
+      // A claimed anonymous GAD-7 can open the episode first; it stays saved while PHQ-9 is answered.
+      const gad7 =
+        episode.gad7AssessmentId && isUuid(episode.gad7AssessmentId)
+          ? await readAssessment(
+              user.accessToken,
+              episode.gad7AssessmentId,
+              correlationId,
+            )
+          : null
+      return stateResponse(
+        gad7 && gad7.instrument === 'GAD7' && !gad7.voidedAt
+          ? { phase: 'PHQ9', gad7 }
+          : { phase: 'PHQ9' },
+        correlationId,
+        user,
+      )
     }
 
     const phq9 = await readAssessment(

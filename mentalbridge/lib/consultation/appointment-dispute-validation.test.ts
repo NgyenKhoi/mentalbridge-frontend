@@ -27,6 +27,7 @@ const dispute = {
   resultingSessionOutcome: null,
   creditAction: null,
   version: 0,
+  evidenceImages: [] as unknown[],
 }
 
 describe('appointment dispute validation', () => {
@@ -39,6 +40,35 @@ describe('appointment dispute validation', () => {
         evidenceType: 'ACCESS_LOG',
         evidenceOccurredAt: null,
       }),
+    ).toBeNull()
+  })
+
+  it('accepts at most three well-formed evidence images', () => {
+    const image = {
+      id: '50a7e5d8-7960-42fb-9706-e642f849b78f',
+      mediaType: 'image/png',
+      fileBytes: 1024,
+      createdAt: '2099-09-27T04:01:00Z',
+      url: null,
+      urlExpiresAt: null,
+    }
+    expect(
+      parseAppointmentDispute({ ...dispute, evidenceImages: [image] }),
+    ).not.toBeNull()
+    expect(
+      parseAppointmentDispute({
+        ...dispute,
+        evidenceImages: [image, image, image, image],
+      }),
+    ).toBeNull()
+    expect(
+      parseAppointmentDispute({
+        ...dispute,
+        evidenceImages: [{ ...image, mediaType: 'image/gif' }],
+      }),
+    ).toBeNull()
+    expect(
+      parseAppointmentDispute({ ...dispute, evidenceImages: undefined }),
     ).toBeNull()
   })
 
