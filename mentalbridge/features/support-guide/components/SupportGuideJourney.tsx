@@ -17,7 +17,11 @@ import GuidedJourneySteps from './GuidedJourneySteps'
 import SupportGuideCard, {
   type SupportGuideScorePair,
 } from './SupportGuideCard'
-import { guideContinuation, isCurrentJourneyGuide } from './guided-continuation'
+import {
+  guideContinuation,
+  hasSavedPlan,
+  isCurrentJourneyGuide,
+} from './guided-continuation'
 import { useCurrentPlanReviewDue } from './useCurrentPlanReviewDue'
 import { loadGuideMeaning, loadGuideScores } from './load-guide-scores'
 import type { CombinedScreeningMeaning } from '@/features/assessment/api/care-contract'
@@ -268,6 +272,9 @@ export default function SupportGuideJourney({
                 resultEvaluationId={resultEvaluationId}
                 headingLevel={supportGuideId ? 'h1' : 'h2'}
                 showOpenLink={!supportGuideId}
+                planStarted={
+                  guide === currentGuide && !!journey && hasSavedPlan(journey)
+                }
                 continuation={
                   guide === currentGuide && journey
                     ? guideContinuation(journey, guide, planReviewDue)

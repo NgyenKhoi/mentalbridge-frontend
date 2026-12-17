@@ -307,7 +307,7 @@ describe('SupportGuideCard', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('keeps a self-guided Guide free of sales copy and offers specialists as an optional link', () => {
+  it('keeps a self-guided Guide free of sales copy and offers a support plan as an optional link', () => {
     render(
       <SupportGuideCard
         guide={negative(fixture('PARTIAL'))}
@@ -324,11 +324,34 @@ describe('SupportGuideCard', () => {
         name: 'Dấu hiệu trầm cảm ở mức nhẹ, lo âu rất ít.',
       }),
     ).toBeVisible()
-    expect(screen.getByRole('link', { name: /Tìm chuyên gia$/ })).toBeVisible()
+    expect(
+      screen.getByRole('link', { name: /Tạo kế hoạch hỗ trợ/ }),
+    ).toHaveAttribute('href', '/support-plan')
     expect(screen.queryByText(/Miễn phí|gói|nâng cấp/i)).not.toBeInTheDocument()
     expect(
       screen.getByRole('link', { name: 'Xem thư viện tài nguyên chung' }),
     ).toHaveAttribute('href', '/resources')
+  })
+
+  it('offers to continue the plan when one is already running', () => {
+    render(
+      <SupportGuideCard
+        guide={negative(fixture('PARTIAL'))}
+        meaning={combinedMeaningFixture()}
+        planStarted
+        continuation={{
+          href: '/support-plan',
+          label: 'Tiếp tục kế hoạch hiện tại',
+        }}
+      />,
+    )
+
+    expect(
+      screen.getByRole('link', { name: 'Tiếp tục kế hoạch' }),
+    ).toHaveAttribute('href', '/support-plan')
+    expect(
+      screen.queryByRole('link', { name: /Tạo kế hoạch hỗ trợ/ }),
+    ).not.toBeInTheDocument()
   })
 
   it('keeps safety guidance as the only primary step when Care routes to safety', () => {

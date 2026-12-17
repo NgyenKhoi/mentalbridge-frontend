@@ -1278,6 +1278,7 @@ export default function SupportPlanWorkspace({
       keys.current.replacement = undefined
       await reload()
       setTab('today')
+      showActionToast({ title: 'Đã chuyển sang kế hoạch mới' })
     })
   }
 
@@ -1303,6 +1304,9 @@ export default function SupportPlanWorkspace({
     )
     keys.current.activation = undefined
     setReview(undefined)
+    // A live plan changes from tomorrow; a draft's edits show in its own preview.
+    if (target.status === 'ACTIVE')
+      showActionToast({ title: 'Đã lưu lịch mới, áp dụng từ ngày mai' })
   }
 
   function scheduleEditor(target: SupportPlanV3) {
@@ -1756,6 +1760,33 @@ export default function SupportPlanWorkspace({
     )
   }
 
+  // On Adjust the reason shows where the user is: in the adjust dialog when it is open.
+  const messageAlert = message && (
+    <div className="mbw-inline-alert" role="alert">
+      <p>{message}</p>
+      {messageStep === 'signin' && (
+        <Link className="mbw-link-button" href="/login">
+          Đăng nhập lại
+        </Link>
+      )}
+      {messageStep === 'reload' && (
+        <button
+          type="button"
+          className="mbw-link-button"
+          disabled={busy}
+          onClick={() =>
+            void command(async () => {
+              await reload()
+              await latestLoad.current()
+            })
+          }
+        >
+          Tải lại kế hoạch
+        </button>
+      )}
+    </div>
+  )
+
   return (
     <div className="mbw-page" data-page-motion="off">
       <header className="mbw-header mbw-header-cycle" data-user-page-header>
@@ -1788,31 +1819,7 @@ export default function SupportPlanWorkspace({
           Không tìm thấy hoạt động bạn vừa mở trong kế hoạch hiện tại.
         </p>
       )}
-      {message && (
-        <div className="mbw-inline-alert" role="alert">
-          <p>{message}</p>
-          {messageStep === 'signin' && (
-            <Link className="mbw-link-button" href="/login">
-              Đăng nhập lại
-            </Link>
-          )}
-          {messageStep === 'reload' && (
-            <button
-              type="button"
-              className="mbw-link-button"
-              disabled={busy}
-              onClick={() =>
-                void command(async () => {
-                  await reload()
-                  await latestLoad.current()
-                })
-              }
-            >
-              Tải lại kế hoạch
-            </button>
-          )}
-        </div>
-      )}
+      {tab !== 'adjust' && messageAlert}
       {safetyCard}
       {expiredNotice}
       <div
@@ -1949,6 +1956,7 @@ export default function SupportPlanWorkspace({
               busy={busy}
               dirty={dirty}
               reviewOpen={reviewOpen}
+              error={messageAlert || undefined}
               mamReview={mamEnabled}
               preferKind={preferKind}
               schedule={scheduleEditor(current)}

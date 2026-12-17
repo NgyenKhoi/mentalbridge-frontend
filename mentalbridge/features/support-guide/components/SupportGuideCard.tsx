@@ -222,6 +222,7 @@ export default function SupportGuideCard({
   headingLevel = 'h2',
   showOpenLink = true,
   continuation,
+  planStarted = false,
 }: {
   guide: SupportGuide
   historical?: boolean
@@ -231,6 +232,7 @@ export default function SupportGuideCard({
   headingLevel?: 'h1' | 'h2'
   showOpenLink?: boolean
   continuation?: GuideContinuation | null
+  planStarted?: boolean
 }) {
   const priority = guidePriority(guide, meaning, continuation)
   const safetyPositive = priority === 'SAFETY'
@@ -452,11 +454,13 @@ export default function SupportGuideCard({
         {(priority === 'SELF_GUIDED' || priority === 'UNKNOWN') && (
           <aside className="support-guide-professional-fallback">
             <p>
-              Muốn được giải thích rõ hơn về kết quả? Bạn có thể trao đổi với
-              chuyên gia.
+              {planStarted
+                ? 'Bạn đã có kế hoạch hỗ trợ.'
+                : 'Muốn có lộ trình riêng cho bạn?'}
             </p>
-            <Link href={specialistsHref}>
-              Tìm chuyên gia <ArrowRight aria-hidden="true" />
+            <Link href="/support-plan">
+              {planStarted ? 'Tiếp tục kế hoạch' : 'Tạo kế hoạch hỗ trợ'}{' '}
+              <ArrowRight aria-hidden="true" />
             </Link>
           </aside>
         )}

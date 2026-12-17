@@ -83,6 +83,26 @@ describe('SupportGuideJourney', () => {
     ).toBeVisible()
   })
 
+  it('continues a draft created from the current Guide without marking step 3 done', async () => {
+    serve(() =>
+      HttpResponse.json({
+        ...journey(guideId),
+        nextAction: 'REVIEW_PLAN_DRAFT',
+        currentSupportPlanId: '50000000-0000-4000-8000-000000000668',
+      }),
+    )
+
+    render(<SupportGuideJourney supportGuideId={guideId} />)
+
+    expect(
+      await screen.findByRole('link', { name: /^Tiếp tục kế hoạch/ }),
+    ).toHaveAttribute('href', '/support-plan')
+    expect(
+      screen.getByRole('link', { name: /Xem lại kế hoạch đang soạn/ }),
+    ).toBeVisible()
+    expect(screen.getByText('Sau khi xem gợi ý')).toBeVisible()
+  })
+
   it('opens a Guide that is no longer current as a read-only saved record', async () => {
     serve(() =>
       HttpResponse.json(journey('90000000-0000-4000-8000-000000000668')),

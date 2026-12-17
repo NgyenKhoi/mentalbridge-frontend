@@ -157,6 +157,31 @@ describe('SupportPlanScheduleEditor', () => {
     expect(onReload).toHaveBeenCalledOnce()
   })
 
+  it('says why Care refused the schedule instead of a bare failure', async () => {
+    const onSave = vi.fn().mockRejectedValue(
+      new ApiError({
+        status: 409,
+        code: 'PLAN_ACTION_UNSCHEDULABLE',
+        message: 'unschedulable',
+      }),
+    )
+    render(
+      <SupportPlanScheduleEditor
+        plan={plan()}
+        onSave={onSave}
+        onReload={vi.fn()}
+      />,
+    )
+    fireEvent.change(screen.getByLabelText('Thời lượng dự kiến (phút)'), {
+      target: { value: '25' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu lịch' }))
+    expect(
+      await screen.findByText(/chỉ làm một lần, không đặt lịch lặp lại/),
+    ).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Tải lịch mới' })).toBeNull()
+  })
+
   it('removes future workload without presenting the change as failure', async () => {
     const onSave = vi.fn().mockResolvedValue(undefined)
     render(

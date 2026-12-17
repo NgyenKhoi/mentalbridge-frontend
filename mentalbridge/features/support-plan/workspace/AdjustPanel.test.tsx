@@ -162,38 +162,98 @@ describe('AdjustPanel what-matters-now card', () => {
     ])
   })
 
-  it('opens the alternatives as their own screen and returns to the row', () => {
-    renderAdjust(cycle({}))
-    fireEvent.click(screen.getByRole('button', { name: /Phương án khác/ }))
-    expect(
-      screen.getByRole('heading', { name: 'Phương án khác' }),
-    ).toHaveFocus()
-    fireEvent.click(screen.getByRole('button', { name: 'Quay lại Điều chỉnh' }))
-    expect(screen.getByRole('button', { name: /Phương án khác/ })).toHaveFocus()
-  })
-
-  it('opens schedule and priorities in a dialog', () => {
+  it('opens every adjustment in one dialog, on the part the row names', () => {
     renderAdjust(cycle({}))
     const schedule = screen.getByRole('button', { name: /Lịch và thời lượng/ })
     expect(schedule).toHaveAttribute('aria-haspopup', 'dialog')
     fireEvent.click(schedule)
     expect(
-      screen.getByRole('dialog', { name: 'Lịch và thời lượng' }),
+      screen.getByRole('dialog', { name: 'Điều chỉnh kế hoạch' }),
     ).toBeVisible()
+    expect(
+      screen.getByRole('tab', { name: 'Lịch và thời lượng' }),
+    ).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByText('Lịch')).toBeVisible()
+    expect(screen.getByText(/Lịch mới áp dụng từ ngày mai/)).toBeVisible()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Điều ưu tiên' }))
+    expect(screen.getByText('Ưu tiên')).toBeVisible()
+    expect(screen.getByText(/có thể áp dụng từ ngày mai/)).toBeVisible()
+    expect(screen.queryByText('Lịch')).toBeNull()
+
+    fireEvent.keyDown(screen.getByRole('tab', { name: 'Điều ưu tiên' }), {
+      key: 'ArrowRight',
+    })
+    expect(
+      screen.getByRole('button', { name: 'Xem phương án mới' }),
+    ).toBeVisible()
     fireEvent.click(
-      screen.getByRole('button', { name: 'Đóng Lịch và thời lượng' }),
+      screen.getByRole('button', { name: 'Đóng Điều chỉnh kế hoạch' }),
     )
     expect(feedback.confirm).not.toHaveBeenCalled()
+  })
 
-    fireEvent.click(
-      screen.getByRole('button', { name: /Điều bạn muốn ưu tiên/ }),
+  it('opens the alternatives part from its row and prepares one on request', () => {
+    const onProposeReplacement = vi.fn()
+    render(
+      <AdjustPanel
+        plan={{ ...nativeSupportPlanFixture(), cycle: cycle({}) }}
+        busy={false}
+        dirty={false}
+        reviewOpen={false}
+        schedule={<p>Lịch</p>}
+        preferences={<p>Ưu tiên</p>}
+        history={<p>Lịch sử</p>}
+        onApplied={vi.fn()}
+        onDiscardDraft={vi.fn()}
+        onRefreshPlan={vi.fn()}
+        onProposeReplacement={onProposeReplacement}
+        onReviewReplacement={vi.fn()}
+        onConfirmReplacement={vi.fn()}
+        onDiscardReplacement={vi.fn()}
+        onTogglePause={vi.fn()}
+        onEnd={vi.fn()}
+      />,
     )
-    expect(
-      screen.getByRole('dialog', { name: 'Điều bạn muốn ưu tiên' }),
-    ).toBeVisible()
-    expect(screen.getByText(/có thể áp dụng từ ngày mai/)).toBeVisible()
-    expect(screen.getByText('Ưu tiên')).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: /Phương án khác/ }))
+    expect(screen.getByRole('tab', { name: 'Phương án khác' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Xem phương án mới' }))
+    expect(onProposeReplacement).toHaveBeenCalledOnce()
+  })
+
+  it('shows the reason a plan command failed inside the dialog', () => {
+    render(
+      <AdjustPanel
+        plan={{ ...nativeSupportPlanFixture(), cycle: cycle({}) }}
+        busy={false}
+        dirty={false}
+        reviewOpen={false}
+        error={
+          <p role="alert">
+            Hãy làm bài đánh giá lại trước khi xem phương án mới.
+          </p>
+        }
+        schedule={<p>Lịch</p>}
+        preferences={<p>Ưu tiên</p>}
+        history={<p>Lịch sử</p>}
+        onApplied={vi.fn()}
+        onDiscardDraft={vi.fn()}
+        onRefreshPlan={vi.fn()}
+        onProposeReplacement={vi.fn()}
+        onReviewReplacement={vi.fn()}
+        onConfirmReplacement={vi.fn()}
+        onDiscardReplacement={vi.fn()}
+        onTogglePause={vi.fn()}
+        onEnd={vi.fn()}
+      />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: /Phương án khác/ }))
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Hãy làm bài đánh giá lại trước khi xem phương án mới.',
+    )
   })
 
   it('says why the actions wait while a change is unsaved', () => {
@@ -224,7 +284,7 @@ describe('AdjustPanel what-matters-now card', () => {
     renderAdjust(cycle({}), true)
     fireEvent.click(screen.getByRole('button', { name: /Lịch và thời lượng/ }))
     const close = screen.getByRole('button', {
-      name: 'Đóng Lịch và thời lượng',
+      name: 'Đóng Điều chỉnh kế hoạch',
     })
     fireEvent.click(close)
     await waitFor(() =>

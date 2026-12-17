@@ -44,6 +44,21 @@ export function guideReturnHref(
   return `/support-guides/${supportGuideId}?${query}`
 }
 
+// nextAction can be REVIEW_SAFETY_SUPPORT/FIND_SPECIALIST while a plan exists, so saved-plan
+// state comes from currentSupportPlanId (ACTIVE/PAUSED, else the current DRAFT).
+export function hasSavedPlan(journey: GuidedJourney) {
+  return (
+    journey.currentSupportPlanId !== null ||
+    journey.nextAction === 'OPEN_CURRENT_PLAN'
+  )
+}
+
+// shortcut: the payload carries no plan status; REVIEW_PLAN_DRAFT is the only draft signal, so a
+// draft hidden behind a safety/specialist action reads as running. Upgrade when Care exposes status.
+export function hasRunningPlan(journey: GuidedJourney) {
+  return hasSavedPlan(journey) && journey.nextAction !== 'REVIEW_PLAN_DRAFT'
+}
+
 export function guideContinuation(
   journey: GuidedJourney,
   guide: SupportGuide,

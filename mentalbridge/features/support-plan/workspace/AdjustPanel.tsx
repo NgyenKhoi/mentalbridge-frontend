@@ -1,8 +1,14 @@
 'use client'
 
-import { ArrowLeft, ChevronRight } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 import Link from 'next/link'
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import {
+  useId,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react'
 import { Disclosure } from '@/components/ui/Disclosure'
 import { useFeedback } from '@/components/ui/FeedbackProvider'
 import type {
@@ -24,6 +30,8 @@ type Props = Readonly<{
   busy: boolean
   dirty: boolean
   reviewOpen: boolean
+  /** The last failed plan command; it shows inside the adjust dialog while that is open, so its reason is seen. */
+  error?: ReactNode
   /** Global Mầm presentation: the review explanation opens inline. */
   mamReview?: boolean
   /** Option kind the adaptive review shows first. */
@@ -42,9 +50,14 @@ type Props = Readonly<{
   onEnd: () => void
 }>
 
-/** Opens its own screen inside the tab; schedule and preferences open in a dialog (Setting). */
-type Detail = 'alternatives'
-type Setting = 'schedule' | 'preferences'
+/** Every change to the live plan happens in one dialog, opened on the part the user picked. */
+type Section = 'schedule' | 'preferences' | 'alternatives'
+
+const SECTIONS: readonly { id: Section; label: string }[] = [
+  { id: 'schedule', label: 'Lịch và thời lượng' },
+  { id: 'preferences', label: 'Điều ưu tiên' },
+  { id: 'alternatives', label: 'Phương án khác' },
+]
 
 const reviewOutcome = {
   CURRENT_PLAN_VALID_ALTERNATIVES_AVAILABLE:
@@ -55,37 +68,20 @@ const reviewOutcome = {
     'Phương án mới chưa khác kế hoạch hiện tại. Bạn cứ tiếp tục như đang làm.',
 } as const
 
-const detailCopy: Record<Detail, { title: string; lead: string }> = {
-  alternatives: {
-    title: 'Phương án khác',
-    lead: 'Phương án dựa trên bài đánh giá lại gần nhất. Kế hoạch hiện tại không đổi cho đến khi bạn xác nhận.',
-  },
-}
-
-const settingTitle: Record<Setting, string> = {
-  schedule: 'Lịch và thời lượng',
-  preferences: 'Điều bạn muốn ưu tiên',
-}
-
 function AdjustRow({
   title,
   meta,
   onOpen,
-  rowRef,
-  dialog = false,
 }: Readonly<{
   title: string
   meta: string
   onOpen: () => void
-  rowRef: (node: HTMLButtonElement | null) => void
-  dialog?: boolean
 }>) {
   return (
     <button
       type="button"
-      ref={rowRef}
       className="mbw-adjust-row"
-      aria-haspopup={dialog ? 'dialog' : undefined}
+      aria-haspopup="dialog"
       onClick={onOpen}
     >
       <span>
@@ -104,6 +100,7 @@ export default function AdjustPanel({
   busy,
   dirty,
   reviewOpen,
+  error,
   mamReview,
   preferKind,
   schedule,
@@ -126,22 +123,24 @@ export default function AdjustPanel({
   const [reviewShown, setReviewShown] = useState(reviewOpen || due)
   const [wasDue, setWasDue] = useState(due)
   const { confirm } = useFeedback()
-  const scheduleTitleId = useId()
-  const preferencesTitleId = useId()
-  const [detail, setDetail] = useState<Detail>()
-  const [setting, setSetting] = useState<Setting | null>(null)
-  const [blockedBack, setBlockedBack] = useState(false)
+  const dialogTitleId = useId()
+  const tabsId = useId()
+  const [section, setSection] = useState<Section | null>(null)
+  // The closing dialog keeps its last part on screen until it is gone.
+  const [shown, setShown] = useState<Section>('schedule')
+  if (section && section !== shown) setShown(section)
   const [awaitingProposal, setAwaitingProposal] = useState(false)
   const [wasBusy, setWasBusy] = useState(busy)
+  const tabRefs = useRef<Partial<Record<Section, HTMLButtonElement | null>>>({})
   if (due !== wasDue) {
     // Open the review when the plan becomes due while this tab is shown.
     setWasDue(due)
     if (due) setReviewShown(true)
   }
-  // Only the plan asked for here opens its screen; a draft a review option prepares is compared inside the review.
+  // Only the plan asked for here opens the alternatives; a draft a review option prepares is compared inside the review.
   if (awaitingProposal && replacement) {
     setAwaitingProposal(false)
-    setDetail('alternatives')
+    setSection('alternatives')
   } else if (busy !== wasBusy) {
     setWasBusy(busy)
     if (!busy && !replacement) setAwaitingProposal(false)
@@ -152,23 +151,8 @@ export default function AdjustPanel({
     onProposeReplacement()
   }
 
-  const rows = useRef<
-    Partial<Record<Detail | Setting, HTMLButtonElement | null>>
-  >({})
-  const detailTitle = useRef<HTMLHeadingElement>(null)
-  const returnTo = useRef<Detail | undefined>(undefined)
-  useEffect(() => {
-    // Keyboard and screen-reader users land on the new screen, and back on the row they came from.
-    if (detail) detailTitle.current?.focus()
-    else if (returnTo.current) rows.current[returnTo.current]?.focus()
-  }, [detail])
-
-  function openDetail(next: Detail) {
-    setBlockedBack(false)
-    setDetail(next)
-  }
-
-  async function closeSetting() {
+  /** Leaving a part with unsaved edits drops them, so ask first. */
+  async function leave(next: Section | null) {
     if (
       dirty &&
       !(await confirm({
@@ -178,17 +162,22 @@ export default function AdjustPanel({
         cancelLabel: 'Tiếp tục chỉnh',
       }))
     )
-      return
-    setSetting(null)
+      return false
+    setSection(next)
+    return true
   }
 
-  function back() {
-    if (dirty) {
-      setBlockedBack(true)
-      return
-    }
-    returnTo.current = detail
-    setDetail(undefined)
+  function tabKey(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+    const offsets: Record<string, number> = { ArrowRight: 1, ArrowLeft: -1 }
+    const jump: Record<string, number> = { Home: 0, End: SECTIONS.length - 1 }
+    if (!(event.key in offsets) && !(event.key in jump)) return
+    event.preventDefault()
+    const target =
+      event.key in jump
+        ? jump[event.key]
+        : (index + offsets[event.key] + SECTIONS.length) % SECTIONS.length
+    const next = SECTIONS[target].id
+    void leave(next).then((moved) => moved && tabRefs.current[next]?.focus())
   }
 
   const reviewNode = (
@@ -201,7 +190,8 @@ export default function AdjustPanel({
       onDiscardDraft={onDiscardDraft}
       onRefreshPlan={onRefreshPlan}
       onProposeReplacement={propose}
-      onOpenAlternatives={() => openDetail('alternatives')}
+      onOpenAlternatives={() => setSection('alternatives')}
+      onAdjust={() => setSection('schedule')}
     />
   )
   const reviewDisclosure = (
@@ -220,52 +210,14 @@ export default function AdjustPanel({
       ? dayLabel(cycle.reviewDueOn)
       : ''
   const showNow = due || Boolean(inviteDay)
-
-  if (detail) {
-    const copy = detailCopy[detail]
-    return (
-      <section
-        className="mbw-adjust mbw-adjust-detail"
-        aria-labelledby="mbw-detail-title"
-      >
-        <button type="button" className="mbw-back" onClick={back}>
-          <ArrowLeft size={18} aria-hidden="true" />
-          Quay lại Điều chỉnh
-        </button>
-        {blockedBack && dirty && (
-          <p className="mbw-inline-alert" role="alert">
-            Hãy lưu hoặc hoàn tác thay đổi đang dở trước khi quay lại.
-          </p>
-        )}
-        <header className="mbw-detail-head">
-          <h2 id="mbw-detail-title" ref={detailTitle} tabIndex={-1}>
-            {copy.title}
-          </h2>
-          <p>{copy.lead}</p>
-        </header>
-        <div className="mbw-tile mbw-detail-card">
-          <Alternatives
-            plan={plan}
-            replacement={replacement}
-            review={review}
-            mamReview={mamReview}
-            busy={busy}
-            locked={locked}
-            dirty={dirty}
-            onProposeReplacement={propose}
-            onReviewReplacement={onReviewReplacement}
-            onConfirmReplacement={onConfirmReplacement}
-            onDiscardReplacement={onDiscardReplacement}
-          />
-        </div>
-      </section>
-    )
-  }
+  const active = plan.status === 'ACTIVE'
+  const midCycle = plan.representationMode === 'NATIVE_V3'
 
   const actionCount = planActions(plan).length
   return (
     <div className="mbw-adjust">
-      {dirty && (
+      {!section && error}
+      {dirty && !section && (
         <p className="mbw-inline-alert" role="status">
           Hãy lưu hoặc hoàn tác thay đổi đang dở trước khi chọn việc khác.
         </p>
@@ -305,16 +257,12 @@ export default function AdjustPanel({
                   ? `${actionCount} hoạt động · chu kỳ ${cycle.lengthDays} ngày`
                   : `${actionCount} hoạt động`
               }
-              rowRef={(node) => (rows.current.schedule = node)}
-              dialog
-              onOpen={() => setSetting('schedule')}
+              onOpen={() => setSection('schedule')}
             />
             <AdjustRow
               title="Điều bạn muốn ưu tiên"
               meta="Chọn điều bạn muốn tập trung"
-              rowRef={(node) => (rows.current.preferences = node)}
-              dialog
-              onOpen={() => setSetting('preferences')}
+              onOpen={() => setSection('preferences')}
             />
             <AdjustRow
               title="Phương án khác"
@@ -323,8 +271,7 @@ export default function AdjustPanel({
                   ? 'Có phương án mới chờ bạn xem'
                   : 'Dựa trên bài đánh giá lại gần nhất'
               }
-              rowRef={(node) => (rows.current.alternatives = node)}
-              onOpen={() => openDetail('alternatives')}
+              onOpen={() => setSection('alternatives')}
             />
           </div>
         </section>
@@ -387,25 +334,87 @@ export default function AdjustPanel({
         </section>
       </div>
       <SettingDialog
-        open={setting === 'schedule'}
-        title={settingTitle.schedule}
-        titleId={scheduleTitleId}
-        onClose={() => void closeSetting()}
+        open={section !== null}
+        title="Điều chỉnh kế hoạch"
+        titleId={dialogTitleId}
+        onClose={() => void leave(null)}
       >
-        {schedule}
-      </SettingDialog>
-      <SettingDialog
-        open={setting === 'preferences'}
-        title={settingTitle.preferences}
-        titleId={preferencesTitleId}
-        onClose={() => void closeSetting()}
-      >
-        <p className="mbw-quiet">
-          {plan.representationMode === 'NATIVE_V3'
-            ? 'Nếu lựa chọn mới làm đổi hoạt động, bạn sẽ xem trước và có thể áp dụng từ ngày mai.'
-            : 'Thay đổi này áp dụng từ chu kỳ kế tiếp. Chu kỳ đang chạy giữ nguyên.'}
-        </p>
-        {preferences}
+        <div
+          className="mbw-tabs mbw-adjust-tabs"
+          role="tablist"
+          aria-label="Phần muốn điều chỉnh"
+        >
+          {SECTIONS.map((item, index) => (
+            <button
+              key={item.id}
+              ref={(node) => {
+                tabRefs.current[item.id] = node
+              }}
+              type="button"
+              role="tab"
+              id={`${tabsId}-${item.id}`}
+              aria-controls={`${tabsId}-panel`}
+              aria-selected={shown === item.id}
+              tabIndex={shown === item.id ? 0 : -1}
+              className={shown === item.id ? 'is-active' : undefined}
+              onClick={() => shown !== item.id && void leave(item.id)}
+              onKeyDown={(event) => tabKey(event, index)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+        <div
+          id={`${tabsId}-panel`}
+          role="tabpanel"
+          tabIndex={0}
+          aria-labelledby={`${tabsId}-${shown}`}
+          className="mbw-adjust-section"
+          key={shown}
+        >
+          {shown === 'schedule' && (
+            <>
+              <p className="mbw-quiet">
+                {active
+                  ? 'Lịch mới áp dụng từ ngày mai. Việc hôm nay và những gì bạn đã làm giữ nguyên.'
+                  : 'Hãy tiếp tục kế hoạch trước khi đổi lịch.'}
+              </p>
+              {schedule}
+            </>
+          )}
+          {shown === 'preferences' && (
+            <>
+              <p className="mbw-quiet">
+                {midCycle
+                  ? 'Nếu lựa chọn mới làm đổi hoạt động, bạn sẽ xem trước và có thể áp dụng từ ngày mai.'
+                  : 'Thay đổi này áp dụng từ chu kỳ kế tiếp. Chu kỳ đang chạy giữ nguyên.'}
+              </p>
+              {preferences}
+            </>
+          )}
+          {shown === 'alternatives' && (
+            <>
+              <p className="mbw-quiet">
+                Phương án dựa trên bài đánh giá lại gần nhất. Kế hoạch hiện tại
+                không đổi cho đến khi bạn xác nhận.
+              </p>
+              <Alternatives
+                plan={plan}
+                replacement={replacement}
+                review={review}
+                mamReview={mamReview}
+                busy={busy}
+                locked={locked}
+                dirty={dirty}
+                onProposeReplacement={propose}
+                onReviewReplacement={onReviewReplacement}
+                onConfirmReplacement={onConfirmReplacement}
+                onDiscardReplacement={onDiscardReplacement}
+              />
+            </>
+          )}
+          {section && error}
+        </div>
       </SettingDialog>
     </div>
   )
@@ -459,7 +468,7 @@ function Alternatives({
             aria-describedby={describedBy}
             onClick={onProposeReplacement}
           >
-            Xem phương án mới
+            {busy ? 'Đang lập phương án…' : 'Xem phương án mới'}
           </button>
           <Link className="mbw-text-link" href={REASSESSMENT_HREF}>
             Làm bài đánh giá lại trước
@@ -469,6 +478,8 @@ function Alternatives({
     )
 
   const diff = replacementDiff(plan, replacement)
+  const sameAsNow =
+    review?.outcome === 'CURRENT_PLAN_VALID_NO_BETTER_ALTERNATIVE'
   const outcome = (
     <p role="status">{review ? reviewOutcome[review.outcome] : ''}</p>
   )
@@ -515,14 +526,12 @@ function Alternatives({
           <button
             type="button"
             className="mbw-primary"
-            disabled={
-              locked ||
-              review.outcome === 'CURRENT_PLAN_VALID_NO_BETTER_ALTERNATIVE'
-            }
+            disabled={locked || sameAsNow}
+            // The outcome line above says why an unchanged option cannot replace the plan.
             aria-describedby={describedBy}
             onClick={onConfirmReplacement}
           >
-            Chuyển sang phương án mới
+            {busy ? 'Đang chuyển…' : 'Chuyển sang phương án mới'}
           </button>
         ) : (
           <button
@@ -532,7 +541,7 @@ function Alternatives({
             aria-describedby={describedBy}
             onClick={onReviewReplacement}
           >
-            Kiểm tra phương án này
+            {busy ? 'Đang kiểm tra…' : 'Kiểm tra phương án này'}
           </button>
         )}
       </div>
