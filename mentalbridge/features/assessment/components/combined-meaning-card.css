@@ -178,6 +178,38 @@
 .combined-meaning-scale-labels > li:last-child {
   text-align: right;
 }
+.combined-meaning-readout {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.combined-meaning-readout > strong {
+  font-size: 1.05rem;
+  font-variant-numeric: tabular-nums;
+}
+.combined-meaning-explanation {
+  max-width: 65ch;
+  margin: 0;
+  line-height: 1.65;
+}
+.combined-meaning-answers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: var(--space-3) var(--space-4);
+  font-size: 0.95rem;
+}
+.combined-meaning-answers > div {
+  min-width: 0;
+}
+.combined-meaning-answers ul {
+  margin: var(--space-1) 0 0;
+  padding-left: 1.1rem;
+  list-style: disc;
+  line-height: 1.6;
+}
+.combined-meaning-answers li::marker {
+  color: var(--teal-deep);
+}
 .combined-meaning-disclaimer {
   display: flex;
   align-items: flex-start;

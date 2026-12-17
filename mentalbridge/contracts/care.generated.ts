@@ -13,7 +13,7 @@ export interface paths {
         };
         /**
          * getVoiceDisclosure
-         * @description Care publishes the exact immutable Vietnamese ai-voice-processing-capstone-v2 title and content, including optional explicit bounded Text-to-Voice continuation. Existing v1 Voice users must accept v2 before further Voice access; AI_PROCESSING and Text consent are unchanged. Requires authenticated USER; no microphone or provider call.
+         * @description Care publishes the exact immutable Vietnamese ai-voice-processing-capstone-v3 title and content, including optional explicit continuation with at most four Text pairs / 4,000 UTF-8 bytes. Existing v1/v2 Voice users must accept v3 before further Voice access; AI_PROCESSING and Text consent are unchanged. Requires authenticated USER; no microphone or provider call.
          */
         get: operations["getVoiceDisclosure"];
         put?: never;
@@ -33,13 +33,13 @@ export interface paths {
         };
         /**
          * getCurrentVoiceConsent
-         * @description Read only the authenticated owner current v2 voice decision. Missing/outdated v1 decision returns v2 with current=false and granted=false. current indicates policy-version freshness; an old POST replay never restores authority or enables context attachment.
+         * @description Read only the authenticated owner current v3 voice decision. Missing/outdated v1/v2 decision returns v3 with current=false and granted=false. current indicates policy-version freshness; an old POST replay never restores authority or enables context attachment.
          */
         get: operations["getCurrentVoiceConsent"];
         put?: never;
         /**
          * recordVoiceConsentDecision
-         * @description Append a separate current v2 AI_VOICE_PROCESSING decision for the authenticated owner with an existing Care profile; no paid plan or text grant is required. A new v1 command is rejected with INVALID_REQUEST (422); an exact historical v1 UUID replay may return its original v1 decision with current=false, never a v2 grant. Changed intent/version under the same key returns IDEMPOTENCY_CONFLICT (409). Store only purpose/owner-scoped HMAC of the key and safe intent digest. Withdrawal preserves historical decisions. Context attachment additionally requires explicit per-call selection and Journal owner/session authorization. Unknown/invalid fields return INVALID_REQUEST (422).
+         * @description Append a separate current v3 AI_VOICE_PROCESSING decision for the authenticated owner with an existing Care profile; no paid plan or text grant is required. A new v1/v2 command is rejected with INVALID_REQUEST (422); an exact historical v1/v2 UUID replay may return its original version with current=false, never a v3 grant. Changed intent/version under the same key returns IDEMPOTENCY_CONFLICT (409). Store only purpose/owner-scoped HMAC of the key and safe intent digest. Withdrawal preserves historical decisions. Context attachment additionally requires explicit per-call selection and Journal owner/session authorization. Unknown/invalid fields return INVALID_REQUEST (422).
          */
         post: operations["recordVoiceConsentDecision"];
         delete?: never;
@@ -2280,7 +2280,7 @@ export interface components {
             /** @constant */
             consentType: "AI_VOICE_PROCESSING";
             /** @constant */
-            consentVersion: "ai-voice-processing-capstone-v2";
+            consentVersion: "ai-voice-processing-capstone-v3";
             /** @constant */
             language: "vi-VN";
             disclosureText: string;
@@ -2301,10 +2301,10 @@ export interface components {
             /** @constant */
             consentType: "AI_VOICE_PROCESSING";
             /**
-             * @description v2 for current reads/new decisions; v1 only for an exact immutable historical POST replay, always current=false.
+             * @description v3 for current reads/new decisions; v1/v2 only for an exact immutable historical POST replay, always current=false.
              * @enum {string}
              */
-            consentVersion: "ai-voice-processing-capstone-v1" | "ai-voice-processing-capstone-v2";
+            consentVersion: "ai-voice-processing-capstone-v1" | "ai-voice-processing-capstone-v2" | "ai-voice-processing-capstone-v3";
             current: boolean;
             granted: boolean;
             /** Format: date-time */
@@ -2314,10 +2314,10 @@ export interface components {
         } & (unknown & unknown);
         VoiceConsentCommand: {
             /**
-             * @description New decisions require v2. v1 is accepted only when the owner-scoped idempotency key and exact historical intent already exist; it never appends/restores a grant.
+             * @description New decisions require v3. v1/v2 are accepted only when the owner-scoped idempotency key and exact historical intent already exist; they never append or restore a current grant.
              * @enum {string}
              */
-            consentVersion: "ai-voice-processing-capstone-v1" | "ai-voice-processing-capstone-v2";
+            consentVersion: "ai-voice-processing-capstone-v1" | "ai-voice-processing-capstone-v2" | "ai-voice-processing-capstone-v3";
             granted: boolean;
         };
         SupportPlanReminderEligibilityQuery: {
@@ -2354,7 +2354,7 @@ export interface components {
             aiProcessingGranted: boolean;
             voiceProcessingGranted: boolean;
             /** @constant */
-            voiceConsentVersion: "ai-voice-processing-capstone-v2";
+            voiceConsentVersion: "ai-voice-processing-capstone-v3";
             authorized: boolean;
             /** Format: date-time */
             checkedAt: string;
@@ -3504,6 +3504,16 @@ export interface components {
             totalScore: number;
             screeningLevel: components["schemas"]["ScreeningLevel"];
             safetyStatus: components["schemas"]["SafetyStatus"];
+            /** @description Care-owned draft Vietnamese explanation for this instrument and saved level over the last two weeks. Web displays it verbatim without diagnosis, advice or a combined severity. Optional for historical payload compatibility. */
+            bandExplanation?: string;
+            /** @constant */
+            bandExplanationContentVersion?: "mb-screening-band-explanation-vi-vn-v1-draft.1";
+            answerHighlights?: components["schemas"]["ScreeningAnswerHighlights"];
+        };
+        /** @description Short Care-owned item labels from this exact assessment's saved answers, in questionnaire order. Frequent means answer 2 or 3; fine means answer 0; answer 1 is omitted. PHQ-9 item 9 is always excluded. These are reported symptom labels, not a functional assessment or advice. Empty lists are allowed. */
+        ScreeningAnswerHighlights: {
+            frequent: string[];
+            fine: string[];
         };
         CombinedScreeningBaseMeaning: {
             code: string;

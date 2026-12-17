@@ -120,7 +120,7 @@ export interface paths {
         put?: never;
         /**
          * generateAuthorizedVoiceTurn
-         * @description Ephemeral final vi-VN STT only; validate trimmed nonempty text, language, finality, order, attempt/lease and unique turn. Freshly verify effective L1 AI_PROCESSING and separate Voice v2 consent, Consultation entitlement, remaining independent voice usage and current approved pinned Bedrock route BEFORE EVERY generation and before publication. Do not call persisted text send or consume text answers. Dedicated service identity; no client/worker user selection. RAM-only recent4turnpairs/2000tokens; transcript2000chars/reply1000chars; no transcript/prompt/provider output in idempotency snapshots/logs/traces. In-memory replay returns exact reply only during live lease; after context loss, fail stale rather than regenerate/charge again. Cancel/discard late responses after stop/withdrawal/lease expiry. No provider fallback, no Care/financial/safety mutation.
+         * @description Ephemeral final vi-VN STT only; validate trimmed nonempty text, language, finality, order, attempt/lease and unique turn. Freshly verify effective L1 AI_PROCESSING and separate Voice v3 consent, Consultation entitlement, remaining independent voice usage and current approved pinned Bedrock route BEFORE EVERY generation and before publication. Do not call persisted text send or consume text answers. Dedicated service identity; no client/worker user selection. RAM-only shared context of eight selected-Text/current-call pairs and 6000 UTF-8 bytes; model input-token authorization remains authoritative; transcript2000chars/reply1000chars; no transcript/prompt/provider output in idempotency snapshots/logs/traces. In-memory replay returns exact reply only during live lease; after context loss, fail stale rather than regenerate/charge again. Cancel/discard late responses after stop/withdrawal/lease expiry. No provider fallback, no Care/financial/safety mutation.
          */
         post: operations["generateAuthorizedVoiceTurn"];
         delete?: never;
@@ -140,7 +140,7 @@ export interface paths {
         put?: never;
         /**
          * Prepare an explicitly selected owner Text conversation for Voice.
-         * @description Disabled by default. Requires effective L1 AI_PROCESSING, Voice disclosure v2 and PLUS/PREMIUM. Return a content-free signed ticket expiring in 120 seconds; no admission, provider or microphone. Only the last two complete adjacent pairs with empty contextKinds and at most 1200 UTF-8 bytes are eligible; stop at an ineligible/oversized pair rather than silently cross a private-context gap. START rechecks owner, current authority and exact unexpired snapshot. A ticket is bound once to one session through the admission transaction. Wrong/missing/deleted/expired conversation returns404; no eligible pair returns422. Errors never contain Text, ticket or owner identifiers. No automatic fallback. When the bound Voice session ends, the pairs spoken in it (not the handed-off pairs) are appended once, in order, to this conversation as messages with channel VOICE, within the 400-message bound.
+         * @description Disabled by default. Requires effective L1 AI_PROCESSING, Voice disclosure v3 and PLUS/PREMIUM. Return a content-free signed ticket expiring in 120 seconds; no admission, provider or microphone. Only the last four complete adjacent pairs with empty contextKinds and at most 4000 UTF-8 bytes are eligible; stop at an ineligible/oversized pair rather than silently cross a private-context gap. START rechecks owner, current authority and exact unexpired snapshot. A ticket is bound once to one session through the admission transaction. Wrong/missing/deleted/expired conversation returns404; no eligible pair returns422. Errors never contain Text, ticket or owner identifiers. No automatic fallback. When the bound Voice session ends, the pairs spoken in it (not the handed-off pairs) are appended once, in order, to this conversation as messages with channel VOICE, within the 400-message bound.
          */
         post: operations["prepareVoiceContextHandoff"];
         delete?: never;
@@ -160,7 +160,7 @@ export interface paths {
         put?: never;
         /**
          * startVoiceSession
-         * @description USER only. Resolve current subject, effective L1 plus Voice v2 and entitlement before atomic Mongo admission. Reserve user1/global2 and finite session+seconds before any room/dispatch effect. Existing attempt conflict SESSION_LIMIT; duplicate same key reuses logical session. Snapshot day/route/deadline; no text quota or financial writes. Optional handoffToken is an explicit Text-context opt-in; absence means zero Text context. Same key with changed intent returns409; consumed handoff cannot be reused with another key. Attached content exists only in RAM and shares the existing four-pair/2000-byte context and token caps.
+         * @description USER only. Resolve current subject, effective L1 plus Voice v3 and entitlement before atomic Mongo admission. Reserve user1/global2 and finite session+seconds before any room/dispatch effect. Existing attempt conflict SESSION_LIMIT; duplicate same key reuses logical session. Snapshot day/route/deadline; no text quota or financial writes. Optional handoffToken is an explicit Text-context opt-in; absence means zero Text context. Same key with changed intent returns409; consumed handoff cannot be reused with another key. Attached content exists only in RAM and shares eight pairs / 6000 UTF-8 bytes with current-call turns, including JSON framing, current input and the existing 128-byte reserve. Oldest selected Text is trimmed first. Existing input-token authorization remains independently authoritative.
          */
         post: operations["startVoiceSession"];
         delete?: never;
@@ -200,7 +200,7 @@ export interface paths {
         put?: never;
         /**
          * authorizeVoiceConnection
-         * @description Freshly check effective L1 plus Voice v2/current entitlement/voice budget/active attempt before every initial token or reconnect. Mint room+participant-scoped audio-only token for at most60seconds and never beyond hardStopAt; grant no camera/data/admin/egress. New token cannot extend session. LiveKit token expiry alone cannot stop a connected participant; owner revokes/removes/tears down explicitly.
+         * @description Freshly check effective L1 plus Voice v3/current entitlement/voice budget/active attempt before every initial token or reconnect. Mint room+participant-scoped audio-only token for at most60seconds and never beyond hardStopAt; grant no camera/data/admin/egress. New token cannot extend session. LiveKit token expiry alone cannot stop a connected participant; owner revokes/removes/tears down explicitly.
          */
         post: operations["authorizeVoiceConnection"];
         delete?: never;
@@ -278,7 +278,7 @@ export interface paths {
         };
         /**
          * getVoiceEligibility
-         * @description Current owner-sourced capability, not authority to connect. Resolve effective L1 plus separate Voice v2 Care consent, Consultation current entitlement, independent voice quota and provider readiness. Uncertainty never maps to ELIGIBLE. No client package/policy/clock authority. MB-756 uses a fresh server-generated check UUID for this read; it creates no Voice Session or quota reservation. Live readiness remains unavailable until MB-757/760/762 supply the approved media/provider gates.
+         * @description Current owner-sourced capability, not authority to connect. Resolve effective L1 plus separate Voice v3 Care consent, Consultation current entitlement, independent voice quota and provider readiness. Uncertainty never maps to ELIGIBLE. No client package/policy/clock authority. MB-756 uses a fresh server-generated check UUID for this read; it creates no Voice Session or quota reservation. Live readiness remains unavailable until MB-757/760/762 supply the approved media/provider gates.
          */
         get: operations["getVoiceEligibility"];
         put?: never;
@@ -1498,7 +1498,7 @@ export interface components {
             /** Format: date-time */
             checkedAt: string;
             /** @constant */
-            voiceConsentVersion: "ai-voice-processing-capstone-v2";
+            voiceConsentVersion: "ai-voice-processing-capstone-v3";
             /** @description Optional capability hint; absent or false means handoff is disabled, not an authorization grant. */
             textContextHandoffEnabled?: boolean;
             /**

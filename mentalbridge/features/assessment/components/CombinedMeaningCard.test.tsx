@@ -46,6 +46,43 @@ describe('CombinedMeaningCard', () => {
     ).not.toBeInTheDocument()
   })
 
+  it('shows each score, what its band means and the answers behind it', () => {
+    const meaning = combinedMeaningFixture()
+    Object.assign(meaning.evidence[0], {
+      bandExplanation: 'Trong 2 tuần qua, dấu hiệu có thể xuất hiện vài ngày.',
+      bandExplanationContentVersion:
+        'mb-screening-band-explanation-vi-vn-v1-draft.1',
+      answerHighlights: {
+        frequent: ['mệt mỏi, thiếu năng lượng'],
+        fine: ['khó tập trung'],
+      },
+    })
+    render(<CombinedMeaningCard meaning={meaning} />)
+
+    expect(screen.getByText('5/27 điểm')).toBeVisible()
+    expect(
+      screen.getByText('Trong 2 tuần qua, dấu hiệu có thể xuất hiện vài ngày.'),
+    ).toBeVisible()
+    expect(
+      screen.getByRole('list', { name: 'Bạn gặp khá thường xuyên' }),
+    ).toHaveTextContent('mệt mỏi, thiếu năng lượng')
+    expect(
+      screen.getByRole('list', { name: 'Bạn không gặp' }),
+    ).toHaveTextContent('khó tập trung')
+  })
+
+  it('shows only the score for a payload without explanation or answers', () => {
+    render(<CombinedMeaningCard meaning={combinedMeaningFixture()} />)
+
+    expect(screen.getByText('4/21 điểm')).toBeVisible()
+    expect(
+      screen.queryByRole('list', { name: 'Bạn gặp khá thường xuyên' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('list', { name: 'Bạn không gặp' }),
+    ).not.toBeInTheDocument()
+  })
+
   it.each(['SELF_GUIDED', 'PROFESSIONAL_SUPPORT', 'SAFETY'] as const)(
     'continues a current %s initial check to the Guide Care prepares for this exact episode',
     (priority) => {

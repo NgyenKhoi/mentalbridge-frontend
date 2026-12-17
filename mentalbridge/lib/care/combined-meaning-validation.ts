@@ -21,6 +21,11 @@ const BASE_TIERS = new Set([
   'SELF_GUIDED_SUPPORT',
   'PROFESSIONAL_SUPPORT_RECOMMENDED',
 ])
+const BAND_DETAIL_KEYS = new Set([
+  'bandExplanation',
+  'bandExplanationContentVersion',
+  'answerHighlights',
+])
 const DISCLAIMER =
   'Đây là kết quả sàng lọc triệu chứng, không phải chẩn đoán y khoa. MentalBridge không cung cấp dịch vụ ứng cứu khẩn cấp, không giám sát con người 24/7 và không tự động liên hệ bên thứ ba.'
 
@@ -32,6 +37,26 @@ function exact(value: Record<string, unknown>, keys: readonly string[]) {
   return (
     Object.keys(value).length === keys.length &&
     keys.every((key) => Object.hasOwn(value, key))
+  )
+}
+
+// Care adds these together; payloads saved before them carry none, so all absent is valid too.
+function bandDetailValid(value: Record<string, unknown>) {
+  if ([...BAND_DETAIL_KEYS].every((key) => !Object.hasOwn(value, key)))
+    return true
+  const highlights = value.answerHighlights
+  return (
+    text(value.bandExplanation) &&
+    value.bandExplanationContentVersion ===
+      'mb-screening-band-explanation-vi-vn-v1-draft.1' &&
+    record(highlights) &&
+    exact(highlights, ['frequent', 'fine']) &&
+    [highlights.frequent, highlights.fine].every(
+      (labels) =>
+        Array.isArray(labels) &&
+        labels.length <= 4 &&
+        labels.every((label) => text(label, 200)),
+    )
   )
 }
 
@@ -55,15 +80,21 @@ function evidence(value: unknown, instrument: 'PHQ9' | 'GAD7') {
   const maximum = instrument === 'PHQ9' ? 27 : 21
   return (
     record(value) &&
-    exact(value, [
-      'assessmentId',
-      'instrument',
-      'questionnaireVersion',
-      'scoringVersion',
-      'totalScore',
-      'screeningLevel',
-      'safetyStatus',
-    ]) &&
+    exact(
+      Object.fromEntries(
+        Object.entries(value).filter(([key]) => !BAND_DETAIL_KEYS.has(key)),
+      ),
+      [
+        'assessmentId',
+        'instrument',
+        'questionnaireVersion',
+        'scoringVersion',
+        'totalScore',
+        'screeningLevel',
+        'safetyStatus',
+      ],
+    ) &&
+    bandDetailValid(value) &&
     isUuid(value.assessmentId) &&
     value.instrument === instrument &&
     text(value.questionnaireVersion, 32) &&

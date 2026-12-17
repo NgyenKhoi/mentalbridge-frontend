@@ -113,6 +113,29 @@ function availableHistoryItem(meaning = result()) {
 }
 
 describe('Care-owned combined screening meaning boundary', () => {
+  it('accepts the band explanation and answers together, and nothing malformed', () => {
+    const detail = {
+      bandExplanation: 'Trong 2 tuần qua, dấu hiệu có thể xuất hiện vài ngày.',
+      bandExplanationContentVersion:
+        'mb-screening-band-explanation-vi-vn-v1-draft.1',
+      answerHighlights: { frequent: ['khó ngủ'], fine: [] as string[] },
+    }
+    const parse = (patch: Record<string, unknown>) => {
+      const value = result()
+      Object.assign(value.evidence[0], patch)
+      return parseCombinedScreeningMeaning(value, evaluationId)
+    }
+    expect(parse(detail)?.evidence[0]).toMatchObject(detail)
+    expect(parse({ bandExplanation: detail.bandExplanation })).toBeNull()
+    expect(parse({ ...detail, bandExplanationContentVersion: 'x' })).toBeNull()
+    expect(
+      parse({
+        ...detail,
+        answerHighlights: { frequent: ['1', '2', '3', '4', '5'], fine: [] },
+      }),
+    ).toBeNull()
+  })
+
   afterEach(() => vi.unstubAllEnvs())
 
   it.each(phq9Levels.flatMap((phq9) => gad7Levels.map((gad7) => [phq9, gad7])))(
