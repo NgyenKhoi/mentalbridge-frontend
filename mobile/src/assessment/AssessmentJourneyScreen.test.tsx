@@ -355,6 +355,20 @@ describe('mobile assessment and support-guide journey', () => {
     jest.clearAllMocks()
   })
 
+  it('keeps the dock hidden and Mầm gentle when resuming GAD-7 after a positive PHQ-9 safety answer', async () => {
+    const api = assessmentApi({
+      getCurrentEpisode: jest.fn().mockResolvedValue(phqEpisode),
+      getAssessment: jest.fn().mockResolvedValue(assessment('PHQ9', true)),
+    })
+    await render(<AssessmentJourneyScreen api={api} />)
+    await fireEvent.press(
+      await screen.findByRole('button', { name: 'Bắt đầu hoặc tiếp tục' }),
+    )
+    expect(await screen.findByText('Bài GAD-7')).toBeOnTheScreen()
+    expect(isMamFeatureHiding()).toBe(true)
+    expect(api.getAssessment).toHaveBeenCalledWith(phqEpisode.phq9AssessmentId)
+  })
+
   it('completes PHQ-9 then GAD-7 and renders only authoritative result, safety, and guide data', async () => {
     const phq = {
       ...questionnaire('PHQ9'),
