@@ -124,7 +124,7 @@ import {
   useMamCelebrationNote,
   useMamCelebrations,
 } from './use-mam-celebrations'
-import { useMamIdle } from './use-mam-idle'
+import { MAM_NIGHT_IDLE_MS, useMamIdle, useMamLateNight } from './use-mam-idle'
 import { useMamIdleActions } from './use-mam-idle-actions'
 import { MAM_INTENT_LABELS } from './core/mam-targets'
 import { AssistBody } from './assist/AssistBody'
@@ -828,7 +828,9 @@ export function MamDockHost() {
     pointedAt.current = answer
     playLocal('point')
   }, [pointReady, answer, playLocal])
-  const lively = autonomous && !local.shot && stage.current === null
+  const lateNight = useMamLateNight()
+  const lively =
+    autonomous && !lateNight && !local.shot && stage.current === null
 
   useLayoutEffect(() => {
     contextRef.current = {
@@ -1312,10 +1314,11 @@ export function MamDockHost() {
         source: 'idle',
         variation: 'drowsy_sleep',
       }),
+    lateNight ? MAM_NIGHT_IDLE_MS : undefined,
   )
   // One small idle action every 25-45 s (twice as slow on a QUIET route).
   useMamIdleActions(
-    lively,
+    lively && !lateNight,
     () => orchestrator.play('IDLE', { source: 'idle' }),
     undefined,
     quiet,
