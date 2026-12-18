@@ -125,6 +125,12 @@ const LIMITATION_CONSTANT =
 // States that must never carry directory entries in the response.
 const EMPTY_ENTRY_STATES = new Set(['EMPTY', 'INVALID_AREA', 'UNAVAILABLE'])
 
+const inRange = (value: unknown, max: number) =>
+  typeof value === 'number' &&
+  Number.isFinite(value) &&
+  value >= -max &&
+  value <= max
+
 export function parseSafetyDirectory(
   value: unknown,
 ): SafetyDirectoryResponse | null {
@@ -166,7 +172,12 @@ export function parseSafetyDirectory(
           entry.distanceKm === null ||
           (typeof entry.distanceKm === 'number' &&
             Number.isFinite(entry.distanceKm) &&
-            entry.distanceKm >= 0))
+            entry.distanceKm >= 0)) &&
+        (entry.location === undefined ||
+          entry.location === null ||
+          (isRecord(entry.location) &&
+            inRange(entry.location.latitude, 90) &&
+            inRange(entry.location.longitude, 180)))
       )
     },
   )

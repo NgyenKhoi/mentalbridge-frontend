@@ -2896,6 +2896,8 @@ export interface components {
             verifiedAt: string;
             /** @description Approximate great-circle kilometres for nearLocation results; null for area and nationwide entries. */
             distanceKm?: number | null;
+            /** @description Reviewed facility coordinates relayed from Content for a map; null when the entry has none. Never the user's location. */
+            location?: components["schemas"]["CareSafetyDirectoryLocation"] | null;
         } & {
             [key: string]: unknown;
         };
