@@ -105,7 +105,7 @@ describe('mobile combined meaning read boundary', () => {
 
   it('accepts the optional Care band explanation and answer highlights', () => {
     const value = result()
-    Object.assign(value.evidence[0], {
+        Object.assign(value.evidence[0]!, {
       bandExplanation: 'Mức này thường là đôi lúc thấy mệt.',
       bandExplanationContentVersion:
         'mb-screening-band-explanation-vi-vn-v1-draft.1',
