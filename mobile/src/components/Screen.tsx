@@ -59,6 +59,8 @@ export function Screen<T = never>({
   backgroundColor,
   clearSafetyButton,
   onRefresh,
+  refreshing = false,
+  listRef,
   list,
 }: Readonly<{
   children: ReactNode
@@ -73,6 +75,10 @@ export function Screen<T = never>({
   clearSafetyButton?: boolean
   /** Pull to refresh; the spinner shows only while this pull's promise runs, not during background polls. */
   onRefresh?: () => Promise<unknown> | undefined
+  /** Same spinner for a reload the screen starts itself (tap on the active tab). */
+  refreshing?: boolean
+  /** The virtualized list, for scroll-to-top. */
+  listRef?: Ref<FlatList<T>>
 }>) {
   const insets = useSafeAreaInsets()
   const includeBottomInset = useContext(ScreenBottomInsetContext)
@@ -155,7 +161,7 @@ export function Screen<T = never>({
     keyboardShouldPersistTaps: 'handled' as const,
     refreshControl: onRefresh ? (
       <RefreshControl
-        refreshing={pulling}
+        refreshing={pulling || refreshing}
         onRefresh={pull}
         tintColor={colors.teal}
         colors={[colors.teal]}
@@ -180,6 +186,7 @@ export function Screen<T = never>({
       <TourScrollContext.Provider value={reveal}>
         {list ? (
           <FlatList
+            ref={listRef}
             {...list}
             {...scrollProps}
             renderItem={(info) => (

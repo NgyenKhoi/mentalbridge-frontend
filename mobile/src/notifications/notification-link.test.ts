@@ -249,3 +249,29 @@ it('maps OPEN_SUPPORT_PLAN only for the exact targetless /support-plan path, USE
   const reminder = notification({ kind: 'SUPPORT_PLAN_DAILY_REMINDER', action })
   expect(notificationSchema.safeParse(reminder).success).toBe(true)
 })
+it('accepts the achievement and post-removed notices and maps their targetless actions, USER only', () => {
+  const cases = [
+    {
+      kind: 'ACHIEVEMENT_EARNED' as const,
+      type: 'OPEN_ACHIEVEMENTS' as const,
+      href: '/achievements',
+      pathname: '/(user)/rewards',
+    },
+    {
+      kind: 'COMMUNITY_POST_REMOVED' as const,
+      type: 'OPEN_COMMUNITY_GUIDELINES' as const,
+      href: '/terms',
+      pathname: '/(user)/community-guidelines',
+    },
+  ]
+  for (const { kind, type, href, pathname } of cases) {
+    const action = { type, href, targetId: null }
+    expect(
+      notificationSchema.safeParse(notification({ kind, action })).success,
+    ).toBe(true)
+    expect(userDestination(action)).toEqual({ pathname })
+    expect(userDestination({ ...action, targetId })).toBeNull()
+    expect(userDestination({ ...action, href: `${href}/x` })).toBeNull()
+    expect(specialistDestination(action)).toBeNull()
+  }
+})

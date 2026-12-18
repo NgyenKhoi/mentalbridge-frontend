@@ -3,7 +3,6 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import {
   BackHandler,
   KeyboardAvoidingView,
-  Platform,
   StyleSheet,
   Switch,
   View,
@@ -302,7 +301,7 @@ export function CommunityComposer({
             : null
   const footer = (
     <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior="padding"
       style={local.footer}
     >
       {confirmCancel ? (
