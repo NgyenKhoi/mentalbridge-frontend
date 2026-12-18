@@ -1356,6 +1356,107 @@ export function parseNotificationBulkReadResult(
   return result as NotificationBulkReadResult
 }
 
+export type SafetyDirectoryReviewState =
+  components['schemas']['SafetyDirectoryReviewState']
+export type SafetyDirectoryCoverage = Readonly<
+  components['schemas']['SafetyDirectoryCoverage']
+>
+export type SafetyDirectoryAdminEntry = Readonly<{
+  directoryEntryId: string
+  recordVersion: number
+  name: string
+  type: 'FACILITY' | 'HOTLINE'
+  phone: string
+  address: string | null
+  coverage: readonly SafetyDirectoryCoverage[]
+  location?: { latitude: number; longitude: number } | null
+  active: boolean
+  reviewState: SafetyDirectoryReviewState
+  sourceName: string
+  sourceReference: string
+  sourceRetrievedAt: string
+  reviewedBy: string | null
+  reviewedAt: string | null
+  verifiedBy: string | null
+  verifiedAt: string | null
+  createdAt: string
+  updatedAt: string
+}>
+
+const DIRECTORY_REVIEW_STATES = new Set([
+  'UNREVIEWED',
+  'CURRENT',
+  'STALE',
+  'INACTIVE',
+])
+
+const COVERAGE_LEVELS = new Set(['NATIONWIDE', 'PROVINCE', 'DISTRICT'])
+
+function safetyDirectoryCoverage(value: unknown) {
+  const item = record(value)
+  return (
+    item !== null &&
+    COVERAGE_LEVELS.has(String(item.level)) &&
+    [
+      item.provinceCode,
+      item.provinceName,
+      item.districtCode,
+      item.districtName,
+    ].every((part) => part === null || typeof part === 'string')
+  )
+}
+
+export function parseSafetyDirectoryAdminEntry(
+  value: unknown,
+): SafetyDirectoryAdminEntry | null {
+  const item = record(value)
+  const location = item?.location
+  const point = record(location)
+  if (
+    !item ||
+    typeof item.directoryEntryId !== 'string' ||
+    !UUID.test(item.directoryEntryId) ||
+    !Number.isSafeInteger(item.recordVersion) ||
+    typeof item.name !== 'string' ||
+    (item.type !== 'FACILITY' && item.type !== 'HOTLINE') ||
+    typeof item.phone !== 'string' ||
+    !(item.address === null || typeof item.address === 'string') ||
+    !Array.isArray(item.coverage) ||
+    item.coverage.length < 1 ||
+    item.coverage.length > 100 ||
+    !item.coverage.every(safetyDirectoryCoverage) ||
+    !(
+      location === undefined ||
+      location === null ||
+      (point !== null &&
+        Number.isFinite(point.latitude) &&
+        Number.isFinite(point.longitude))
+    ) ||
+    typeof item.active !== 'boolean' ||
+    !DIRECTORY_REVIEW_STATES.has(String(item.reviewState)) ||
+    typeof item.sourceName !== 'string' ||
+    typeof item.sourceReference !== 'string' ||
+    !dateTime(item.sourceRetrievedAt) ||
+    !nullableDateTime(item.reviewedAt) ||
+    !nullableDateTime(item.verifiedAt) ||
+    !dateTime(item.createdAt) ||
+    !dateTime(item.updatedAt)
+  ) {
+    return null
+  }
+  return item as SafetyDirectoryAdminEntry
+}
+
+export function parseSafetyDirectoryAdminList(
+  value: unknown,
+): SafetyDirectoryAdminEntry[] | null {
+  if (!Array.isArray(value) || value.length > 500) return null
+  const entries = value.map(parseSafetyDirectoryAdminEntry)
+  return entries.every((entry) => entry !== null)
+    ? (entries as SafetyDirectoryAdminEntry[])
+    : null
+}
+
 export type ContentProblem = Readonly<{
   type: string
   title: string

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { isMamFeatureHiding } from '@/features/mam/mam-suppression'
@@ -43,6 +43,43 @@ describe('CombinedMeaningCard', () => {
     )
     expect(
       screen.queryByRole('button', { name: /Lưu bản tóm tắt/ }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('shows each score, what its band means and the answers behind it', () => {
+    const meaning = combinedMeaningFixture()
+    Object.assign(meaning.evidence[0], {
+      bandExplanation: 'Trong 2 tuần qua, dấu hiệu có thể xuất hiện vài ngày.',
+      bandExplanationContentVersion:
+        'mb-screening-band-explanation-vi-vn-v1-draft.1',
+      answerHighlights: {
+        frequent: ['mệt mỏi, thiếu năng lượng'],
+        fine: ['khó tập trung'],
+      },
+    })
+    render(<CombinedMeaningCard meaning={meaning} />)
+
+    expect(screen.getByText('5/27 điểm')).toBeVisible()
+    expect(
+      screen.getByText('Trong 2 tuần qua, dấu hiệu có thể xuất hiện vài ngày.'),
+    ).toBeVisible()
+    expect(
+      screen.getByRole('list', { name: 'Bạn gặp khá thường xuyên' }),
+    ).toHaveTextContent('mệt mỏi, thiếu năng lượng')
+    expect(
+      screen.getByRole('list', { name: 'Bạn không gặp' }),
+    ).toHaveTextContent('khó tập trung')
+  })
+
+  it('shows only the score for a payload without explanation or answers', () => {
+    render(<CombinedMeaningCard meaning={combinedMeaningFixture()} />)
+
+    expect(screen.getByText('4/21 điểm')).toBeVisible()
+    expect(
+      screen.queryByRole('list', { name: 'Bạn gặp khá thường xuyên' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('list', { name: 'Bạn không gặp' }),
     ).not.toBeInTheDocument()
   })
 
@@ -311,11 +348,12 @@ describe('CombinedMeaningCard', () => {
       retry.focus()
       fireEvent.click(retry)
 
-      expect(await screen.findByRole('status')).toHaveFocus()
+      // Focus moves in an effect after each element renders, so wait for it.
+      const status = await screen.findByRole('status')
+      await waitFor(() => expect(status).toHaveFocus())
       resolve({ supportGuideId: '90000000-0000-4000-8000-000000000202' })
-      expect(
-        await screen.findByRole('link', { name: /Xem gợi ý đã lưu/ }),
-      ).toHaveFocus()
+      const link = await screen.findByRole('link', { name: /Xem gợi ý đã lưu/ })
+      await waitFor(() => expect(link).toHaveFocus())
     })
 
     it('does not steal focus when the user moved outside the card', async () => {

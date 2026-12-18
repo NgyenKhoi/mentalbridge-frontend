@@ -978,7 +978,9 @@ export default function AiCompanionChat({
                 if (nearBottomRef.current) setShowScrollButton(false)
               }}
             >
-              {active.messages.length === 0 ? (
+              {active.messages.length === 0 && error?.consent ? null : active
+                  .messages.length === 0 ? (
+                // The consent card above is the empty state until AI chat is on.
                 <div className={styles.welcome}>
                   <span className={styles.welcomeMascot} aria-hidden="true">
                     <SparkIcon />

@@ -26,9 +26,41 @@ const typeOptions = [
 ] as const
 type TypeFilter = (typeof typeOptions)[number][0]
 
+type NearLocation = { latitude: number; longitude: number }
 type LookupRequest =
   | { provinceCode: string; label: string }
   | { manualLocation: string; label: string }
+  | { nearLocation: NearLocation; label: string }
+
+// Same options as the spec: coarse fix, a cached one up to 10 minutes old is fine.
+const GEOLOCATION_OPTIONS = {
+  enableHighAccuracy: false,
+  timeout: 8000,
+  maximumAge: 600_000,
+} as const
+// The browser's own timeout only starts after permission is granted, so an ignored
+// prompt would hide the area picker for good. This timer hands the choice back.
+const PROMPT_GIVE_UP_MS = 12_000
+
+// Beyond this, "gần bạn" would mislead: say so and show only the few closest places.
+const NEAR_KM = 100
+const FAR_COUNT = 3
+
+// ~1 km: all the lookup needs, and less than the device knows.
+const roundCoordinate = (value: number) => Math.round(value * 100) / 100
+
+function distanceLine(entry: SafetyDirectoryEntry) {
+  const km = entry.distanceKm
+  if (typeof km !== 'number') return null
+  const text =
+    km < 10
+      ? km.toLocaleString('vi-VN', {
+          minimumFractionDigits: 1,
+          maximumFractionDigits: 1,
+        })
+      : Math.round(km).toLocaleString('vi-VN')
+  return `cách khoảng ${text} km`
+}
 
 type Hotline = { id: string; name: string; phone: string; note: string | null }
 
@@ -147,10 +179,68 @@ export default function SafetyDirectoryFlow({
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(false)
   const [copyState, setCopyState] = useState<CopyState>(null)
+  // The page starts by asking the device where it is; pending hides the picker meanwhile.
+  const [position, setPosition] = useState<'pending' | 'ok' | 'failed'>(
+    'pending',
+  )
+  const [pickArea, setPickArea] = useState(false)
   const requestSeq = useRef(0)
   const copyTimer = useRef<number | undefined>(undefined)
+  const areaTitle = useRef<HTMLHeadingElement>(null)
+  const stopLocating = useRef<() => void>(() => undefined)
 
   useEffect(() => () => window.clearTimeout(copyTimer.current), [])
+
+  useEffect(() => {
+    if (!navigator.geolocation) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- browser capability is known only here
+      setPosition('failed')
+      return
+    }
+    let settled = false
+    const giveUp = window.setTimeout(() => {
+      settled = true
+      setPosition('failed')
+    }, PROMPT_GIVE_UP_MS)
+    // Choosing an area while the prompt is open wins over a late position.
+    stopLocating.current = () => {
+      settled = true
+      window.clearTimeout(giveUp)
+    }
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        if (settled) return
+        settled = true
+        window.clearTimeout(giveUp)
+        setPosition('ok')
+        void run({
+          nearLocation: {
+            latitude: roundCoordinate(coords.latitude),
+            longitude: roundCoordinate(coords.longitude),
+          },
+          label: 'bạn',
+        })
+      },
+      () => {
+        if (settled) return
+        settled = true
+        window.clearTimeout(giveUp)
+        setPosition('failed')
+      },
+      GEOLOCATION_OPTIONS,
+    )
+    return () => {
+      settled = true
+      window.clearTimeout(giveUp)
+    }
+    // Mount only: the position is asked once per visit.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // The button that opened the picker is gone, so focus goes to the picker's heading.
+  useEffect(() => {
+    if (pickArea) areaTitle.current?.focus()
+  }, [pickArea])
 
   async function run(request: LookupRequest) {
     const seq = ++requestSeq.current
@@ -163,7 +253,9 @@ export default function SafetyDirectoryFlow({
       const body =
         'provinceCode' in request
           ? { trigger, provinceCode: request.provinceCode }
-          : { trigger, manualLocation: request.manualLocation }
+          : 'manualLocation' in request
+            ? { trigger, manualLocation: request.manualLocation }
+            : { trigger, nearLocation: request.nearLocation }
       const response = await browserApiClient.post<SafetyDirectoryResponse>(
         '/care/safety-directory',
         body,
@@ -188,6 +280,14 @@ export default function SafetyDirectoryFlow({
       return void run({ provinceCode, label: name ?? provinceCode })
     }
     setNeedArea(true)
+  }
+
+  function choosePicker() {
+    if (position === 'pending') {
+      stopLocating.current()
+      setPosition('ok')
+    }
+    setPickArea(true)
   }
 
   function chooseProvince(code: string) {
@@ -220,13 +320,26 @@ export default function SafetyDirectoryFlow({
         note: null,
       })),
   ]
-  const areaEntries = entries.filter((e) => !isNationwide(e))
+  const listed = entries.filter((e) => !isNationwide(e))
+  const close = listed.filter((e) => (e.distanceKm ?? 0) <= NEAR_KM)
+  const onlyFar = listed.length > 0 && close.length === 0
+  const areaEntries = onlyFar ? listed.slice(0, FAR_COUNT) : close
   const shown =
     typeFilter === 'ALL'
       ? areaEntries
       : areaEntries.filter((e) => e.type === typeFilter)
   const unavailable = error || result?.state === 'UNAVAILABLE'
   const hasChoice = Boolean(provinceCode || manualLocation.trim())
+  const nearRequest = lastRequest !== null && 'nearLocation' in lastRequest
+  const searchingNear = position === 'pending' || (loading && nearRequest)
+  const showPicker =
+    !searchingNear &&
+    (pickArea || !(nearRequest && result?.state === 'RESULTS'))
+  const locateText = searchingNear
+    ? 'Đang tìm nơi hỗ trợ gần bạn…'
+    : position === 'failed'
+      ? 'Không lấy được vị trí. Chọn khu vực bên dưới.'
+      : ''
   const hasBothTypes =
     areaEntries.some((e) => e.type === 'FACILITY') &&
     areaEntries.some((e) => e.type === 'HOTLINE')
@@ -236,8 +349,8 @@ export default function SafetyDirectoryFlow({
       <header className="safety-directory-hero sd-rise">
         <h1>Tìm nơi hỗ trợ theo khu vực</h1>
         <p>
-          Chọn khu vực của bạn để xem cơ sở và đường dây đã được rà soát.
-          MentalBridge không tự xác định vị trí của bạn.
+          Xem cơ sở và đường dây đã được rà soát gần bạn, hoặc trong khu vực bạn
+          chọn.
         </p>
         {trigger === 'POSITIVE_ITEM_9' && (
           <p className="safety-directory-trigger" role="status">
@@ -274,63 +387,88 @@ export default function SafetyDirectoryFlow({
         </ul>
       </section>
 
-      <form
-        className="sd-search sd-rise"
-        style={{ '--i': 2 } as React.CSSProperties}
-        onSubmit={lookup}
-        noValidate
-      >
-        <h2 id="sd-area-title">Khu vực của bạn</h2>
-        <div role="group" aria-labelledby="sd-area-title" className="sd-chips">
-          {provinces.map(([code, name]) => (
-            <button
-              key={code}
-              type="button"
-              className="sd-chip"
-              aria-pressed={provinceCode === code}
-              onClick={() => chooseProvince(code)}
-            >
-              {name}
-            </button>
-          ))}
-        </div>
-        <div className="sd-search-row">
-          <label className="sd-input">
-            <Search aria-hidden="true" size={18} />
-            <input
-              aria-label="Hoặc nhập khu vực"
-              value={manualLocation}
-              onChange={(event) => {
-                setManualLocation(event.target.value)
-                setNeedArea(false)
-                if (event.target.value) setProvinceCode('')
-              }}
-              maxLength={120}
-              placeholder="Ví dụ: Đà Nẵng"
-              aria-describedby={hasChoice ? undefined : 'sd-need-area'}
-            />
-          </label>
-          <button
-            className="btn btn-primary sd-submit"
-            type="submit"
-            aria-disabled={!hasChoice || undefined}
-            data-idle={!hasChoice || undefined}
-            aria-describedby={hasChoice ? undefined : 'sd-need-area'}
-          >
-            {loading ? 'Đang tra cứu…' : 'Tra cứu'}
-          </button>
-        </div>
-        {!hasChoice && (
-          <p
-            id="sd-need-area"
-            className="sd-need-area"
-            role={needArea ? 'alert' : undefined}
-            data-attention={needArea || undefined}
-          >
-            Hãy chọn một tỉnh/thành phố hoặc nhập khu vực để tra cứu.
+      <div className="sd-locate-wrap">
+        <p className="sd-locate" role="status">
+          {searchingNear && <span className="sd-spinner" aria-hidden="true" />}
+          {locateText}
+        </p>
+        {searchingNear && (
+          <p className="sd-privacy">
+            Vị trí chỉ dùng một lần để tìm nơi gần bạn và không được lưu lại.
           </p>
         )}
-      </form>
+        {position === 'pending' && (
+          <button type="button" className="sd-link" onClick={choosePicker}>
+            Chọn khu vực
+          </button>
+        )}
+      </div>
+
+      {showPicker && (
+        <form
+          className="sd-search sd-rise"
+          style={{ '--i': 2 } as React.CSSProperties}
+          onSubmit={lookup}
+          noValidate
+        >
+          <h2 id="sd-area-title" ref={areaTitle} tabIndex={-1}>
+            Khu vực của bạn
+          </h2>
+          <div
+            role="group"
+            aria-labelledby="sd-area-title"
+            className="sd-chips"
+          >
+            {provinces.map(([code, name]) => (
+              <button
+                key={code}
+                type="button"
+                className="sd-chip"
+                aria-pressed={provinceCode === code}
+                onClick={() => chooseProvince(code)}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+          <div className="sd-search-row">
+            <label className="sd-input">
+              <Search aria-hidden="true" size={18} />
+              <input
+                aria-label="Hoặc nhập khu vực"
+                value={manualLocation}
+                onChange={(event) => {
+                  setManualLocation(event.target.value)
+                  setNeedArea(false)
+                  if (event.target.value) setProvinceCode('')
+                }}
+                maxLength={120}
+                placeholder="Ví dụ: Đà Nẵng"
+                aria-describedby={hasChoice ? undefined : 'sd-need-area'}
+              />
+            </label>
+            <button
+              className="btn btn-primary sd-submit"
+              type="submit"
+              aria-disabled={!hasChoice || undefined}
+              data-idle={!hasChoice || undefined}
+              aria-describedby={hasChoice ? undefined : 'sd-need-area'}
+            >
+              {loading ? 'Đang tra cứu…' : 'Tra cứu'}
+            </button>
+          </div>
+          {!hasChoice && (
+            <p
+              id="sd-need-area"
+              className="sd-need-area"
+              role={needArea ? 'alert' : undefined}
+              data-attention={needArea || undefined}
+            >
+              Hãy chọn một tỉnh/thành phố hoặc nhập khu vực để tra cứu.
+            </p>
+          )}
+        </form>
+      )}
 
       <section className="sd-results" aria-live="polite" aria-busy={loading}>
         {loading && (
@@ -379,10 +517,16 @@ export default function SafetyDirectoryFlow({
         )}
         {!loading && result?.state === 'EMPTY' && (
           <div className="safety-directory-state sd-rise">
-            <h2>Chưa có cơ sở đã rà soát ở khu vực này</h2>
+            <h2>
+              {nearRequest
+                ? 'Chưa có cơ sở đã rà soát gần bạn'
+                : 'Chưa có cơ sở đã rà soát ở khu vực này'}
+            </h2>
             <p>
-              Chúng tôi chưa có nơi đã rà soát tại {areaLabel}. Bạn vẫn có thể
-              gọi <a href="tel:112">112</a> (khẩn cấp) hoặc{' '}
+              {nearRequest
+                ? 'Hãy chọn khu vực bên trên để tìm tiếp.'
+                : `Chúng tôi chưa có nơi đã rà soát tại ${areaLabel}.`}{' '}
+              Bạn vẫn có thể gọi <a href="tel:112">112</a> (khẩn cấp) hoặc{' '}
               <a href="tel:115">115</a> (cấp cứu y tế) bất cứ lúc nào.
             </p>
           </div>
@@ -391,9 +535,17 @@ export default function SafetyDirectoryFlow({
           <>
             <div className="sd-results-head sd-rise">
               <div>
-                <h2 className="sd-results-title">Nơi hỗ trợ tại {areaLabel}</h2>
+                <h2 className="sd-results-title">
+                  {nearRequest
+                    ? onlyFar
+                      ? `Chưa có nơi đã rà soát trong ${NEAR_KM} km quanh bạn`
+                      : 'Nơi hỗ trợ gần bạn'
+                    : `Nơi hỗ trợ tại ${areaLabel}`}
+                </h2>
                 <p className="sd-count">
-                  {shown.length} kết quả · {result.areaWording}
+                  {onlyFar
+                    ? `${shown.length} nơi có khoảng cách ngắn nhất`
+                    : `${shown.length} kết quả · ${result.areaWording}`}
                 </p>
               </div>
               {hasBothTypes && (
@@ -413,6 +565,15 @@ export default function SafetyDirectoryFlow({
                     </button>
                   ))}
                 </div>
+              )}
+              {nearRequest && !pickArea && (
+                <button
+                  type="button"
+                  className="sd-link"
+                  onClick={choosePicker}
+                >
+                  Chọn khu vực khác
+                </button>
               )}
             </div>
             {shown.length === 0 ? (
@@ -444,7 +605,11 @@ export default function SafetyDirectoryFlow({
                       style={{ '--i': index } as React.CSSProperties}
                     >
                       <h3>{entry.name}</h3>
-                      <p className="sd-meta">{areaLine(entry)}</p>
+                      <p className="sd-meta">
+                        {[areaLine(entry), distanceLine(entry)]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </p>
                       {entry.address && (
                         <p className="sd-address">
                           <MapPin aria-hidden="true" size={16} />

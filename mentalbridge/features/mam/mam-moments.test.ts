@@ -115,7 +115,7 @@ describe('Mầm moments copy (owner 2026-11-27)', () => {
     ['booking-declined', 'gentle', 'pop_up'], // #75
     ['session-soon', 'explaining', 'point'], // #76
     ['session-done', 'gentle', 'nod'], // #77
-    ['session-rating', 'listening', 'point'], // #78
+    ['session-rating', 'explaining', 'point'], // #78, owner 12-18: listening looked odd
     ['guide-open', 'explaining', 'wave'], // #32
     ['guide-pick', 'explaining', 'point'], // #33
     ['plan-skipped', 'sit_hug', undefined], // #61

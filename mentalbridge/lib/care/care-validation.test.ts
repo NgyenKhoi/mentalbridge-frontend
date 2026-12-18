@@ -661,6 +661,30 @@ describe('parseSafetyDirectory', () => {
     expect(result?.entries).toHaveLength(1)
   })
 
+  it('accepts the location wording and a distance only on a location lookup shape', () => {
+    const near = parseSafetyDirectory({
+      ...validResults(),
+      areaWording: 'Cơ sở gần vị trí bạn chia sẻ',
+      entries: [
+        { ...validEntry, distanceKm: 3.4 },
+        { ...validEntry, distanceKm: null },
+      ],
+    })
+    expect(near?.areaWording).toBe('Cơ sở gần vị trí bạn chia sẻ')
+    expect(near?.entries.map((entry) => entry.distanceKm)).toEqual([3.4, null])
+  })
+
+  it('rejects a distance that is not a non-negative number', () => {
+    for (const distanceKm of ['3', -1, Number.NaN, {}]) {
+      expect(
+        parseSafetyDirectory({
+          ...validResults(),
+          entries: [{ ...validEntry, distanceKm }],
+        }),
+      ).toBeNull()
+    }
+  })
+
   it('accepts EMPTY, INVALID_AREA, and UNAVAILABLE states with no entries', () => {
     for (const state of ['EMPTY', 'INVALID_AREA', 'UNAVAILABLE']) {
       const result = parseSafetyDirectory({

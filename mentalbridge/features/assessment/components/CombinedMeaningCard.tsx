@@ -49,7 +49,7 @@ const completedAtFormat = new Intl.DateTimeFormat('vi-VN', {
   year: 'numeric',
 })
 
-// Plain-language band first (design rule 7); the instrument name and raw score live in the score details.
+// Plain-language band and its score; what the band means and the answers behind it come from Care as written.
 export function SeverityBand({
   evidence,
   heading: BandHeading,
@@ -75,6 +75,12 @@ export function SeverityBand({
     ['Trung bình', '10–14'],
     [isPhq9 ? 'Khá nặng – Nặng' : 'Nặng', `15–${maximum}`],
   ]
+  const answers = (
+    [
+      ['Bạn gặp khá thường xuyên', evidence.answerHighlights?.frequent ?? []],
+      ['Bạn không gặp', evidence.answerHighlights?.fine ?? []],
+    ] as const
+  ).filter(([, labels]) => labels.length > 0)
   return (
     <section
       className={`combined-meaning-score level-${evidence.screeningLevel.toLowerCase().replaceAll('_', '-')}`}
@@ -84,9 +90,14 @@ export function SeverityBand({
         <BandHeading id={`combined-${evidence.instrument}-title`}>
           {isPhq9 ? 'Dấu hiệu trầm cảm' : 'Dấu hiệu lo âu'}
         </BandHeading>
-        <div className="combined-meaning-level">
-          <span className="combined-meaning-level-dot" aria-hidden="true" />
-          Mức {levelLabels[evidence.screeningLevel].toLowerCase()}
+        <div className="combined-meaning-readout">
+          <strong>
+            {evidence.totalScore}/{maximum} điểm
+          </strong>
+          <div className="combined-meaning-level">
+            <span className="combined-meaning-level-dot" aria-hidden="true" />
+            Mức {levelLabels[evidence.screeningLevel].toLowerCase()}
+          </div>
         </div>
       </header>
       <div className="combined-meaning-scale">
@@ -110,6 +121,29 @@ export function SeverityBand({
           ))}
         </ol>
       </div>
+      {evidence.bandExplanation && (
+        <p className="combined-meaning-explanation">
+          {evidence.bandExplanation}
+        </p>
+      )}
+      {answers.length > 0 && (
+        <div className="combined-meaning-answers">
+          {answers.map(([title, labels], index) => (
+            <div key={title}>
+              <strong id={`combined-${evidence.instrument}-answers-${index}`}>
+                {title}
+              </strong>
+              <ul
+                aria-labelledby={`combined-${evidence.instrument}-answers-${index}`}
+              >
+                {labels.map((label) => (
+                  <li key={label}>{label}</li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      )}
     </section>
   )
 }

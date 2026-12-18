@@ -27,6 +27,15 @@ const evidenceShape = {
   assessmentId: z.uuid(),
   questionnaireVersion: z.string().min(1).max(32),
   scoringVersion: z.string().min(1).max(32),
+  // Care 1.14 adds these for web; accepted here so the strict schema keeps opening results.
+  bandExplanation: boundedText.optional(),
+  bandExplanationContentVersion: z.string().min(1).max(64).optional(),
+  answerHighlights: z
+    .object({
+      frequent: z.array(boundedText).max(4),
+      fine: z.array(boundedText).max(4),
+    })
+    .optional(),
 }
 
 export const combinedScreeningMeaningSchema = z
