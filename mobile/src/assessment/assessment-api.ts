@@ -24,6 +24,7 @@ import {
   type PrivacyDisclosure,
   type Questionnaire,
   type SafetyDirectoryResponse,
+  type SafetyDirectoryLookupRequest,
   type ScreeningEpisode,
   type SupportEvaluation,
   type SupportGuide,
@@ -66,6 +67,9 @@ export interface AssessmentApi {
   lookupSafetyDirectory(
     trigger: 'POSITIVE_ITEM_9' | 'HELP_NOW',
     manualLocation: string,
+  ): Promise<SafetyDirectoryResponse>
+  lookupSafetyDirectoryRequest?(
+    request: SafetyDirectoryLookupRequest,
   ): Promise<SafetyDirectoryResponse>
 }
 
@@ -212,6 +216,13 @@ export function createAssessmentApi(
         trigger,
         manualLocation,
       })
+      return safetyDirectoryResponseSchema.parse(response.data)
+    },
+    async lookupSafetyDirectoryRequest(request) {
+      const response = await client.post(
+        '/api/v1/safety-directory-lookups',
+        request,
+      )
       return safetyDirectoryResponseSchema.parse(response.data)
     },
   }
