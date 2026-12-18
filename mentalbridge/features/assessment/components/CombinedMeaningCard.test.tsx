@@ -51,7 +51,7 @@ describe('CombinedMeaningCard', () => {
     Object.assign(meaning.evidence[0], {
       bandExplanation: 'Trong 2 tuần qua, dấu hiệu có thể xuất hiện vài ngày.',
       bandExplanationContentVersion:
-        'mb-screening-band-explanation-vi-vn-v1-draft.1',
+        'mb-screening-band-explanation-vi-vn-v1-draft.2',
       answerHighlights: {
         frequent: ['mệt mỏi, thiếu năng lượng'],
         fine: ['khó tập trung'],
@@ -64,11 +64,30 @@ describe('CombinedMeaningCard', () => {
       screen.getByText('Trong 2 tuần qua, dấu hiệu có thể xuất hiện vài ngày.'),
     ).toBeVisible()
     expect(
-      screen.getByRole('list', { name: 'Bạn gặp khá thường xuyên' }),
+      screen.getByRole('list', {
+        name: 'Những dấu hiệu bạn ghi nhận thường xuyên',
+      }),
     ).toHaveTextContent('mệt mỏi, thiếu năng lượng')
     expect(
-      screen.getByRole('list', { name: 'Bạn không gặp' }),
+      screen.getByRole('list', { name: 'Những dấu hiệu bạn không ghi nhận' }),
     ).toHaveTextContent('khó tập trung')
+  })
+
+  it('says some signs appeared on a few days when a positive score has no frequent answer', () => {
+    const meaning = combinedMeaningFixture()
+    Object.assign(meaning.evidence[0], {
+      bandExplanation: 'Giải thích mức.',
+      bandExplanationContentVersion:
+        'mb-screening-band-explanation-vi-vn-v1-draft.1',
+      answerHighlights: { frequent: [], fine: ['khó tập trung'] },
+    })
+    render(<CombinedMeaningCard meaning={meaning} />)
+
+    expect(
+      screen.getByText(
+        'Chưa có dấu hiệu nào lặp lại hơn một nửa số ngày, nhưng có dấu hiệu xuất hiện vài ngày.',
+      ),
+    ).toBeVisible()
   })
 
   it('shows only the score for a payload without explanation or answers', () => {
@@ -76,10 +95,12 @@ describe('CombinedMeaningCard', () => {
 
     expect(screen.getByText('4/21 điểm')).toBeVisible()
     expect(
-      screen.queryByRole('list', { name: 'Bạn gặp khá thường xuyên' }),
+      screen.queryByRole('list', {
+        name: 'Những dấu hiệu bạn ghi nhận thường xuyên',
+      }),
     ).not.toBeInTheDocument()
     expect(
-      screen.queryByRole('list', { name: 'Bạn không gặp' }),
+      screen.queryByRole('list', { name: 'Những dấu hiệu bạn không ghi nhận' }),
     ).not.toBeInTheDocument()
   })
 

@@ -131,6 +131,13 @@ describe('Care-owned combined screening meaning boundary', () => {
     expect(
       parse({
         ...detail,
+        bandExplanationContentVersion:
+          'mb-screening-band-explanation-vi-vn-v1-draft.2',
+      }),
+    ).not.toBeNull()
+    expect(
+      parse({
+        ...detail,
         answerHighlights: { frequent: ['1', '2', '3', '4', '5'], fine: [] },
       }),
     ).toBeNull()
