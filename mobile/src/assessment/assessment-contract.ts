@@ -393,6 +393,7 @@ const safetyDirectoryEntrySchema = z
     phone: z.string().min(1).max(64),
     address: z.string().max(500).nullable(),
     coverage: z.array(z.looseObject({})).min(1),
+    distanceKm: z.number().nonnegative().nullable().optional(),
     sourceName: z.string(),
     sourceReference: z.string(),
     reviewedAt: z.iso.datetime(),
@@ -428,3 +429,9 @@ export type GuidedJourney = z.infer<typeof guidedJourneySchema>
 export type SafetyDirectoryResponse = z.infer<
   typeof safetyDirectoryResponseSchema
 >
+export type SafetyDirectoryLookupRequest = {
+  trigger: 'POSITIVE_ITEM_9' | 'HELP_NOW'
+  provinceCode?: string
+  manualLocation?: string
+  nearLocation?: { latitude: number; longitude: number }
+}

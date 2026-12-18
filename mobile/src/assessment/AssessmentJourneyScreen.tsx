@@ -407,6 +407,15 @@ export function HelpNowPanel({
           />
         </View>
       )}
+      <SecondaryButton
+        label="Má»Ÿ danh báº¡ há»— trá»£ Ä‘áº§y Ä‘á»§"
+        onPress={() =>
+          router.push({
+            pathname: '/(user)/safety-directory',
+            params: { trigger: defaultTrigger },
+          })
+        }
+      />
       {error && <StateMessage message={error} tone="error" />}
       {response && (
         <View accessibilityLiveRegion="assertive" style={styles.directory}>

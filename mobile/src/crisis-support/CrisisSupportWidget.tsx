@@ -1,4 +1,5 @@
 import * as Linking from 'expo-linking'
+import { router } from 'expo-router'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   AccessibilityInfo,
@@ -188,6 +189,18 @@ export function CrisisSupportWidget({
               MentalBridge không phải là dịch vụ cấp cứu.
             </Text>
 
+            <Pressable
+              accessibilityLabel="Má»Ÿ danh báº¡ há»— trá»£"
+              accessibilityRole="button"
+              onPress={() => {
+                close()
+                router.push('/(user)/safety-directory')
+              }}
+              style={({ pressed }) => [styles.directoryLink, pressed && styles.pressed]}
+            >
+              <Text style={styles.directoryLinkText}>Má»Ÿ danh báº¡ há»— trá»£</Text>
+            </Pressable>
+
             <View
               accessibilityLabel="Số điện thoại hỗ trợ"
               style={styles.contacts}
@@ -348,6 +361,19 @@ const styles = StyleSheet.create({
     lineHeight: typography.bodyLineHeight,
     marginVertical: spacing.xl,
     padding: spacing.lg,
+  },
+  directoryLink: {
+    alignItems: 'center',
+    borderColor: colors.teal,
+    borderRadius: radii.control,
+    borderWidth: 1,
+    marginBottom: spacing.lg,
+    padding: spacing.md,
+  },
+  directoryLinkText: {
+    color: colors.tealDeep,
+    fontSize: 15,
+    fontWeight: '700',
   },
   contacts: {
     gap: spacing.md,
