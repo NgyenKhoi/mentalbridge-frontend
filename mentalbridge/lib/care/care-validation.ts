@@ -935,7 +935,9 @@ export function parseAnonymousSessionClaim(
     !Array.isArray(value.assessments) ||
     value.assessments.length > 2 ||
     value.assessments.some((item) => parseAssessment(item) === null) ||
+    // Care sends an explicit null with PROFILE_REQUIRED, when nothing was saved yet.
     (value.screeningEpisode !== undefined &&
+      value.screeningEpisode !== null &&
       parseScreeningEpisode(value.screeningEpisode) === null)
   ) {
     return null

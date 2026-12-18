@@ -376,8 +376,14 @@ export default function AnonymousScreening() {
       (_, i) => riverStart[instrument] + i,
     )
 
+  // One questionnaire on its own frames only its reach: 9 or 7 stations, no bridge.
+  const part = choice === 'BOTH' ? undefined : choice
+
   return (
-    <div className="anonymous-screening">
+    <div
+      className="anonymous-screening"
+      data-step={next ? 'questions' : 'result'}
+    >
       {next ? (
         <>
           <div className="anonymous-screening-bar">
@@ -394,49 +400,56 @@ export default function AnonymousScreening() {
               </p>
             )}
           </div>
-          <div className="anonymous-river">
-            <ScreeningRiverStage
-              stepIndex={riverStart[next] + (live?.step ?? 0)}
-              answered={[
-                ...results.flatMap((item) => stations(item.instrument)),
-                ...(live?.answered ?? []).map((i) => riverStart[next] + i),
-              ]}
-              calm={
-                isCalmMode(live?.item9) ||
-                results.some(
-                  (item) =>
-                    item.result.safetyStatus === 'POSITIVE_SAFETY_SCREEN',
-                )
-              }
-              submitting={live?.submitting ?? false}
-              submitFailed={false}
-              pickTick={live?.answered.length ?? 0}
-              mamVisible
-              reducedMotion={reducedMotion}
-              finishing={
-                (live?.submitting ?? false) &&
-                next === instruments[instruments.length - 1]
-              }
-              startAtDock={choice === 'GAD7'}
-              onCrossed={noop}
-            />
+          <div className="anonymous-flow">
+            <div className="anonymous-river" data-part={part}>
+              <ScreeningRiverStage
+                part={part}
+                stepIndex={riverStart[next] + (live?.step ?? 0)}
+                answered={[
+                  ...results.flatMap((item) => stations(item.instrument)),
+                  ...(live?.answered ?? []).map((i) => riverStart[next] + i),
+                ]}
+                calm={
+                  isCalmMode(live?.item9) ||
+                  results.some(
+                    (item) =>
+                      item.result.safetyStatus === 'POSITIVE_SAFETY_SCREEN',
+                  )
+                }
+                submitting={live?.submitting ?? false}
+                submitFailed={false}
+                pickTick={live?.answered.length ?? 0}
+                mamVisible
+                reducedMotion={reducedMotion}
+                finishing={
+                  // The harbor sits on the GAD-7 reach; a PHQ-9-only map never shows it.
+                  part !== 'PHQ9' &&
+                  (live?.submitting ?? false) &&
+                  next === instruments[instruments.length - 1]
+                }
+                startAtDock={choice === 'GAD7'}
+                onCrossed={noop}
+              />
+            </div>
+            <div className="anonymous-side">
+              <AssessmentFlow
+                key={next}
+                onProgress={onProgress}
+                mode="anonymous"
+                instrument={next}
+                returnHref="/"
+                completionLabel={
+                  instruments.length - results.length > 1
+                    ? 'Sang bài tiếp theo'
+                    : 'Xem kết quả'
+                }
+                onCompleted={(assessment) => {
+                  setProgress(null)
+                  setResults((current) => [...current, assessment])
+                }}
+              />
+            </div>
           </div>
-          <AssessmentFlow
-            key={next}
-            onProgress={onProgress}
-            mode="anonymous"
-            instrument={next}
-            returnHref="/"
-            completionLabel={
-              instruments.length - results.length > 1
-                ? 'Sang bài tiếp theo'
-                : 'Xem kết quả'
-            }
-            onCompleted={(assessment) => {
-              setProgress(null)
-              setResults((current) => [...current, assessment])
-            }}
-          />
         </>
       ) : (
         <Results

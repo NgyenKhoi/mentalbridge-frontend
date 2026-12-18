@@ -83,6 +83,15 @@
   overflow: visible;
 }
 
+/* One questionnaire on its own: only its reach is framed, so the other reach and both signs stay out. */
+.sr-stage[data-part] .sr-map {
+  overflow: hidden;
+}
+.sr-stage[data-part] .sr-sign,
+.sr-stage[data-part] .sr-bridge {
+  display: none;
+}
+
 /* Mầm on the boat: the motion loop writes the transform every frame. */
 .sr-mam {
   position: absolute;

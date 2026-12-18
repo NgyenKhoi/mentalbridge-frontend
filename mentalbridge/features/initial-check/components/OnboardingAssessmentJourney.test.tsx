@@ -935,7 +935,9 @@ describe('OnboardingAssessmentJourney river step', () => {
     expect(screen.getAllByRole('progressbar')).toHaveLength(1)
     expect(document.querySelectorAll('.sr-st')).toHaveLength(16)
     expect(screen.queryByText(/Đang thực hiện: Bài/)).toBeNull()
-    expect(screen.getByRole('radio', { name: 'Vài ngày' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('radio', { name: 'Vài ngày 1–7 ngày' }),
+    ).toBeInTheDocument()
     expect(vi.mocked(useMamSuppress).mock.calls.at(-1)).toEqual([true, 'hide'])
   })
 

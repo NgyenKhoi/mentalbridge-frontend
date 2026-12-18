@@ -14,7 +14,6 @@ import {
   RAPIDS_ROCKS,
   REACH_1,
   REACH_2,
-  RIVER_STATIONS,
   PHQ9_COUNT,
   SIGN_1,
   SIGN_2,
@@ -23,7 +22,10 @@ import {
   dock1,
   dock2,
   stationFrame,
+  PART_VIEWBOX,
+  partStations,
   type Deco,
+  type RiverPart,
 } from './river-map'
 
 /** Elements the motion loop writes to every frame; React renders them once and never touches them again. */
@@ -587,7 +589,9 @@ const Scenery = memo(function Scenery({ bind }: { bind: RiverBind }) {
           </g>
         </g>
       ))}
-      <Bridge />
+      <g className="sr-bridge">
+        <Bridge />
+      </g>
       <g className="sr-animals">
         {DUCKS.map((_, i) => (
           <g key={i} ref={(n) => bind.duck(i, n)}>
@@ -687,13 +691,17 @@ const Scenery = memo(function Scenery({ bind }: { bind: RiverBind }) {
 function Stations({
   stepIndex,
   answered,
+  part,
 }: {
   stepIndex: number
   answered: readonly number[]
+  part?: RiverPart
 }) {
+  const [first, end] = partStations(part)
   return (
     <>
-      {Array.from({ length: RIVER_STATIONS }, (_, i) => {
+      {Array.from({ length: end - first }, (_, k) => {
+        const i = first + k
         const a = stationFrame(i)
         const pink = i < PHQ9_COUNT
         const done = answered.includes(i)
@@ -734,10 +742,12 @@ export function RiverMap({
   stepIndex,
   answered,
   bind,
+  part,
 }: {
   stepIndex: number
   answered: readonly number[]
   bind: RiverBind
+  part?: RiverPart
 }): ReactNode {
   const d1 = dock1()
   const d2 = dock2()
@@ -745,7 +755,7 @@ export function RiverMap({
     <svg
       ref={(n) => bind.svg(n)}
       className="sr-map"
-      viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
+      viewBox={part ? PART_VIEWBOX[part] : `0 0 ${VIEW_W} ${VIEW_H}`}
       preserveAspectRatio="xMidYMid meet"
       aria-hidden="true"
       focusable="false"
@@ -765,7 +775,7 @@ export function RiverMap({
         </radialGradient>
       </defs>
       <Scenery bind={bind} />
-      <Stations stepIndex={stepIndex} answered={answered} />
+      <Stations stepIndex={stepIndex} answered={answered} part={part} />
       <Harbor near={stepIndex >= 14} />
       <g
         ref={(n) => bind.parked(n)}

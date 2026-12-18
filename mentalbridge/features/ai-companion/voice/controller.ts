@@ -70,6 +70,8 @@ export class VoiceController {
     private readonly makeMedia: () => Media = () => new LiveKitVoiceMedia(),
   ) {}
   snapshot = () => this.view
+  /** The Agent's voice loudness right now (0..1); read every frame by Mầm, never stored in the view. */
+  level = () => this.media?.level?.() ?? 0
   subscribe = (listener: () => void) => {
     this.listeners.add(listener)
     return () => {

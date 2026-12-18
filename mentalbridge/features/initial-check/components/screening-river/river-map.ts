@@ -140,6 +140,20 @@ export const stationFrame = (step: number) => {
   return reachOf(pos.reach).at(pos.l)
 }
 export const HARBOR_POS: Pos = { reach: 2, l: HARBOR_L }
+
+/** One questionnaire on its own: the map frames only its reach, so the river shows that part's stations. */
+export type RiverPart = 'PHQ9' | 'GAD7'
+export const PART_VIEWBOX: Record<RiverPart, string> = {
+  PHQ9: '0 44 640 316',
+  GAD7: '0 384 640 316',
+}
+/** The [first, end) station range a map draws. */
+export const partStations = (part?: RiverPart): [number, number] =>
+  part === 'PHQ9'
+    ? [0, PHQ9_COUNT]
+    : part === 'GAD7'
+      ? [PHQ9_COUNT, RIVER_STATIONS]
+      : [0, RIVER_STATIONS]
 /** Stations are about this far apart on a reach; a sail of this length takes about a second. */
 export const STATION_SPACING = REACH_1.length * (0.8 / (PHQ9_COUNT - 1))
 
