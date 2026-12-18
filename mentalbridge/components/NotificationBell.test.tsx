@@ -1,13 +1,15 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { ACHIEVEMENT_RECHECK_EVENT } from '@/features/achievements/achievement-celebration'
 import NotificationBell, {
   NOTIFICATIONS_UPDATED_EVENT,
 } from './NotificationBell'
 import {
   getNotifications,
   markAllNotificationsRead,
+  markNotificationRead,
 } from '@/features/notifications/api/browser-notifications'
 
 vi.mock('@/features/notifications/api/browser-notifications', () => ({
@@ -18,11 +20,16 @@ vi.mock('@/features/notifications/api/browser-notifications', () => ({
 
 const push = vi.hoisted(() => ({
   emit: undefined as undefined | ((notificationId: string) => void),
+  reconnected: undefined as undefined | (() => void),
   unsubscribe: vi.fn(),
 }))
 vi.mock('@/features/notifications/api/realtime-notifications', () => ({
-  subscribeNotificationCreated: (listener: (id: string) => void) => {
+  subscribeNotificationCreated: (
+    listener: (id: string) => void,
+    onReconnected?: () => void,
+  ) => {
     push.emit = listener
+    push.reconnected = onReconnected
     return push.unsubscribe
   },
 }))
@@ -32,10 +39,10 @@ vi.mock('@/components/ui/FeedbackProvider', () => ({
   useFeedback: () => ({ showNotificationToast: toast }),
 }))
 
-function item(id: string, title: string, read = false) {
+function item(id: string, title: string, read = false, kind = 'APPOINTMENT') {
   return {
     id,
-    kind: 'APPOINTMENT',
+    kind,
     title,
     body: `Nội dung ${title}`,
     priority: 'NORMAL',
@@ -43,7 +50,11 @@ function item(id: string, title: string, read = false) {
     createdAt: new Date().toISOString(),
     read,
     readAt: null,
-    action: { type: 'APPOINTMENT', targetId: id, href: `/appointments/${id}` },
+    action: {
+      type: 'APPOINTMENT',
+      targetId: id as string | null,
+      href: `/appointments/${id}`,
+    },
     lifecycleState: 'ACTIVE',
     expiresAt: new Date().toISOString(),
   }
@@ -127,7 +138,7 @@ describe('NotificationBell', () => {
     ).toBeInTheDocument()
   })
 
-  it('toasts and broadcasts when unread grows after the first load, and stops polling when hidden', async () => {
+  it('does not poll, and refetches on focus and when the tab becomes visible again', async () => {
     vi.useFakeTimers()
     vi.mocked(getNotifications)
       .mockResolvedValueOnce(page([item('a', 'Cũ', true)], 0) as never)
@@ -141,11 +152,18 @@ describe('NotificationBell', () => {
     window.addEventListener(NOTIFICATIONS_UPDATED_EVENT, onUpdate)
     renderBell()
     await act(async () => {})
+    expect(getNotifications).toHaveBeenCalledTimes(1)
     expect(toast).not.toHaveBeenCalled()
 
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(20_000)
+      await vi.advanceTimersByTimeAsync(120_000)
     })
+    expect(getNotifications).toHaveBeenCalledTimes(1)
+
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'))
+    })
+    expect(getNotifications).toHaveBeenCalledTimes(2)
     expect(toast).toHaveBeenCalledWith(
       expect.objectContaining({ title: 'Yêu cầu lịch hẹn mới' }),
     )
@@ -154,24 +172,33 @@ describe('NotificationBell', () => {
       screen.getByRole('button', { name: 'Thông báo, 1 chưa đọc' }),
     ).toBeInTheDocument()
 
-    const calls = vi.mocked(getNotifications).mock.calls.length
     Object.defineProperty(document, 'visibilityState', {
       configurable: true,
       value: 'hidden',
     })
     fireEvent(document, new Event('visibilitychange'))
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(60_000)
-    })
-    expect(vi.mocked(getNotifications).mock.calls.length).toBe(calls)
+    expect(getNotifications).toHaveBeenCalledTimes(2)
     Object.defineProperty(document, 'visibilityState', {
       configurable: true,
       value: 'visible',
     })
+    await act(async () => {
+      fireEvent(document, new Event('visibilitychange'))
+    })
+    expect(getNotifications).toHaveBeenCalledTimes(3)
     window.removeEventListener(NOTIFICATIONS_UPDATED_EVENT, onUpdate)
   })
 
-  it('refetches, toasts and broadcasts at once on a socket pointer, without a second toast from the poll', async () => {
+  it('refetches once when the socket reconnects', async () => {
+    vi.mocked(getNotifications).mockResolvedValue(page([], 0) as never)
+    renderBell()
+    await act(async () => {})
+    expect(getNotifications).toHaveBeenCalledTimes(1)
+    await act(async () => push.reconnected?.())
+    expect(getNotifications).toHaveBeenCalledTimes(2)
+  })
+
+  it('refetches, toasts and broadcasts at once on a socket pointer, without a second toast from a later refetch', async () => {
     vi.useFakeTimers()
     vi.mocked(getNotifications)
       .mockResolvedValueOnce(page([item('a', 'Cũ', true)], 0) as never)
@@ -194,9 +221,9 @@ describe('NotificationBell', () => {
       screen.getByRole('button', { name: 'Thông báo, 1 chưa đọc' }),
     ).toBeInTheDocument()
 
-    // The 20s poll sees the same notification: no duplicate toast or event.
+    // A later refetch sees the same notification: no duplicate toast or event.
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(20_000)
+      window.dispatchEvent(new Event('focus'))
     })
     expect(toast).toHaveBeenCalledTimes(1)
     expect(onUpdate).toHaveBeenCalledTimes(1)
@@ -221,6 +248,115 @@ describe('NotificationBell', () => {
     expect(toast).toHaveBeenCalledWith(
       expect.objectContaining({ title: 'Lịch hẹn mới' }),
     )
+  })
+
+  describe('achievement notice', () => {
+    const earned = (id = 'ach-1', read = false) => ({
+      ...item(id, 'Bạn vừa đạt một thành tựu mới', read, 'ACHIEVEMENT_EARNED'),
+      body: id === 'ach-2' ? 'Hạt giống đầu tiên' : 'Trang viết đầu tiên',
+      action: {
+        type: 'OPEN_ACHIEVEMENTS',
+        targetId: null,
+        href: '/achievements',
+      },
+    })
+    const arrive = async (...ids: string[]) => {
+      vi.mocked(getNotifications)
+        .mockResolvedValueOnce(page([item('a', 'Cũ', true)], 0) as never)
+        .mockResolvedValue(
+          page(
+            [...ids.map((id) => earned(id)), item('a', 'Cũ', true)],
+            ids.length,
+          ) as never,
+        )
+      renderBell()
+      await act(async () => {})
+      await act(async () => push.emit?.(ids[0]))
+    }
+
+    beforeEach(() => localStorage.clear())
+
+    it('opens a dialog for a new achievement instead of a toast, and "Xem thành tựu" marks it read', async () => {
+      vi.mocked(markNotificationRead).mockResolvedValue({} as never)
+      const user = userEvent.setup()
+      await arrive('ach-1')
+      const dialog = await screen.findByRole('dialog', {
+        name: 'Bạn vừa đạt một thành tựu mới',
+      })
+      expect(dialog).toHaveTextContent('Trang viết đầu tiên')
+      expect(toast).not.toHaveBeenCalled()
+      expect(
+        screen.getByRole('button', { name: 'Thông báo, 1 chưa đọc' }),
+      ).toBeInTheDocument()
+
+      const view = screen.getByRole('link', { name: 'Xem thành tựu' })
+      expect(view).toHaveAttribute('href', '/achievements')
+      view.addEventListener('click', (event) => event.preventDefault())
+      await user.click(view)
+      await waitFor(() =>
+        expect(markNotificationRead).toHaveBeenCalledWith('ach-1'),
+      )
+      expect(
+        await screen.findByRole('button', { name: 'Thông báo' }),
+      ).toBeInTheDocument()
+      // The gallery will not celebrate this unlock a second time.
+      expect(
+        localStorage.getItem('mentalbridge_achievement_notice_shown'),
+      ).toBe('1')
+    })
+
+    it('"Để sau" closes the dialog and keeps the notice unread', async () => {
+      const user = userEvent.setup()
+      await arrive('ach-1')
+      await user.click(await screen.findByRole('button', { name: 'Để sau' }))
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+      )
+      expect(markNotificationRead).not.toHaveBeenCalled()
+      expect(
+        screen.getByRole('button', { name: 'Thông báo, 1 chưa đọc' }),
+      ).toBeInTheDocument()
+    })
+
+    it('shows queued achievements one after another and never repeats one', async () => {
+      const user = userEvent.setup()
+      await arrive('ach-1', 'ach-2')
+      expect(await screen.findByRole('dialog')).toHaveTextContent(
+        'Trang viết đầu tiên',
+      )
+      await user.click(screen.getByRole('button', { name: 'Để sau' }))
+      await waitFor(() =>
+        expect(screen.getByRole('dialog')).toHaveTextContent(
+          'Hạt giống đầu tiên',
+        ),
+      )
+      await user.click(screen.getByRole('button', { name: 'Để sau' }))
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+      )
+      await act(async () => push.emit?.('ach-1'))
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+
+    it('stays silent for an achievement already unread on the first load', async () => {
+      vi.mocked(getNotifications).mockResolvedValue(
+        page([earned()], 1) as never,
+      )
+      renderBell()
+      await act(async () => {})
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+
+    it('leaves the celebration to the gallery when the user is already on /achievements', async () => {
+      window.history.pushState({}, '', '/achievements')
+      const recheck = vi.fn()
+      window.addEventListener(ACHIEVEMENT_RECHECK_EVENT, recheck)
+      await arrive('ach-1')
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(recheck).toHaveBeenCalledTimes(1)
+      window.removeEventListener(ACHIEVEMENT_RECHECK_EVENT, recheck)
+      window.history.pushState({}, '', '/')
+    })
   })
 
   it('unsubscribes from the socket on unmount', async () => {

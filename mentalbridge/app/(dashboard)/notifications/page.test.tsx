@@ -751,6 +751,61 @@ describe('Notification preferences page', () => {
     expect(inboxApi.push).toHaveBeenCalledWith('/support-plan')
   })
 
+  it('shows the removal and achievement notices with their own labels and opens their pages', async () => {
+    const user = userEvent.setup()
+    const base = {
+      ...notification,
+      read: true,
+      readAt: '2026-09-26T02:00:00.000Z',
+    }
+    inboxApi.get.mockResolvedValueOnce({
+      items: [
+        {
+          ...base,
+          id: '523e4567-e89b-42d3-a456-426614174000',
+          kind: 'COMMUNITY_POST_REMOVED' as const,
+          title: 'Bài viết của bạn đã bị gỡ',
+          body: 'Bài viết đã được gỡ khỏi Cộng đồng.',
+          action: {
+            type: 'OPEN_COMMUNITY_GUIDELINES' as const,
+            targetId: null,
+            href: '/terms',
+          },
+        },
+        {
+          ...base,
+          id: '623e4567-e89b-42d3-a456-426614174000',
+          kind: 'ACHIEVEMENT_EARNED' as const,
+          title: 'Bạn vừa đạt một thành tựu mới',
+          body: 'Trang viết đầu tiên',
+          action: {
+            type: 'OPEN_ACHIEVEMENTS' as const,
+            targetId: null,
+            href: '/achievements',
+          },
+        },
+      ],
+      nextCursor: null,
+      hasMore: false,
+      unreadCount: 0,
+    })
+    render(<NotificationsPage />)
+
+    expect(await screen.findByText('Thành tựu')).toBeVisible()
+    await user.click(
+      screen.getByRole('button', {
+        name: /^Cộng đồng[\s\S]*Bài viết của bạn đã bị gỡ/,
+      }),
+    )
+    expect(inboxApi.push).toHaveBeenCalledWith('/terms')
+    await user.click(
+      screen.getByRole('button', {
+        name: /^Thành tựu[\s\S]*Trang viết đầu tiên/,
+      }),
+    )
+    expect(inboxApi.push).toHaveBeenCalledWith('/achievements')
+  })
+
   it('offers reload when another device has changed the version', async () => {
     api.save.mockRejectedValue(
       new ApiError({ message: 'stale', code: 'STALE', status: 412 }),

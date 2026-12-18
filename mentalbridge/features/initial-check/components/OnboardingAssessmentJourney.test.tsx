@@ -358,10 +358,10 @@ describe('OnboardingAssessmentJourney', () => {
 
     // Should now reach Step 3: Ý nghĩa kết quả with BOTH PHQ-9 and GAD-7
     expect(
-      await screen.findByText(/Chuẩn thang đo quốc tế PHQ-9/i),
+      await screen.findByText(/Tâm trạng · PHQ-9/i),
     ).toBeInTheDocument()
     expect(
-      screen.getByText(/Chuẩn thang đo quốc tế GAD-7/i),
+      screen.getByText(/Lo âu · GAD-7/i),
     ).toBeInTheDocument()
     expect(
       screen.getByText('Ý nghĩa kết quả', { selector: 'span' }),
@@ -562,7 +562,7 @@ describe('OnboardingAssessmentJourney', () => {
         ),
       )
     }
-    await screen.findByText(/Chuẩn thang đo quốc tế PHQ-9/i)
+    await screen.findByText(/Tâm trạng · PHQ-9/i)
   }
 
   it('REASSESSMENT never proposes or activates a plan and ends with the review', async () => {
@@ -767,7 +767,7 @@ describe('OnboardingAssessmentJourney with Mầm (mam-v3)', () => {
         ),
       )
     }
-    await screen.findByText(/Chuẩn thang đo quốc tế PHQ-9/i)
+    await screen.findByText(/Tâm trạng · PHQ-9/i)
   }
 
   beforeEach(() => {
@@ -1119,7 +1119,7 @@ describe('OnboardingAssessmentJourney river crossing and resume', () => {
       )
     }
 
-    expect(await screen.findByText(/^9 \/ 27 Điểm/)).toBeInTheDocument()
+    expect(await screen.findByText(/^9\/27 điểm/)).toBeInTheDocument()
     expect(
       screen.getByRole('heading', { name: 'Có câu trả lời cần bạn lưu ý' }),
     ).toBeInTheDocument()
@@ -1145,7 +1145,7 @@ describe('OnboardingAssessmentJourney river crossing and resume', () => {
       )
     }
 
-    expect(await screen.findByText(/^5 \/ 21 Điểm/)).toBeInTheDocument()
+    expect(await screen.findByText(/^5\/21 điểm/)).toBeInTheDocument()
     expect(
       vi.mocked(submitInitialCheckAssessment).mock.calls.map(([code]) => code),
     ).toEqual(['PHQ9'])

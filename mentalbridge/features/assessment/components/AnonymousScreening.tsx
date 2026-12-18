@@ -2,16 +2,15 @@
 
 import Link from 'next/link'
 import { ArrowRight, Info, RotateCcw, ShieldCheck } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 
 import { Disclosure } from '@/components/ui/Disclosure'
 import type { Instrument } from '@/features/assessment/api/care-contract'
 import {
-  clearAnonymousAssessmentSession,
-  getAnonymousCombinedMeaning,
+  assessmentErrorMessage,
+  startAnonymousAssessmentSession,
   type AssessmentView,
 } from '@/features/assessment/api/browser-care'
-import type { AnonymousCombinedScreeningMeaning } from '@/features/assessment/api/care-contract'
 import { savePendingAnonymousClaim } from '@/features/assessment/api/anonymous-claim'
 import { ScreeningRiverStage } from '@/features/initial-check/components/screening-river/ScreeningRiverStage'
 import { isCalmMode } from '@/features/initial-check/components/screening-river/river-mam-cues'
@@ -20,7 +19,7 @@ import AssessmentFlow, {
   screeningMeanings,
   type AssessmentProgress,
 } from './AssessmentFlow'
-import { CombinedMeaningCard, SeverityBand } from './CombinedMeaningCard'
+import { ScreeningScoreCard } from './ScreeningScoreCard'
 
 import './combined-meaning-card.css'
 import './anonymous-screening.css'
@@ -110,15 +109,13 @@ function Actions({
   )
 }
 
-// Two separate results; `combinedNote` says why Care's combined meaning is not shown (yet).
+// Anonymous results show each score and level; the combined meaning and explanations come with a saved result.
 function Result({
   results,
-  combinedNote,
   onAddOther,
   onRestart,
 }: Readonly<{
   results: AssessmentView[]
-  combinedNote?: string
   onAddOther: () => void
   onRestart: () => void
 }>) {
@@ -167,45 +164,21 @@ function Result({
             : `Kết quả bài ${names[sorted[0].instrument]} của bạn`}
         </h1>
         <div className="combined-meaning-result">
-          <div
-            className="combined-meaning-scores"
-            role="group"
-            aria-label="Kết quả từng bài"
-          >
+          {/* Anonymous: score and level only; what they mean opens from the saved result. */}
+          <div className="ssc-grid" role="group" aria-label="Kết quả từng bài">
             {sorted.map((item) => (
-              <div className="anonymous-screening-item" key={item.assessmentId}>
-                <SeverityBand
-                  heading="h2"
-                  evidence={{
-                    assessmentId: item.assessmentId,
-                    instrument: item.instrument,
-                    questionnaireVersion: item.questionnaireVersion,
-                    scoringVersion: item.result.scoringVersion,
-                    totalScore: item.result.totalScore,
-                    screeningLevel: item.result.screeningLevel,
-                    safetyStatus: item.result.safetyStatus,
-                  }}
-                />
-                <p className="anonymous-screening-meaning">
-                  {
-                    screeningMeanings[item.instrument][
-                      item.result.screeningLevel
-                    ].text
-                  }
-                </p>
-              </div>
+              <ScreeningScoreCard
+                key={item.assessmentId}
+                instrument={item.instrument}
+                score={item.result.totalScore}
+                level={item.result.screeningLevel}
+              />
             ))}
           </div>
           <p className="combined-meaning-disclaimer">
             <Info aria-hidden="true" />
             Dựa trên câu trả lời trong 14 ngày qua, không phải chẩn đoán y khoa.
           </p>
-          {combinedNote && (
-            <p className="combined-meaning-disclaimer" role="status">
-              <Info aria-hidden="true" />
-              {combinedNote}
-            </p>
-          )}
         </div>
 
         <Actions
@@ -244,46 +217,8 @@ function Results({
   onAddOther: () => void
   onRestart: () => void
 }>) {
-  const [phq9, gad7] = order.map(
-    (instrument) =>
-      results.find((item) => item.instrument === instrument)?.assessmentId,
-  )
-  const [combined, setCombined] = useState<
-    AnonymousCombinedScreeningMeaning | 'unavailable' | null
-  >(null)
-  // Care owns the combined meaning (never derived here); the two single results stay visible meanwhile.
-  useEffect(() => {
-    if (!phq9 || !gad7) return
-    let active = true
-    getAnonymousCombinedMeaning(phq9, gad7).then(
-      (meaning) => active && setCombined(meaning),
-      () => active && setCombined('unavailable'),
-    )
-    return () => {
-      active = false
-    }
-  }, [phq9, gad7])
-
-  if (combined && combined !== 'unavailable')
-    return (
-      <CombinedMeaningCard
-        meaning={combined}
-        afterActions={<Actions onAddOther={onAddOther} onRestart={onRestart} />}
-      />
-    )
   return (
-    <Result
-      results={results}
-      combinedNote={
-        phq9 && gad7
-          ? combined === 'unavailable'
-            ? 'Ý nghĩa chung của hai bài chưa hiển thị được lúc này. Hai kết quả riêng vẫn đúng như trên.'
-            : 'Đang tổng hợp ý nghĩa chung của hai bài…'
-          : undefined
-      }
-      onAddOther={onAddOther}
-      onRestart={onRestart}
-    />
+    <Result results={results} onAddOther={onAddOther} onRestart={onRestart} />
   )
 }
 
@@ -295,13 +230,21 @@ export default function AnonymousScreening() {
   const [progress, setProgress] = useState<AssessmentProgress | null>(null)
   const reducedMotion = useReactiveReducedMotion()
 
+  const [startError, setStartError] = useState<string | null>(null)
+
+  // One Care session per run holds every questionnaire, so saving later keeps both; it also replaces an earlier run.
   const start = async () => {
     setStarting(true)
-    // A fresh run must not reopen an earlier result left in this browser session.
-    await clearAnonymousAssessmentSession().catch(() => undefined)
-    setResults([])
-    setChoice(pick)
-    setStarting(false)
+    setStartError(null)
+    try {
+      await startAnonymousAssessmentSession()
+      setResults([])
+      setChoice(pick)
+    } catch (error) {
+      setStartError(assessmentErrorMessage(error))
+    } finally {
+      setStarting(false)
+    }
   }
   const onProgress = useCallback(
     (value: AssessmentProgress) => setProgress(value),
@@ -350,6 +293,11 @@ export default function AnonymousScreening() {
             ))}
           </div>
         </fieldset>
+        {startError && (
+          <p className="care-submit-error" role="alert">
+            {startError}
+          </p>
+        )}
         <footer className="care-question-actions">
           <Link href="/" className="btn btn-ghost">
             Quay lại

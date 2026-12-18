@@ -858,158 +858,9 @@
 /* ========================================================== */
 /* Step 3: Clinical Meaning & Results                         */
 /* ========================================================== */
-.oj-score-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 20px;
+/* Score cards: ScreeningScoreCard (features/assessment). */
+.oj-score-cards {
   margin-bottom: 28px;
-}
-
-@media (max-width: 820px) {
-  .oj-score-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-.oj-score-card {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  background: #ffffff;
-  border: 1px solid #dce8e1;
-  border-radius: 18px;
-  padding: 24px 26px;
-  box-shadow: 0 2px 12px rgba(22, 51, 42, 0.04);
-}
-
-@media (max-width: 540px) {
-  .oj-score-card {
-    flex-direction: column-reverse;
-    text-align: center;
-  }
-}
-
-.oj-score-left {
-  flex: 1;
-}
-
-.oj-score-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background: #eaf4f0;
-  color: #1e5646;
-  font-size: 11.5px;
-  font-weight: 600;
-  padding: 3px 10px;
-  border-radius: 12px;
-  margin-bottom: 8px;
-}
-
-.oj-score-title {
-  font-family: var(--font-fraunces-variable), serif;
-  font-size: 21px;
-  font-weight: 700;
-  color: #16332a;
-  line-height: 1.25;
-  margin-bottom: 3px;
-}
-
-.oj-score-subcode {
-  font-size: 10.5px;
-  letter-spacing: 0.08em;
-  font-weight: 600;
-  color: #6d8479;
-  text-transform: uppercase;
-  margin-bottom: 14px;
-}
-
-.oj-scale-strip {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 4px;
-  background: #e8eee9;
-  padding: 3px;
-  border-radius: 8px;
-  margin-bottom: 12px;
-}
-
-.oj-scale-segment {
-  font-size: 10.5px;
-  padding: 5px 2px;
-  text-align: center;
-  border-radius: 6px;
-  color: #6d8479;
-  font-weight: 500;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.oj-scale-segment.active {
-  background: #164e3f;
-  color: #ffffff;
-  font-weight: 700;
-  box-shadow: 0 2px 6px rgba(22, 78, 63, 0.2);
-}
-
-.oj-score-summary {
-  font-size: 12.5px;
-  color: #556c62;
-  line-height: 1.45;
-  margin: 0;
-}
-
-.oj-score-right {
-  flex-shrink: 0;
-}
-
-.oj-gauge-circle {
-  position: relative;
-  width: 90px;
-  height: 90px;
-}
-
-.oj-gauge-svg {
-  width: 100%;
-  height: 100%;
-  transform: rotate(-90deg);
-}
-
-.oj-gauge-track {
-  fill: none;
-  stroke: #e3ede7;
-  stroke-width: 8;
-}
-
-.oj-gauge-bar {
-  fill: none;
-  stroke-width: 8;
-  stroke-linecap: round;
-  transition: stroke-dashoffset 0.6s ease;
-}
-
-.oj-gauge-number-box {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  text-align: center;
-}
-
-.oj-gauge-val {
-  font-family: var(--font-fraunces-variable), serif;
-  font-size: 20px;
-  font-weight: 700;
-  color: #164e3f;
-  line-height: 1;
-  display: block;
-}
-
-.oj-gauge-max {
-  font-size: 11px;
-  color: #7b8f85;
 }
 
 /* Clinical Meaning Cards */
@@ -1126,42 +977,6 @@
   border-radius: 14px !important;
   box-shadow: 0 4px 18px rgba(22, 78, 63, 0.25) !important;
 }
-.oj-score-card {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  background: #fbfdfc;
-  border: 1px solid #e1ece6;
-  border-radius: 16px;
-  padding: 24px 28px;
-  margin-bottom: 28px;
-}
-
-@media (max-width: 640px) {
-  .oj-score-card {
-    flex-direction: column-reverse;
-    text-align: center;
-  }
-}
-
-.oj-score-left {
-  flex: 1;
-}
-
-.oj-score-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background: #eaf4f0;
-  color: #1e5646;
-  font-size: 11.5px;
-  font-weight: 600;
-  padding: 3px 10px;
-  border-radius: 12px;
-  margin-bottom: 10px;
-}
-
 .oj-score-headline {
   font-family: var(--font-fraunces-variable), serif;
   font-size: 24px;
@@ -1580,7 +1395,6 @@
 /* ========================================================== */
 .onboarding-journey-container .oj-card p,
 .onboarding-journey-container .oj-card-subtitle,
-.onboarding-journey-container .oj-score-summary,
 .onboarding-journey-container .oj-clinical-desc {
   max-width: 68ch;
 }
@@ -1592,11 +1406,6 @@
 @media (min-width: 1024px) {
   .onboarding-journey-container .care-options {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .onboarding-journey-container .oj-scale-segment {
-    overflow: visible;
-    text-overflow: clip;
   }
 }
 

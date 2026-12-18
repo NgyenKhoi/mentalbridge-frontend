@@ -22,7 +22,6 @@ import {
   dock1,
   dock2,
   stationFrame,
-  PART_VIEWBOX,
   partStations,
   type Deco,
   type RiverPart,
@@ -755,7 +754,7 @@ export function RiverMap({
     <svg
       ref={(n) => bind.svg(n)}
       className="sr-map"
-      viewBox={part ? PART_VIEWBOX[part] : `0 0 ${VIEW_W} ${VIEW_H}`}
+      viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
       preserveAspectRatio="xMidYMid meet"
       aria-hidden="true"
       focusable="false"

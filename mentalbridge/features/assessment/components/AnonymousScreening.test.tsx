@@ -132,7 +132,7 @@ function mockCombined(
   )
 }
 
-function mockCare(submitted: string[]) {
+function mockCare(submitted: string[], sessions: string[] = []) {
   mockServer.use(
     http.delete('http://localhost/api/care/anonymous-session', () =>
       HttpResponse.json({}, { status: 200 }),
@@ -168,9 +168,13 @@ function mockCare(submitted: string[]) {
         capstoneOnly: true,
       }),
     ),
-    http.post('http://localhost/api/care/anonymous-session', () =>
-      HttpResponse.json({ expiresAt: '2099-01-01T00:30:00Z' }, { status: 201 }),
-    ),
+    http.post('http://localhost/api/care/anonymous-session', () => {
+      sessions.push('created')
+      return HttpResponse.json(
+        { expiresAt: '2099-01-01T00:30:00Z' },
+        { status: 201 },
+      )
+    }),
     http.post(
       'http://localhost/api/care/anonymous-assessments/current',
       async ({ request }) => {
@@ -191,7 +195,6 @@ async function answerAndSubmit(button: RegExp) {
   await userEvent.click(
     await screen.findByRole('radio', { name: 'Vài ngày 1–7 ngày' }),
   )
-  await userEvent.click(screen.getByRole('checkbox', { name: /tôi đồng ý/i }))
   await userEvent.click(screen.getByRole('button', { name: button }))
 }
 
@@ -200,8 +203,9 @@ describe('AnonymousScreening', () => {
 
   it('takes both tests in turn and shows the two results together', async () => {
     const submitted: string[] = []
+    const sessions: string[] = []
     const combinedRequests: URL[] = []
-    mockCare(submitted)
+    mockCare(submitted, sessions)
     mockCombined(combinedRequests)
     render(<AnonymousScreening />)
 
@@ -212,20 +216,19 @@ describe('AnonymousScreening', () => {
     await screen.findByRole('heading', { name: 'GAD7 — Sàng lọc' })
     await answerAndSubmit(/Xem kết quả/)
 
-    await screen.findByRole('heading', { name: 'Ý nghĩa chung do Care trả về' })
+    await screen.findByRole('heading', {
+      name: 'Kết quả hai bài sàng lọc của bạn',
+    })
     expect(submitted).toEqual(['PHQ9', 'GAD7'])
-    expect(combinedRequests).toHaveLength(1)
-    expect(combinedRequests[0].searchParams.get('phq9AssessmentId')).toBe(
-      assessment('PHQ9').assessmentId,
-    )
-    expect(combinedRequests[0].searchParams.get('gad7AssessmentId')).toBe(
-      assessment('GAD7').assessmentId,
-    )
+    // One Care session holds both questionnaires, so saving later keeps both.
+    expect(sessions).toHaveLength(1)
+    // Anonymous: score and level only; the combined meaning comes with a saved result.
+    expect(combinedRequests).toHaveLength(0)
     expect(
-      screen.getByRole('heading', { name: 'Dấu hiệu trầm cảm' }),
+      screen.getByRole('heading', { name: '1/27 điểm · Mức tối thiểu' }),
     ).toBeVisible()
     expect(
-      screen.getByRole('heading', { name: 'Dấu hiệu lo âu' }),
+      screen.getByRole('heading', { name: '1/21 điểm · Mức tối thiểu' }),
     ).toBeVisible()
     expect(
       screen.queryByRole('button', { name: /Làm thêm bài/ }),
@@ -272,56 +275,30 @@ describe('AnonymousScreening', () => {
     expect(await screen.findByText('Bài 1/2')).toBeVisible()
   })
 
-  it('tells the user to sign in before the specialist step of a professional-support meaning', async () => {
-    const submitted: string[] = []
-    mockCare(submitted)
-    mockCombined([], () =>
-      HttpResponse.json(combinedMeaning('PROFESSIONAL_SUPPORT')),
-    )
-    render(<AnonymousScreening />)
-
-    await userEvent.click(screen.getByRole('button', { name: 'Bắt đầu' }))
-    await answerAndSubmit(/Sang bài tiếp theo/)
-    await screen.findByRole('heading', { name: 'GAD7 — Sàng lọc' })
-    await answerAndSubmit(/Xem kết quả/)
-
-    expect(
-      await screen.findByRole('link', { name: /Đăng nhập để xem chuyên gia/ }),
-    ).toHaveAttribute('href', '/specialists')
-  })
-
-  it('keeps the two separate results and says so when the combined meaning is unavailable', async () => {
-    const submitted: string[] = []
-    mockCare(submitted)
-    mockCombined([], () =>
-      HttpResponse.json(
-        {
-          type: 'about:blank',
-          title: 'x',
-          status: 503,
-          code: 'COMBINED_SCREENING_MEANING_UNAVAILABLE',
-        },
-        {
-          status: 503,
-          headers: { 'Content-Type': 'application/problem+json' },
-        },
+  it('says so and stays on the choice when the run cannot start', async () => {
+    mockCare([])
+    mockServer.use(
+      http.post('http://localhost/api/care/anonymous-session', () =>
+        HttpResponse.json(
+          {
+            type: 'about:blank',
+            title: 'x',
+            status: 503,
+            code: 'CARE_UNAVAILABLE',
+          },
+          {
+            status: 503,
+            headers: { 'Content-Type': 'application/problem+json' },
+          },
+        ),
       ),
     )
     render(<AnonymousScreening />)
 
     await userEvent.click(screen.getByRole('button', { name: 'Bắt đầu' }))
-    await answerAndSubmit(/Sang bài tiếp theo/)
-    await screen.findByRole('heading', { name: 'GAD7 — Sàng lọc' })
-    await answerAndSubmit(/Xem kết quả/)
-
+    expect(await screen.findByRole('alert')).toBeVisible()
     expect(
-      await screen.findByText(/Ý nghĩa chung của hai bài chưa hiển thị được/),
-    ).toBeVisible()
-    expect(
-      screen.getByRole('heading', { name: 'Kết quả hai bài sàng lọc của bạn' }),
-    ).toBeVisible()
-    expect(
-      screen.getByRole('heading', { name: 'Dấu hiệu trầm cảm' }),
+      screen.getByRole('heading', { name: 'Bạn muốn làm bài nào?' }),
     ).toBeVisible()
   })
 
@@ -340,14 +317,15 @@ describe('AnonymousScreening', () => {
 
   it('offers the other test after a single one and keeps the first result', async () => {
     const submitted: string[] = []
+    const sessions: string[] = []
     const combinedRequests: URL[] = []
-    mockCare(submitted)
+    mockCare(submitted, sessions)
     mockCombined(combinedRequests)
     render(<AnonymousScreening />)
 
     await userEvent.click(screen.getByRole('radio', { name: /^Tâm trạng/ }))
     await userEvent.click(screen.getByRole('button', { name: 'Bắt đầu' }))
-    // PHQ-9 alone: the river frames only its own reach (station count: river-map.test.ts).
+    // PHQ-9 alone: the whole river stays, with only its own stations (river-map.test.ts).
     await screen.findByRole('radio', { name: 'Vài ngày 1–7 ngày' })
     expect(screen.getByTestId('river')).toHaveAttribute('data-part', 'PHQ9')
     await answerAndSubmit(/Xem kết quả/)
@@ -361,8 +339,11 @@ describe('AnonymousScreening', () => {
     expect(screen.getByTestId('river')).toHaveAttribute('data-part', 'BOTH')
     await answerAndSubmit(/Xem kết quả/)
 
-    await screen.findByRole('heading', { name: 'Ý nghĩa chung do Care trả về' })
+    await screen.findByRole('heading', {
+      name: 'Kết quả hai bài sàng lọc của bạn',
+    })
     expect(submitted).toEqual(['PHQ9', 'GAD7'])
-    expect(combinedRequests).toHaveLength(1)
+    expect(sessions).toHaveLength(1)
+    expect(combinedRequests).toHaveLength(0)
   })
 })

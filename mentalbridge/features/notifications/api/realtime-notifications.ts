@@ -10,17 +10,21 @@ const RETRY_MAX_MS = 60_000
 // notification.created is only a pointer (contracts/websocket/realtime/
 // notification-server-event-v1): the caller refetches REST state. The socket
 // credential is one-use, so every reconnect asks for a new one; failures back
-// off silently because the bell keeps polling as the fallback.
+// off silently. A pointer sent while the socket was down is lost, so
+// `onReconnected` asks the caller to refetch once the socket is back (no polling).
 export function subscribeNotificationCreated(
   onCreated: (notificationId: string) => void,
+  onReconnected?: () => void,
 ): () => void {
   let socket: RealtimeSocket | undefined
   let timer: number | undefined
   let stopped = false
   let delay = RETRY_MIN_MS
+  let missedWhileDown = false
 
   const retry = () => {
     if (stopped || timer !== undefined) return
+    missedWhileDown = true
     timer = window.setTimeout(() => {
       timer = undefined
       void connect()
@@ -39,6 +43,10 @@ export function subscribeNotificationCreated(
       socket = next
       next.on('connect', () => {
         delay = RETRY_MIN_MS
+        if (missedWhileDown) {
+          missedWhileDown = false
+          onReconnected?.()
+        }
       })
       next.on('notification.created', (event) => {
         const { eventType, payload } = (event ?? {}) as {

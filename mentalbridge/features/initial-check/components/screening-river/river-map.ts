@@ -141,12 +141,8 @@ export const stationFrame = (step: number) => {
 }
 export const HARBOR_POS: Pos = { reach: 2, l: HARBOR_L }
 
-/** One questionnaire on its own: the map frames only its reach, so the river shows that part's stations. */
+/** One questionnaire on its own: the whole map stays, with only that part's stations. */
 export type RiverPart = 'PHQ9' | 'GAD7'
-export const PART_VIEWBOX: Record<RiverPart, string> = {
-  PHQ9: '0 44 640 316',
-  GAD7: '0 384 640 316',
-}
 /** The [first, end) station range a map draws. */
 export const partStations = (part?: RiverPart): [number, number] =>
   part === 'PHQ9'

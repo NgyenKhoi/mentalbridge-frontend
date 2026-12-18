@@ -499,6 +499,52 @@ describe('Content response validation', () => {
     ).toBeNull()
   })
 
+  it('accepts the moderation and achievement notices with their exact targetless actions', () => {
+    const removed = {
+      ...notification,
+      kind: 'COMMUNITY_POST_REMOVED',
+      action: {
+        type: 'OPEN_COMMUNITY_GUIDELINES',
+        targetId: null,
+        href: '/terms',
+      },
+    }
+    const earned = {
+      ...notification,
+      kind: 'ACHIEVEMENT_EARNED',
+      action: {
+        type: 'OPEN_ACHIEVEMENTS',
+        targetId: null,
+        href: '/achievements',
+      },
+    }
+    expect(parseNotification(removed)).toEqual(removed)
+    expect(parseNotification(earned)).toEqual(earned)
+    expect(
+      parseNotificationPage({
+        items: [removed, earned],
+        nextCursor: null,
+        hasMore: false,
+        unreadCount: 2,
+      }),
+    ).not.toBeNull()
+    expect(
+      parseNotification({
+        ...earned,
+        action: { ...earned.action, href: '/terms' },
+      }),
+    ).toBeNull()
+    expect(
+      parseNotification({
+        ...removed,
+        action: {
+          ...removed.action,
+          targetId: '423e4567-e89b-42d3-a456-426614174000',
+        },
+      }),
+    ).toBeNull()
+  })
+
   it('requires the reminder time and plan group in preferences and checks them in patches', () => {
     expect(parseNotificationPreferences(preferences)).toEqual(preferences)
     expect(
