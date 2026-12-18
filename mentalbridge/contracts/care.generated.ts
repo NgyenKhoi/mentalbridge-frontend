@@ -3517,8 +3517,8 @@ export interface components {
             safetyStatus: components["schemas"]["SafetyStatus"];
             /** @description Care-owned draft Vietnamese explanation for this instrument and saved level over the last two weeks. Web displays it verbatim without diagnosis, advice or a combined severity. Optional for historical payload compatibility. */
             bandExplanation?: string;
-            /** @constant */
-            bandExplanationContentVersion?: "mb-screening-band-explanation-vi-vn-v1-draft.1";
+            /** @description Version of the Care-owned explanation catalogue; each copy change gets a new draft number. */
+            bandExplanationContentVersion?: string;
             answerHighlights?: components["schemas"]["ScreeningAnswerHighlights"];
         };
         /** @description Short Care-owned item labels from this exact assessment's saved answers, in questionnaire order. Frequent means answer 2 or 3; fine means answer 0; answer 1 is omitted. PHQ-9 item 9 is always excluded. These are reported symptom labels, not a functional assessment or advice. Empty lists are allowed. */

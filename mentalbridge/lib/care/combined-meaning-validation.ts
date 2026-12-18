@@ -47,8 +47,10 @@ function bandDetailValid(value: Record<string, unknown>) {
   const highlights = value.answerHighlights
   return (
     text(value.bandExplanation) &&
-    value.bandExplanationContentVersion ===
-      'mb-screening-band-explanation-vi-vn-v1-draft.1' &&
+    typeof value.bandExplanationContentVersion === 'string' &&
+    /^mb-screening-band-explanation-vi-vn-v1-draft\.[0-9]+$/.test(
+      value.bandExplanationContentVersion,
+    ) &&
     record(highlights) &&
     exact(highlights, ['frequent', 'fine']) &&
     [highlights.frequent, highlights.fine].every(

@@ -75,12 +75,22 @@ export function SeverityBand({
     ['Trung bình', '10–14'],
     [isPhq9 ? 'Khá nặng – Nặng' : 'Nặng', `15–${maximum}`],
   ]
+  const frequentTitle = 'Những dấu hiệu bạn ghi nhận thường xuyên'
   const answers = (
     [
-      ['Bạn gặp khá thường xuyên', evidence.answerHighlights?.frequent ?? []],
-      ['Bạn không gặp', evidence.answerHighlights?.fine ?? []],
+      [frequentTitle, evidence.answerHighlights?.frequent ?? []],
+      [
+        'Những dấu hiệu bạn không ghi nhận',
+        evidence.answerHighlights?.fine ?? [],
+      ],
     ] as const
   ).filter(([, labels]) => labels.length > 0)
+  // Care omits "vài ngày" answers; with item 9 negative, a score above 0 and no frequent label means only those remain.
+  const onlySomeDays =
+    evidence.answerHighlights !== undefined &&
+    evidence.answerHighlights.frequent.length === 0 &&
+    evidence.totalScore > 0 &&
+    evidence.safetyStatus !== 'POSITIVE_SAFETY_SCREEN'
   return (
     <section
       className={`combined-meaning-score level-${evidence.screeningLevel.toLowerCase().replaceAll('_', '-')}`}
@@ -126,8 +136,17 @@ export function SeverityBand({
           {evidence.bandExplanation}
         </p>
       )}
-      {answers.length > 0 && (
+      {(answers.length > 0 || onlySomeDays) && (
         <div className="combined-meaning-answers">
+          {onlySomeDays && (
+            <div>
+              <strong>{frequentTitle}</strong>
+              <p>
+                Chưa có dấu hiệu nào lặp lại hơn một nửa số ngày, nhưng có dấu
+                hiệu xuất hiện vài ngày.
+              </p>
+            </div>
+          )}
           {answers.map(([title, labels], index) => (
             <div key={title}>
               <strong id={`combined-${evidence.instrument}-answers-${index}`}>
