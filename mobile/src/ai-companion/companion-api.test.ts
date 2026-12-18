@@ -39,6 +39,26 @@ it('sends the message with its retry key through the authenticated conversation 
   })
 })
 
+it('accepts the server safetyReply marker without inferring it from message text', async () => {
+  const adapter: AxiosAdapter = async (config) => ({
+    config,
+    status: 201,
+    statusText: 'Created',
+    headers: {},
+    data: {
+      conversationId: id,
+      userMessageId: '22222222-2222-4222-8222-222222222222',
+      assistantMessageId: '33333333-3333-4333-8333-333333333333',
+      assistant: 'MÃ¬nh nghe tháº¥y báº¡n Ä‘ang ráº¥t má»‡t.',
+      createdAt: timestamp,
+      safetyReply: true,
+    },
+  })
+  await expect(
+    createCompanionApi(create({ adapter })).send(id, 'KhÃ³ quÃ¡', 'safety-key'),
+  ).resolves.toMatchObject({ safetyReply: true })
+})
+
 it('rejects a response belonging to a different conversation', async () => {
   const adapter: AxiosAdapter = async (config) => ({
     config,

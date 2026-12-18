@@ -17,6 +17,7 @@ import { CrisisSupportOffsetContext } from '@/crisis-support/crisis-support-offs
 import type { JournalApi } from '@/journal/journal-api'
 import { CONNECT_DRAFT } from '@/mam/core/companion-copy'
 import { dispatchMamGuide } from '@/mam/core/mam-guide'
+import { openMamHref } from '@/mam/mam-href'
 import { AiConsentLink, useOnRefocus } from '@/profile/AiConsentLink'
 import { colors, radii, spacing } from '@/theme/tokens'
 
@@ -210,6 +211,7 @@ export function AiCompanionScreen({
               content: reply.assistant,
               createdAt: reply.createdAt,
               suggestion: reply.suggestion ?? null,
+              ...(reply.safetyReply ? { safetyReply: true as const } : {}),
             },
           ],
         }
@@ -551,6 +553,17 @@ export function AiCompanionScreen({
                         </Text>
                       </Pressable>
                     )}
+                    {!user && item.safetyReply ? (
+                      <Pressable
+                        accessibilityRole="link"
+                        accessibilityLabel="Mở trang hỗ trợ"
+                        onPress={() => openMamHref('/safety-directory')}
+                        style={s.safetySuggestion}
+                        testID="safety-reply-action"
+                      >
+                        <Text style={[s.meta, sans]}>Mở trang hỗ trợ →</Text>
+                      </Pressable>
+                    ) : null}
                   </View>
                   <Text style={[s.meta, sans, user && s.right]}>
                     {clock.format(new Date(item.createdAt))}
@@ -780,6 +793,16 @@ const s = StyleSheet.create({
     borderRadius: radii.control,
     padding: spacing.md,
     minHeight: 44,
+  },
+  safetySuggestion: {
+    alignItems: 'center',
+    backgroundColor: '#FFF1EE',
+    borderColor: '#E8B3AA',
+    borderRadius: radii.control,
+    borderWidth: 1,
+    justifyContent: 'center',
+    minHeight: 44,
+    paddingHorizontal: spacing.md,
   },
   panel: {
     gap: spacing.md,
