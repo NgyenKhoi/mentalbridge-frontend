@@ -37,6 +37,7 @@ const message = z.object({
     .array(z.enum(['JOURNAL', 'SUPPORT_PLAN', 'REASSESSMENT', 'RESOURCE']))
     .max(4)
     .optional(),
+  safetyReply: z.literal(true).optional(),
   channel: z.literal('VOICE').optional(),
 })
 const conversation = summary.extend({ messages: z.array(message).max(400) })
@@ -56,6 +57,7 @@ const reply = z.object({
     .optional(),
   createdAt: instant,
   suggestion: suggestion.nullable().optional(),
+  safetyReply: z.literal(true).optional(),
 })
 const collection = '/api/v1/ai-companion/conversations'
 

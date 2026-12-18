@@ -36,13 +36,24 @@ const conversation = (messages: unknown[] = []) => ({
   messages,
 })
 
+const assistantMessage = (safetyReply?: true) => ({
+  messageId: '33333333-3333-4333-8333-333333333333',
+  role: 'ASSISTANT',
+  content: 'MÃ¬nh nghe tháº¥y báº¡n.',
+  createdAt: NOW,
+  ...(safetyReply ? { safetyReply } : {}),
+})
+
 async function setup(
   authorize: jest.Mock = jest.fn().mockResolvedValue({ authorized: true }),
+  messages: unknown[] = [],
 ) {
   const api = {
-    list: jest.fn().mockResolvedValue([]),
+    list: jest.fn().mockResolvedValue(
+      messages.length ? [{ conversationId: ID, title: 'TrÃ² chuyá»‡n', createdAt: NOW }] : [],
+    ),
     create: jest.fn().mockResolvedValue(conversation()),
-    detail: jest.fn().mockResolvedValue(conversation()),
+    detail: jest.fn().mockResolvedValue(conversation(messages)),
     send: jest.fn().mockResolvedValue({
       conversationId: ID,
       userMessageId: '22222222-2222-4222-8222-222222222222',
@@ -140,5 +151,18 @@ describe('AiCompanionScreen and the Mầm guide', () => {
     const { api } = await setup()
     await screen.findByLabelText('Chia sẻ với AI Companion')
     expect(api.create).not.toHaveBeenCalled()
+  })
+
+  it('shows the support action only for a server-marked safety reply', async () => {
+    const { api } = await setup(undefined, [assistantMessage(true)])
+    await waitFor(() => expect(api.detail).toHaveBeenCalled())
+    expect(await screen.findByTestId('safety-reply-action')).toBeTruthy()
+  })
+
+  it('does not show support for an ordinary assistant reply', async () => {
+    const { api } = await setup(undefined, [assistantMessage()])
+    await waitFor(() => expect(api.detail).toHaveBeenCalled())
+    await screen.findByText('MÃ¬nh nghe tháº¥y báº¡n.')
+    expect(screen.queryByTestId('safety-reply-action')).toBeNull()
   })
 })
