@@ -1,4 +1,6 @@
-import { router, useLocalSearchParams } from 'expo-router'
+import { router, useLocalSearchParams, useNavigation } from 'expo-router'
+import { usePreventRemove } from 'expo-router/react-navigation'
+import { Alert } from 'react-native'
 import { useState } from 'react'
 
 import { createApiClient } from '@/api/api-client'
@@ -15,6 +17,23 @@ export function AssessmentJourneyRoute() {
     returnTo?: string
   }>()
   const reassessment = params.purpose === 'REASSESSMENT'
+  const [hasUnsavedAnswers, setHasUnsavedAnswers] = useState(false)
+  const navigation = useNavigation()
+  usePreventRemove(hasUnsavedAnswers, ({ data }) => {
+    Alert.alert(
+      'Rời màn sàng lọc?',
+      'Câu trả lời chưa lưu sẽ bị mất nếu bạn rời màn lúc này.',
+      [
+        { text: 'Ở lại', style: 'cancel' },
+        {
+          text: 'Rời màn', style: 'destructive', onPress: () => {
+            setHasUnsavedAnswers(false)
+            navigation.dispatch(data.action)
+          },
+        },
+      ],
+    )
+  })
   const [api] = useState(() =>
     createAssessmentApi(
       createApiClient({
@@ -29,6 +48,7 @@ export function AssessmentJourneyRoute() {
     <AssessmentJourneyScreen
       api={api}
       reassessment={reassessment}
+      onUnsavedAnswersChange={setHasUnsavedAnswers}
       onReassessmentComplete={() =>
         router.dismissTo(
           params.returnTo === 'assessments'

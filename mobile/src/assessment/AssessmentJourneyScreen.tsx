@@ -85,9 +85,12 @@ function continuationFor(
 }
 
 function currentNextAction(journey: GuidedJourney | null, guide: SupportGuide) {
-  return journey?.supportGuideId === guide.supportGuideId
-    ? journey.nextAction
-    : null
+  if (!journey) return null
+  if (journey.supportGuideId === guide.supportGuideId) return journey.nextAction
+  // A saved plan belongs to the owner, not only to the guide that happened to
+  // be open. Keep the plan continuation visible even when safety/professional
+  // priority points at a different guide instance.
+  return journey.currentSupportPlanId ? 'OPEN_CURRENT_PLAN' : null
 }
 
 const levelLabels = {
@@ -535,10 +538,12 @@ export function AssessmentJourneyScreen({
   api,
   reassessment = false,
   onReassessmentComplete,
+  onUnsavedAnswersChange,
 }: Readonly<{
   api: AssessmentApi
   reassessment?: boolean
   onReassessmentComplete?: () => void
+  onUnsavedAnswersChange?: (dirty: boolean) => void
 }>) {
   const { session, signOut } = useSession()
   const [overview, setOverview] = useState<Overview | null>(null)
@@ -557,6 +562,12 @@ export function AssessmentJourneyScreen({
   const [acknowledged, setAcknowledged] = useState(false)
   const consentKey = useRef(randomUUID())
   const assessmentKey = useRef(randomUUID())
+
+  useEffect(() => {
+    onUnsavedAnswersChange?.(
+      view.name === 'questionnaire' && Object.keys(answers).length > 0,
+    )
+  }, [answers, onUnsavedAnswersChange, view.name])
 
   const subject = session?.subject
   // Safety never shares the screen with Mầm: a nonzero answer to PHQ-9 item 9, or a SAFETY result, hides her.

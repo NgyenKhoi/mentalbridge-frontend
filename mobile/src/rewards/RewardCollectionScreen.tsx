@@ -130,6 +130,7 @@ export function RewardCollectionScreen({
     collection: AchievementCollection
     etag: string
   } | null>(null)
+  const [claimedAchievements, setClaimedAchievements] = useState(false)
   const [rewards, setRewards] = useState<ResourceReward | null>(null)
   const [bookmarks, setBookmarks] = useState<BookmarkView[] | null>(null)
   const [bingo, setBingo] = useState<{
@@ -151,6 +152,7 @@ export function RewardCollectionScreen({
       setRefreshing(isRefresh)
       setErrors({})
       if (!isRefresh) {
+        setClaimedAchievements(false)
         setAchievements(null)
         setRewards(null)
         setBookmarks(null)
@@ -518,6 +520,15 @@ export function RewardCollectionScreen({
                   </View>
                 ))
               )
+            ) : null}
+            {achievements &&
+            !claimedAchievements &&
+            achievements.collection.items.filter((item) => item.status === 'EARNED').length > 0 ? (
+              <PrimaryButton
+                label={`Nháº­n táº¥t cáº£ (cÃ²n ${achievements.collection.items.filter((item) => item.status === 'EARNED').length})`}
+                disabled={refreshing || working === 'achievements'}
+                onPress={() => setClaimedAchievements(true)}
+              />
             ) : null}
             {achievements ? (
               <PrimaryButton

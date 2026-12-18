@@ -532,12 +532,20 @@ export function buildWeekSections(
     weekDays: ChapterDayEntry[],
     futureDays: number,
     mood?: string,
-  ): MapSection => ({
+  ): MapSection => {
+    const startDate = weekDays[0]?.localDate
+    const endDate = startDate
+      ? new Date(`${startDate}T00:00:00Z`)
+      : null
+    if (endDate) {
+      endDate.setUTCDate(endDate.getUTCDate() + weekDays.length + futureDays - 1)
+    }
+    return {
     key: `week-${index}`,
     label: [
       `Tuần ${index}`,
       weekDays.length > 0 &&
-        ` (${formatPaddedDate(weekDays[0]!.localDate)} - ${formatPaddedDate(weekDays[weekDays.length - 1]!.localDate)})`,
+        ` (${formatPaddedDate(weekDays[0]!.localDate)} - ${formatPaddedDate(endDate?.toISOString().slice(0, 10) ?? weekDays[weekDays.length - 1]!.localDate)})`,
       mood && `, thường ở mức ${mood}`,
     ]
       .filter(Boolean)
@@ -546,7 +554,8 @@ export function buildWeekSections(
     firstDay: index === 1 ? 1 : 8,
     days: weekDays,
     futureDays,
-  })
+  }
+  }
   const first = days.slice(0, 7)
   const firstFuture = Math.min(future, 7 - first.length)
   return [
