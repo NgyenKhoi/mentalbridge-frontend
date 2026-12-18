@@ -6,6 +6,8 @@ import { Text } from '@/components/Text'
 import { Pressable } from '@/mam/Pressable'
 
 import { ScreeningQuestion } from './ScreeningQuestion'
+import type { AnonymousClaimApi } from './anonymous-claim-api'
+import { savePendingAnonymousClaim } from './anonymous-claim-store'
 
 import { ApiError } from '@/api/api-error'
 import { PrimaryButton } from '@/components/PrimaryButton'
@@ -112,9 +114,13 @@ function StateMessage({ message }: Readonly<{ message: string }>) {
 
 export function AnonymousAssessmentScreen({
   api,
+  claimApi,
+  isAuthenticated = false,
   createIdempotencyKey = randomUUID,
 }: Readonly<{
   api: AnonymousAssessmentApi
+  claimApi?: AnonymousClaimApi
+  isAuthenticated?: boolean
   createIdempotencyKey?: () => string
 }>) {
   const [phase, setPhase] = useState<Phase>('loading')
@@ -129,6 +135,10 @@ export function AnonymousAssessmentScreen({
   const [result, setResult] = useState<AnonymousAssessment | null>(null)
   const [working, setWorking] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [claimState, setClaimState] = useState<
+    'idle' | 'confirm' | 'working' | 'claimed' | 'profile' | 'error'
+  >('idle')
+  const [claimError, setClaimError] = useState<string | null>(null)
   const submissionKey = useRef<string | null>(null)
   const generation = useRef(0)
 
@@ -282,7 +292,31 @@ export function AnonymousAssessmentScreen({
     setWorking(false)
     setAcknowledged(false)
     setError(null)
+    setClaimState('idle')
+    setClaimError(null)
     setPhase(definitions ? 'entry' : 'loading')
+  }
+
+  const claimResult = async () => {
+    if (!session || !claimApi) return
+    setClaimState('working')
+    setClaimError(null)
+    try {
+      const claim = await claimApi.claim(session.sessionId, session.sessionToken)
+      if (claim.status === 'PROFILE_REQUIRED') {
+        await savePendingAnonymousClaim(session)
+        setClaimState('profile')
+      } else {
+        setClaimState('claimed')
+      }
+    } catch (claimFailure) {
+      if (isUnavailableSession(claimFailure)) {
+        expireSession()
+        return
+      }
+      setClaimError(friendlyError(claimFailure))
+      setClaimState('error')
+    }
   }
 
   if (phase === 'loading') {
@@ -376,6 +410,44 @@ export function AnonymousAssessmentScreen({
           })}
         </View>
 
+        {claimApi && result && (
+          <View style={[styles.panel, styles.claimPanel]}>
+            <Text style={styles.sectionTitle}>Nhận kết quả về tài khoản</Text>
+            <Text style={styles.body}>
+              Kết quả chỉ được lưu khi bạn chủ động xác nhận. Phiên nhận được
+              bảo vệ trên thiết bị trong tối đa 2 giờ.
+            </Text>
+            {claimState === 'claimed' ? (
+              <Text accessibilityLiveRegion="polite" style={styles.claimSuccess}>
+                Đã nhận kết quả. Bạn có thể xem lại trong lịch sử sàng lọc.
+              </Text>
+            ) : claimState === 'profile' ? (
+              <SecondaryButton
+                label="Mở hồ sơ"
+                onPress={() => router.push('/(user)/profile')}
+              />
+            ) : claimState === 'confirm' ? (
+              <PrimaryButton
+                label="Xác nhận nhận kết quả"
+                onPress={() => {
+                  if (isAuthenticated) void claimResult()
+                  else if (session) {
+                    void savePendingAnonymousClaim(session).then(() =>
+                      router.push('/sign-in'),
+                    )
+                  }
+                }}
+              />
+            ) : (
+              <PrimaryButton
+                disabled={claimState === 'working'}
+                label={isAuthenticated ? 'Nhận kết quả về tài khoản' : 'Đăng nhập để nhận kết quả'}
+                onPress={() => setClaimState('confirm')}
+              />
+            )}
+            {claimError && <StateMessage message={claimError} />}
+          </View>
+        )}
         <View style={[styles.panel, styles.privacyPanel]}>
           <Text style={styles.sectionTitle}>
             {definitions.disclosure.title}
@@ -542,6 +614,32 @@ export function AnonymousAssessmentScreen({
           label="Trở về trang đầu"
           onPress={() => router.back()}
         />
+        {claimApi && session && (
+          <View style={[styles.panel, styles.claimPanel]}>
+            <Text style={styles.sectionTitle}>Nhận kết quả về tài khoản</Text>
+            <Text style={styles.body}>Kết quả chỉ được lưu khi bạn chủ động xác nhận.</Text>
+            {claimState === 'claimed' ? (
+              <Text accessibilityLiveRegion="polite" style={styles.claimSuccess}>Đã nhận kết quả. Bạn có thể xem lại trong lịch sử sàng lọc.</Text>
+            ) : claimState === 'profile' ? (
+              <SecondaryButton label="Mở hồ sơ" onPress={() => router.push('/(user)/profile')} />
+            ) : claimState === 'confirm' ? (
+              <PrimaryButton
+                label="Xác nhận nhận kết quả"
+                onPress={() => {
+                  if (isAuthenticated) void claimResult()
+                  else void savePendingAnonymousClaim(session).then(() => router.push('/sign-in'))
+                }}
+              />
+            ) : (
+              <PrimaryButton
+                disabled={claimState === 'working'}
+                label={isAuthenticated ? 'Nhận kết quả về tài khoản' : 'Đăng nhập để nhận kết quả'}
+                onPress={() => setClaimState('confirm')}
+              />
+            )}
+            {claimError && <StateMessage message={claimError} />}
+          </View>
+        )}
       </Screen>
     )
   }
@@ -597,6 +695,8 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
   },
   privacyPanel: { backgroundColor: colors.surfaceSoft },
+  claimPanel: { backgroundColor: colors.surfaceSoft },
+  claimSuccess: { color: colors.tealDeep, fontSize: typography.body, lineHeight: 24 },
   errorPanel: { backgroundColor: '#FFF3F0', borderColor: colors.terracotta },
   errorText: { color: '#7D2F28', fontSize: typography.body, lineHeight: 24 },
   safetyPanel: { backgroundColor: '#FFF3F0', borderColor: colors.terracotta },

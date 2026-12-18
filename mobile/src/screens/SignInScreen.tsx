@@ -1,5 +1,5 @@
 import { router } from 'expo-router'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   KeyboardAvoidingView,
   Platform,
@@ -16,6 +16,7 @@ import { ApiError } from '@/api/api-error'
 import { GoogleSignInButton } from '@/auth/GoogleSignInButton'
 import { useSession } from '@/auth/session-context'
 import { colors } from '@/theme/tokens'
+import { readPendingAnonymousClaim } from '@/assessment/anonymous-claim-store'
 
 import { SignInBreathing } from './sign-in-breathing'
 
@@ -32,7 +33,7 @@ function signInErrorMessage(error: unknown) {
 }
 
 export function SignInScreen() {
-  const { notice, signIn } = useSession()
+  const { notice, signIn, session } = useSession()
   const { width, height, fontScale } = useWindowDimensions()
   const wide = width >= 820 && height >= 580 && fontScale <= 1.2
   const breathingSize =
@@ -44,6 +45,13 @@ export function SignInScreen() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+
+  useEffect(() => {
+    if (!session) return
+    void readPendingAnonymousClaim().then((pending) => {
+      if (pending) router.replace('/(user)/assessment-claim')
+    })
+  }, [session])
 
   const submit = async () => {
     if (submitting.current) return
