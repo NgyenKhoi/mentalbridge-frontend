@@ -496,6 +496,16 @@ export default function LookBackScreen() {
         <JourneyMap
           title={`Bản đồ chòm sao Chặng ${chapter.number}`}
           sections={buildWeekSections(chapter.number, chapter.days, {
+            ...(chapter.closed
+              ? {}
+              : {
+                  lengthDays:
+                    Math.floor(
+                      (new Date(`${chapter.endLocalDate}T00:00:00Z`).getTime() -
+                        new Date(`${chapter.startLocalDate}T00:00:00Z`).getTime()) /
+                        86_400_000,
+                    ) + 1,
+                }),
             ...(chapter.weekMood ? { weekMood: chapter.weekMood } : {}),
           })}
           loadDay={loadDay}
