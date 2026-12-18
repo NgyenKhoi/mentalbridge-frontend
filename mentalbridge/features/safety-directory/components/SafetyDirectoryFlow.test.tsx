@@ -7,6 +7,26 @@ import { mockServer } from '@/tests/mocks/server'
 
 import SafetyDirectoryFlow from './SafetyDirectoryFlow'
 
+// jsdom has no WebGL; the map's own behaviour is covered in the browser.
+vi.mock('./SafetyDirectoryMap', () => ({
+  default: ({
+    places,
+    user,
+    tileKey,
+  }: {
+    places: unknown[]
+    user: { latitude: number; longitude: number } | null
+    tileKey: string
+  }) => (
+    <div
+      data-testid="map"
+      data-places={places.length}
+      data-user={user ? `${user.latitude},${user.longitude}` : ''}
+      data-key={tileKey}
+    />
+  ),
+}))
+
 const URL_ = 'http://localhost/api/care/safety-directory'
 
 function entry(
@@ -320,6 +340,58 @@ describe('SafetyDirectoryFlow with the device location', () => {
     ).toBeVisible()
     expect(screen.getByText('3 nơi có khoảng cách ngắn nhất')).toBeVisible()
     expect(screen.queryByText('Cơ sở xa 3')).toBeNull()
+  })
+
+  it('loads the map only after the person asks, with the places and their rounded position', async () => {
+    const located = nearPayload.entries.map((item, index) => ({
+      ...(item as object),
+      location: { latitude: 16.07 + index / 100, longitude: 108.15 },
+    }))
+    serve({ ...nearPayload, entries: located }, [])
+    stubGeolocation((success) =>
+      success({ coords: { latitude: 16.054407, longitude: 108.202167 } }),
+    )
+    const user = userEvent.setup()
+    render(<SafetyDirectoryFlow trigger="HELP_NOW" mapKey="tile-key" />)
+
+    const toggle = await screen.findByRole('button', {
+      name: 'Xem trên bản đồ',
+    })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByText(/Goong thấy khu vực bản đồ/)).toBeVisible()
+    expect(screen.queryByTestId('map')).toBeNull()
+
+    await user.click(toggle)
+    const map = await screen.findByTestId('map')
+    expect(map).toHaveAttribute('data-places', '2')
+    expect(map).toHaveAttribute('data-user', '16.05,108.2')
+    expect(map).toHaveAttribute('data-key', 'tile-key')
+    expect(screen.getByRole('button', { name: 'Ẩn bản đồ' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    )
+  })
+
+  it('offers no map without a tile key or without facility points', async () => {
+    serve(nearPayload, [])
+    stubGeolocation((success) =>
+      success({ coords: { latitude: 16.05, longitude: 108.2 } }),
+    )
+    const { unmount } = render(
+      <SafetyDirectoryFlow trigger="HELP_NOW" mapKey="tile-key" />,
+    )
+    await screen.findByRole('heading', { name: 'Nơi hỗ trợ gần bạn' })
+    expect(screen.queryByRole('button', { name: 'Xem trên bản đồ' })).toBeNull()
+    unmount()
+
+    const located = nearPayload.entries.map((item) => ({
+      ...(item as object),
+      location: { latitude: 16.07, longitude: 108.15 },
+    }))
+    serve({ ...nearPayload, entries: located }, [])
+    render(<SafetyDirectoryFlow trigger="HELP_NOW" />)
+    await screen.findByRole('heading', { name: 'Nơi hỗ trợ gần bạn' })
+    expect(screen.queryByRole('button', { name: 'Xem trên bản đồ' })).toBeNull()
   })
 
   it('lets the person choose an area while the browser still asks, and ignores a late position', async () => {

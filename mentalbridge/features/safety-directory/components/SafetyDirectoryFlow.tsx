@@ -1,6 +1,14 @@
 'use client'
 
-import { Check, Copy, MapPin, Phone, Search } from 'lucide-react'
+import {
+  Check,
+  Copy,
+  Map as MapIcon,
+  MapPin,
+  Phone,
+  Search,
+} from 'lucide-react'
+import dynamic from 'next/dynamic'
 import { useEffect, useRef, useState } from 'react'
 
 import { CRISIS_SUPPORT_CONTENT } from '@/components/crisis-support/crisis-support-content'
@@ -11,7 +19,19 @@ import type {
 } from '@/features/assessment/api/care-contract'
 import { browserApiClient } from '@/lib/api/browser-client'
 
+import type { MapPlace } from './SafetyDirectoryMap'
 import './safety-directory-flow.css'
+
+// maplibre is large and only loads after the user asks for the map (ADR 0056).
+const SafetyDirectoryMap = dynamic(() => import('./SafetyDirectoryMap'), {
+  ssr: false,
+  loading: () => (
+    <div className="sd-map" data-status="loading">
+      {/* Not live: the map announces its own loading once it mounts. */}
+      <p className="sd-map-note">Đang tải bản đồ…</p>
+    </div>
+  ),
+})
 
 const provinces = [
   ['01', 'Hà Nội'], // taste-skill-ignore: province code, not numbering
@@ -166,8 +186,11 @@ function CallRow({
 
 export default function SafetyDirectoryFlow({
   trigger,
+  mapKey = null,
 }: {
   trigger: SafetyDirectoryTrigger
+  /** Goong tile key from runtime config; without it the page shows the list only. */
+  mapKey?: string | null
 }) {
   const [provinceCode, setProvinceCode] = useState('')
   const [manualLocation, setManualLocation] = useState('')
@@ -184,6 +207,9 @@ export default function SafetyDirectoryFlow({
     'pending',
   )
   const [pickArea, setPickArea] = useState(false)
+  // The map loads only after this tap: Goong then sees the area on screen.
+  const [mapOpen, setMapOpen] = useState(false)
+  const [activeId, setActiveId] = useState<string | null>(null)
   const requestSeq = useRef(0)
   const copyTimer = useRef<number | undefined>(undefined)
   const areaTitle = useRef<HTMLHeadingElement>(null)
@@ -249,6 +275,7 @@ export default function SafetyDirectoryFlow({
     setError(false)
     setResult(null)
     setTypeFilter('ALL')
+    setActiveId(null)
     try {
       const body =
         'provinceCode' in request
@@ -340,6 +367,25 @@ export default function SafetyDirectoryFlow({
     : position === 'failed'
       ? 'Không lấy được vị trí. Chọn khu vực bên dưới.'
       : ''
+  const userPoint =
+    lastRequest !== null && 'nearLocation' in lastRequest
+      ? lastRequest.nearLocation
+      : null
+  const places: MapPlace[] = shown.flatMap((entry) =>
+    entry.location
+      ? [
+          {
+            id: entry.directoryEntryId,
+            name: entry.name,
+            latitude: entry.location.latitude,
+            longitude: entry.location.longitude,
+            detail: distanceLine(entry),
+            phone: entry.phone,
+          },
+        ]
+      : [],
+  )
+  const canMap = Boolean(mapKey) && places.length > 0
   const hasBothTypes =
     areaEntries.some((e) => e.type === 'FACILITY') &&
     areaEntries.some((e) => e.type === 'HOTLINE')
@@ -576,68 +622,116 @@ export default function SafetyDirectoryFlow({
                 </button>
               )}
             </div>
-            {shown.length === 0 ? (
-              <div className="safety-directory-state sd-rise">
-                <p>
-                  {areaEntries.length === 0
-                    ? 'Khu vực này chưa có cơ sở hoặc đường dây riêng đã rà soát. Bạn có thể gọi các đường dây toàn quốc ở đầu trang.'
-                    : 'Không có kết quả thuộc loại này trong khu vực.'}
-                </p>
-                {areaEntries.length > 0 && (
-                  <button
-                    type="button"
-                    className="sd-btn"
-                    onClick={() => setTypeFilter('ALL')}
-                  >
-                    Xem tất cả loại
-                  </button>
-                )}
+            {canMap && (
+              <div className="sd-map-bar sd-rise">
+                <button
+                  type="button"
+                  className="sd-map-toggle"
+                  aria-expanded={mapOpen}
+                  aria-controls={mapOpen ? 'sd-map-panel' : undefined}
+                  onClick={() => setMapOpen((open) => !open)}
+                >
+                  <MapIcon aria-hidden="true" size={18} />
+                  {mapOpen ? 'Ẩn bản đồ' : 'Xem trên bản đồ'}
+                </button>
+                <span className="sd-map-privacy">
+                  Bản đồ do Goong cung cấp. Khi mở, Goong thấy khu vực bản đồ
+                  đang hiển thị.
+                </span>
               </div>
-            ) : (
-              <ul className="sd-grid">
-                {shown.map((entry, index) => {
-                  const source = httpUrl(entry.sourceReference)
-                  const date = reviewedDate(entry)
-                  return (
-                    <li
-                      key={entry.directoryEntryId}
-                      className="sd-entry sd-rise"
-                      style={{ '--i': index } as React.CSSProperties}
-                    >
-                      <h3>{entry.name}</h3>
-                      <p className="sd-meta">
-                        {[areaLine(entry), distanceLine(entry)]
-                          .filter(Boolean)
-                          .join(' · ')}
-                      </p>
-                      {entry.address && (
-                        <p className="sd-address">
-                          <MapPin aria-hidden="true" size={16} />
-                          <span>{entry.address}</span>
-                        </p>
-                      )}
-                      <CallRow
-                        id={entry.directoryEntryId}
-                        phone={entry.phone}
-                        label={entry.name}
-                        copyState={copyState}
-                        onCopy={(id, phone) => void copyPhone(id, phone)}
-                      />
-                      <p className="sd-source">
-                        {date && <span>Đã rà soát {date} · </span>}
-                        {source ? (
-                          <a href={source} target="_blank" rel="noreferrer">
-                            {entry.sourceName}
-                          </a>
-                        ) : (
-                          <span>{entry.sourceName}</span>
-                        )}
-                      </p>
-                    </li>
-                  )
-                })}
-              </ul>
             )}
+            <div
+              className="sd-results-body"
+              data-map={(canMap && mapOpen) || undefined}
+            >
+              {canMap && mapOpen && mapKey && (
+                <div id="sd-map-panel" className="sd-map-wrap">
+                  <SafetyDirectoryMap
+                    tileKey={mapKey}
+                    places={places}
+                    user={userPoint}
+                    activeId={activeId}
+                    onActivate={setActiveId}
+                  />
+                </div>
+              )}
+              {shown.length === 0 ? (
+                <div className="safety-directory-state sd-rise">
+                  <p>
+                    {areaEntries.length === 0
+                      ? 'Khu vực này chưa có cơ sở hoặc đường dây riêng đã rà soát. Bạn có thể gọi các đường dây toàn quốc ở đầu trang.'
+                      : 'Không có kết quả thuộc loại này trong khu vực.'}
+                  </p>
+                  {areaEntries.length > 0 && (
+                    <button
+                      type="button"
+                      className="sd-btn"
+                      onClick={() => setTypeFilter('ALL')}
+                    >
+                      Xem tất cả loại
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <ul className="sd-grid">
+                  {shown.map((entry, index) => {
+                    const source = httpUrl(entry.sourceReference)
+                    const date = reviewedDate(entry)
+                    return (
+                      <li
+                        key={entry.directoryEntryId}
+                        className="sd-entry sd-rise"
+                        style={{ '--i': index } as React.CSSProperties}
+                        data-active={
+                          (mapOpen && activeId === entry.directoryEntryId) ||
+                          undefined
+                        }
+                        onMouseEnter={
+                          mapOpen && entry.location
+                            ? () => setActiveId(entry.directoryEntryId)
+                            : undefined
+                        }
+                        onFocus={
+                          mapOpen && entry.location
+                            ? () => setActiveId(entry.directoryEntryId)
+                            : undefined
+                        }
+                      >
+                        <h3>{entry.name}</h3>
+                        <p className="sd-meta">
+                          {[areaLine(entry), distanceLine(entry)]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </p>
+                        {entry.address && (
+                          <p className="sd-address">
+                            <MapPin aria-hidden="true" size={16} />
+                            <span>{entry.address}</span>
+                          </p>
+                        )}
+                        <CallRow
+                          id={entry.directoryEntryId}
+                          phone={entry.phone}
+                          label={entry.name}
+                          copyState={copyState}
+                          onCopy={(id, phone) => void copyPhone(id, phone)}
+                        />
+                        <p className="sd-source">
+                          {date && <span>Đã rà soát {date} · </span>}
+                          {source ? (
+                            <a href={source} target="_blank" rel="noreferrer">
+                              {entry.sourceName}
+                            </a>
+                          ) : (
+                            <span>{entry.sourceName}</span>
+                          )}
+                        </p>
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
+            </div>
           </>
         )}
         {!loading && result && (

@@ -1008,6 +1008,8 @@ export interface components {
             verifiedAt: string;
             /** @description Approximate great-circle kilometres for nearLocation results; null for area and nationwide entries. */
             distanceKm?: number | null;
+            /** @description Reviewed facility coordinates for showing the place on a map; null when the entry has none (hotlines, facilities without a reviewed point). */
+            location?: components["schemas"]["SafetyDirectoryLocation"] | null;
         };
         SafetyDirectoryAdminEntry: {
             /** Format: uuid */

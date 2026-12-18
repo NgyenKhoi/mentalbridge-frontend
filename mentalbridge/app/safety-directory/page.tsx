@@ -16,5 +16,8 @@ export default async function SafetyDirectoryPage({
   const trigger: SafetyDirectoryTrigger =
     query.trigger === 'positive-item-9' ? 'POSITIVE_ITEM_9' : 'HELP_NOW'
 
-  return <SafetyDirectoryFlow trigger={trigger} />
+  // Read at request time so staging can set the key without a rebuild (ADR 0056).
+  const mapKey = process.env.GOONG_MAPTILES_KEY?.trim() || null
+
+  return <SafetyDirectoryFlow trigger={trigger} mapKey={mapKey} />
 }
