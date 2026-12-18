@@ -4,7 +4,11 @@
 // wins; the last row is silence. Guide and moments keep their higher priority and never come through here.
 import type { CompanionCommitment, CompanionState } from './companion-contract'
 import type { MamLineAction } from './mam-lines'
-import { activeStressChapter, chapterDay } from '@/stress/stress-model'
+import {
+  activeStressChapter,
+  chapterDay,
+  recallSession,
+} from '@/stress/stress-model'
 import { COMMITMENT_PHRASE, dueCommitment } from './companion-copy'
 import type { MamIntent } from './mam-orchestrator'
 import {
@@ -87,13 +91,8 @@ export function decideMamDaily(input: MamDecisionInput): MamDecision | null {
       text: commitmentAskLine(due, today),
     }
   const yesterday = companion?.sessions
-    ?.filter(
-      (item) =>
-        daysBetween(item.localDate, today) === 1 &&
-        item.after !== null &&
-        item.before - item.after >= 2,
-    )
-    .at(-1)
+    ? recallSession(companion.sessions, today)
+    : null
   if (yesterday && !input.safety)
     return {
       kind: 'line',

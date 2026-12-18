@@ -8,7 +8,10 @@ import {
   activeStressChapter,
   chapterDay,
   chapterSessions,
+  bestTool,
   needsHelp,
+  previousFinished,
+  recallSession,
   resultCopy,
   sessionDay,
   todayOpenSession,
@@ -76,6 +79,25 @@ describe('mobile stress chapter model', () => {
     expect(
       todayOpenSession([session('2026-12-18', null)], '2026-12-18'),
     ).not.toBeNull()
+    expect(
+      todayOpenSession(
+        [session('2026-12-18', null)],
+        '2026-12-18',
+        '2026-12-19',
+      ),
+    ).toBeNull()
+  })
+
+  it('recalls yesterday only when the drop is meaningful and picks the best tool', () => {
+    const sessions = [
+      session('2026-12-17', 7, { id: '10000000-0000-4000-8000-000000000102', tool: 'BREATHE' }),
+      session('2026-12-17', 4, { id: '10000000-0000-4000-8000-000000000103', tool: 'BREATHE', createdAt: '2026-12-17T09:00:00.000Z' }),
+      session('2026-12-16', 2, { id: '10000000-0000-4000-8000-000000000104', tool: 'STRETCH' }),
+      session('2026-12-18', 1, { id: '10000000-0000-4000-8000-000000000105' }),
+    ]
+    expect(recallSession(sessions, '2026-12-18')?.id).toBe('10000000-0000-4000-8000-000000000103')
+    expect(previousFinished(sessions, '10000000-0000-4000-8000-000000000105')?.localDate).toBe('2026-12-17')
+    expect(bestTool(sessions)).toBe('BREATHE')
   })
 
   it('offers human help at after 9+ or before 10 and Mầm when stress rises', () => {

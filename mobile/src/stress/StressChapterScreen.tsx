@@ -28,6 +28,7 @@ import {
 import {
   chapterDay,
   chapterSessions,
+  MAX_STRESS_FACTORS,
   needsHelp,
   resultCopy,
   sessionDay,
@@ -186,7 +187,11 @@ export default function StressChapterScreen() {
     try {
       const loaded = await loadStressState(accountId, today)
       setData(loaded)
-      const unfinished = todayOpenSession(loaded.sessions, today)
+      const unfinished = todayOpenSession(
+        loaded.sessions,
+        today,
+        loaded.chapter?.startedOn ?? null,
+      )
       if (unfinished) {
         setActiveSession(unfinished)
         setBefore(unfinished.before)
@@ -449,7 +454,7 @@ export default function StressChapterScreen() {
                   setFactors((current) =>
                     current.includes(value)
                       ? current.filter((item) => item !== value)
-                      : current.length < 3
+                      : current.length < MAX_STRESS_FACTORS
                         ? [...current, value]
                         : current,
                   )

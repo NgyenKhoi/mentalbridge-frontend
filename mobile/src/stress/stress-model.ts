@@ -2,10 +2,12 @@ import type {
   CompanionChapter,
   CompanionStressFactor,
   CompanionStressSession,
+  CompanionStressTool,
 } from '@/mam/core/companion-contract'
 import { daysBetween } from '@/mam/core/mam-trajectory'
 
 export const STRESS_DAYS = 7
+export const MAX_STRESS_FACTORS = 3
 export const STRESS_FACTORS: readonly {
   value: CompanionStressFactor
   label: string
@@ -33,6 +35,15 @@ export const WHO5_OPTIONS = [
   { value: 1, label: 'Thỉnh thoảng' },
   { value: 0, label: 'Không lúc nào' },
 ] as const
+export const TOOL_LABEL: Record<NonNullable<CompanionStressTool>, string> = {
+  BREATHE: 'Thở chậm',
+  STRETCH: 'Thả lỏng cơ thể',
+  WRITE_OFF: 'Viết ra điều đang nặng lòng',
+  NONE: 'Không dùng bài tập',
+}
+export type QuickTool = 'BREATHE' | 'STRETCH'
+export const isQuickTool = (tool: CompanionStressTool): tool is QuickTool =>
+  tool === 'BREATHE' || tool === 'STRETCH'
 export const who5Score = (items: readonly number[]) =>
   items.reduce((sum, value) => sum + value, 0) * 4
 
@@ -73,12 +84,69 @@ export function chapterSessions(
         a.createdAt.localeCompare(b.createdAt),
     )
 }
+export function recallSession(
+  sessions: readonly CompanionStressSession[],
+  today: string,
+) {
+  return (
+    sessions
+      .filter(
+        (item) =>
+          item.after !== null &&
+          daysBetween(item.localDate, today) === 1 &&
+          item.before - item.after >= 2,
+      )
+      .sort(
+        (a, b) =>
+          a.localDate.localeCompare(b.localDate) ||
+          a.createdAt.localeCompare(b.createdAt),
+      )
+      .at(-1) ?? null
+  )
+}
+export function previousFinished(
+  sessions: readonly CompanionStressSession[],
+  exceptId?: string,
+) {
+  return (
+    sessions
+      .filter((item) => item.after !== null && item.id !== exceptId)
+      .sort(
+        (a, b) =>
+          b.localDate.localeCompare(a.localDate) ||
+          b.createdAt.localeCompare(a.createdAt),
+      )
+      .at(0) ?? null
+  )
+}
+export function bestTool(sessions: readonly CompanionStressSession[]) {
+  const scores = new Map<QuickTool, { total: number; count: number }>()
+  for (const item of sessions) {
+    if (item.after === null || !isQuickTool(item.tool)) continue
+    const current = scores.get(item.tool) ?? { total: 0, count: 0 }
+    current.total += item.before - item.after
+    current.count += 1
+    scores.set(item.tool, current)
+  }
+  return [...scores.entries()]
+    .filter(([, value]) => value.count >= 2)
+    .sort((a, b) => b[1].total / b[1].count - a[1].total / a[1].count)
+    .at(0)?.[0] ?? null
+}
 export const todayOpenSession = (
   sessions: readonly CompanionStressSession[],
   today: string,
+  startedOn?: string | null,
 ) =>
   sessions
-    .filter((item) => item.localDate === today && item.after === null)
+    .filter(
+      (item) =>
+        item.localDate === today &&
+        item.after === null &&
+        (!startedOn ||
+          (sessionDay(startedOn, item.localDate) >= 1 &&
+            sessionDay(startedOn, item.localDate) <= STRESS_DAYS)),
+    )
     .at(-1) ?? null
 export const needsHelp = (before: number, after: number) =>
   after >= 9 || before === 10
