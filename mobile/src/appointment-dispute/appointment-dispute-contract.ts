@@ -17,6 +17,14 @@ const appointmentDisputeEvidenceTypeSchema = z.enum([
   'CONNECTION_INCIDENT',
   'PROVIDER_INCIDENT',
 ])
+export const appointmentDisputeEvidenceImageSchema = z.strictObject({
+  id: id,
+  mediaType: z.enum(['image/jpeg', 'image/png', 'image/webp']),
+  fileBytes: z.number().int().positive().max(5_242_880),
+  createdAt: instant,
+  url: z.string().url().nullable(),
+  urlExpiresAt: instant.nullable(),
+})
 const appointmentDisputeResolutionOutcomeSchema = z.enum([
   'UPHOLD_RECORDED_OUTCOME',
   'RELEASE_USER_CREDIT',
@@ -67,6 +75,7 @@ export const appointmentDisputeSchema = z
       .enum(['NONE', 'ALREADY_AVAILABLE', 'ADJUSTED_RELEASED'])
       .nullable(),
     version,
+    evidenceImages: z.array(appointmentDisputeEvidenceImageSchema).max(3).default([]),
   })
   .refine(
     (value) =>
@@ -87,6 +96,9 @@ export const appointmentDisputeSchema = z
   )
 
 export type AppointmentDispute = z.infer<typeof appointmentDisputeSchema>
+export type AppointmentDisputeEvidenceImage = z.infer<
+  typeof appointmentDisputeEvidenceImageSchema
+>
 export type AppointmentDisputeReason = z.infer<
   typeof appointmentDisputeReasonSchema
 >

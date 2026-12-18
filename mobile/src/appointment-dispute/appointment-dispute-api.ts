@@ -7,6 +7,8 @@ import { commandKeySchema } from '@/appointments/appointment-contract'
 import {
   appointmentDisputeSchema,
   openAppointmentDisputeSchema,
+  appointmentDisputeEvidenceImageSchema,
+  type AppointmentDisputeEvidenceImage,
   type AppointmentDispute,
   type OpenAppointmentDispute,
 } from './appointment-dispute-contract'
@@ -18,6 +20,12 @@ export interface AppointmentDisputeApi {
     body: OpenAppointmentDispute,
     key: string,
   ): Promise<AppointmentDispute>
+  uploadEvidence?(
+    appointmentId: string,
+    file: { uri: string; name: string; type: string; size: number },
+    key: string,
+    onProgress?: (percent: number) => void,
+  ): Promise<AppointmentDisputeEvidenceImage>
 }
 
 function mismatch(): never {
@@ -64,6 +72,27 @@ export function createAppointmentDisputeApi(
         value.reasonCode !== body.reasonCode
       )
         mismatch()
+      return value
+    },
+    async uploadEvidence(appointmentId, file, key, onProgress) {
+      const target = path(appointmentId, 'USER')
+      const body = new FormData()
+      body.append('file', { uri: file.uri, name: file.name, type: file.type } as never)
+      const value = appointmentDisputeEvidenceImageSchema.parse(
+        (
+          await client.post(
+            `/api/v1/appointments/${encodeURIComponent(target.id)}/dispute/evidence-images`,
+            body,
+            {
+              headers: { 'Idempotency-Key': commandKeySchema.parse(key) },
+              timeout: 60_000,
+              onUploadProgress: (event) => {
+                if (event.total) onProgress?.(Math.round((event.loaded / event.total) * 100))
+              },
+            },
+          )
+        ).data,
+      )
       return value
     },
   }
