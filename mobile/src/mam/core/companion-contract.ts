@@ -7,6 +7,13 @@ export type CompanionCommitment = Schemas['CompanionCommitment']
 export type CompanionFocus = Schemas['CompanionFocus']
 export type CompanionFocusGoal = Schemas['CompanionFocusGoal']
 export type CompanionChapter = Schemas['CompanionChapter']
+export type CompanionStressSession = Schemas['CompanionStressSession']
+export type CompanionStressTool = Schemas['CompanionStressTool']
+export type CompanionStressFactor = Schemas['CompanionStressFactors'][number]
+export type CreateCompanionStressSessionRequest =
+  Schemas['CreateCompanionStressSessionRequest']
+export type UpdateCompanionStressSessionRequest =
+  Schemas['UpdateCompanionStressSessionRequest']
 export type CompanionChapterInput = Schemas['CompanionChapterInput']
 export type CompanionChapterRating = Schemas['CompanionChapterRating']
 export type CompanionChapterObstacle = Schemas['CompanionChapterObstacle']
