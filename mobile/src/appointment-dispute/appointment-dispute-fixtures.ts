@@ -1,3 +1,5 @@
+import type { AppointmentDisputeEvidenceImage } from './appointment-dispute-contract'
+
 export const disputeFixture = {
   id: '40a7e5d8-7960-42fb-9706-e642f849b78f',
   appointmentId: '10a7e5d8-7960-42fb-9706-e642f849b78f',
@@ -19,4 +21,5 @@ export const disputeFixture = {
   resultingSessionOutcome: null,
   creditAction: null,
   version: 0,
+  evidenceImages: [] as AppointmentDisputeEvidenceImage[],
 } as const

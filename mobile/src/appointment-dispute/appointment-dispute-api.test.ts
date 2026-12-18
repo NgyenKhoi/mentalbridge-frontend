@@ -104,4 +104,34 @@ describe('MB-726 owner-scoped dispute API boundary', () => {
     ).rejects.toThrow()
     expect(post).not.toHaveBeenCalled()
   })
+
+  it('uploads a validated private evidence image with an idempotency key', async () => {
+    const client = create()
+    const post = jest.spyOn(client, 'post').mockResolvedValue({
+      data: {
+        id: '30a7e5d8-7960-42fb-9706-e642f849b78f',
+        mediaType: 'image/jpeg',
+        fileBytes: 42_000,
+        createdAt: '2026-10-10T17:03:00Z',
+        url: 'https://private.example/evidence.jpg',
+        urlExpiresAt: '2026-10-10T18:03:00Z',
+      },
+    })
+    const api = createAppointmentDisputeApi(client)
+    const file = {
+      uri: 'file:///cache/evidence.jpg',
+      name: 'evidence.jpg',
+      type: 'image/jpeg',
+      size: 42_000,
+    }
+
+    await expect(
+      api.uploadEvidence!(disputeFixture.appointmentId, file, 'appointment-evidence-key'),
+    ).resolves.toMatchObject({ mediaType: 'image/jpeg', fileBytes: 42_000 })
+    expect(post).toHaveBeenCalledWith(
+      `/api/v1/appointments/${disputeFixture.appointmentId}/dispute/evidence-images`,
+      expect.any(FormData),
+      expect.objectContaining({ headers: { 'Idempotency-Key': 'appointment-evidence-key' } }),
+    )
+  })
 })

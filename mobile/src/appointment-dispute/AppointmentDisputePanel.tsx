@@ -1,6 +1,8 @@
 import { randomUUID } from 'expo-crypto'
+import * as ImagePicker from 'expo-image-picker'
+import { File } from 'expo-file-system'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { Image, StyleSheet, View } from 'react-native'
 import { Text } from '@/components/Text'
 import { Pressable } from '@/mam/Pressable'
 
@@ -12,8 +14,10 @@ import { colors, radii, spacing, typography } from '@/theme/tokens'
 import type { AppointmentDisputeApi } from './appointment-dispute-api'
 import type {
   AppointmentDispute,
+  AppointmentDisputeEvidenceImage,
   OpenAppointmentDispute,
 } from './appointment-dispute-contract'
+import { DISPUTE_EVIDENCE_MAX_IMAGES, disputeEvidenceFileProblem } from './dispute-evidence'
 import {
   ambiguousDisputeFailure,
   appointmentDisputeCommands,
@@ -110,6 +114,95 @@ function ActionButton({
       <Text style={styles.actionLabel}>{label}</Text>
     </Pressable>
   )
+}
+
+function EvidenceSection({
+  api,
+  appointmentId,
+  images,
+  readOnly = false,
+  onUploaded,
+}: Readonly<{
+  api: AppointmentDisputeApi
+  appointmentId: string
+  images: readonly AppointmentDisputeEvidenceImage[]
+  readOnly?: boolean
+  onUploaded: (image: AppointmentDisputeEvidenceImage) => void
+}>) {
+  const [busy, setBusy] = useState(false)
+  const [progress, setProgress] = useState(0)
+  const [notice, setNotice] = useState('')
+  const [retryAsset, setRetryAsset] = useState<{
+    uri: string
+    name: string
+    type: string
+    size: number
+  } | null>(null)
+
+  const pick = async (camera: boolean) => {
+    if (images.length >= DISPUTE_EVIDENCE_MAX_IMAGES || !api.uploadEvidence) return
+    setNotice('')
+    const result = camera
+      ? await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 1 })
+      : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsMultipleSelection: false, quality: 1 })
+    if (result.canceled || !result.assets[0]) return
+    const asset = result.assets[0]
+    const file = {
+      uri: asset.uri,
+      name: asset.fileName ?? `evidence-${randomUUID()}.jpg`,
+      type: asset.mimeType ?? 'image/jpeg',
+      size: asset.fileSize ?? new File(asset.uri).size,
+    }
+    const problem = disputeEvidenceFileProblem(file)
+    if (problem) {
+      setNotice(problem)
+      setRetryAsset(null)
+      return
+    }
+    setRetryAsset(file)
+    setBusy(true)
+    setProgress(0)
+    try {
+      const image = await api.uploadEvidence(appointmentId, file, randomUUID(), setProgress)
+      onUploaded(image)
+      setRetryAsset(null)
+    } catch {
+      setNotice('Chưa tải được ảnh. Hãy thử lại.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <View style={styles.evidenceBox}>
+      <Text style={styles.label}>Ảnh bằng chứng (không bắt buộc)</Text>
+      <Text style={styles.hint}>Tối đa 3 ảnh JPEG, PNG hoặc WebP, mỗi ảnh dưới 5 MB.</Text>
+      {images.length > 0 && (
+        <View style={styles.evidenceGrid}>
+          {images.map((image) => (
+            <View key={image.id} style={styles.evidenceItem}>
+              {image.url ? <ImagePickerPreview uri={image.url} /> : <Text style={styles.hint}>Ảnh đang xử lý</Text>}
+            </View>
+          ))}
+        </View>
+      )}
+      {busy && <Text accessibilityLiveRegion="polite" style={styles.hint}>Đang tải ảnh… {progress}%</Text>}
+      {notice && <Text accessibilityRole="alert" style={styles.error}>{notice}</Text>}
+      {!busy && retryAsset && notice && (
+        <ActionButton label="Thử tải lại" onPress={() => void pick(false)} />
+      )}
+      {!readOnly && images.length < DISPUTE_EVIDENCE_MAX_IMAGES && (
+        <View style={styles.evidenceActions}>
+          <ActionButton disabled={busy} label="Chọn ảnh" onPress={() => void pick(false)} />
+          <ActionButton disabled={busy} label="Chụp ảnh" onPress={() => void pick(true)} />
+        </View>
+      )}
+    </View>
+  )
+}
+
+function ImagePickerPreview({ uri }: Readonly<{ uri: string }>) {
+  return <Image accessibilityLabel="Ảnh bằng chứng đã gửi" source={{ uri }} style={styles.evidenceImage} />
 }
 
 export function AppointmentDisputePanel({
@@ -321,8 +414,31 @@ export function AppointmentDisputePanel({
           <Text style={styles.body}>
             Lý do: {reasonLabel(dispute.reasonCode)}
           </Text>
+          {dispute.status !== 'OPEN' && dispute.evidenceImages.length > 0 ? (
+            <EvidenceSection
+              api={api}
+              appointmentId={appointment.id}
+              images={dispute.evidenceImages}
+              readOnly
+              onUploaded={() => undefined}
+            />
+          ) : null}
           {dispute.status === 'OPEN' ? (
             <>
+              {dispute.openedByRole === 'USER' && api.uploadEvidence ? (
+                <EvidenceSection
+                  api={api}
+                  appointmentId={appointment.id}
+                  images={dispute.evidenceImages}
+                  onUploaded={(image) =>
+                    setDispute((current) =>
+                      current
+                        ? { ...current, evidenceImages: [...current.evidenceImages, image] }
+                        : current,
+                    )
+                  }
+                />
+              ) : null}
               <Text style={styles.hint}>
                 Yêu cầu do máy chủ xác nhận lúc{' '}
                 {dateLabel(dispute.openedAt, timeZone)}. Kết quả sẽ xuất hiện
@@ -497,6 +613,18 @@ export function AppointmentDisputePanel({
 }
 
 const styles = StyleSheet.create({
+  evidenceBox: {
+    backgroundColor: colors.surface,
+    borderColor: colors.line,
+    borderRadius: radii.control,
+    borderWidth: 1,
+    gap: spacing.md,
+    padding: spacing.md,
+  },
+  evidenceGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  evidenceItem: { height: 88, width: 88 },
+  evidenceImage: { borderRadius: radii.control, height: 88, width: 88 },
+  evidenceActions: { flexDirection: 'row', gap: spacing.sm },
   panel: {
     backgroundColor: colors.surfaceSoft,
     borderColor: colors.tealPale,
