@@ -36,7 +36,17 @@ export interface Media {
   mute(value: boolean): Promise<void>
   resume(connection: Connection): Promise<void>
   audio(): Promise<void>
+  /** Loudness of the Agent's voice as played now, 0..1; drives Mầm's motion so it follows the audio, not the state hint. */
+  level?(): number
   close(): void
+}
+
+/** RMS of one analyser frame, scaled so normal speech sits around 0.4-0.8. */
+export function speechLevel(samples: Float32Array) {
+  let sum = 0
+  for (const value of samples) sum += value * value
+  const rms = Math.sqrt(sum / Math.max(1, samples.length))
+  return Math.min(1, rms * 6)
 }
 export function admittedAgent(
   connection: Connection,
@@ -81,6 +91,30 @@ export class LiveKitVoiceMedia implements Media {
   private seenExpression: unknown
   private spentExpression: unknown
   private readonly outputs = new Map<RemoteTrack, HTMLMediaElement>()
+  private meter: { context: AudioContext; analyser: AnalyserNode } | undefined
+  private samples: Float32Array<ArrayBuffer> | undefined
+  level() {
+    if (!this.meter || !this.samples || this.suspended) return 0
+    this.meter.analyser.getFloatTimeDomainData(this.samples)
+    return speechLevel(this.samples)
+  }
+  // Decorative only: a browser without Web Audio keeps the state-driven motion.
+  private measure(track: RemoteTrack) {
+    if (this.meter || typeof AudioContext === 'undefined') return
+    try {
+      const context = new AudioContext()
+      const analyser = context.createAnalyser()
+      analyser.fftSize = 512
+      context
+        .createMediaStreamSource(new MediaStream([track.mediaStreamTrack]))
+        .connect(analyser)
+      void context.resume().catch(() => undefined)
+      this.meter = { context, analyser }
+      this.samples = new Float32Array(analyser.fftSize)
+    } catch {
+      this.meter = undefined
+    }
+  }
   async permission() {
     setLogLevel(LogLevel.silent)
     const microphone = await createLocalAudioTrack({
@@ -154,6 +188,7 @@ export class LiveKitVoiceMedia implements Media {
       element.hidden = true
       document.body.append(element)
       this.outputs.set(track, element)
+      this.measure(track)
       if (!this.suspended)
         void element.play().catch(() => {
           if (!this.closed) events.audioBlocked()
@@ -180,6 +215,9 @@ export class LiveKitVoiceMedia implements Media {
       this.outputs.get(track)?.remove()
       track.detach()
       this.outputs.delete(track)
+      // The next subscribed voice track gets its own meter.
+      void this.meter?.context.close().catch(() => undefined)
+      this.meter = undefined
     })
     room.on(RoomEvent.ParticipantAttributesChanged, (changed, participant) => {
       if ('lk.agent.state' in changed) hint(participant)
@@ -271,6 +309,9 @@ export class LiveKitVoiceMedia implements Media {
       element.remove()
     }
     this.outputs.clear()
+    void this.meter?.context.close().catch(() => undefined)
+    this.meter = undefined
+    this.samples = undefined
     this.room?.removeAllListeners()
     const events = this.events
     void this.room?.disconnect(true).catch(() => events?.disconnected())

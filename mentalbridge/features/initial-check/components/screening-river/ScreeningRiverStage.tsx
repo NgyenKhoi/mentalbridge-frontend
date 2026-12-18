@@ -9,6 +9,7 @@ import {
 import { MAM_ONE_SHOT_MS, type MamOneShot } from '@/features/mam/mam-contract'
 
 import { RiverMap, createRiver } from './RiverMap'
+import type { RiverPart } from './river-map'
 import {
   DROWSY_MS,
   IDLE_FIRST_MS,
@@ -42,6 +43,8 @@ export interface ScreeningRiverStageProps {
   startAtDock: boolean
   /** Mầm has crossed the bridge and reached the first GAD-7 station. */
   onCrossed: () => void
+  /** One questionnaire on its own: the map shows only that reach and its stations. */
+  part?: RiverPart
 }
 
 const MAM_SIZE = 96
@@ -164,6 +167,7 @@ export function ScreeningRiverStage({
   finishing,
   startAtDock,
   onCrossed,
+  part,
 }: ScreeningRiverStageProps) {
   const stageRef = useRef<HTMLDivElement>(null)
   const mamRef = useRef<HTMLDivElement>(null)
@@ -254,9 +258,15 @@ export function ScreeningRiverStage({
       ref={stageRef}
       className="sr-stage"
       data-motion={reducedMotion ? 'off' : 'on'}
+      data-part={part}
       aria-hidden="true"
     >
-      <RiverMap stepIndex={stepIndex} answered={answered} bind={river.bind} />
+      <RiverMap
+        stepIndex={stepIndex}
+        answered={answered}
+        bind={river.bind}
+        part={part}
+      />
       <div
         ref={mamRef}
         className="sr-mam"

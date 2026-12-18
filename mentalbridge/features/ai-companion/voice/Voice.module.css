@@ -261,6 +261,8 @@
   border: 1px solid var(--line);
   background: var(--teal-pale);
   transition: background 240ms ease;
+  /* --voice-level (0..1) is written every frame from the Agent's audio: the halo breathes with each syllable. */
+  transform: scale(calc(1 + var(--voice-level, 0) * 0.07));
 }
 .ring {
   border: 2px solid transparent;
@@ -270,16 +272,18 @@
   position: absolute;
   top: 50%;
   left: 50%;
-  transform: translate(-50%, -52%);
+  transform: translate(-50%, calc(-52% - var(--voice-level, 0) * 7px))
+    scale(calc(1 + var(--voice-level, 0) * 0.045));
   transition: opacity 240ms ease;
 }
 .stage[data-state='thinking'] .halo {
   animation: breathe 2400ms ease-in-out infinite;
 }
-.stage[data-state='speaking'] .halo {
+/* Speaking visuals follow the voice actually heard, not the Agent's state hint (UI fix v2). */
+.stage[data-voicing='true'] .halo {
   background: var(--amber-soft);
 }
-.stage[data-state='speaking'] .ring {
+.stage[data-voicing='true'] .ring {
   border-color: color-mix(in srgb, var(--amber) 60%, transparent);
   animation: ring 1600ms ease-out infinite;
 }

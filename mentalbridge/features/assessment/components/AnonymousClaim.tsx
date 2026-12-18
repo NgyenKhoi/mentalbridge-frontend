@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { CloudOff, Loader2 } from 'lucide-react'
 
 import { ApiError } from '@/lib/api/api-error'
 import {
@@ -65,15 +66,29 @@ export default function AnonymousClaim() {
 
   if (state === 'saving')
     return (
-      <p className="anonymous-screening" role="status">
-        Đang lưu kết quả vào tài khoản của bạn…
-      </p>
+      <section className="anonymous-claim" data-state="saving">
+        <span className="anonymous-claim-mark" aria-hidden="true">
+          <Loader2 />
+        </span>
+        <p className="anonymous-claim-title" role="status">
+          Đang lưu kết quả vào tài khoản của bạn…
+        </p>
+      </section>
     )
   return (
-    <section className="anonymous-screening" aria-labelledby="claim-title">
-      <h1 id="claim-title">Kết quả chưa được lưu</h1>
+    <section
+      className="anonymous-claim"
+      data-state={state}
+      aria-labelledby="claim-title"
+    >
+      <span className="anonymous-claim-mark" aria-hidden="true">
+        <CloudOff />
+      </span>
+      <h1 id="claim-title" className="anonymous-claim-title">
+        Kết quả chưa được lưu
+      </h1>
       <p role="alert">{messages[state]}</p>
-      <div className="combined-meaning-actions">
+      <div className="anonymous-claim-actions">
         {state === 'retry' ? (
           <button
             className="combined-meaning-primary"
