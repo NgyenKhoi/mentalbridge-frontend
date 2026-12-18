@@ -357,12 +357,8 @@ describe('OnboardingAssessmentJourney', () => {
     }
 
     // Should now reach Step 3: Ý nghĩa kết quả with BOTH PHQ-9 and GAD-7
-    expect(
-      await screen.findByText(/Tâm trạng · PHQ-9/i),
-    ).toBeInTheDocument()
-    expect(
-      screen.getByText(/Lo âu · GAD-7/i),
-    ).toBeInTheDocument()
+    expect(await screen.findByText(/Tâm trạng · PHQ-9/i)).toBeInTheDocument()
+    expect(screen.getByText(/Lo âu · GAD-7/i)).toBeInTheDocument()
     expect(
       screen.getByText('Ý nghĩa kết quả', { selector: 'span' }),
     ).toBeInTheDocument()
