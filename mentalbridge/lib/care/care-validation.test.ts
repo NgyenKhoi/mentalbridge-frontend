@@ -794,6 +794,9 @@ describe('parseAnonymousSessionClaim', () => {
       assessments: [],
     }
     expect(parseAnonymousSessionClaim(claim)).toEqual(claim)
+    // Care's exact PROFILE_REQUIRED body: an explicit null episode (was a BFF 502).
+    const careBody = { ...claim, screeningEpisode: null }
+    expect(parseAnonymousSessionClaim(careBody)).toEqual(careBody)
     for (const bad of [
       null,
       { ...claim, status: 'SAVED' },

@@ -17,12 +17,14 @@ vi.mock(
       stepIndex: number
       answered: number[]
       startAtDock: boolean
+      part?: string
     }) => (
       <div
         data-testid="river"
         data-step={props.stepIndex}
         data-answered={props.answered.join(',')}
         data-dock={String(props.startAtDock)}
+        data-part={props.part ?? 'BOTH'}
       />
     ),
   }),
@@ -186,7 +188,9 @@ function mockCare(submitted: string[]) {
 }
 
 async function answerAndSubmit(button: RegExp) {
-  await userEvent.click(await screen.findByRole('radio', { name: 'Vài ngày' }))
+  await userEvent.click(
+    await screen.findByRole('radio', { name: 'Vài ngày 1–7 ngày' }),
+  )
   await userEvent.click(screen.getByRole('checkbox', { name: /tôi đồng ý/i }))
   await userEvent.click(screen.getByRole('button', { name: button }))
 }
@@ -343,6 +347,9 @@ describe('AnonymousScreening', () => {
 
     await userEvent.click(screen.getByRole('radio', { name: /^Tâm trạng/ }))
     await userEvent.click(screen.getByRole('button', { name: 'Bắt đầu' }))
+    // PHQ-9 alone: the river frames only its own reach (station count: river-map.test.ts).
+    await screen.findByRole('radio', { name: 'Vài ngày 1–7 ngày' })
+    expect(screen.getByTestId('river')).toHaveAttribute('data-part', 'PHQ9')
     await answerAndSubmit(/Xem kết quả/)
 
     await screen.findByRole('heading', { name: 'Kết quả bài PHQ-9 của bạn' })
@@ -350,6 +357,8 @@ describe('AnonymousScreening', () => {
     await userEvent.click(
       screen.getByRole('button', { name: /Làm thêm bài GAD-7/ }),
     )
+    await screen.findByRole('radio', { name: 'Vài ngày 1–7 ngày' })
+    expect(screen.getByTestId('river')).toHaveAttribute('data-part', 'BOTH')
     await answerAndSubmit(/Xem kết quả/)
 
     await screen.findByRole('heading', { name: 'Ý nghĩa chung do Care trả về' })

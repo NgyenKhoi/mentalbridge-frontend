@@ -151,7 +151,9 @@ describe('AssessmentFlow', () => {
     render(<AssessmentFlow mode="anonymous" instrument="PHQ9" />)
     await screen.findByRole('heading', { name: 'PHQ-9 — Sàng lọc triệu chứng' })
 
-    await userEvent.click(screen.getByRole('radio', { name: 'Vài ngày' }))
+    await userEvent.click(
+      screen.getByRole('radio', { name: 'Vài ngày 1–7 ngày' }),
+    )
     await userEvent.click(screen.getByRole('checkbox', { name: /tôi đồng ý/i }))
     await userEvent.click(screen.getByRole('button', { name: /Xem kết quả/ }))
 
@@ -282,7 +284,7 @@ describe('AssessmentFlow', () => {
     render(<AssessmentFlow mode="authenticated" instrument="GAD7" />)
     await screen.findByRole('heading', { name: gadQuestionnaire.title })
     await userEvent.click(
-      screen.getByRole('radio', { name: 'Gần như mỗi ngày' }),
+      screen.getByRole('radio', { name: 'Gần như mỗi ngày 11–14 ngày' }),
     )
     await userEvent.click(screen.getByRole('checkbox', { name: /tôi đồng ý/i }))
     await userEvent.click(screen.getByRole('button', { name: /Xem kết quả/ }))

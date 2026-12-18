@@ -49,6 +49,7 @@ import { useReactiveReducedMotion } from '@/lib/animations/use-reduced-motion'
 
 import { isCalmMode } from './screening-river/river-mam-cues'
 import { ScreeningRiverStage } from './screening-river/ScreeningRiverStage'
+import { OptionLabel } from '@/features/assessment/components/OptionLabel'
 
 import './onboarding-assessment.css'
 
@@ -1354,7 +1355,10 @@ export default function OnboardingAssessmentJourney({
                                 }
                               />
                               <i aria-hidden="true" />
-                              <span>{option.label}</span>
+                              <OptionLabel
+                                label={option.label}
+                                value={option.value}
+                              />
                             </label>
                           )
                         })}

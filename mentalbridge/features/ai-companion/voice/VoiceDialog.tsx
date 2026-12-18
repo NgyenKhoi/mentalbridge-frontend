@@ -317,6 +317,7 @@ export default function VoiceDialog({
               <VoiceMam
                 behavior={mamBehavior}
                 expression={view.expression}
+                level={controller.level}
                 dimmed={view.phase === 'reconnecting'}
                 muted={view.muted}
               />

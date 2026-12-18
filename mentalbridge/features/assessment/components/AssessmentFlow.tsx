@@ -33,6 +33,8 @@ import {
   type AssessmentView,
 } from '@/features/assessment/api/browser-care'
 
+import { OptionLabel } from './OptionLabel'
+
 import './assessment-flow.css'
 
 const levelLabels: Record<ScreeningLevel, string> = {
@@ -728,7 +730,7 @@ export default function AssessmentFlow({
                 }
               />
               <i aria-hidden="true" />
-              <span>{option.label}</span>
+              <OptionLabel label={option.label} value={option.value} />
             </label>
           ))}
         </div>
