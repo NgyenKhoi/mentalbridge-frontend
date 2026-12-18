@@ -685,6 +685,31 @@ describe('parseSafetyDirectory', () => {
     }
   })
 
+  it('keeps a facility location and rejects one outside the globe', () => {
+    const location = { latitude: 16.07955, longitude: 108.14604 }
+    const ok = parseSafetyDirectory({
+      ...validResults(),
+      entries: [
+        { ...validEntry, location },
+        { ...validEntry, location: null },
+      ],
+    })
+    expect(ok?.entries.map((entry) => entry.location)).toEqual([location, null])
+    for (const bad of [
+      { latitude: 91, longitude: 0 },
+      { latitude: 0, longitude: Number.NaN },
+      { latitude: '16', longitude: 108 },
+      'here',
+    ]) {
+      expect(
+        parseSafetyDirectory({
+          ...validResults(),
+          entries: [{ ...validEntry, location: bad }],
+        }),
+      ).toBeNull()
+    }
+  })
+
   it('accepts EMPTY, INVALID_AREA, and UNAVAILABLE states with no entries', () => {
     for (const state of ['EMPTY', 'INVALID_AREA', 'UNAVAILABLE']) {
       const result = parseSafetyDirectory({

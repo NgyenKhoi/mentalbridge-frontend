@@ -396,6 +396,201 @@
 .sd-entry .sd-callrow {
   margin-top: 6px;
 }
+/* Map: opt-in (ADR 0056); the list below stays the full result. */
+.sd-map-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  margin-bottom: 14px;
+}
+.sd-map-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--teal-deep);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    border-color var(--motion-fast) var(--ease-standard),
+    transform var(--motion-fast) var(--ease-standard);
+}
+.sd-map-toggle:hover {
+  border-color: var(--teal);
+}
+.sd-map-toggle:active {
+  transform: scale(0.97);
+}
+.sd-map-toggle[aria-expanded='true'] {
+  background: var(--surface-soft);
+}
+.sd-map-privacy {
+  font-size: 13px;
+}
+.sd-map-wrap {
+  margin-bottom: 16px;
+}
+.sd-map {
+  position: relative;
+  height: 360px;
+  overflow: hidden;
+  border-radius: var(--radius-panel);
+  background: var(--surface-soft);
+}
+/* maplibre sets position: relative on its container; size it instead of insetting. */
+.sd-map-canvas {
+  width: 100%;
+  height: 100%;
+  transition: opacity var(--motion-base) var(--ease-standard);
+}
+.sd-map .maplibregl-map {
+  font: inherit;
+}
+.sd-map .maplibregl-popup-content {
+  padding: 14px 16px;
+  border-radius: 12px;
+  box-shadow: var(--shadow); /* taste-skill-ignore: popup floats over the map */
+}
+.sd-map .maplibregl-popup-close-button {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  color: var(--ink-soft);
+  font-size: 20px;
+}
+/* maplibre zoom buttons are ~29px; on touch they are the only zoom besides pinch. */
+@media (pointer: coarse) {
+  .sd-map .maplibregl-ctrl-group button {
+    width: 44px;
+    height: 44px;
+  }
+}
+/* A failed map shrinks to its one line; the list below carries the result. */
+.sd-map[data-status='failed'] {
+  height: auto;
+}
+.sd-map[data-status='failed'] .sd-map-canvas {
+  display: none;
+}
+.sd-map[data-status='failed'] .sd-map-note {
+  position: static;
+}
+.sd-map[data-status='loading'] .sd-map-canvas,
+.sd-map[data-status='failed'] .sd-map-canvas {
+  opacity: 0;
+}
+.sd-map-note {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 24px;
+  color: var(--ink);
+  font-size: 15px;
+  text-align: center;
+  pointer-events: none;
+}
+.sd-map {
+  --map-me: #2563eb; /* map convention for 'you are here'; no brand blue exists */
+}
+/* The user's mark stays above facility pins where they overlap. */
+.maplibregl-marker:has(.sd-me) {
+  z-index: 2;
+}
+.sd-me {
+  width: 18px;
+  height: 18px;
+  border: 3px solid var(--surface);
+  border-radius: 50%;
+  background: var(--map-me);
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--map-me) 18%, transparent); /* taste-skill-ignore: 'you are here' halo, not depth */
+}
+/* Round pin with the app's hand-heart mark and a short tail; the button is the 44px target. */
+.sd-pin {
+  display: grid;
+  place-items: start center;
+  width: 44px;
+  height: 50px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.sd-pin-head {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: var(--teal);
+  transform-origin: 50% 120%;
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    scale var(--motion-fast) var(--ease-standard);
+}
+.sd-pin-head::after {
+  content: '';
+  position: absolute;
+  bottom: -7px;
+  left: 50%;
+  width: 11px;
+  height: 11px;
+  margin-left: -5.5px;
+  border-right: 2px solid var(--surface);
+  border-bottom: 2px solid var(--surface);
+  background: inherit;
+  transform: rotate(45deg);
+}
+.sd-pin svg {
+  position: relative;
+  color: var(--surface);
+}
+.sd-pin:hover .sd-pin-head,
+.sd-pin[data-active] .sd-pin-head {
+  background: var(--teal-deep);
+  scale: 1.14;
+}
+.sd-pin:focus-visible {
+  outline: 2px solid var(--teal-deep);
+  outline-offset: 2px;
+  border-radius: 12px;
+}
+.sd-popup {
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--ink);
+}
+.sd-popup strong {
+  padding-right: 36px;
+  font-size: 15px;
+}
+.sd-popup-detail {
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+.sd-popup a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--teal-deep);
+  font-weight: 700;
+}
+.sd-entry[data-active] {
+  outline: 2px solid var(--teal);
+  outline-offset: -1px;
+}
 .sd-skeleton {
   display: flex;
   flex-direction: column;
@@ -454,6 +649,25 @@
   .sd-spinner {
     animation: sd-spin 0.9s linear infinite;
   }
+  .sd-map-wrap {
+    animation: sd-rise var(--motion-base) var(--ease-standard) both;
+  }
+  .sd-map[data-status='ready'] .sd-pin-head {
+    animation: sd-drop var(--motion-base) var(--ease-standard) both;
+    animation-delay: calc(var(--i, 0) * 50ms);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sd-map-canvas,
+  .sd-pin-head {
+    transition: none;
+  }
+}
+@keyframes sd-drop {
+  from {
+    opacity: 0;
+    translate: 0 -8px;
+  }
 }
 @keyframes sd-rise {
   from {
@@ -471,9 +685,37 @@
     opacity: 0.55;
   }
 }
+/* Wide screens: list on the left, the map stays in view on the right. */
+@media (min-width: 1024px) {
+  .sd-results-body[data-map] {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    gap: 20px;
+    align-items: start;
+  }
+  .sd-results-body[data-map] > * {
+    grid-row: 1;
+    grid-column: 1;
+  }
+  .sd-results-body[data-map] > .sd-map-wrap {
+    position: sticky;
+    top: 24px;
+    grid-column: 2;
+    margin: 0;
+  }
+  .sd-results-body[data-map] .sd-map {
+    height: min(600px, calc(100vh - 48px));
+  }
+  .sd-results-body[data-map] .sd-grid {
+    grid-template-columns: 1fr;
+  }
+}
 @media (max-width: 768px) {
   .sd-grid {
     grid-template-columns: 1fr;
+  }
+  .sd-map {
+    height: 340px;
   }
 }
 @media (max-width: 560px) {
