@@ -35,12 +35,12 @@ const PLAN_COPY: Record<
   PLUS: {
     eyebrow: 'ĐỒNG HÀNH',
     description: (plan) =>
-      `Có kế hoạch hỗ trợ 14 ngày, ${plan.consultationCredits} buổi tư vấn với chuyên gia mỗi tháng và trò chuyện với Mầm nhiều hơn gói Cơ bản.`,
+      `Có kế hoạch hỗ trợ 14 ngày, ${plan.consultationCredits} buổi tư vấn với chuyên gia mỗi tháng và nhiều token AI hơn gói Cơ bản để trò chuyện với Mầm.`,
   },
   PREMIUM: {
     eyebrow: 'TOÀN DIỆN',
     description: (plan) =>
-      `Dành cho bạn cần chuyên gia đồng hành sát hơn: ${plan.consultationCredits} buổi tư vấn mỗi tháng và hạn mức trò chuyện với Mầm lớn nhất.`,
+      `Dành cho bạn cần chuyên gia đồng hành sát hơn: ${plan.consultationCredits} buổi tư vấn mỗi tháng và nhiều token AI nhất để trò chuyện với Mầm.`,
   },
 }
 
@@ -68,6 +68,19 @@ function planPerks(plan: ServicePlanVersion): ReactNode[] {
       </>,
     )
   if (plan.supportPlanEnabled) perks.push('Kế hoạch hỗ trợ cá nhân')
+  // Paid plans raise the companion's daily AI token budget (journal-ai chat budget per plan).
+  if (plan.planCode === 'PREMIUM')
+    perks.push(
+      <>
+        <strong>Nhiều token AI nhất</strong> khi trò chuyện với Mầm
+      </>,
+    )
+  else if (plan.planCode === 'PLUS')
+    perks.push(
+      <>
+        <strong>Nhiều token AI hơn</strong> khi trò chuyện với Mầm
+      </>,
+    )
   return perks.length > 0 ? perks : FREE_PERKS
 }
 

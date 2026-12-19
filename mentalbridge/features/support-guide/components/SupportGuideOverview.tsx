@@ -8,7 +8,6 @@ import type {
   CombinedScreeningMeaning,
   GuidedJourney,
 } from '@/features/assessment/api/care-contract'
-import { MamAnLoadingState } from '@/features/assessment/components/MamAnLoadingState'
 import {
   ensureCurrentSupportGuide,
   getGuidedJourney,
@@ -18,6 +17,7 @@ import {
 import type { SupportGuide } from '../api/support-guide-contract'
 import GuideLoadError from './GuideLoadError'
 import GuidedJourneySteps from './GuidedJourneySteps'
+import { SupportGuideSkeleton } from './SupportGuideSkeleton'
 import SupportGuideCard, {
   type SupportGuideScorePair,
 } from './SupportGuideCard'
@@ -121,15 +121,7 @@ export default function SupportGuideOverview() {
   return (
     <div className={styles.page}>
       {loading ? (
-        <MamAnLoadingState
-          title={
-            preparing
-              ? 'Đang chuẩn bị gợi ý hỗ trợ của bạn…'
-              : 'Đang tải gợi ý hỗ trợ của bạn…'
-          }
-          description="Mầm An đang đồng hành cùng bạn. Gợi ý và cặp kết quả đã lưu sẽ xuất hiện tại đây."
-          preview="meaning"
-        />
+        <SupportGuideSkeleton preparing={preparing} />
       ) : (
         <>
           {error &&

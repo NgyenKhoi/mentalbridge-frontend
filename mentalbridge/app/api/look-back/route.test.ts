@@ -7,7 +7,7 @@ import {
   makeDashboard,
   makeProgress,
 } from '@/tests/fixtures/look-back'
-import { makeSummary } from '@/tests/fixtures/reassessment-review'
+import { context, makeSummary } from '@/tests/fixtures/reassessment-review'
 
 const auth = vi.hoisted(() => ({
   authenticate: vi.fn(),
@@ -19,6 +19,7 @@ const care = vi.hoisted(() => ({
   history: vi.fn(),
   progress: vi.fn(),
   reassessmentSummaryHistory: vi.fn(),
+  reassessmentContext: vi.fn(),
 }))
 const plans = vi.hoisted(() => ({ current: vi.fn(), history: vi.fn() }))
 const companion = vi.hoisted(() => ({ list: vi.fn() }))
@@ -102,6 +103,10 @@ describe('/api/look-back', () => {
       hasMore: false,
     })
     plans.current.mockRejectedValue(problem(404, 'SUPPORT_PLAN_NOT_FOUND'))
+    care.reassessmentContext.mockResolvedValue({
+      ...context,
+      state: 'INCOMPLETE',
+    })
     // An ended plan that covers every summary window below, unless a test says otherwise.
     plans.history.mockResolvedValue({
       items: [
@@ -286,6 +291,49 @@ describe('/api/look-back', () => {
       pausedDays: 0,
       state: 'IN_PROGRESS',
     }
+
+    describe('a retake whose comparison was never opened', () => {
+      const due = { ...cycle, state: 'REVIEW_DUE', currentDay: 14 }
+      const retake = {
+        ...context,
+        currentPeriod: {
+          startAt: '2026-11-17T09:00:00+07:00',
+          endAt: '2026-12-01T09:00:00+07:00',
+        },
+      }
+
+      it('points the due chặng to the comparison', async () => {
+        plans.current.mockResolvedValue({ supportPlanId: 'p1', cycle: due })
+        care.reassessmentContext.mockResolvedValue(retake)
+        const body = await (await GET(request())).json()
+        expect(body.journey.retakeReviewPending).toBe(true)
+      })
+
+      it('is done once a summary covers the retake', async () => {
+        plans.current.mockResolvedValue({ supportPlanId: 'p1', cycle: due })
+        care.reassessmentContext.mockResolvedValue(retake)
+        care.reassessmentSummaryHistory.mockResolvedValue({
+          items: [makeSummary()],
+          nextCursor: null,
+          hasMore: false,
+        })
+        const body = await (await GET(request())).json()
+        expect(body.journey.retakeReviewPending).toBe(false)
+      })
+
+      it('ignores a retake from before the review day', async () => {
+        plans.current.mockResolvedValue({ supportPlanId: 'p1', cycle: due })
+        care.reassessmentContext.mockResolvedValue({
+          ...retake,
+          currentPeriod: {
+            ...retake.currentPeriod,
+            endAt: '2026-11-10T09:00:00+07:00',
+          },
+        })
+        const body = await (await GET(request())).json()
+        expect(body.journey.retakeReviewPending).toBe(false)
+      })
+    })
 
     it('returns the chapters and the running cycle, and looks back only over the cycle days', async () => {
       care.reassessmentSummaryHistory.mockResolvedValue({

@@ -44,6 +44,8 @@ type TabDescriptor =
   | { id: 'running'; label: string }
 
 const SCREENING_HREF = '/initial-check?purpose=reassessment'
+/** The newest retake set beside the one before, with the self-report form. */
+const COMPARISON_HREF = '/nhin-lai/so-sanh'
 const EXPERT_HREF = '/specialists'
 const NEXT_STEP_HREF = {
   PLAN: '/support-plan',
@@ -578,16 +580,24 @@ export function LookBackView({
           />
           <div className={styles.dueTextGroup}>
             <h2 id="look-back-due" className={styles.dueTitle}>
-              Bạn đã đi hết 14 ngày của chặng {due.chapterNumber}
+              {due.retakeDone
+                ? `Bạn đã làm lại bài sàng lọc của chặng ${due.chapterNumber}`
+                : `Bạn đã đi hết 14 ngày của chặng ${due.chapterNumber}`}
             </h2>
             <p className={styles.dueSubtitle}>
-              {due.saved
-                ? 'Bạn đã ghi cảm nhận. Giờ hãy làm lại bài sàng lọc, khoảng 3 phút, để đặt kết quả mới cạnh lần trước.'
-                : 'Hãy làm lại bài sàng lọc, khoảng 3 phút, để đặt kết quả mới cạnh lần trước. Bạn sẽ ghi vài dòng cảm nhận trước.'}
+              {due.retakeDone
+                ? 'Xem kết quả mới đặt cạnh lần trước và những gì bạn đã chia sẻ trong 14 ngày qua, rồi chọn bước tiếp theo.'
+                : due.saved
+                  ? 'Bạn đã ghi cảm nhận. Giờ hãy làm lại bài sàng lọc, khoảng 3 phút, để đặt kết quả mới cạnh lần trước.'
+                  : 'Hãy làm lại bài sàng lọc, khoảng 3 phút, để đặt kết quả mới cạnh lần trước. Bạn sẽ ghi vài dòng cảm nhận trước.'}
             </p>
           </div>
           <div className={styles.dueActions}>
-            {due.saved ? (
+            {due.retakeDone ? (
+              <Link href={COMPARISON_HREF} className={styles.duePrimaryButton}>
+                Xem so sánh với lần trước
+              </Link>
+            ) : due.saved ? (
               <>
                 <Link href={SCREENING_HREF} className={styles.duePrimaryButton}>
                   Làm lại bài sàng lọc

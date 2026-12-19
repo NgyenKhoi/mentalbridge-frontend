@@ -51,6 +51,18 @@
     min-height: 520px;
   }
 }
+/* Result: the two score cards sit side by side on desktop, like the signed-in result (owner 12-20). */
+.anonymous-screening[data-step='result'] {
+  width: min(100%, 1080px);
+}
+@media (min-width: 1024px) {
+  .anonymous-screening[data-step='result'] .ssc-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .anonymous-screening[data-step='result'] .ssc-grid:has(> :only-child) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 .anonymous-next {
   display: grid;
   gap: var(--space-3);
