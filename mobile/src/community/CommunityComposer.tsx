@@ -3,7 +3,6 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import {
   BackHandler,
   KeyboardAvoidingView,
-  Platform,
   StyleSheet,
   Switch,
   View,
@@ -301,10 +300,7 @@ export function CommunityComposer({
             ? 'Viết nội dung hoặc thêm ảnh, video để đăng.'
             : null
   const footer = (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      style={local.footer}
-    >
+    <KeyboardAvoidingView behavior="padding" style={local.footer}>
       {confirmCancel ? (
         <Reveal style={local.confirm}>
           <Txt style={communityText.body}>

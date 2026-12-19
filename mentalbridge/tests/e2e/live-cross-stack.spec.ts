@@ -84,7 +84,7 @@ async function completePhq9(
       await page.getByRole('button', { name: 'Câu tiếp theo →' }).click()
     }
   }
-  await page.getByRole('checkbox', { name: /tôi đồng ý/i }).check()
+  await expect(page.getByText(/Khi gửi bài, bạn đồng ý/i)).toBeVisible()
   await page.getByRole('button', { name: 'Xem kết quả' }).click()
   await expect(
     page.getByRole('heading', { name: 'Kết quả sàng lọc PHQ-9' }),

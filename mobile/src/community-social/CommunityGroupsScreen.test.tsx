@@ -15,6 +15,7 @@ import {
   circle,
   circleId,
   friendship,
+  peer,
   peerId,
 } from './community-social-fixtures'
 
@@ -37,6 +38,7 @@ async function mount(social: CommunitySocialApi) {
     subject: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
     onBack: jest.fn(),
     onOpenCircle: jest.fn(),
+    onOpenFriends: jest.fn(),
   }
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: Infinity } },
@@ -148,7 +150,10 @@ describe('CommunityGroupsScreen', () => {
     await fireEvent.press(
       await screen.findByRole('checkbox', { name: 'Minh An' }),
     )
-    expect(screen.getByText('Mời bạn bè 1/19')).toBeOnTheScreen()
+    expect(screen.getByText('1/19')).toBeOnTheScreen()
+    expect(
+      screen.getByRole('checkbox', { name: 'Minh An', checked: true }),
+    ).toBeOnTheScreen()
     await press('Tạo nhóm riêng')
     await waitFor(() =>
       expect(social.createCircle).toHaveBeenCalledWith(
@@ -161,6 +166,25 @@ describe('CommunityGroupsScreen', () => {
     )
   })
 
+  it('filters a long friend list by name once it has more than 8 friends', async () => {
+    const names = Array.from({ length: 9 }, (_, index) => `Bạn ${index + 1}`)
+    const friends = names.map((name, index) =>
+      friendship(
+        'FRIENDS',
+        { ...peer, communityProfileId: `${index}`, displayName: name },
+        `f${index}`,
+      ),
+    )
+    await mount(api({ friends: jest.fn(async () => page(friends)) }))
+    await screen.findByText('Buổi sáng dịu nhẹ')
+    await press('Tạo nhóm riêng')
+    await fireEvent.changeText(await screen.findByLabelText('Tìm bạn bè'), '7')
+    expect(screen.getByRole('checkbox', { name: 'Bạn 7' })).toBeOnTheScreen()
+    expect(screen.queryByRole('checkbox', { name: 'Bạn 1' })).toBeNull()
+    await fireEvent.changeText(screen.getByLabelText('Tìm bạn bè'), 'zzz')
+    await screen.findByText('Không có bạn bè nào khớp với tìm kiếm.')
+  })
+
   it('keeps the form and shows the error when creating fails', async () => {
     const social = api({
       createCircle: jest
@@ -170,10 +194,17 @@ describe('CommunityGroupsScreen', () => {
         ),
       friends: jest.fn(async () => page([])),
     })
-    await mount(social)
+    const props = await mount(social)
     await screen.findByText('Buổi sáng dịu nhẹ')
     await press('Tạo nhóm riêng')
-    await screen.findByText('Bạn có thể tạo nhóm trước và mời bạn bè sau.')
+    await screen.findByText('Bạn chưa có bạn bè để mời')
+    expect(
+      screen.getByText(
+        'Bạn vẫn có thể tạo nhóm ngay bây giờ và mời bạn bè sau.',
+      ),
+    ).toBeOnTheScreen()
+    await press('Tìm bạn bè')
+    expect(props.onOpenFriends).toHaveBeenCalled()
     await fireEvent.changeText(screen.getByLabelText('Tên nhóm'), 'Nhóm mới')
     await press('Tạo nhóm riêng')
     await screen.findByText(/Chưa thể xác nhận yêu cầu lúc này/)

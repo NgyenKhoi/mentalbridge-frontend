@@ -37,9 +37,12 @@ async function answerPublishedQuestionnaire(
       await page.getByRole('button', { name: 'Câu tiếp theo →' }).click()
     }
   }
+  // The full disclosure sits behind the one-line consent summary.
+  const consent = page.getByText(/Khi gửi bài, bạn đồng ý/i)
+  await expect(consent).toBeVisible()
+  await consent.click()
   await expect(page.getByText(/Đối với người dùng đã đăng nhập/)).toBeVisible()
   await expect(page.getByText(/Đối với phiên ẩn danh/)).toBeVisible()
-  await page.getByRole('checkbox', { name: /tôi đồng ý/i }).check()
   await page.getByRole('button', { name: 'Xem kết quả' }).click()
   await expect(page.getByRole('heading', { name: resultHeading })).toBeVisible()
   await expect(page.getByText('Có câu trả lời cần bạn lưu ý')).toBeVisible()
@@ -59,14 +62,12 @@ async function answerPublishedGad7(page: Page) {
     page.getByText('Cảm giác hồi hộp, lo lắng hoặc cáu kỉnh'),
   ).toBeVisible()
   for (let item = 1; item <= 7; item += 1) {
-    await page
-      .getByRole('radio', { name: 'Gần như hàng ngày (11-14 ngày)' })
-      .check()
+    await page.getByRole('radio', { name: /^Gần như hàng ngày/ }).check()
     if (item < 7) {
       await page.getByRole('button', { name: 'Câu tiếp theo →' }).click()
     }
   }
-  await page.getByRole('checkbox', { name: /tôi đồng ý/i }).check()
+  await expect(page.getByText(/Khi gửi bài, bạn đồng ý/i)).toBeVisible()
   await page.getByRole('button', { name: 'Xem kết quả' }).click()
   await expect(
     page.getByRole('heading', { name: 'Kết quả sàng lọc GAD-7' }),
@@ -328,9 +329,6 @@ test.describe('Care-backed PHQ-9 screening', () => {
       if (item < 9)
         await page.getByRole('button', { name: 'Câu tiếp theo →' }).click()
     }
-    await page
-      .getByRole('checkbox', { name: /tôi đã đọc và xác nhận/i })
-      .check()
     await page.getByRole('button', { name: 'Xem kết quả' }).click()
 
     await expect(
@@ -633,12 +631,12 @@ test.describe('Care-backed PHQ-9 screening', () => {
     )
 
     const resultHeading = page.getByRole('heading', {
-      name: /^9 \/ 27 Điểm/,
+      name: /^9\/27 điểm/,
     })
     await expect(resultHeading).toBeVisible()
-    await expect(page.locator('.oj-score-card')).toHaveCount(2)
+    await expect(page.locator('.oj-score-cards .ssc')).toHaveCount(2)
     await expect(
-      page.getByRole('heading', { name: /^0 \/ 21 Điểm/ }),
+      page.getByRole('heading', { name: /^0\/21 điểm/ }),
     ).toBeVisible()
     await expect(
       page.getByRole('link', { name: 'Xem hỗ trợ trong khu vực đã chọn' }),

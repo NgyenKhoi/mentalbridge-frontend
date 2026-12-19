@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native'
 
 import { useSession } from '@/auth/session-context'
 import { CommunityInboxBanner } from '@/community-chat/CommunityInboxBanner'
+import { NotificationRealtime } from '@/notifications/NotificationRealtime'
 import { readRuntimeConfig } from '@/config/runtime-config'
 import { CrisisSupportOffsetContext } from '@/crisis-support/crisis-support-offset'
 import { CrisisSupportWidget } from '@/crisis-support/CrisisSupportWidget'
@@ -59,6 +60,9 @@ export function RootNavigator() {
       </CrisisSupportOffsetContext.Provider>
       {session?.role === 'USER' && (
         <CommunityInboxBanner subject={session.subject} />
+      )}
+      {session?.role === 'USER' && status === 'authenticated' && (
+        <NotificationRealtime subject={session.subject} />
       )}
       {!(pathname === '/' && status === 'unauthenticated') &&
         (pathname !== '/community' || status !== 'authenticated') && (

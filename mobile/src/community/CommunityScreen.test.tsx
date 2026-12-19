@@ -41,6 +41,10 @@ let mockSession: AppSession | null = {
 jest.mock('@/auth/session-context', () => ({
   useSession: () => ({ session: mockSession, signOut: jest.fn() }),
 }))
+jest.mock('expo-router', () => ({
+  useFocusEffect: (callback: () => void) =>
+    jest.requireActual('react').useEffect(callback, [callback]),
+}))
 jest.mock('expo-video', () => ({
   useVideoPlayer: jest.fn(),
   VideoView: 'VideoView',
@@ -204,6 +208,16 @@ describe('mobile Community peer-support journey', () => {
       await screen.findByLabelText('Tên hiển thị cộng đồng'),
     ).toHaveDisplayValue('')
     expect(value.saveProfile).not.toHaveBeenCalled()
+  })
+
+  it('reloads the feed when the open Bảng tin tab is tapped again', async () => {
+    const community = api()
+    await mount(community)
+    await screen.findByText(fixturePost.content)
+    expect(community.feed).toHaveBeenCalledTimes(1)
+    await tab('Bảng tin')
+    await waitFor(() => expect(community.feed).toHaveBeenCalledTimes(2))
+    expect(await screen.findByText(fixturePost.content)).toBeOnTheScreen()
   })
 
   it('switches the tab panels and hands the Tin nhắn tab to the route', async () => {

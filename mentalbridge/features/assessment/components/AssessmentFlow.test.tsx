@@ -154,7 +154,6 @@ describe('AssessmentFlow', () => {
     await userEvent.click(
       screen.getByRole('radio', { name: 'Vài ngày 1–7 ngày' }),
     )
-    await userEvent.click(screen.getByRole('checkbox', { name: /tôi đồng ý/i }))
     await userEvent.click(screen.getByRole('button', { name: /Xem kết quả/ }))
 
     await screen.findByRole('heading', { name: 'Kết quả sàng lọc PHQ-9' })
@@ -286,7 +285,6 @@ describe('AssessmentFlow', () => {
     await userEvent.click(
       screen.getByRole('radio', { name: 'Gần như mỗi ngày 11–14 ngày' }),
     )
-    await userEvent.click(screen.getByRole('checkbox', { name: /tôi đồng ý/i }))
     await userEvent.click(screen.getByRole('button', { name: /Xem kết quả/ }))
 
     await screen.findByRole('heading', { name: 'Kết quả sàng lọc GAD-7' })

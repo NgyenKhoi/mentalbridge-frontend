@@ -195,12 +195,14 @@ it('opens an ANYONE direct only after the authoritative ACTIVE response', async 
   await waitFor(() => expect(onOpen).toHaveBeenCalledWith(id))
   expect(api.credential).not.toHaveBeenCalled()
 })
-it('keeps presence opt-out and preserves unsupported typing/receipt preferences on a privacy save', async () => {
+it('has no presence settings and preserves presence, typing and receipt preferences on a privacy save', async () => {
   const api = chatFixtureApi()
   await mount(
     <CommunityChatPrivacy api={api} subject={subject} onBack={jest.fn()} />,
   )
-  await screen.findByRole('switch', { name: 'Hiển thị hoạt động: Tắt' })
+  await screen.findByRole('radio', { name: 'Cần tôi chấp nhận' })
+  expect(screen.queryByText('Trạng thái hoạt động')).toBeNull()
+  expect(screen.queryByRole('switch')).toBeNull()
   await fireEvent.press(
     screen.getByRole('radio', { name: 'Cho phép nhắn trực tiếp' }),
   )
@@ -225,7 +227,7 @@ it('retains a privacy draft on a stale revision and never retries the overwrite 
     <CommunityChatPrivacy api={api} subject={subject} onBack={jest.fn()} />,
   )
   await fireEvent.press(
-    await screen.findByRole('switch', { name: 'Chế độ ẩn: Tắt' }),
+    await screen.findByRole('radio', { name: 'Cho phép nhắn trực tiếp' }),
   )
   await fireEvent.press(
     screen.getByRole('button', { name: 'Lưu quyền riêng tư' }),
@@ -235,7 +237,10 @@ it('retains a privacy draft on a stale revision and never retries the overwrite 
   )
   expect(api.savePrivacy).toHaveBeenCalledTimes(1)
   expect(
-    screen.getByRole('switch', { name: 'Chế độ ẩn: Bật' }),
+    screen.getByRole('radio', {
+      name: 'Cho phép nhắn trực tiếp',
+      checked: true,
+    }),
   ).toBeOnTheScreen()
 })
 function groupApi(

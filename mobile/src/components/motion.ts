@@ -36,6 +36,25 @@ export const bannerEntering: EntryExitAnimationFunction = () => {
   }
 }
 
+/** Dialog card: fades in while it rises 12 px and settles from 94 % to full size over 260 ms. */
+export const dialogEntering: EntryExitAnimationFunction = () => {
+  'worklet'
+  const timing = { duration: 260, easing: emphasisEasing }
+  return {
+    initialValues: {
+      opacity: 0,
+      transform: [{ translateY: 12 }, { scale: 0.94 }],
+    },
+    animations: {
+      opacity: withTiming(1, timing),
+      transform: [
+        { translateY: withTiming(0, timing) },
+        { scale: withTiming(1, timing) },
+      ],
+    },
+  }
+}
+
 /** Banner leaves by fading only. */
 export const bannerExiting: EntryExitAnimationFunction = () => {
   'worklet'

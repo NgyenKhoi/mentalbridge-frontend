@@ -26,6 +26,12 @@ import {
   type CommerceApi,
 } from './commerce-api'
 
+const freePerks = [
+  'Bài sàng lọc và gợi ý hỗ trợ',
+  'Nhật ký và check-in cảm xúc',
+  'Trò chuyện với Mầm mỗi ngày',
+  'Thư viện tài nguyên tự chăm sóc',
+]
 const planNames = { FREE: 'Miễn phí', PLUS: 'Plus', PREMIUM: 'Premium' }
 
 const paymentStatus = {
@@ -286,11 +292,22 @@ export function SubscriptionScreen({ api }: { api: CommerceApi }) {
                     label="Đặt trước cùng lúc"
                     value={String(plan.maxActiveReservations)}
                   />
-                  <Note>
-                    {plan.supportPlanEnabled
-                      ? 'Có kế hoạch hỗ trợ cá nhân.'
-                      : 'Các công cụ tự chăm sóc cơ bản.'}
-                  </Note>
+                  {plan.planCode === 'FREE' ? (
+                    <>
+                      <Note>
+                        Các công cụ tự chăm sóc để bạn hiểu mình hơn mỗi ngày.
+                      </Note>
+                      {freePerks.map((perk) => (
+                        <Note key={perk}>{perk}</Note>
+                      ))}
+                    </>
+                  ) : (
+                    <Note>
+                      {plan.supportPlanEnabled
+                        ? 'Có kế hoạch hỗ trợ cá nhân.'
+                        : 'Các công cụ tự chăm sóc cơ bản.'}
+                    </Note>
+                  )}
                   <Action
                     label={
                       current === plan.planCode

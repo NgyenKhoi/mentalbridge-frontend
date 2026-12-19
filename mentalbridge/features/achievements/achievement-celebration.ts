@@ -9,6 +9,31 @@ export const SEEN_ACHIEVEMENTS_KEY = 'mentalbridge_seen_achievements'
 /** Dispatched after an action that may earn something (a Mầm AI message). */
 export const ACHIEVEMENT_RECHECK_EVENT = 'mentalbridge:achievements-recheck'
 
+/**
+ * Set when the shell's "new achievement" dialog (a server notification) has
+ * already celebrated. The gallery then records what is earned instead of
+ * celebrating the same flower a second time.
+ */
+export const ACHIEVEMENT_NOTICE_KEY = 'mentalbridge_achievement_notice_shown'
+
+export function noteAchievementNoticeShown() {
+  try {
+    localStorage.setItem(ACHIEVEMENT_NOTICE_KEY, '1')
+  } catch {
+    // Storage blocked: the gallery may celebrate once more, harmless.
+  }
+}
+
+function takeAchievementNotice() {
+  try {
+    const shown = localStorage.getItem(ACHIEVEMENT_NOTICE_KEY) !== null
+    if (shown) localStorage.removeItem(ACHIEVEMENT_NOTICE_KEY)
+    return shown
+  } catch {
+    return false
+  }
+}
+
 export const isEarned = (item: AchievementItem) =>
   item.status === 'EARNED' || item.status === 'GRANDFATHERED'
 
@@ -53,7 +78,8 @@ export function findNewAchievements(
     .filter((item) => isEarned(item) && item.unlockedAt)
     .sort((a, b) => Date.parse(a.unlockedAt!) - Date.parse(b.unlockedAt!))
   const seen = readSeenAchievements()
-  if (seen === null) {
+  const noticed = takeAchievementNotice()
+  if (seen === null || noticed) {
     markAchievementsSeen(earned.map(achievementSeenKey))
     return []
   }

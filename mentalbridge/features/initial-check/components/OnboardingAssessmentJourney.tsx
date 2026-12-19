@@ -50,6 +50,7 @@ import { useReactiveReducedMotion } from '@/lib/animations/use-reduced-motion'
 import { isCalmMode } from './screening-river/river-mam-cues'
 import { ScreeningRiverStage } from './screening-river/ScreeningRiverStage'
 import { OptionLabel } from '@/features/assessment/components/OptionLabel'
+import { ScreeningScoreCard } from '@/features/assessment/components/ScreeningScoreCard'
 
 import './onboarding-assessment.css'
 
@@ -677,6 +678,7 @@ export default function OnboardingAssessmentJourney({
     if (phq9Score <= 4) {
       return {
         levelLabel: 'Tối thiểu',
+        level: 'MINIMAL' as const,
         range: 'Tối thiểu (0–4)',
         activeSegment: 0,
         color: '#2e7d32',
@@ -687,6 +689,7 @@ export default function OnboardingAssessmentJourney({
     if (phq9Score <= 9) {
       return {
         levelLabel: 'Nhẹ',
+        level: 'MILD' as const,
         range: 'Nhẹ (5–9)',
         activeSegment: 1,
         color: '#1e5646',
@@ -697,6 +700,7 @@ export default function OnboardingAssessmentJourney({
     if (phq9Score <= 14) {
       return {
         levelLabel: 'Trung bình',
+        level: 'MODERATE' as const,
         range: 'Trung bình (10–14)',
         activeSegment: 2,
         color: '#e65100',
@@ -707,6 +711,7 @@ export default function OnboardingAssessmentJourney({
     if (phq9Score <= 19) {
       return {
         levelLabel: 'Khá nặng',
+        level: 'MODERATELY_SEVERE' as const,
         range: 'Khá nặng (15–19)',
         activeSegment: 3,
         color: '#d84315',
@@ -716,6 +721,7 @@ export default function OnboardingAssessmentJourney({
     }
     return {
       levelLabel: 'Nặng',
+      level: 'SEVERE' as const,
       range: 'Nặng (20–27)',
       activeSegment: 3,
       color: '#c62828',
@@ -728,6 +734,7 @@ export default function OnboardingAssessmentJourney({
     if (gad7Score <= 4) {
       return {
         levelLabel: 'Tối thiểu',
+        level: 'MINIMAL' as const,
         range: 'Tối thiểu (0–4)',
         activeSegment: 0,
         color: '#2e7d32',
@@ -738,6 +745,7 @@ export default function OnboardingAssessmentJourney({
     if (gad7Score <= 9) {
       return {
         levelLabel: 'Nhẹ',
+        level: 'MILD' as const,
         range: 'Nhẹ (5–9)',
         activeSegment: 1,
         color: '#1e5646',
@@ -748,6 +756,7 @@ export default function OnboardingAssessmentJourney({
     if (gad7Score <= 14) {
       return {
         levelLabel: 'Vừa',
+        level: 'MODERATE' as const,
         range: 'Vừa (10–14)',
         activeSegment: 2,
         color: '#e65100',
@@ -757,6 +766,7 @@ export default function OnboardingAssessmentJourney({
     }
     return {
       levelLabel: 'Nặng',
+      level: 'SEVERE' as const,
       range: 'Nặng (15–21)',
       activeSegment: 3,
       color: '#c62828',
@@ -1480,143 +1490,19 @@ export default function OnboardingAssessmentJourney({
               </section>
             )}
 
-            {/* DUAL SCORE CARDS: PHQ-9 AND GAD-7 */}
-            <div className="oj-score-grid">
-              {/* PHQ-9 Result Card */}
-              <div className="oj-score-card">
-                <div className="oj-score-left">
-                  <div className="oj-score-badge">
-                    <span>Chuẩn thang đo quốc tế PHQ-9</span>
-                  </div>
-                  <h2 className="oj-score-title">
-                    {phq9Score} / 27 Điểm — Mức độ{' '}
-                    {phq9LevelInfo.levelLabel.toLowerCase()}
-                  </h2>
-                  <div className="oj-score-subcode">
-                    PHQ-9 DEPRESSION &amp; MOOD SCREENING
-                  </div>
-
-                  <div className="oj-scale-strip">
-                    <div
-                      className={`oj-scale-segment ${phq9LevelInfo.activeSegment === 0 ? 'active' : ''}`}
-                    >
-                      Tối thiểu (0–4)
-                    </div>
-                    <div
-                      className={`oj-scale-segment ${phq9LevelInfo.activeSegment === 1 ? 'active' : ''}`}
-                    >
-                      Nhẹ (5–9)
-                    </div>
-                    <div
-                      className={`oj-scale-segment ${phq9LevelInfo.activeSegment === 2 ? 'active' : ''}`}
-                    >
-                      Trung bình (10–14)
-                    </div>
-                    <div
-                      className={`oj-scale-segment ${phq9LevelInfo.activeSegment === 3 ? 'active' : ''}`}
-                    >
-                      Khá nặng – Nặng (15–27)
-                    </div>
-                  </div>
-                  <p className="oj-score-summary">{phq9LevelInfo.summary}</p>
-                </div>
-
-                <div className="oj-score-right">
-                  <div className="oj-gauge-circle">
-                    <svg className="oj-gauge-svg" viewBox="0 0 100 100">
-                      <circle
-                        cx="50"
-                        cy="50"
-                        r="42"
-                        className="oj-gauge-track"
-                      />
-                      <circle
-                        cx="50"
-                        cy="50"
-                        r="42"
-                        className="oj-gauge-bar"
-                        style={{
-                          strokeDasharray: '264',
-                          strokeDashoffset: `${264 - (264 * Math.min(phq9Score, 27)) / 27}`,
-                          stroke: phq9LevelInfo.color,
-                        }}
-                      />
-                    </svg>
-                    <div className="oj-gauge-number-box">
-                      <span className="oj-gauge-val">{phq9Score}</span>
-                      <span className="oj-gauge-max">/ 27</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* GAD-7 Result Card */}
-              <div className="oj-score-card">
-                <div className="oj-score-left">
-                  <div className="oj-score-badge">
-                    <span>Chuẩn thang đo quốc tế GAD-7</span>
-                  </div>
-                  <h2 className="oj-score-title">
-                    {gad7Score} / 21 Điểm — Mức độ{' '}
-                    {gad7LevelInfo.levelLabel.toLowerCase()}
-                  </h2>
-                  <div className="oj-score-subcode">
-                    MODERATE GENERALIZED ANXIETY SCORE
-                  </div>
-
-                  <div className="oj-scale-strip">
-                    <div
-                      className={`oj-scale-segment ${gad7LevelInfo.activeSegment === 0 ? 'active' : ''}`}
-                    >
-                      Tối thiểu (0–4)
-                    </div>
-                    <div
-                      className={`oj-scale-segment ${gad7LevelInfo.activeSegment === 1 ? 'active' : ''}`}
-                    >
-                      Nhẹ (5–9)
-                    </div>
-                    <div
-                      className={`oj-scale-segment ${gad7LevelInfo.activeSegment === 2 ? 'active' : ''}`}
-                    >
-                      Vừa (10–14)
-                    </div>
-                    <div
-                      className={`oj-scale-segment ${gad7LevelInfo.activeSegment === 3 ? 'active' : ''}`}
-                    >
-                      Nặng (15–21)
-                    </div>
-                  </div>
-                  <p className="oj-score-summary">{gad7LevelInfo.summary}</p>
-                </div>
-
-                <div className="oj-score-right">
-                  <div className="oj-gauge-circle">
-                    <svg className="oj-gauge-svg" viewBox="0 0 100 100">
-                      <circle
-                        cx="50"
-                        cy="50"
-                        r="42"
-                        className="oj-gauge-track"
-                      />
-                      <circle
-                        cx="50"
-                        cy="50"
-                        r="42"
-                        className="oj-gauge-bar"
-                        style={{
-                          strokeDasharray: '264',
-                          strokeDashoffset: `${264 - (264 * Math.min(gad7Score, 21)) / 21}`,
-                          stroke: gad7LevelInfo.color,
-                        }}
-                      />
-                    </svg>
-                    <div className="oj-gauge-number-box">
-                      <span className="oj-gauge-val">{gad7Score}</span>
-                      <span className="oj-gauge-max">/ 21</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
+            <div className="ssc-grid oj-score-cards">
+              <ScreeningScoreCard
+                instrument="PHQ9"
+                score={phq9Score}
+                level={phq9LevelInfo.level}
+                summary={phq9LevelInfo.summary}
+              />
+              <ScreeningScoreCard
+                instrument="GAD7"
+                score={gad7Score}
+                level={gad7LevelInfo.level}
+                summary={gad7LevelInfo.summary}
+              />
             </div>
 
             {/* Clinical Meaning Section */}

@@ -16,18 +16,6 @@
   color: var(--ink-soft);
   font-size: 0.9rem;
 }
-.anonymous-screening-item {
-  display: grid;
-  min-width: 0;
-  align-content: start;
-  gap: var(--space-3);
-}
-.anonymous-screening-meaning {
-  max-width: 68ch;
-  margin: 0;
-  color: var(--ink-soft);
-  line-height: 1.7;
-}
 .anonymous-screening-option {
   display: grid;
   gap: 2px;
@@ -62,13 +50,6 @@
     height: min(calc(100svh - 48px), 760px);
     min-height: 520px;
   }
-}
-/* One questionnaire frames one reach (PART_VIEWBOX, 640 × 316): the box keeps that shape at every
-   width, so the cropped-out reach never shows in a letterbox. */
-.anonymous-river[data-part] {
-  height: auto;
-  min-height: 0;
-  aspect-ratio: 640 / 316;
 }
 .anonymous-next {
   display: grid;

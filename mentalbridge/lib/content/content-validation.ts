@@ -1211,6 +1211,8 @@ const NOTIFICATION_KINDS = new Set([
   'SUPPORT_GUIDE_AVAILABLE',
   'ACCOUNT_STATUS',
   'SUPPORT_PLAN_DAILY_REMINDER',
+  'COMMUNITY_POST_REMOVED',
+  'ACHIEVEMENT_EARNED',
 ])
 const NOTIFICATION_PRIORITIES = new Set(['LOW', 'NORMAL', 'HIGH'])
 const TARGETLESS_NOTIFICATION_ACTIONS: Readonly<Record<string, string>> = {
@@ -1221,6 +1223,8 @@ const TARGETLESS_NOTIFICATION_ACTIONS: Readonly<Record<string, string>> = {
   OPEN_ASSESSMENTS: '/assessments',
   OPEN_SUPPORT_PLAN: '/support-plan',
   OPEN_SPECIALIST_APPOINTMENTS: '/specialist/appointments',
+  OPEN_ACHIEVEMENTS: '/achievements',
+  OPEN_COMMUNITY_GUIDELINES: '/terms',
 }
 const COMMUNITY_CHAT_NOTIFICATION_ACTIONS: Readonly<
   Record<string, { kind: string; segment: string }>

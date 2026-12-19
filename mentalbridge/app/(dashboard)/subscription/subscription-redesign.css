@@ -193,11 +193,12 @@
   top: 8px;
   right: 16px;
   border-radius: 999px;
-  padding: 5px 11px;
-  background: rgba(255, 255, 255, 0.12);
-  color: #fff !important;
-  font-size: 9px;
-  font-weight: 800;
+  padding: 4px 10px;
+  /* Solid mint on the green card: the old 12% white pill was unreadable (owner 12-19). */
+  background: #c9f2dd;
+  color: #0f3d30 !important;
+  font-size: 0.75rem;
+  font-weight: 700;
 }
 
 .svc-tier-top {
