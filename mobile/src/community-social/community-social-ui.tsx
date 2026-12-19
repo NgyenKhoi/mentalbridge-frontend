@@ -288,10 +288,7 @@ export function StickyInput({
   onSend: () => void
 }>) {
   return (
-    <KeyboardAvoidingView
-      behavior="padding"
-      style={styles.footer}
-    >
+    <KeyboardAvoidingView behavior="padding" style={styles.footer}>
       {error ? <CommunityMessage>{error}</CommunityMessage> : null}
       <View style={styles.inputRow}>
         <TextInput

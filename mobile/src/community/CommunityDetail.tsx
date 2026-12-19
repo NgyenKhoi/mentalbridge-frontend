@@ -404,10 +404,7 @@ function CommentComposer({
         : 'Gửi bình luận'
   const editable = !action.busy && !unconfirmed && !query.isError
   return (
-    <KeyboardAvoidingView
-      behavior="padding"
-      style={local.footer}
-    >
+    <KeyboardAvoidingView behavior="padding" style={local.footer}>
       {reply && (
         <View style={local.replying}>
           <Txt

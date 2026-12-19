@@ -4,13 +4,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import { useFocusEffect } from 'expo-router'
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   BackHandler,
   type FlatList,

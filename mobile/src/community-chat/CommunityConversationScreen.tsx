@@ -471,10 +471,7 @@ export function CommunityConversationScreen({
       ? 'Đang gửi…'
       : 'Gửi tin nhắn'
   const footer = value ? (
-    <KeyboardAvoidingView
-      behavior="padding"
-      style={styles.footer}
-    >
+    <KeyboardAvoidingView behavior="padding" style={styles.footer}>
       {saved && (
         <ChatBanner icon="check-circle-outline">
           Tin nhắn đã được lưu. Chưa có xác nhận người nhận đã nhận hoặc đọc.

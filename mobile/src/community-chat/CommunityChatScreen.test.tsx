@@ -237,7 +237,10 @@ it('retains a privacy draft on a stale revision and never retries the overwrite 
   )
   expect(api.savePrivacy).toHaveBeenCalledTimes(1)
   expect(
-    screen.getByRole('radio', { name: 'Cho phép nhắn trực tiếp', checked: true }),
+    screen.getByRole('radio', {
+      name: 'Cho phép nhắn trực tiếp',
+      checked: true,
+    }),
   ).toBeOnTheScreen()
 })
 function groupApi(
