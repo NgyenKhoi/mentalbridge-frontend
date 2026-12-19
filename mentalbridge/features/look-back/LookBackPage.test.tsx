@@ -236,7 +236,7 @@ describe('LookBackPage', () => {
     api.getLookBack.mockResolvedValue(lookBack([summary()], 'REVIEW_DUE'))
     render(<LookBackPage />)
     fireEvent.click(
-      (await screen.findAllByRole('button', { name: 'Khép chặng' }))[0],
+      await screen.findByRole('button', { name: 'Bắt đầu làm lại' }),
     )
 
     const next = screen.getByRole('button', { name: /Tiếp: bài sàng lọc/ })
@@ -275,7 +275,7 @@ describe('LookBackPage', () => {
     api.getLookBack.mockResolvedValue(lookBack([summary()], 'REVIEW_DUE'))
     render(<LookBackPage />)
     fireEvent.click(
-      (await screen.findAllByRole('button', { name: 'Khép chặng' }))[0],
+      await screen.findByRole('button', { name: 'Bắt đầu làm lại' }),
     )
     fireEvent.click(screen.getByRole('radio', { name: /Dễ chịu hơn trước/ }))
     fireEvent.click(screen.getByRole('button', { name: /Tiếp: bài sàng lọc/ }))
@@ -299,7 +299,7 @@ describe('LookBackPage', () => {
     render(<LookBackPage />)
     // Saved answers turn the banner into the next step.
     expect(
-      await screen.findByRole('link', { name: 'Làm bài sàng lọc' }),
+      await screen.findByRole('link', { name: 'Làm lại bài sàng lọc' }),
     ).toHaveAttribute('href', '/initial-check?purpose=reassessment')
     fireEvent.click(screen.getByRole('button', { name: 'Sửa cảm nhận' }))
     expect(
@@ -366,6 +366,30 @@ describe('LookBackPage', () => {
       'href',
       '/specialists',
     )
+  })
+
+  it('lights the days of one mood in the sky, dims the rest and shows all again', async () => {
+    api.getLookBack.mockResolvedValue(lookBack([summary()], 'IN_PROGRESS'))
+    render(<LookBackPage />)
+    const stars = await screen.findAllByRole('button', {
+      name: /^Chặng \d+, ngày \d+,/,
+    })
+    expect(stars.every((star) => !star.dataset.filter)).toBe(true)
+
+    const chip = screen.getByRole('button', { name: /Ngày vui/ })
+    fireEvent.click(chip)
+    expect(chip).toHaveAttribute('aria-pressed', 'true')
+    const lit = stars.filter((star) => star.dataset.filter === 'match')
+    expect(
+      lit.length + stars.filter((s) => s.dataset.filter === 'dim').length,
+    ).toBe(stars.length)
+    expect(screen.getByRole('status')).toHaveTextContent(
+      lit.length > 0 ? `${lit.length} ngày vui` : 'Chưa có ngày vui nào',
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hiện tất cả' }))
+    expect(chip).toHaveAttribute('aria-pressed', 'false')
+    expect(stars.every((star) => !star.dataset.filter)).toBe(true)
   })
 
   it('offers a retry after a failed load', async () => {

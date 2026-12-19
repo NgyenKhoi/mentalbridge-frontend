@@ -159,11 +159,14 @@ export function ChapterDetail({
   chapter,
   titles,
   pointer = false,
+  withPlan = true,
 }: Readonly<{
   chapter: LookBackChapter
   titles: ReadonlyMap<string, string>
   /** Offer the specialist link when a band is moderate or higher. */
   pointer?: boolean
+  /** No plan ran in these days: the plan count has nothing to say. */
+  withPlan?: boolean
 }>) {
   const showPointer =
     pointer && chapter.screening.some((s) => isModerateOrAbove(s.current.level))
@@ -232,11 +235,13 @@ export function ChapterDetail({
           value={chapter.checkInDays}
           previous={chapter.previousCheckInDays}
         />
-        <Metric
-          label="Việc hoàn thành"
-          value={chapter.support.completed}
-          previous={chapter.support.previousCompleted}
-        />
+        {withPlan && (
+          <Metric
+            label="Việc hoàn thành"
+            value={chapter.support.completed}
+            previous={chapter.support.previousCompleted}
+          />
+        )}
       </dl>
       <Mood chapter={chapter} />
       <Done chapter={chapter} titles={titles} />

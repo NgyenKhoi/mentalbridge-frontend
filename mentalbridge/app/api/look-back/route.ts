@@ -3,6 +3,7 @@ import type { NextRequest } from 'next/server'
 import {
   buildJourney,
   defaultClosedChapter,
+  planSpansOf,
 } from '@/features/look-back/look-back-chapters'
 import {
   composeLookBack,
@@ -91,21 +92,25 @@ export async function GET(request: NextRequest) {
   }
 
   const token = user.accessToken
-  const [dashboard, history, companion, appointments, summaries, plan] =
-    await Promise.allSettled([
-      // 90 days reach the older chapters; the rolling view keeps the last 14 local days.
-      careClient.activityDashboard(token, timezone, 90, correlationId),
-      careClient.history(token, undefined, 20, correlationId),
-      companionClient.list(token, correlationId),
-      consultationClient.appointments(token, correlationId),
-      careClient.reassessmentSummaryHistory(
-        token,
-        undefined,
-        50,
-        correlationId,
-      ),
-      supportPlanActionClient.current(token, correlationId),
-    ])
+  const [
+    dashboard,
+    history,
+    companion,
+    appointments,
+    summaries,
+    plan,
+    pastPlans,
+  ] = await Promise.allSettled([
+    // 90 days reach the older chapters; the rolling view keeps the last 14 local days.
+    careClient.activityDashboard(token, timezone, 90, correlationId),
+    careClient.history(token, undefined, 20, correlationId),
+    companionClient.list(token, correlationId),
+    consultationClient.appointments(token, correlationId),
+    careClient.reassessmentSummaryHistory(token, undefined, 50, correlationId),
+    supportPlanActionClient.current(token, correlationId),
+    // shortcut: one page (Care's max 20) of ended plans; page on when someone has ended more than 20.
+    supportPlanActionClient.history(token, 20, undefined, correlationId),
+  ])
   // The mood chart is the point of the page: without it there is nothing to show.
   if (dashboard.status === 'rejected')
     return carryCareSession(
@@ -139,10 +144,14 @@ export async function GET(request: NextRequest) {
   if (companion.status === 'rejected' && !quietlyHidden(companion.reason))
     degraded = true
   if (appointments.status === 'rejected') degraded = true
-  // No plan (or no access to one) is normal; any other failure leaves the running chapter out.
-  if (plan.status === 'rejected' && !quietlyHidden(plan.reason)) degraded = true
   // Without the summaries nothing can say which chapter is open or closed.
   if (summaries.status === 'rejected') degraded = true
+  // No plan (or no access to one) is normal. Any other failure leaves the running chặng out and
+  // makes the plan days unknown, so every summary stays a whole chặng.
+  const plansKnown =
+    (plan.status === 'fulfilled' || quietlyHidden(plan.reason)) &&
+    (pastPlans.status === 'fulfilled' || quietlyHidden(pastPlans.reason))
+  if (!plansKnown) degraded = true
   const journey =
     summaries.status === 'fulfilled'
       ? buildJourney({
@@ -151,6 +160,14 @@ export async function GET(request: NextRequest) {
           cycle:
             plan.status === 'fulfilled' ? (plan.value.cycle ?? null) : null,
           timeZone: timezone,
+          planSpans: plansKnown
+            ? planSpansOf([
+                ...(plan.status === 'fulfilled' ? [plan.value] : []),
+                ...(pastPlans.status === 'fulfilled'
+                  ? pastPlans.value.items
+                  : []),
+              ])
+            : null,
         })
       : null
 

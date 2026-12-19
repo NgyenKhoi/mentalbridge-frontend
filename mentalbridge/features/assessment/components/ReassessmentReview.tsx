@@ -343,10 +343,13 @@ function SelfReportBlock({
 export function ReassessmentReview({
   planReview = false,
   footer,
+  withPlan,
 }: Readonly<{
   /** The one next step, centred under the disclaimer (the flow passes its plan or overview link). */
   footer?: ReactNode
   planReview?: boolean
+  /** false: no plan, so these 14 days are no chặng. undefined while unknown. */
+  withPlan?: boolean
 }>) {
   const { confirm, showActionToast } = useFeedback()
   const [phase, setPhase] = useState<Phase>('loading')
@@ -642,13 +645,19 @@ export function ReassessmentReview({
         style={{ '--rr-i': 0 } as CSSProperties}
       >
         <h2 id={headingId} tabIndex={-1}>
-          {shown ? `Chặng ${shown.number} vừa khép lại` : 'Chặng vừa khép lại'}
+          {withPlan === false
+            ? 'Nhìn lại 14 ngày qua'
+            : shown
+              ? `Chặng ${shown.number} vừa khép lại`
+              : 'Chặng vừa khép lại'}
         </h2>
         {phase !== 'incomplete' && (
           <p>
             {shown
               ? `Từ những gì bạn đã chia sẻ, ${dateRange(shown.startLocalDate, shown.endLocalDate)}.`
-              : 'Từ những gì bạn đã chia sẻ trong chặng này.'}
+              : withPlan === false
+                ? 'Từ những gì bạn đã chia sẻ trong 14 ngày qua.'
+                : 'Từ những gì bạn đã chia sẻ trong chặng này.'}
           </p>
         )}
       </header>
@@ -711,7 +720,11 @@ export function ReassessmentReview({
 
       {phase === 'ready' && summary && chapter && activity !== undefined && (
         <>
-          <ChapterDetail chapter={chapter} titles={titles} />
+          <ChapterDetail
+            chapter={chapter}
+            titles={titles}
+            withPlan={withPlan !== false}
+          />
           <JournalConsentNote summary={summary} />
           <SelfReportBlock
             key={`${summary.summaryId}`}

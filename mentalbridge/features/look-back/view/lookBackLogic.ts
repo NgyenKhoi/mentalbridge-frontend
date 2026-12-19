@@ -1,4 +1,5 @@
 import {
+  EMOTION_LABELS,
   FEELING_LABELS,
   INSTRUMENT_LABELS,
   LEVEL_LABELS,
@@ -6,6 +7,7 @@ import {
   type ChangedAspect,
   type ChapterData,
   type ChapterDayEntry,
+  type EmotionLevel,
   type FeelingOption,
   type HelpfulActivityEntry,
   type LookBackPayload,
@@ -13,7 +15,26 @@ import {
   type ScreeningInstrument,
   type ScreeningLevel,
 } from './look-back-view-model'
-import type { MapSection } from './journey-map-layout'
+
+/** One stretch of the sky: a week of a chặng, or a whole chặng in the overview. */
+export interface MapSection {
+  key: string
+  /** Shown in the corner of the section's area, e.g. "Tuần 1 (19/11 - 25/11)". */
+  label: string
+  chapterNumber: number
+  /** The first day's number inside its chặng. */
+  firstDay: number
+  days: ChapterDayEntry[]
+  /** Days of a running chặng that have not come yet. */
+  futureDays?: number
+}
+
+/** A day the user can open; the day dialog walks through these. */
+export interface MapStation {
+  day: ChapterDayEntry
+  dayNumber: number
+  chapterNumber: number
+}
 
 export interface SideBySideComparison {
   text: string
@@ -334,5 +355,187 @@ export function applyChapterCloseDraft(
     ...payload,
     reviewDue: nextReviewDue,
     chapters: updatedChapters,
+  }
+}
+
+// --- The constellation sky: filter, layout and trend --------------------------------
+
+export type SkyEmotionFilter = 'ALL' | 'BRIGHT' | 'CARE' | EmotionLevel
+
+export interface EmotionFilterCounts {
+  all: number
+  bright: number
+  care: number
+  byLevel: Record<EmotionLevel, number>
+}
+
+export function matchesEmotionFilter(
+  emotionLevel: EmotionLevel | null,
+  filter: SkyEmotionFilter,
+): boolean {
+  if (filter === 'ALL') return true
+  if (emotionLevel === null) return false
+  if (filter === 'BRIGHT') return emotionLevel >= 4
+  if (filter === 'CARE') return emotionLevel <= 2
+  return emotionLevel === filter
+}
+
+export function computeEmotionFilterCounts(
+  days: ReadonlyArray<{ emotionLevel: EmotionLevel | null }>,
+): EmotionFilterCounts {
+  const counts: EmotionFilterCounts = {
+    all: 0,
+    bright: 0,
+    care: 0,
+    byLevel: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
+  }
+  for (const { emotionLevel } of days) {
+    if (emotionLevel === null) continue
+    counts.all += 1
+    counts.byLevel[emotionLevel] += 1
+    if (emotionLevel >= 4) counts.bright += 1
+    else if (emotionLevel <= 2) counts.care += 1
+  }
+  return counts
+}
+
+export function getEmotionFilterSummary(
+  filter: SkyEmotionFilter,
+  matchCount: number,
+): string | null {
+  if (filter === 'ALL') return null
+  if (matchCount === 0) {
+    if (filter === 'BRIGHT')
+      return 'Chưa có ngày vui nào được ghi trong giai đoạn này.'
+    if (filter === 'CARE')
+      return 'Không có ngày nào ở mức cần chăm sóc trong giai đoạn này.'
+    return `Không có ngày nào ở mức “${EMOTION_LABELS[filter]}” trong giai đoạn này.`
+  }
+  if (filter === 'BRIGHT')
+    return `Đang làm nổi bật ${matchCount} ngày vui (${EMOTION_LABELS[5]} · ${EMOTION_LABELS[4]}). Chạm vào từng sao sáng để xem lại điều gì đã nâng đỡ bạn.`
+  if (filter === 'CARE')
+    return `Đang làm nổi bật ${matchCount} ngày cần chăm sóc (${EMOTION_LABELS[2]} · ${EMOTION_LABELS[1]}). Nhẹ nhàng nhìn lại để hiểu điều mình cần.`
+  return `Đang làm nổi bật ${matchCount} ngày ở mức “${EMOTION_LABELS[filter]}”. Chạm vào sao sáng để mở lại ngày đó.`
+}
+
+// Drawing units of the sky: a chặng keeps SKY_STEP per day unless it can spread over its panel.
+export const SKY_STEP = 72
+export const SKY_HEIGHT = 310
+const SKY_SIDE = 12
+const SKY_SECTION_GAP = 24
+// A one-day section still has room for its label.
+const SKY_MIN_SECTION_DAYS = 4
+// Below this a chặng is not squeezed to fit its panel: it keeps SKY_STEP and scrolls.
+const SKY_FIT_MIN = 56
+const SKY_FIT_MAX = 110
+const SKY_Y: Record<EmotionLevel, number> = {
+  5: 68,
+  4: 112,
+  3: 158,
+  2: 204,
+  1: 246,
+}
+
+export interface SkyStation extends MapStation {
+  section: number
+  x: number
+  y: number
+}
+
+export interface SkyCurve {
+  key: string
+  d: string
+  /** Touches a day that has not come yet: drawn dotted. */
+  future: boolean
+  /** Indexes into `stations`; null for a day to come. */
+  from: number | null
+  to: number | null
+}
+
+/** `fitWidth`: the room the sky has; a chặng that fits at SKY_FIT_MIN or more per day spreads over it. */
+export function layoutSky(sections: readonly MapSection[], fitWidth?: number) {
+  const slots = (section: MapSection) =>
+    Math.max(
+      SKY_MIN_SECTION_DAYS,
+      section.days.length + (section.futureDays ?? 0),
+    )
+  const fixed = 2 * SKY_SIDE + (sections.length - 1) * SKY_SECTION_GAP
+  const fit = fitWidth
+    ? (fitWidth - fixed) / sections.reduce((sum, item) => sum + slots(item), 0)
+    : 0
+  const step = fit >= SKY_FIT_MIN ? Math.min(fit, SKY_FIT_MAX) : SKY_STEP
+  const zones: { key: string; label: string; x: number; width: number }[] = []
+  const stations: SkyStation[] = []
+  const future: { key: string; dayNumber: number; x: number; y: number }[] = []
+  const trail: { x: number; y: number; station: number | null }[] = []
+  let left = SKY_SIDE
+  sections.forEach((section, sectionIndex) => {
+    const width = slots(section) * step
+    zones.push({ key: section.key, label: section.label, x: left, width })
+    section.days.forEach((day, index) => {
+      const station = {
+        day,
+        dayNumber: section.firstDay + index,
+        chapterNumber: section.chapterNumber,
+        section: sectionIndex,
+        x: left + (index + 0.5) * step,
+        y: day.emotionLevel === null ? Number.NaN : SKY_Y[day.emotionLevel],
+      }
+      trail.push({ x: station.x, y: station.y, station: stations.length })
+      stations.push(station)
+    })
+    for (let index = 0; index < (section.futureDays ?? 0); index += 1) {
+      const slot = section.days.length + index
+      const item = {
+        key: `${section.key}-${slot}`,
+        dayNumber: section.firstDay + slot,
+        x: left + (slot + 0.5) * step,
+        y: SKY_Y[3],
+      }
+      future.push(item)
+      trail.push({ x: item.x, y: item.y, station: null })
+    }
+    left += width + SKY_SECTION_GAP
+  })
+
+  // A day without a mood sits on the line between its recorded neighbours of the same section;
+  // with none, on the middle line.
+  const known = stations.filter((station) => !Number.isNaN(station.y))
+  for (const station of stations) {
+    if (!Number.isNaN(station.y)) continue
+    const before = known.findLast(
+      (item) => item.section === station.section && item.x < station.x,
+    )
+    const after = known.find(
+      (item) => item.section === station.section && item.x > station.x,
+    )
+    station.y =
+      before && after
+        ? before.y +
+          ((after.y - before.y) * (station.x - before.x)) / (after.x - before.x)
+        : ((before ?? after)?.y ?? SKY_Y[3])
+  }
+  for (const point of trail)
+    if (point.station !== null) point.y = stations[point.station].y
+
+  const curves: SkyCurve[] = trail.slice(1).map((to, index) => {
+    const from = trail[index]
+    const middle = (from.x + to.x) / 2
+    return {
+      key: `${index}`,
+      d: `M ${from.x} ${from.y} C ${middle} ${from.y}, ${middle} ${to.y}, ${to.x} ${to.y}`,
+      future: from.station === null || to.station === null,
+      from: from.station,
+      to: to.station,
+    }
+  })
+
+  return {
+    width: left - SKY_SECTION_GAP + SKY_SIDE,
+    height: SKY_HEIGHT,
+    zones,
+    stations,
+    future,
+    curves,
   }
 }

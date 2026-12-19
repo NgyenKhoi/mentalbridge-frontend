@@ -94,8 +94,50 @@ export type LookBackJourney = Readonly<{
   closedAwaitingChoice: boolean
 }>
 
+/** The time a SupportPlan was in use: activation until it ended; endAt null while it is still the current plan. */
+export type PlanSpan = Readonly<{ startAt: string; endAt: string | null }>
+
 type Period = ReassessmentSummary['currentPeriod']
 const RUNNING_STATES = ['IN_PROGRESS', 'PAUSED', 'REVIEW_DUE'] as const
+
+export const planSpansOf = (
+  plans: readonly Pick<
+    SupportPlanV3,
+    'activatedAt' | 'completedAt' | 'supersededAt' | 'discardedAt'
+  >[],
+): PlanSpan[] =>
+  plans.flatMap((plan) =>
+    plan.activatedAt
+      ? [
+          {
+            startAt: plan.activatedAt,
+            endAt:
+              plan.completedAt ?? plan.supersededAt ?? plan.discardedAt ?? null,
+          },
+        ]
+      : [],
+  )
+
+/** The part of a summary's window a plan covered; null when no plan ran in it, so it is no chặng. */
+function planWindow(period: Period, spans: readonly PlanSpan[]): Period | null {
+  const from = Date.parse(period.startAt)
+  const to = Date.parse(period.endAt)
+  let start = Infinity
+  let end = -Infinity
+  for (const span of spans) {
+    const spanStart = Date.parse(span.startAt)
+    const spanEnd = span.endAt === null ? Infinity : Date.parse(span.endAt)
+    if (spanStart >= to || spanEnd <= from) continue
+    start = Math.min(start, Math.max(from, spanStart))
+    end = Math.max(end, Math.min(to, spanEnd))
+  }
+  return start < end
+    ? {
+        startAt: new Date(start).toISOString(),
+        endAt: new Date(end).toISOString(),
+      }
+    : null
+}
 
 const overlaps = (a: Period, b: Period) =>
   Date.parse(a.startAt) < Date.parse(b.endAt) &&
@@ -140,9 +182,10 @@ function chapterOf(
   number: number,
   daily: readonly ActivityDashboardDay[] | null,
   timeZone: string,
+  window: Period = summary.currentPeriod,
 ): LookBackChapter {
-  const start = localDateOf(summary.currentPeriod.startAt, timeZone)
-  const end = lastDayOf(summary.currentPeriod, timeZone)
+  const start = localDateOf(window.startAt, timeZone)
+  const end = lastDayOf(window, timeZone)
   const days = slice(daily, start, end)
   const previousDays = slice(
     daily,
@@ -216,12 +259,15 @@ export function buildJourney({
   dashboard,
   cycle,
   timeZone,
+  planSpans = null,
 }: Readonly<{
   summaries: readonly ReassessmentSummary[]
   dashboard: Pick<ActivityDashboard, 'daily' | 'sources'> | null
   /** The `cycle` of the current v2 plan; null with no plan or a plan without one. */
   cycle: SupportPlanCycle | null
   timeZone: string
+  /** When the user's plans ran. A chặng is only the plan's own days; null (unknown) keeps every summary whole. */
+  planSpans?: readonly PlanSpan[] | null
 }>): LookBackJourney {
   // Newest first: a retake inside the same window replaces the older summary.
   const kept: ReassessmentSummary[] = []
@@ -242,9 +288,16 @@ export function buildJourney({
     dashboard && dashboard.sources.emotions !== 'unavailable'
       ? dashboard.daily
       : null
-  const chapters = kept.map((summary, index) =>
-    chapterOf(summary, index + 1, daily, timeZone),
-  )
+  const chapters = kept
+    .flatMap((summary) => {
+      const window = planSpans
+        ? planWindow(summary.currentPeriod, planSpans)
+        : summary.currentPeriod
+      return window ? [{ summary, window }] : []
+    })
+    .map(({ summary, window }, index) =>
+      chapterOf(summary, index + 1, daily, timeZone, window),
+    )
   const newest = chapters.at(-1)
 
   const open =
@@ -259,8 +312,13 @@ export function buildJourney({
     localDateOf(newest.composedAt, timeZone) >= open.startedOn!
   let running: RunningChapter | null = null
   if (open && !closedAwaitingChoice) {
+    // The chặng is the cycle's own days: an overdue review adds none after reviewDueOn.
     const days =
-      daily?.filter((day) => day.localDate >= open.startedOn!) ?? null
+      daily?.filter(
+        (day) =>
+          day.localDate >= open.startedOn! &&
+          (!open.reviewDueOn || day.localDate <= open.reviewDueOn),
+      ) ?? null
     running = {
       number: chapters.length + 1,
       startLocalDate: open.startedOn!,

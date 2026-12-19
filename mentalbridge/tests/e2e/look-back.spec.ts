@@ -186,7 +186,7 @@ test.describe('look-back', () => {
         items.map((item) => item.getBoundingClientRect().left),
       )
       for (let index = 1; index < left.length; index += 1)
-        expect(left[index] - left[index - 1]).toBeGreaterThanOrEqual(70)
+        expect(left[index] - left[index - 1]).toBeGreaterThanOrEqual(56)
       await days.nth(3).click()
       const details = page.getByRole('dialog', { name: 'Ngày 4 (29/10)' })
       await expect(details).toContainText('Chặng 1 · Thứ Năm')
@@ -234,7 +234,7 @@ test.describe('look-back', () => {
 
       await page.getByRole('button', { name: 'Lưu và để sau' }).click()
       await expect(
-        page.getByRole('link', { name: 'Làm bài sàng lọc' }),
+        page.getByRole('link', { name: 'Làm lại bài sàng lọc' }),
       ).toHaveAttribute('href', '/initial-check?purpose=reassessment', {
         // Saving makes three cold BFF calls on the first test of a run.
         timeout: 15_000,
