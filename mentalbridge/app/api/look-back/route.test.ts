@@ -20,7 +20,7 @@ const care = vi.hoisted(() => ({
   progress: vi.fn(),
   reassessmentSummaryHistory: vi.fn(),
 }))
-const plans = vi.hoisted(() => ({ current: vi.fn() }))
+const plans = vi.hoisted(() => ({ current: vi.fn(), history: vi.fn() }))
 const companion = vi.hoisted(() => ({ list: vi.fn() }))
 const consultation = vi.hoisted(() => ({ appointments: vi.fn() }))
 
@@ -47,6 +47,12 @@ const request = (query = 'timezone=Asia%2FHo_Chi_Minh') =>
 const moods = [...Array(7).fill(2), ...Array(7).fill(4)]
 const problem = (status: number, code: string) =>
   new ApiError({ message: code, code, status })
+const endedPlan = (activatedAt: string, completedAt: string) => ({
+  activatedAt,
+  completedAt,
+  supersededAt: null,
+  discardedAt: null,
+})
 
 describe('/api/look-back', () => {
   beforeEach(() => {
@@ -96,6 +102,14 @@ describe('/api/look-back', () => {
       hasMore: false,
     })
     plans.current.mockRejectedValue(problem(404, 'SUPPORT_PLAN_NOT_FOUND'))
+    // An ended plan that covers every summary window below, unless a test says otherwise.
+    plans.history.mockResolvedValue({
+      items: [
+        endedPlan('2026-01-01T00:00:00+07:00', '2026-12-31T00:00:00+07:00'),
+      ],
+      nextCursor: null,
+      hasMore: false,
+    })
   })
 
   it('composes one owner-scoped view from the 90-day dashboard, screenings and conversations', async () => {
@@ -403,6 +417,61 @@ describe('/api/look-back', () => {
         chapters: [{ number: 1 }],
         running: null,
       })
+      expect(body.partial).toBe(true)
+    })
+
+    it('makes no chặng of a retake done without any plan', async () => {
+      care.reassessmentSummaryHistory.mockResolvedValue({
+        items: [chapter],
+        nextCursor: null,
+        hasMore: false,
+      })
+      plans.history.mockResolvedValue({
+        items: [],
+        nextCursor: null,
+        hasMore: false,
+      })
+      const body = await (await GET(request())).json()
+      expect(plans.history).toHaveBeenCalledWith(
+        'owner-token',
+        20,
+        undefined,
+        expect.any(String),
+      )
+      expect(body.journey).toMatchObject({ chapters: [], running: null })
+      expect(body.partial).toBe(false)
+    })
+
+    it('cuts a chặng to the days its plan ran', async () => {
+      care.reassessmentSummaryHistory.mockResolvedValue({
+        items: [chapter],
+        nextCursor: null,
+        hasMore: false,
+      })
+      plans.history.mockResolvedValue({
+        items: [
+          endedPlan('2026-10-10T08:00:00+07:00', '2026-10-27T12:00:00+07:00'),
+        ],
+        nextCursor: null,
+        hasMore: false,
+      })
+      const body = await (await GET(request())).json()
+      expect(body.journey.chapters).toMatchObject([
+        { startLocalDate: '2026-10-20', endLocalDate: '2026-10-27' },
+      ])
+    })
+
+    it('keeps every chặng whole and says part is missing when past plans cannot be read', async () => {
+      care.reassessmentSummaryHistory.mockResolvedValue({
+        items: [chapter],
+        nextCursor: null,
+        hasMore: false,
+      })
+      plans.history.mockRejectedValue(problem(503, 'CARE_UNAVAILABLE'))
+      const body = await (await GET(request())).json()
+      expect(body.journey.chapters).toMatchObject([
+        { startLocalDate: '2026-10-20', endLocalDate: '2026-11-03' },
+      ])
       expect(body.partial).toBe(true)
     })
   })

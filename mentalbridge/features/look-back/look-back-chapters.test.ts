@@ -174,6 +174,54 @@ describe('buildJourney', () => {
     })
   })
 
+  it('makes no chặng of a retake done when no plan ran', () => {
+    const journey = build({
+      summaries: [summary('a', '2026-11-01', '2026-11-15')],
+      planSpans: [],
+    })
+    expect(journey.chapters).toEqual([])
+  })
+
+  it('cuts a chặng to the days its plan ran', () => {
+    const journey = build({
+      summaries: [summary('a', '2026-11-01', '2026-11-20')],
+      dashboard: dashboard([
+        day('2026-11-02', 5),
+        day('2026-11-03', 4),
+        day('2026-11-17', 5),
+      ]),
+      planSpans: [{ startAt: at('2026-11-03'), endAt: at('2026-11-17') }],
+    })
+    const [chapter] = journey.chapters
+    expect(chapter).toMatchObject({
+      startLocalDate: '2026-11-03',
+      endLocalDate: '2026-11-16',
+    })
+    expect(chapter.days?.map((d) => d.localDate)).toEqual(['2026-11-03'])
+  })
+
+  it('keeps a chặng whole when the plans are unknown', () => {
+    const [chapter] = build({
+      summaries: [summary('a', '2026-11-01', '2026-11-15')],
+      planSpans: null,
+    }).chapters
+    expect(chapter.startLocalDate).toBe('2026-11-01')
+  })
+
+  it('adds no day after reviewDueOn to a running chặng', () => {
+    const journey = build({
+      dashboard: dashboard([
+        day('2026-12-03', 5),
+        day('2026-12-04', 5),
+        day('2026-12-05', 4),
+      ]),
+      cycle: cycle({ state: 'REVIEW_DUE', currentDay: 14 }),
+    })
+    expect(journey.running?.days?.map((d) => d.localDate)).toEqual([
+      '2026-12-03',
+    ])
+  })
+
   it('has no running chapter without a cycle', () => {
     const journey = build({
       summaries: [summary('a', '2026-11-01', '2026-11-15')],

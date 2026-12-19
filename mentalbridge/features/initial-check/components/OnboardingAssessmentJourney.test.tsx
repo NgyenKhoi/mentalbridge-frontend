@@ -1,4 +1,11 @@
-import { act, render, screen, fireEvent, waitFor } from '@testing-library/react'
+import {
+  act,
+  render,
+  screen,
+  fireEvent,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest'
 
 import { getCurrentConsents } from '@/features/assessment/api/browser-care'
@@ -127,9 +134,15 @@ vi.mock('@/features/mam/MamCharacter', () => ({
 }))
 
 vi.mock('@/features/assessment/components/ReassessmentReview', () => ({
-  ReassessmentReview: ({ footer }: { footer?: React.ReactNode }) => (
+  ReassessmentReview: ({
+    footer,
+    withPlan,
+  }: {
+    footer?: React.ReactNode
+    withPlan?: boolean
+  }) => (
     <div>
-      Chặng vừa khép lại
+      {withPlan === false ? 'Nhìn lại 14 ngày qua' : 'Chặng vừa khép lại'}
       {footer}
     </div>
   ),
@@ -562,26 +575,65 @@ describe('OnboardingAssessmentJourney', () => {
   }
 
   it('REASSESSMENT never proposes or activates a plan and ends with the review', async () => {
+    // The next-step links show only beside a known, non-safety result.
+    vi.mocked(createInitialCheckEvaluation).mockResolvedValueOnce({
+      supportTier: 'SELF_GUIDED_SUPPORT',
+    } as never)
     await reachStep3('REASSESSMENT')
     expect(
       screen.queryByRole('button', { name: 'Xem gợi ý hỗ trợ' }),
     ).not.toBeInTheDocument()
     expect(ensureCurrentSupportGuide).not.toHaveBeenCalled()
+    // No plan in use: the result names no plan, and points to the new Guide and to the plan page.
+    const next = await screen.findByRole('navigation', {
+      name: 'Sau lượt làm lại này',
+    })
     expect(
-      screen.getByText(/Kế hoạch của bạn chưa thay đổi/),
-    ).toBeInTheDocument()
+      within(next).getByRole('link', { name: /Gợi ý hỗ trợ mới/ }),
+    ).toHaveAttribute('href', '/support-guides')
+    expect(
+      within(next).getByRole('link', { name: /Kế hoạch hỗ trợ/ }),
+    ).toHaveAttribute('href', '/support-plan')
+    expect(screen.queryByText(/Kế hoạch của bạn chưa thay đổi/)).toBeNull()
 
     fireEvent.click(screen.getByText('Xem nhìn lại 14 ngày →'))
 
-    expect(await screen.findByText('Chặng vừa khép lại')).toBeInTheDocument()
+    expect(await screen.findByText('Nhìn lại 14 ngày qua')).toBeInTheDocument()
     expect(screen.getByText('4. Nhìn lại')).toBeInTheDocument()
     expect(screen.queryByText(/bài sàng lọc đầu tiên/i)).not.toBeInTheDocument()
     expect(proposeSupportPlanDraft).not.toHaveBeenCalled()
     expect(activateSupportPlan).not.toHaveBeenCalled()
-    // No plan in use: the next step goes to the overview.
+    // No plan in use: the next step is the Guide made for this retake, and there is no chặng to open.
     expect(
-      await screen.findByRole('link', { name: 'Về trang tổng quan →' }),
+      await screen.findByRole('link', { name: 'Xem gợi ý hỗ trợ mới →' }),
+    ).toHaveAttribute('href', '/support-guides')
+    expect(
+      screen.getByRole('link', { name: 'Về trang tổng quan' }),
     ).toHaveAttribute('href', '/dashboard')
+    expect(
+      screen.queryByRole('link', { name: 'Xem phiếu chặng vừa qua' }),
+    ).toBeNull()
+  })
+
+  it('REASSESSMENT with a plan in use sends the plan link to the review and says the plan is unchanged once', async () => {
+    vi.mocked(createInitialCheckEvaluation).mockResolvedValueOnce({
+      supportTier: 'SELF_GUIDED_SUPPORT',
+    } as never)
+    vi.mocked(getHomeNextStep).mockResolvedValueOnce({
+      plan: { supportPlanId: 'plan-1' },
+    } as never)
+    await reachStep3('REASSESSMENT')
+    const next = await screen.findByRole('navigation', {
+      name: 'Sau lượt làm lại này',
+    })
+    await waitFor(() =>
+      expect(
+        within(next).getByRole('link', { name: /Kế hoạch hỗ trợ/ }),
+      ).toHaveAttribute('href', '/support-plan?review=open'),
+    )
+    // Said once, on the plan link: the retake leaves the plan as it is.
+    expect(within(next).getByText(/Chưa tự đổi/)).toBeInTheDocument()
+    expect(screen.queryByText(/Kế hoạch của bạn chưa thay đổi/)).toBeNull()
   })
 
   it('still reaches the review when preparing the reassessment Guide fails', async () => {
@@ -592,7 +644,7 @@ describe('OnboardingAssessmentJourney', () => {
 
     fireEvent.click(screen.getByText('Xem nhìn lại 14 ngày →'))
 
-    expect(await screen.findByText('Chặng vừa khép lại')).toBeInTheDocument()
+    expect(await screen.findByText('Nhìn lại 14 ngày qua')).toBeInTheDocument()
     expect(ensureCurrentSupportGuide).toHaveBeenCalledTimes(1)
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
@@ -614,7 +666,7 @@ describe('OnboardingAssessmentJourney', () => {
 
     fireEvent.click(screen.getByText('Xem nhìn lại 14 ngày →'))
 
-    expect(await screen.findByText('Chặng vừa khép lại')).toBeInTheDocument()
+    expect(await screen.findByText('Nhìn lại 14 ngày qua')).toBeInTheDocument()
     expect(waits).toContain(6000)
     vi.mocked(window.setTimeout).mockRestore()
   })

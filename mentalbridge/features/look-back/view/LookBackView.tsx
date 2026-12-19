@@ -1,6 +1,11 @@
 'use client'
 
-import { ArrowRight, MessageCircle, RotateCcw } from 'lucide-react'
+import {
+  ArrowRight,
+  CheckCircle2,
+  MessageCircle,
+  RotateCcw,
+} from 'lucide-react'
 import Link from 'next/link'
 import {
   useEffect,
@@ -566,21 +571,26 @@ export function LookBackView({
 
       {due && !dismissedDueBanner && (
         <section aria-labelledby="look-back-due" className={styles.dueBanner}>
+          <CheckCircle2
+            size={28}
+            aria-hidden="true"
+            className={styles.dueDoneIcon}
+          />
           <div className={styles.dueTextGroup}>
             <h2 id="look-back-due" className={styles.dueTitle}>
-              Chặng {due.chapterNumber} đã đủ 14 ngày
+              Bạn đã đi hết 14 ngày của chặng {due.chapterNumber}
             </h2>
             <p className={styles.dueSubtitle}>
               {due.saved
-                ? 'Bạn đã ghi cảm nhận. Bước tiếp theo là bài sàng lọc ngắn, khoảng 3 phút.'
-                : 'Khi bạn sẵn sàng, hãy ghi lại vài dòng cảm nhận về chặng vừa rồi.'}
+                ? 'Bạn đã ghi cảm nhận. Giờ hãy làm lại bài sàng lọc, khoảng 3 phút, để đặt kết quả mới cạnh lần trước.'
+                : 'Hãy làm lại bài sàng lọc, khoảng 3 phút, để đặt kết quả mới cạnh lần trước. Bạn sẽ ghi vài dòng cảm nhận trước.'}
             </p>
           </div>
           <div className={styles.dueActions}>
             {due.saved ? (
               <>
                 <Link href={SCREENING_HREF} className={styles.duePrimaryButton}>
-                  Làm bài sàng lọc
+                  Làm lại bài sàng lọc
                 </Link>
                 <button
                   type="button"
@@ -597,7 +607,7 @@ export function LookBackView({
                   onClick={openClose}
                   className={styles.duePrimaryButton}
                 >
-                  Khép chặng
+                  Bắt đầu làm lại
                 </button>
                 <button
                   type="button"
