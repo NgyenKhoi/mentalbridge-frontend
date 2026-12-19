@@ -1,0 +1,175 @@
+.ssc-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 20px;
+}
+
+/* Title and ring share the top row; the level scale gets the full card width below. */
+.ssc {
+  --ssc-tone: #1e5646;
+  display: grid;
+  min-width: 0;
+  grid-template-areas:
+    'head ring'
+    'scale scale';
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px 20px;
+  padding: 24px 28px;
+  border: 1px solid #e1ece6;
+  border-radius: 16px;
+  background: #fbfdfc;
+}
+.ssc[data-level='minimal'] {
+  --ssc-tone: #2e7d32;
+}
+.ssc[data-level='moderate'] {
+  --ssc-tone: #b44708;
+}
+.ssc[data-level='moderately-severe'] {
+  --ssc-tone: #b53a12;
+}
+.ssc[data-level='severe'] {
+  --ssc-tone: #b42323;
+}
+
+.ssc-head {
+  grid-area: head;
+  min-width: 0;
+}
+
+.ssc-topic {
+  display: inline-flex;
+  margin: 0 0 10px;
+  padding: 3px 10px;
+  border-radius: 12px;
+  background: #eaf4f0;
+  color: #1e5646;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.ssc-title {
+  margin: 0;
+  color: #16332a;
+  font-family: var(--font-fraunces-variable), serif;
+  font-size: 1.3125rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.ssc-scale {
+  grid-area: scale;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  margin: 0;
+  padding: 3px;
+  border-radius: 8px;
+  background: #e8eee9;
+  list-style: none;
+}
+.ssc-scale li {
+  padding: 6px 2px;
+  border-radius: 6px;
+  color: #56695f;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.3;
+  text-align: center;
+  text-wrap: balance;
+}
+.ssc-range {
+  white-space: nowrap;
+}
+.ssc-scale li[aria-current] {
+  background: #164e3f;
+  color: #fff;
+  font-weight: 700;
+}
+
+.ssc-summary {
+  grid-column: 1 / -1;
+  max-width: 68ch;
+  margin: 0;
+  color: #4b6257;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+.ssc-ring {
+  position: relative;
+  grid-area: ring;
+  width: 96px;
+  height: 96px;
+}
+/* Beats the result card's icon-sized svg rule. */
+.ssc .ssc-ring > svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+.ssc-ring-track,
+.ssc-ring-bar {
+  fill: none;
+  stroke-width: 8;
+}
+.ssc-ring-track {
+  stroke: #e3ede7;
+}
+/* The score fills in once, as the result arrives. */
+.ssc-ring-bar {
+  stroke: var(--ssc-tone);
+  stroke-dasharray: 264;
+  stroke-dashoffset: var(--ssc-offset);
+  stroke-linecap: round;
+  animation: ssc-fill 700ms var(--ease-standard, ease-out) both;
+}
+@keyframes ssc-fill {
+  from {
+    stroke-dashoffset: 264;
+  }
+}
+.ssc-ring-value {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  color: #164e3f;
+  font-family: var(--font-fraunces-variable), serif;
+  font-size: 1.375rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  line-height: 1;
+  text-align: center;
+  transform: translate(-50%, -50%);
+}
+.ssc-ring-value small {
+  display: block;
+  margin-top: 2px;
+  color: #6b7f75;
+  font-family: var(--font-be-vietnam-variable), sans-serif;
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+@media (max-width: 540px) {
+  .ssc {
+    padding: 20px;
+  }
+  .ssc-ring {
+    width: 76px;
+    height: 76px;
+  }
+  .ssc-ring-value {
+    font-size: 1.125rem;
+  }
+  .ssc-scale {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ssc-ring-bar {
+    animation: none;
+  }
+}

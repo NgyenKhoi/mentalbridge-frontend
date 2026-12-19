@@ -84,7 +84,7 @@ async function completePhq9(
       await page.getByRole('button', { name: 'Câu tiếp theo →' }).click()
     }
   }
-  await page.getByRole('checkbox', { name: /tôi đồng ý/i }).check()
+  await expect(page.getByText(/Khi gửi bài, bạn đồng ý/i)).toBeVisible()
   await page.getByRole('button', { name: 'Xem kết quả' }).click()
   await expect(
     page.getByRole('heading', { name: 'Kết quả sàng lọc PHQ-9' }),
@@ -137,11 +137,13 @@ async function createProfileAndGrantPrivacyConsent(
     })
   }
 
-  const grant = page.getByRole('button', { name: 'Tôi đã đọc và xác nhận' })
+  const grant = page.getByRole('button', {
+    name: 'Đồng ý xử lý dữ liệu sàng lọc',
+  })
   if (await grant.isVisible()) {
     await grant.click()
     await expect(
-      page.getByText('Đã ghi nhận xác nhận quyền riêng tư.'),
+      page.getByText('Đã bật xử lý dữ liệu cho các lần sàng lọc mới.'),
     ).toBeVisible()
   }
 }

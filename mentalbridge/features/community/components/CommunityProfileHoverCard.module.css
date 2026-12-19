@@ -1,0 +1,229 @@
+/* Rendered in the top layer, outside the community shell: it sets its own type and colours. */
+.root.root {
+  position: fixed;
+  inset: auto;
+  width: 320px;
+  max-width: calc(100vw - 24px);
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  box-shadow: 0 16px 40px -16px rgb(30 74 67 / 38%);
+  color: var(--ink);
+  font-family: var(--font-be-vietnam-variable), system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: left;
+}
+
+.cover {
+  height: 52px;
+  background: var(--teal-pale);
+}
+
+.body {
+  display: grid;
+  gap: var(--space-3);
+  padding: 0 var(--space-4) var(--space-4);
+}
+
+.identity {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: -32px;
+}
+
+.identity :global(.community-avatar) {
+  width: 64px;
+  height: 64px;
+  flex-basis: 64px;
+  border: 4px solid var(--surface);
+  color: var(--teal-deep);
+  font-size: 1.25rem;
+}
+
+.identity :global(.community-avatar) svg {
+  width: 30px;
+  height: 30px;
+}
+
+.count {
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.name {
+  display: block;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+
+.relation {
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.latest {
+  display: block;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.55;
+  text-decoration: none;
+}
+
+.latest span {
+  display: block;
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+
+.latest div {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+
+.primary,
+.secondary,
+.friends {
+  display: inline-flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.primary,
+.secondary {
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    transform var(--motion-instant) var(--ease-standard);
+}
+
+.primary {
+  background: var(--teal-deep);
+  color: var(--surface);
+}
+
+.primary:hover {
+  background: var(--teal);
+}
+
+.secondary {
+  background: var(--surface-soft);
+  color: var(--teal-deep);
+}
+
+.secondary:hover {
+  background: var(--teal-pale);
+}
+
+.primary:active:not(:disabled),
+.secondary:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.primary:disabled,
+.secondary:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+.friends {
+  color: var(--teal-deep);
+}
+
+.friends svg {
+  animation: settle var(--motion-base) var(--ease-standard) backwards;
+}
+
+.error {
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.loading {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.loading i {
+  display: block;
+  height: 12px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-soft);
+}
+
+.loading i:nth-child(2) {
+  width: 72%;
+}
+
+.loading i:last-child {
+  height: 40px;
+  margin-top: var(--space-2);
+  border-radius: var(--radius-control);
+}
+
+.root :is(a, button):focus-visible {
+  outline: 2px solid var(--teal-deep);
+  outline-offset: 2px;
+  border-radius: var(--radius-control);
+}
+
+@media (hover: hover) {
+  .name:hover,
+  .latest:hover div {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+@keyframes settle {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .primary,
+  .secondary,
+  .friends svg {
+    animation: none;
+    transition: none;
+  }
+
+  .primary:active:not(:disabled),
+  .secondary:active:not(:disabled) {
+    transform: none;
+  }
+}

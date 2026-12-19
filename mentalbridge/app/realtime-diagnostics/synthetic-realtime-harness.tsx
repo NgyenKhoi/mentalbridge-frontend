@@ -113,6 +113,8 @@ class SyntheticSocket implements RealtimeSocket {
         clientMessageId: command.payload.clientMessageId,
         type: 'TEXT',
         content: command.payload.content,
+        state: 'VISIBLE',
+        deletedAt: null,
         sentAt: new Date().toISOString(),
         schemaVersion: 1,
       },
@@ -146,7 +148,7 @@ export function SyntheticRealtimeHarness() {
       credentialProvider: async () => ({
         status: 'available',
         credential: {
-          accessToken: 'synthetic-browser-fixture',
+          accessToken: 's'.repeat(43),
           correlationId: 'synthetic-browser',
           expiresAtEpochMs: Date.now() + 60_000,
         },

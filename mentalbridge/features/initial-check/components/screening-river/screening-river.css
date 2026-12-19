@@ -1,0 +1,693 @@
+/* Step 2 of the initial check: a river map on the left, the part progress and the question on the right.
+   Class names avoid the -card / -panel / -summary endings the shell theme restyles with !important. */
+
+/* Full width, edges on the journey header's own 32 px gutter (owner 2026-12-16: the river fills the screen).
+   Two classes: onboarding-assessment.css loads later and caps .oj-main at 1200 px. */
+.oj-main.oj-main-river {
+  max-width: none;
+  margin-bottom: 0;
+  padding: 0 32px;
+}
+
+@media (max-width: 960px) {
+  .oj-main.oj-main-river {
+    padding: 0 16px;
+  }
+}
+
+.sr-flow {
+  display: grid;
+  gap: 14px;
+  padding: 12px 0 16px;
+}
+
+.sr-map-col {
+  position: relative;
+  height: min(46svh, 420px);
+  min-height: 220px;
+}
+
+.sr-side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  min-height: 0;
+}
+
+@media (min-width: 1100px) {
+  .sr-flow {
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    /* The map and the question fill the screen below the journey header; a long prompt may grow it. */
+    min-height: max(520px, calc(100svh - 68px));
+    padding: 14px 0 18px;
+  }
+
+  .sr-map-col {
+    height: auto;
+    min-height: 0;
+  }
+}
+
+/* Staggered entrance in reading order (UI rule 15); CSS so it runs before hydration. */
+.sr-rise {
+  animation: sr-rise var(--motion-medium) var(--ease-standard) both;
+  animation-delay: calc(var(--sr-i, 0) * 70ms);
+}
+
+@keyframes sr-rise {
+  from {
+    opacity: 0;
+    transform: translateY(var(--motion-distance-md));
+  }
+}
+
+/* ---------- the map ---------- */
+
+.sr-stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 24px;
+  /* What shows before the map draws, and the bank the map extends into. */
+  background: linear-gradient(180deg, #cfe9b0, #bfe08f);
+  box-shadow: inset 0 0 0 1px rgba(23, 48, 42, 0.06);
+}
+
+.sr-map {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* One questionnaire on its own: the whole map stays (owner 12-19); only the part signs go. */
+.sr-stage[data-part] .sr-sign {
+  display: none;
+}
+
+/* Mầm on the boat: the motion loop writes the transform every frame. */
+.sr-mam {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  visibility: hidden;
+  pointer-events: none;
+  transform-origin: 50% 90%;
+  will-change: transform;
+}
+
+.sr-mam[data-placed='true'] {
+  visibility: visible;
+}
+
+.sr-bubble {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  max-width: calc(100% - 16px);
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #ffffff;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--motion-medium) var(--ease-standard);
+}
+
+.sr-bubble::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: var(--tail, 50%);
+  width: 10px;
+  height: 10px;
+  background: inherit;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  transform: translate(-50%, -5px) rotate(45deg);
+}
+
+.sr-bubble[data-show='true'] {
+  opacity: 1;
+}
+
+.sr-flow-water {
+  animation: sr-flow 2.6s linear infinite;
+}
+@keyframes sr-flow {
+  to {
+    stroke-dashoffset: -40;
+  }
+}
+
+.sr-sway {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: sr-sway 4.5s ease-in-out infinite;
+}
+@keyframes sr-sway {
+  50% {
+    transform: rotate(2.6deg);
+  }
+}
+
+.sr-bob {
+  animation: sr-bob 3s ease-in-out infinite;
+}
+@keyframes sr-bob {
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+.sr-drift {
+  animation: sr-drift 60s linear infinite;
+}
+@keyframes sr-drift {
+  from {
+    transform: translateX(-120px);
+  }
+  to {
+    transform: translateX(760px);
+  }
+}
+
+.sr-foam {
+  animation: sr-foam 1.6s ease-in-out infinite;
+}
+@keyframes sr-foam {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+.sr-sign text {
+  fill: #3a2410;
+  font:
+    700 10px/1 var(--font-be-vietnam-variable),
+    sans-serif;
+  text-anchor: middle;
+  dominant-baseline: middle;
+}
+
+/* A station: the number sits on the pad, the bloom covers it once answered, the ring marks the current one. */
+.sr-pad {
+  fill: #6fbf86;
+  opacity: 0.5;
+  transition: opacity 0.4s var(--ease-standard);
+}
+.sr-st.done .sr-pad,
+.sr-st.cur .sr-pad {
+  opacity: 1;
+}
+
+.sr-n {
+  fill: #ffffff;
+  font:
+    700 10.5px/1 var(--font-be-vietnam-variable),
+    sans-serif;
+  text-anchor: middle;
+  dominant-baseline: middle;
+}
+.sr-st.cur .sr-n {
+  font-size: 11.5px;
+}
+
+.sr-bloom {
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scale(0) rotate(-40deg);
+  transition: transform 0.6s var(--ease-emphasis);
+}
+.sr-st.done .sr-bloom {
+  transform: scale(1) rotate(0);
+}
+
+.sr-ring {
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 2.5;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.sr-st.cur .sr-ring {
+  opacity: 1;
+  animation: sr-pulse 1.5s ease-out infinite;
+}
+@keyframes sr-pulse {
+  from {
+    transform: scale(0.85);
+    opacity: 0.95;
+  }
+  to {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+
+/* The harbor lights up on the last items. */
+.sr-harbor .sr-glow {
+  opacity: 0;
+  transition: opacity 1s var(--ease-standard);
+}
+.sr-harbor.near .sr-glow {
+  opacity: 0.85;
+  animation: sr-glow 1.8s ease-in-out infinite;
+}
+@keyframes sr-glow {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.sr-flag {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  animation: sr-flag 1.8s ease-in-out infinite;
+}
+@keyframes sr-flag {
+  50% {
+    transform: rotate(7deg);
+  }
+}
+
+/* ---------- the right column ---------- */
+
+.sr-parts {
+  display: grid;
+  grid-template-columns: 9fr 7fr;
+  gap: 12px;
+}
+
+.sr-part {
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1.5px solid transparent;
+  border-radius: 16px;
+  background: #ffffff;
+  transition:
+    border-color 0.4s var(--ease-standard),
+    background-color 0.4s var(--ease-standard);
+}
+.sr-part.active {
+  border-color: var(--primary-strong);
+}
+.sr-part.done {
+  background: #eef6f2;
+}
+
+.sr-part-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.sr-part-meta {
+  color: var(--ink-soft);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.sr-num {
+  display: grid;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  border-radius: 50%;
+  background: #e3ebe8;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+  transition:
+    background-color 0.4s var(--ease-standard),
+    color 0.4s var(--ease-standard);
+}
+.sr-part.active .sr-num {
+  background: var(--primary-strong);
+  color: #ffffff;
+}
+
+.sr-check {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-left: auto;
+  opacity: 0;
+  transform: scale(0.4);
+  transition:
+    opacity 0.3s var(--ease-standard),
+    transform 0.5s var(--ease-emphasis);
+}
+.sr-part.done .sr-check {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.sr-ticks {
+  display: flex;
+  gap: 5px;
+  margin-top: 10px;
+}
+
+.sr-tick {
+  position: relative;
+  flex: 1;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: #e3ebe8;
+}
+.sr-tick::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: #ff8fb5;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.5s var(--ease-standard);
+}
+.sr-part[data-part='2'] .sr-tick::after {
+  background: #f2b84b;
+}
+.sr-tick.done::after {
+  transform: scaleX(1);
+}
+.sr-tick.cur {
+  overflow: visible;
+  box-shadow: 0 0 0 2px var(--primary-strong);
+}
+
+/* The question dock: solid white. */
+.sr-dock {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  /* Top-aligned so the answers and buttons stay put from one question to the next. */
+  justify-content: flex-start;
+  padding: clamp(16px, 2.2vw, 24px) clamp(18px, 2.6vw, 30px);
+  border-radius: 22px;
+  background: #ffffff;
+  box-shadow: var(--elevation-2);
+}
+
+.sr-kicker {
+  margin-bottom: 4px;
+  color: var(--primary-strong);
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.4;
+}
+
+.sr-hint {
+  margin-bottom: 10px;
+  color: var(--ink-soft);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.sr-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.sr-question {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  animation: sr-enter var(--motion-slow) var(--ease-standard) both;
+}
+
+@keyframes sr-enter {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+}
+
+.sr-question legend {
+  width: 100%;
+  margin-bottom: 14px;
+  padding: 0;
+}
+
+.sr-question legend h2 {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: clamp(20px, 1.9vw, 26px);
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.sr-question legend h2:focus-visible {
+  outline: 2px solid var(--primary-strong);
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+
+.sr-options {
+  display: grid;
+  gap: 6px;
+}
+
+.sr-option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 9px 16px;
+  border: 1.5px solid #d8e3df;
+  border-radius: 14px;
+  background: #ffffff;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.35;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    transform var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard),
+    background-color var(--motion-fast) var(--ease-standard);
+}
+
+.sr-option:hover {
+  transform: translateY(-1px);
+  border-color: #9fb3ac;
+}
+
+.sr-option:active {
+  transform: scale(var(--motion-scale-enter));
+}
+
+.sr-option.selected {
+  border-color: var(--primary-strong);
+  background: #eef6f2;
+}
+
+.sr-option:has(input:focus-visible) {
+  outline: 3px solid #8fd1c0;
+  outline-offset: 2px;
+}
+
+.sr-option input {
+  /* Covers the whole option, so a tap anywhere lands on the native radio. */
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.sr-option > i {
+  position: relative;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border: 2px solid #9fb3ac;
+  border-radius: 50%;
+  transition: border-color var(--motion-fast) var(--ease-standard);
+}
+
+.sr-option > i::after {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  border-radius: 50%;
+  background: var(--primary-strong);
+  transform: scale(0);
+  transition: transform var(--motion-base) var(--ease-emphasis);
+}
+
+.sr-option.selected > i {
+  border-color: var(--primary-strong);
+}
+
+.sr-option.selected > i::after {
+  transform: scale(1);
+}
+
+/* Beats the generic .care-question-actions rule (loaded earlier, same specificity otherwise). */
+.sr-dock .sr-actions {
+  margin-top: 12px;
+  padding-top: 0;
+  border-top: 0;
+}
+
+/* Part change: a check draws in, then the next part rises in (framer-motion drives the entrance). */
+.sr-change {
+  justify-content: center;
+  gap: 14px;
+}
+
+/* Below two columns the page scrolls: room under the dock so the floating helper button never covers it. */
+@media (max-width: 1099px) {
+  .sr-flow {
+    padding-bottom: 96px;
+  }
+}
+
+.sr-change-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.sr-change-row b {
+  display: block;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.sr-change-row div div {
+  margin-top: 2px;
+  color: var(--ink-soft);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.sr-change-line {
+  width: 2px;
+  height: 30px;
+  margin-left: 21px;
+  background: repeating-linear-gradient(#b7c9c2 0 5px, transparent 5px 10px);
+}
+
+.sr-numbig {
+  display: grid;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 50%;
+  background: #f2b84b;
+  color: #ffffff;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+@media (max-width: 640px) {
+  .oj-main.oj-main-river {
+    padding: 0 12px;
+  }
+
+  .sr-parts {
+    gap: 8px;
+  }
+
+  .sr-part {
+    padding: 10px 10px;
+  }
+
+  .sr-part-head {
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    font-size: 13px;
+  }
+
+  .sr-part-meta {
+    flex-basis: 100%;
+    order: 3;
+  }
+
+  .sr-actions {
+    flex-wrap: wrap;
+  }
+
+  .sr-actions .btn-primary {
+    flex: 1 1 100%;
+    order: -1;
+  }
+
+  .sr-actions .btn-ghost {
+    flex: 1 1 100%;
+  }
+}
+
+/* Reduced motion (the OS setting or Mầm's own switch): nothing on the map moves; the boat snaps. */
+.sr-stage[data-motion='off'] *,
+.sr-stage[data-motion='off'] *::before,
+.sr-stage[data-motion='off'] *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sr-stage *,
+  .sr-stage *::before,
+  .sr-stage *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .sr-rise,
+  .sr-question {
+    animation: none;
+  }
+
+  .sr-part,
+  .sr-num,
+  .sr-check,
+  .sr-tick::after,
+  .sr-option,
+  .sr-option > i,
+  .sr-option > i::after {
+    transition: none;
+  }
+
+  .sr-option:hover,
+  .sr-option:active {
+    transform: none;
+  }
+}

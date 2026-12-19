@@ -1,0 +1,160 @@
+.dialog.dialog {
+  width: min(calc(100% - 40px), 760px);
+  max-height: 90dvh;
+  color: var(--ink);
+  --font-body: var(--font-be-vietnam-variable), system-ui, sans-serif;
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.dialog :is(h1, h2, h3, p, span, strong, a, button, label, textarea, time) {
+  font-family: var(--font-body);
+}
+
+.dialog > div {
+  display: flex;
+  flex-direction: column;
+  max-height: 90dvh;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.header {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4) var(--space-3) var(--space-6);
+  border-bottom: 1px solid var(--line);
+}
+
+.header h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  color: var(--ink);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.close {
+  display: grid;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--surface-soft);
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.close:hover {
+  background: var(--teal-pale);
+  color: var(--teal-deep);
+}
+
+.postLink {
+  display: inline-flex;
+  flex: 0 0 auto;
+  min-height: 44px;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-2);
+  color: var(--teal-deep);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.postLink:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.content {
+  --composer-position: sticky;
+  /* Leaves room for the first comments and the composer on a short laptop screen. */
+  --media-cap: min(500px, 32dvh);
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scroll-padding-block: var(--space-4);
+}
+
+/* Doubled class: the shell caps the same page width with an equally specific rule that loads later. */
+.dialog .content :global(.community-detail-page) {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+
+.dialog .content :global(.community-detail) {
+  margin: 0;
+  padding: var(--space-5) var(--space-6) var(--space-3);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.dialog .content :global(.community-detail-copy) {
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.content :global(.community-detail) > header strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.content :global(.community-detail) time,
+.content :global(.community-card-stat),
+.content :global(.community-safety-trigger) {
+  font-size: 12px;
+}
+
+.dialog .content :global(.community-comments) {
+  margin: 0;
+  padding-top: var(--space-3);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.dialog :is(button, a):focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 3px;
+}
+
+@media (max-width: 600px) {
+  .dialog.dialog {
+    width: calc(100% - 16px);
+    max-height: 94dvh;
+  }
+
+  .dialog > div {
+    max-height: 94dvh;
+  }
+
+  .header {
+    padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+    gap: var(--space-1);
+  }
+
+  .header h2 {
+    font-size: 16px;
+  }
+
+  .dialog .content :global(.community-detail) {
+    padding: var(--space-4) var(--space-4) var(--space-2);
+  }
+}

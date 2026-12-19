@@ -11,6 +11,7 @@ import {
   registerAccount,
   registrationErrorMessage,
 } from '../api/browser-auth'
+import GoogleSignInButton from './GoogleSignInButton'
 import styles from './RegistrationForm.module.css'
 import VerificationResendForm from './VerificationResendForm'
 
@@ -149,185 +150,221 @@ export default function RegistrationForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="auth-form" noValidate>
-      <fieldset className={styles.actorFieldset}>
-        <legend className={`form-label ${styles.actorLegend}`}>
-          Bạn đăng ký với vai trò
-        </legend>
-        <div className={styles.actorOptions}>
-          {(
-            [
-              ['USER', 'Người dùng', 'Chăm sóc và theo dõi sức khỏe tinh thần'],
+    <>
+      <form onSubmit={handleSubmit} className="auth-form" noValidate>
+        <fieldset className={styles.actorFieldset}>
+          <legend className={`form-label ${styles.actorLegend}`}>
+            Bạn đăng ký với vai trò
+          </legend>
+          <div className={styles.actorOptions}>
+            {(
               [
-                'SPECIALIST',
-                'Chuyên gia',
-                'Cung cấp dịch vụ tư vấn chuyên môn',
-              ],
-            ] as const
-          ).map(([value, label, description]) => (
-            <label
-              className={styles.actorOption}
-              data-selected={fields.actorType === value}
-              key={value}
-            >
-              <input
-                type="radio"
-                name="actorType"
-                value={value}
-                checked={fields.actorType === value}
-                onChange={() => updateField('actorType', value)}
-              />
-              <span className={styles.actorCopy}>
-                <strong>{label}</strong>
-                <small>{description}</small>
-              </span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
+                [
+                  'USER',
+                  'Người dùng',
+                  'Chăm sóc và theo dõi sức khỏe tinh thần',
+                ],
+                [
+                  'SPECIALIST',
+                  'Chuyên gia',
+                  'Cung cấp dịch vụ tư vấn chuyên môn',
+                ],
+              ] as const
+            ).map(([value, label, description]) => (
+              <label
+                className={styles.actorOption}
+                data-selected={fields.actorType === value}
+                key={value}
+              >
+                <input
+                  type="radio"
+                  name="actorType"
+                  value={value}
+                  checked={fields.actorType === value}
+                  onChange={() => updateField('actorType', value)}
+                />
+                <span className={styles.actorCopy}>
+                  <strong>{label}</strong>
+                  <small>{description}</small>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
 
-      <div className="form-group">
-        <label htmlFor="registration-email" className="form-label">
-          Email
-        </label>
-        <input
-          type="email"
-          id="registration-email"
-          name="email"
-          value={fields.email}
-          onChange={(event) => updateField('email', event.target.value)}
-          className="form-input"
-          placeholder="your@email.com"
-          autoComplete="email"
-          maxLength={254}
-          aria-invalid={Boolean(fieldErrors.email)}
-          aria-describedby={
-            fieldErrors.email ? 'registration-email-error' : undefined
-          }
-          required
-        />
-        {fieldErrors.email ? (
-          <span id="registration-email-error" className={styles.fieldError}>
-            {fieldErrors.email}
-          </span>
-        ) : null}
-      </div>
-
-      <div className="form-group">
-        <label htmlFor="registration-password" className="form-label">
-          Mật khẩu
-        </label>
-        <input
-          type="password"
-          id="registration-password"
-          name="password"
-          value={fields.password}
-          onChange={(event) => updateField('password', event.target.value)}
-          className="form-input"
-          placeholder="Ít nhất 12 ký tự"
-          autoComplete="new-password"
-          maxLength={128}
-          aria-invalid={Boolean(fieldErrors.password)}
-          aria-describedby={
-            fieldErrors.password
-              ? 'registration-password-hint registration-password-error'
-              : 'registration-password-hint'
-          }
-          required
-        />
-        <span id="registration-password-hint" className={styles.fieldHint}>
-          Ít nhất 12 kí tự
-        </span>
-        {fieldErrors.password ? (
-          <span id="registration-password-error" className={styles.fieldError}>
-            {fieldErrors.password}
-          </span>
-        ) : null}
-      </div>
-
-      <div className="form-group">
-        <label htmlFor="registration-confirm-password" className="form-label">
-          Xác nhận mật khẩu
-        </label>
-        <input
-          type="password"
-          id="registration-confirm-password"
-          name="confirmPassword"
-          value={fields.confirmPassword}
-          onChange={(event) =>
-            updateField('confirmPassword', event.target.value)
-          }
-          className="form-input"
-          placeholder="Nhập lại mật khẩu"
-          autoComplete="new-password"
-          maxLength={128}
-          aria-invalid={Boolean(fieldErrors.confirmPassword)}
-          aria-describedby={
-            fieldErrors.confirmPassword
-              ? 'registration-confirm-password-error'
-              : undefined
-          }
-          required
-        />
-        {fieldErrors.confirmPassword ? (
-          <span
-            id="registration-confirm-password-error"
-            className={styles.fieldError}
-          >
-            {fieldErrors.confirmPassword}
-          </span>
-        ) : null}
-      </div>
-
-      <div className="form-group">
-        <label className="checkbox-label">
+        <div className="form-group">
+          <label htmlFor="registration-email" className="form-label">
+            Email
+          </label>
           <input
-            type="checkbox"
-            name="agreeToTerms"
-            checked={fields.agreeToTerms}
-            onChange={(event) =>
-              updateField('agreeToTerms', event.target.checked)
-            }
-            className="checkbox-input"
-            aria-invalid={Boolean(fieldErrors.agreeToTerms)}
+            type="email"
+            id="registration-email"
+            name="email"
+            value={fields.email}
+            onChange={(event) => updateField('email', event.target.value)}
+            className="form-input"
+            placeholder="your@email.com"
+            autoComplete="email"
+            maxLength={254}
+            aria-invalid={Boolean(fieldErrors.email)}
             aria-describedby={
-              fieldErrors.agreeToTerms ? 'registration-terms-error' : undefined
+              fieldErrors.email ? 'registration-email-error' : undefined
             }
             required
           />
-          <span className="checkbox-custom" aria-hidden="true" />
-          <span className="checkbox-text">
-            Tôi đồng ý với{' '}
-            <Link href="/terms" className="terms-link">
-              Điều khoản dịch vụ
-            </Link>{' '}
-            và{' '}
-            <Link href="/privacy" className="terms-link">
-              Chính sách bảo mật
-            </Link>
-          </span>
-        </label>
-        {fieldErrors.agreeToTerms ? (
-          <span id="registration-terms-error" className={styles.fieldError}>
-            {fieldErrors.agreeToTerms}
-          </span>
-        ) : null}
-      </div>
-
-      {submissionError ? (
-        <div className="auth-error" role="alert">
-          {submissionError}
+          {fieldErrors.email ? (
+            <span id="registration-email-error" className={styles.fieldError}>
+              {fieldErrors.email}
+            </span>
+          ) : null}
         </div>
-      ) : null}
 
-      <button
-        type="submit"
-        className="btn btn-primary auth-submit"
-        disabled={loading}
-        aria-busy={loading}
-      >
-        {loading ? 'Đang tạo tài khoản...' : 'Tạo tài khoản'}
-      </button>
-    </form>
+        <div className="form-group">
+          <label htmlFor="registration-password" className="form-label">
+            Mật khẩu
+          </label>
+          <input
+            type="password"
+            id="registration-password"
+            name="password"
+            value={fields.password}
+            onChange={(event) => updateField('password', event.target.value)}
+            className="form-input"
+            placeholder="Ít nhất 12 ký tự"
+            autoComplete="new-password"
+            maxLength={128}
+            aria-invalid={Boolean(fieldErrors.password)}
+            aria-describedby={
+              fieldErrors.password
+                ? 'registration-password-hint registration-password-error'
+                : 'registration-password-hint'
+            }
+            required
+          />
+          <span id="registration-password-hint" className={styles.fieldHint}>
+            Ít nhất 12 kí tự
+          </span>
+          {fieldErrors.password ? (
+            <span
+              id="registration-password-error"
+              className={styles.fieldError}
+            >
+              {fieldErrors.password}
+            </span>
+          ) : null}
+        </div>
+
+        <div className="form-group">
+          <label htmlFor="registration-confirm-password" className="form-label">
+            Xác nhận mật khẩu
+          </label>
+          <input
+            type="password"
+            id="registration-confirm-password"
+            name="confirmPassword"
+            value={fields.confirmPassword}
+            onChange={(event) =>
+              updateField('confirmPassword', event.target.value)
+            }
+            className="form-input"
+            placeholder="Nhập lại mật khẩu"
+            autoComplete="new-password"
+            maxLength={128}
+            aria-invalid={Boolean(fieldErrors.confirmPassword)}
+            aria-describedby={
+              fieldErrors.confirmPassword
+                ? 'registration-confirm-password-error'
+                : undefined
+            }
+            required
+          />
+          {fieldErrors.confirmPassword ? (
+            <span
+              id="registration-confirm-password-error"
+              className={styles.fieldError}
+            >
+              {fieldErrors.confirmPassword}
+            </span>
+          ) : null}
+        </div>
+
+        <div className="form-group">
+          <label className="checkbox-label">
+            <input
+              type="checkbox"
+              name="agreeToTerms"
+              checked={fields.agreeToTerms}
+              onChange={(event) =>
+                updateField('agreeToTerms', event.target.checked)
+              }
+              className="checkbox-input"
+              aria-invalid={Boolean(fieldErrors.agreeToTerms)}
+              aria-describedby={
+                fieldErrors.agreeToTerms
+                  ? 'registration-terms-error'
+                  : undefined
+              }
+              required
+            />
+            <span className="checkbox-custom" aria-hidden="true" />
+            <span className="checkbox-text">
+              Tôi đồng ý với{' '}
+              <Link href="/terms" className="terms-link">
+                Điều khoản dịch vụ
+              </Link>{' '}
+              và{' '}
+              <Link href="/privacy" className="terms-link">
+                Chính sách bảo mật
+              </Link>
+            </span>
+          </label>
+          {fieldErrors.agreeToTerms ? (
+            <span id="registration-terms-error" className={styles.fieldError}>
+              {fieldErrors.agreeToTerms}
+            </span>
+          ) : null}
+        </div>
+
+        {submissionError ? (
+          <div className="auth-error" role="alert">
+            {submissionError}
+          </div>
+        ) : null}
+
+        <button
+          type="submit"
+          className="btn btn-primary auth-submit"
+          disabled={loading}
+          aria-busy={loading}
+        >
+          {loading ? 'Đang tạo tài khoản...' : 'Tạo tài khoản'}
+        </button>
+      </form>
+      <div className="anonymous-cta">
+        <div className="divider">
+          <span>hoặc</span>
+        </div>
+        <GoogleSignInButton actorType={fields.actorType} />
+        <Link
+          href="/assessment/anonymous"
+          className="btn btn-outline anonymous-btn"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+            aria-hidden="true"
+          >
+            <path d="M9 11l2 2 4-4M20 7v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7l4-4h8l4 4Z" />
+          </svg>
+          Thử bài đánh giá ẩn danh trước
+        </Link>
+        <p className="anonymous-note">
+          Làm bài đánh giá sức khỏe tâm thần không cần tạo tài khoản.
+        </p>
+      </div>
+    </>
   )
 }
