@@ -40,6 +40,10 @@ function category(item: InboxNotification): {
     item.kind === 'JOURNAL_STREAK_MILESTONE'
   )
     return { group: 'all', label: 'NHẬT KÝ CỦA BẠN', icon: 'book' }
+  if (item.kind === 'ACHIEVEMENT_EARNED')
+    return { group: 'all', label: 'THÀNH TỰU', icon: 'award' }
+  if (item.kind === 'COMMUNITY_POST_REMOVED')
+    return { group: 'all', label: 'CỘNG ĐỒNG', icon: 'clipboard' }
   if (item.kind === 'SUPPORT_PLAN_DAILY_REMINDER')
     return { group: 'all', label: 'KẾ HOẠCH HỖ TRỢ', icon: 'clipboard' }
   if (item.kind.includes('MESSAGE') || item.kind.startsWith('COMMUNITY_'))
@@ -57,6 +61,8 @@ function actionLabel(item: InboxNotification) {
     return 'Xem chi tiết hẹn'
   if (type === 'OPEN_JOURNAL') return 'Mở nhật ký'
   if (type === 'OPEN_SUPPORT_PLAN') return 'Xem kế hoạch'
+  if (type === 'OPEN_ACHIEVEMENTS') return 'Xem thành tựu'
+  if (type === 'OPEN_COMMUNITY_GUIDELINES') return 'Xem quy tắc cộng đồng'
   if (type === 'OPEN_MESSAGES' || type === 'OPEN_COMMUNITY_CONVERSATION')
     return 'Mở tin nhắn'
   if (type === 'OPEN_RESOURCE' || type === 'OPEN_RESOURCES')

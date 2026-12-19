@@ -4,7 +4,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import { useRef, useState, type ReactNode, type RefObject } from 'react'
-import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native'
+import { KeyboardAvoidingView, StyleSheet, View } from 'react-native'
 import { Text, TextInput } from '@/components/Text'
 
 import { ApiError, isAccessLost } from '@/api/api-error'
@@ -405,7 +405,7 @@ function CommentComposer({
   const editable = !action.busy && !unconfirmed && !query.isError
   return (
     <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior="padding"
       style={local.footer}
     >
       {reply && (
