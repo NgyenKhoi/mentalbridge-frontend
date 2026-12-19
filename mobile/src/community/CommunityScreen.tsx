@@ -3,9 +3,17 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useFocusEffect } from 'expo-router'
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import {
   BackHandler,
+  type FlatList,
   Platform,
   ScrollView,
   StyleSheet,
@@ -180,6 +188,19 @@ function AccountCommunityScreen({
   const refresh = async () => {
     await client.invalidateQueries({ queryKey: ['community', subject] })
   }
+  const feedList = useRef<FlatList<CommunitySummary>>(null)
+  const [reloading, setReloading] = useState(false)
+  // Back from another route (chat, member page): the stack kept this screen mounted, so reload it.
+  const focusedBefore = useRef(false)
+  useFocusEffect(
+    useCallback(() => {
+      if (!focusedBefore.current) {
+        focusedBefore.current = true
+        return
+      }
+      void client.invalidateQueries({ queryKey: ['community', subject] })
+    }, [client, subject]),
+  )
   const commands = usePostCommands(api, subject, refresh)
   // Cards stagger in once; pagination and refetches do not replay the entrance.
   const [arrived, setArrived] = useState(false)
@@ -236,7 +257,16 @@ function AccountCommunityScreen({
   const selectTab = (tab: CommunityTab) => {
     if (tab === 'compose') compose()
     else if (tab === 'chat') onChat?.()
-    else {
+    else if (tab === 'feed' && panel === 'feed') {
+      // Tap on the tab already open: back to the top and reload.
+      feedList.current?.scrollToOffset({ offset: 0, animated: true })
+      if (!reloading) {
+        setReloading(true)
+        refresh()
+          .catch(() => undefined)
+          .finally(() => setReloading(false))
+      }
+    } else {
       if (tab === 'me') void profileQuery.refetch({ cancelRefetch: false })
       setPanel(tab)
     }
@@ -430,6 +460,9 @@ function AccountCommunityScreen({
     <Screen
       key="feed"
       layout="bleed"
+      listRef={feedList}
+      onRefresh={refresh}
+      refreshing={reloading}
       backgroundColor={communityColors.background}
       header={
         <CommunityHeader

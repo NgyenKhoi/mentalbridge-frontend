@@ -10,7 +10,6 @@ import {
   AppState,
   BackHandler,
   KeyboardAvoidingView,
-  Platform,
   StyleSheet,
   View,
   type AccessibilityActionEvent,
@@ -427,9 +426,6 @@ export function CommunityConversationScreen({
       />
     )
   const title = value ? conversationName(value, ownId) : 'Cuộc trò chuyện'
-  const online =
-    peer?.state === 'AVAILABLE' &&
-    state.presence[peer.communityProfileId] === 'ONLINE'
   const leave = () => {
     if (draft || state.unconfirmed || state.sending) setLeaving(true)
     else onBack()
@@ -451,7 +447,6 @@ export function CommunityConversationScreen({
         >
           {title}
         </Txt>
-        {online && <Txt style={styles.presence}>Đang hoạt động</Txt>}
       </View>
       {value?.kind === 'GROUP' && (
         <IconButton
@@ -477,7 +472,7 @@ export function CommunityConversationScreen({
       : 'Gửi tin nhắn'
   const footer = value ? (
     <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior="padding"
       style={styles.footer}
     >
       {saved && (
@@ -898,7 +893,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     lineHeight: 22,
   },
-  presence: { color: communityColors.inkSoft, fontSize: 12, lineHeight: 16 },
   pad: { gap: spacing.md, padding: spacing.md },
   stateWrap: {
     backgroundColor: communityColors.background,

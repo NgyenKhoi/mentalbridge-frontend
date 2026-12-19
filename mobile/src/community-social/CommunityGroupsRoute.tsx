@@ -27,6 +27,7 @@ export function CommunityGroupsRoute() {
             api={social}
             subject={subject}
             onBack={() => router.back()}
+            onOpenFriends={() => router.push('/(user)/community-friends')}
             onOpenCircle={(circleId) =>
               router.push({
                 pathname: '/(user)/community-groups',

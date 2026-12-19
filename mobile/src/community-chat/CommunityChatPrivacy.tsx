@@ -1,8 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
-import { StyleSheet, Switch, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 
-import { PressableScale } from '@/components/PressableScale'
 import {
   ChoiceRow,
   CommunityButton,
@@ -12,7 +11,6 @@ import {
   Reveal,
   SkeletonGroup,
   SkeletonRow,
-  communityStyles,
   communityText,
   useCommunityAction,
 } from '@/community/community-ui'
@@ -27,51 +25,6 @@ import {
   ChatUnavailable,
   chatInput,
 } from './community-chat-ui'
-
-function SwitchRow({
-  label,
-  accessibilityLabel,
-  value,
-  disabled,
-  change,
-}: Readonly<{
-  label: string
-  accessibilityLabel: string
-  value: boolean
-  disabled: boolean
-  change: (value: boolean) => void
-}>) {
-  // The whole row is the switch for assistive tech; the native Switch stays tappable but is hidden from them.
-  return (
-    <PressableScale
-      accessibilityLabel={accessibilityLabel}
-      accessibilityRole="switch"
-      accessibilityState={{ checked: value, disabled }}
-      disabled={disabled}
-      scaleTo={0.98}
-      onPress={() => change(!value)}
-      style={[styles.switchRow, disabled && communityStyles.disabled]}
-    >
-      <Txt style={[communityText.body, styles.switchLabel]}>{label}</Txt>
-      <View
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-      >
-        <Switch
-          accessible={false}
-          trackColor={{
-            false: communityColors.line,
-            true: communityColors.primaryDeep,
-          }}
-          thumbColor={communityColors.white}
-          disabled={disabled}
-          value={value}
-          onValueChange={change}
-        />
-      </View>
-    </PressableScale>
-  )
-}
 
 function PrivacyEditor({
   api,
@@ -133,35 +86,6 @@ function PrivacyEditor({
             }
           />
         ))}
-      </Reveal>
-      <Reveal step={2} style={chatInput.card}>
-        <Txt accessibilityRole="header" style={communityText.section}>
-          Trạng thái hoạt động
-        </Txt>
-        <SwitchRow
-          label="Hiển thị trạng thái hoạt động"
-          accessibilityLabel={
-            draft.presenceVisible
-              ? 'Hiển thị hoạt động: Bật'
-              : 'Hiển thị hoạt động: Tắt'
-          }
-          value={draft.presenceVisible}
-          disabled={action.busy}
-          change={(presenceVisible) => setDraft({ ...draft, presenceVisible })}
-        />
-        <SwitchRow
-          label="Ẩn trạng thái của tôi"
-          accessibilityLabel={
-            draft.invisible ? 'Chế độ ẩn: Bật' : 'Chế độ ẩn: Tắt'
-          }
-          value={draft.invisible}
-          disabled={action.busy}
-          change={(invisible) => setDraft({ ...draft, invisible })}
-        />
-        <Txt style={communityText.meta}>
-          Trạng thái mặc định không được chia sẻ. Chế độ ẩn luôn ưu tiên. Yêu
-          cầu đang chờ vẫn cần bạn quyết định.
-        </Txt>
       </Reveal>
     </ChatFrame>
   )
@@ -228,13 +152,6 @@ export function CommunityChatPrivacy({
 }
 
 const styles = StyleSheet.create({
-  switchRow: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: spacing.md,
-    minHeight: 48,
-  },
-  switchLabel: { flex: 1 },
   footer: {
     backgroundColor: communityColors.background,
     borderTopColor: communityColors.line,

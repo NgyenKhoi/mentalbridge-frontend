@@ -20,6 +20,8 @@ export const notificationActionSchema = z.strictObject({
     'OPEN_SPECIALIST_APPOINTMENTS',
     'OPEN_SUPPORT_GUIDE',
     'OPEN_SUPPORT_PLAN',
+    'OPEN_ACHIEVEMENTS',
+    'OPEN_COMMUNITY_GUIDELINES',
   ]),
   targetId: z.uuid().nullable(),
   href: z.string().regex(/^\//).max(256),
@@ -45,6 +47,8 @@ export const notificationKindSchema = z.enum([
   'SUPPORT_GUIDE_AVAILABLE',
   'SUPPORT_PLAN_DAILY_REMINDER',
   'ACCOUNT_STATUS',
+  'COMMUNITY_POST_REMOVED',
+  'ACHIEVEMENT_EARNED',
 ])
 export const notificationSchema = z
   .strictObject({

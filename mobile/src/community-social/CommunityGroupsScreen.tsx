@@ -18,6 +18,7 @@ import {
   communityStyles,
   communityText,
   IconButton,
+  SelectOverlay,
   StateCard,
   useCommandKey,
   useCommunityAction,
@@ -43,6 +44,8 @@ type Props = Readonly<{
   subject: string
   onBack: () => void
   onOpenCircle: (circleId: string) => void
+  /** Where to find friends; only shown when the friend list is empty. */
+  onOpenFriends?: () => void
 }>
 
 function CircleRow({
@@ -115,16 +118,19 @@ function CreateCircle({
   subject,
   onClose,
   onCreated,
+  onOpenFriends,
 }: Readonly<{
   api: CommunitySocialApi
   subject: string
   onClose: () => void
   onCreated: (group: Circle) => void
+  onOpenFriends?: (() => void) | undefined
 }>) {
   const client = useQueryClient()
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [invitees, setInvitees] = useState<string[]>([])
+  const [search, setSearch] = useState('')
   const action = useCommunityAction()
   const key = useCommandKey()
   const friends = useInfiniteQuery({
@@ -138,6 +144,12 @@ function CreateCircle({
   })
   useBackOverride(true, onClose)
   const list = friends.data?.pages.flatMap((page) => page.items) ?? []
+  const needle = search.trim().toLowerCase()
+  const shown = needle
+    ? list.filter((friend) =>
+        friend.peer.displayName.toLowerCase().includes(needle),
+      )
+    : list
   const body = { name: name.trim(), description: description.trim(), invitees }
   const toggle = (id: string) =>
     setInvitees((old) =>
@@ -207,9 +219,28 @@ function CreateCircle({
         </Txt>
       </Reveal>
       <Reveal step={1}>
-        <Txt style={[communityText.author, styles.heading]}>
-          {`Mời bạn bè ${invitees.length}/19`}
-        </Txt>
+        <View style={styles.pickHead}>
+          <View style={styles.pickHeadText}>
+            <Txt accessibilityRole="header" style={communityText.section}>
+              Mời bạn bè
+            </Txt>
+            <Txt style={communityText.meta}>
+              {invitees.length >= 19
+                ? 'Đã đạt tối đa 19 người. Bỏ chọn một người để mời thêm.'
+                : 'Chọn tối đa 19 người. Họ chỉ vào nhóm sau khi chấp nhận lời mời.'}
+            </Txt>
+          </View>
+          {list.length > 0 ? (
+            <View
+              accessible
+              accessibilityLiveRegion="polite"
+              accessibilityLabel={`Đã chọn ${invitees.length} trên 19 người`}
+              style={styles.count}
+            >
+              <Txt style={styles.countText}>{`${invitees.length}/19`}</Txt>
+            </View>
+          ) : null}
+        </View>
         {friends.isPending ? (
           <SocialSkeleton label="Đang tải bạn bè…" size={40} rows={3} />
         ) : friends.isError ? (
@@ -224,45 +255,86 @@ function CreateCircle({
             />
           </View>
         ) : list.length === 0 ? (
-          <Txt style={[communityText.meta, styles.heading]}>
-            Bạn có thể tạo nhóm trước và mời bạn bè sau.
-          </Txt>
+          <View style={styles.empty}>
+            <StateCard
+              icon="account-multiple-plus-outline"
+              title="Bạn chưa có bạn bè để mời"
+              body="Bạn vẫn có thể tạo nhóm ngay bây giờ và mời bạn bè sau."
+            />
+            {onOpenFriends ? (
+              <CommunityButton
+                variant="quiet"
+                label="Tìm bạn bè"
+                onPress={onOpenFriends}
+              />
+            ) : null}
+          </View>
         ) : (
-          list.map((friend) => {
-            const id = friend.peer.communityProfileId
-            const picked = invitees.includes(id)
-            return (
-              <PressableScale
-                key={friend.friendshipId}
-                accessibilityRole="checkbox"
-                accessibilityLabel={friend.peer.displayName}
-                accessibilityState={{
-                  checked: picked,
-                  disabled: action.busy || (!picked && invitees.length >= 19),
-                }}
-                disabled={action.busy}
-                scaleTo={0.98}
-                onPress={() => toggle(id)}
-                style={styles.pick}
-              >
-                <Avatar author={friend.peer} size={40} />
-                <Txt
-                  numberOfLines={1}
-                  style={[communityText.body, styles.pickName]}
-                >
-                  {friend.peer.displayName}
-                </Txt>
-                <CommunityIcon
-                  name={picked ? 'checkbox-marked' : 'checkbox-blank-outline'}
-                  color={
-                    picked
-                      ? communityColors.primaryDeep
-                      : communityColors.inkSoft
-                  }
-                />
-              </PressableScale>
-            )
-          })
+          <>
+            {list.length > 8 ? (
+              <TextInput
+                accessibilityLabel="Tìm bạn bè"
+                placeholder="Tìm bạn bè"
+                placeholderTextColor={communityColors.inkSoft}
+                autoCapitalize="none"
+                autoCorrect={false}
+                returnKeyType="search"
+                value={search}
+                onChangeText={setSearch}
+                style={[communityStyles.input, styles.field, styles.search]}
+              />
+            ) : null}
+            {shown.length === 0 ? (
+              <Txt style={[communityText.meta, styles.heading]}>
+                Không có bạn bè nào khớp với tìm kiếm.
+              </Txt>
+            ) : (
+              shown.map((friend) => {
+                const id = friend.peer.communityProfileId
+                const picked = invitees.includes(id)
+                const full = !picked && invitees.length >= 19
+                return (
+                  <PressableScale
+                    key={friend.friendshipId}
+                    accessibilityRole="checkbox"
+                    accessibilityLabel={friend.peer.displayName}
+                    accessibilityState={{
+                      checked: picked,
+                      disabled: action.busy || full,
+                    }}
+                    disabled={action.busy}
+                    scaleTo={0.98}
+                    onPress={() => toggle(id)}
+                    style={[styles.pick, full && communityStyles.disabled]}
+                  >
+                    <SelectOverlay selected={picked} style={styles.pickOn} />
+                    <Avatar author={friend.peer} size={40} />
+                    <Txt
+                      numberOfLines={1}
+                      style={[
+                        communityText.body,
+                        styles.pickName,
+                        picked && styles.pickNameOn,
+                      ]}
+                    >
+                      {friend.peer.displayName}
+                    </Txt>
+                    <CommunityIcon
+                      name={
+                        picked ? 'checkbox-marked' : 'checkbox-blank-outline'
+                      }
+                      size={26}
+                      color={
+                        picked
+                          ? communityColors.primaryDeep
+                          : communityColors.inkSoft
+                      }
+                    />
+                  </PressableScale>
+                )
+              })
+            )}
+          </>
         )}
         {friends.hasNextPage && (
           <LoadMore
@@ -281,6 +353,7 @@ export function CommunityGroupsScreen({
   subject,
   onBack,
   onOpenCircle,
+  onOpenFriends,
 }: Props) {
   const client = useQueryClient()
   const [creating, setCreating] = useState(false)
@@ -298,6 +371,7 @@ export function CommunityGroupsScreen({
         api={api}
         subject={subject}
         onClose={() => setCreating(false)}
+        onOpenFriends={onOpenFriends}
         onCreated={(group) => {
           setCreating(false)
           onOpenCircle(group.id)
@@ -431,6 +505,29 @@ const styles = StyleSheet.create({
   form: { gap: spacing.sm, padding: spacing.md },
   field: { borderColor: communityColors.line, borderRadius: radii.control },
   area: { minHeight: 88 },
+  pickHead: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: spacing.md,
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.sm,
+  },
+  pickHeadText: { flex: 1, gap: spacing.xs },
+  count: {
+    backgroundColor: communityColors.soft,
+    borderRadius: radii.pill,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+  },
+  countText: {
+    color: communityColors.primaryDeep,
+    fontSize: 13,
+    fontWeight: '700',
+    lineHeight: 18,
+  },
+  search: { marginHorizontal: spacing.md, marginBottom: spacing.sm },
+  empty: { alignItems: 'center', paddingBottom: spacing.md },
   pick: {
     alignItems: 'center',
     flexDirection: 'row',
@@ -438,7 +535,9 @@ const styles = StyleSheet.create({
     minHeight: 56,
     paddingHorizontal: spacing.md,
   },
+  pickOn: { backgroundColor: communityColors.soft },
   pickName: { flex: 1 },
+  pickNameOn: { fontWeight: '600' },
   footer: {
     backgroundColor: communityColors.background,
     borderTopColor: communityColors.line,

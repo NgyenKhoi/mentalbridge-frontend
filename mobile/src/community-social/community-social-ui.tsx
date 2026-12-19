@@ -2,7 +2,6 @@ import { useEffect, useState, type ReactNode } from 'react'
 import {
   BackHandler,
   KeyboardAvoidingView,
-  Platform,
   StyleSheet,
   View,
 } from 'react-native'
@@ -290,7 +289,7 @@ export function StickyInput({
 }>) {
   return (
     <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior="padding"
       style={styles.footer}
     >
       {error ? <CommunityMessage>{error}</CommunityMessage> : null}

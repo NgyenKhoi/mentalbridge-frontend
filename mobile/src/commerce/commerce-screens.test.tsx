@@ -167,6 +167,13 @@ it('confirms checkout explicitly and retries an uncertain request with the same 
   await waitFor(() => expect(api.checkout).toHaveBeenCalledTimes(2))
   expect(api.checkout.mock.calls[0]).toEqual(api.checkout.mock.calls[1])
 })
+it('lists the free plan benefits including the resource library', async () => {
+  await show(<SubscriptionScreen api={apiFixture()} />)
+  await screen.findByText(
+    'Các công cụ tự chăm sóc để bạn hiểu mình hơn mỗi ngày.',
+  )
+  expect(screen.getByText('Thư viện tài nguyên tự chăm sóc')).toBeOnTheScreen()
+})
 it('keeps payment actions closed when the catalogue is unavailable', async () => {
   const api = apiFixture()
   api.catalogue.mockRejectedValue(new Error('unavailable'))

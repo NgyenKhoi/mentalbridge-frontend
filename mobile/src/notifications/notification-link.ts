@@ -103,6 +103,14 @@ export function notificationDestination(
       return action.href === '/support-plan'
         ? { pathname: '/(user)/support-plan' as const }
         : null
+    case 'OPEN_ACHIEVEMENTS':
+      return action.href === '/achievements'
+        ? { pathname: '/(user)/rewards' as const }
+        : null
+    case 'OPEN_COMMUNITY_GUIDELINES':
+      return action.href === '/terms'
+        ? { pathname: '/(user)/community-guidelines' as const }
+        : null
     case 'OPEN_ASSESSMENTS':
       return action.href === '/assessments'
         ? { pathname: '/(user)/assessment' as const }
