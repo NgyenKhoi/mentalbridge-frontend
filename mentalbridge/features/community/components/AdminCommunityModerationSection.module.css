@@ -238,6 +238,38 @@
   opacity: 0.6;
 }
 
+.confirm {
+  display: grid;
+  flex: 1 1 100%;
+  gap: var(--space-3);
+  border-radius: var(--radius-control);
+  padding: var(--space-3) var(--space-4);
+  background: var(--surface-soft);
+  animation: rise var(--motion-base) var(--ease-standard) both;
+}
+
+.confirm p {
+  margin: 0;
+  color: var(--ink);
+  line-height: 1.5;
+}
+
+.confirmActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.reserved {
+  visibility: hidden;
+}
+
+.primary.destructive {
+  border-color: #9a352c;
+  background: #9a352c;
+  color: #fff;
+}
+
 .toast {
   display: flex;
   align-items: center;
@@ -308,10 +340,15 @@
   .decision button {
     width: 100%;
   }
+
+  .reserved {
+    display: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .case,
+  .confirm,
   .toast,
   .skeleton,
   .spinning {

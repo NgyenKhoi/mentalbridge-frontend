@@ -767,6 +767,40 @@
 .memberList small {
   color: var(--ink-faint);
 }
+.memberList > li > .memberIdentity {
+  align-items: center;
+  justify-content: flex-start;
+}
+.memberIdentity > span:last-child {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  justify-content: space-between;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.memberIdentity .avatar {
+  width: 32px;
+  height: 32px;
+  flex-basis: 32px;
+  font-size: 0.6875rem;
+}
+.avatarChosen {
+  overflow: hidden;
+  background: none;
+}
+.avatarChosen > :global(.community-avatar) {
+  width: 100%;
+  height: 100%;
+}
+.messageAvatar .avatarChosen :global(.community-avatar svg) {
+  width: 15px;
+  height: 15px;
+}
+.memberIdentity .avatarChosen :global(.community-avatar svg) {
+  width: 17px;
+  height: 17px;
+}
 .memberActions {
   display: flex;
   flex-wrap: wrap;
@@ -1586,22 +1620,120 @@
 }
 
 /* Group details stay beside the conversation instead of compressing its transcript. */
-.groupManagement { max-height: none; overflow: visible; flex: 0 0 auto; background: var(--surface); }
-.manageGroupButton { display: inline-flex; align-items: center; gap: 8px; min-height: 34px; margin: 6px 22px; padding: 5px 10px; border: 0; background: transparent; color: var(--ink-soft); font-size: 12px; font-weight: 500; }
-.manageGroupButton:hover { background: var(--bg); }
-.groupDetailsDialog { width: min(420px, calc(100% - 24px)); margin-right: 24px; font-family: var(--font-be-vietnam), sans-serif; }
-.groupDetailsDialog .groupPanel { display: grid; gap: 20px; max-height: none; padding: 22px; overflow: visible; }
-.groupPanelHeader { position: relative; text-align: center; padding-bottom: 20px; border-bottom: 1px solid var(--line); }
-.groupPanelHeader > button { position: absolute; right: 0; top: 0; padding: 8px; border-radius: 50%; background: var(--bg); }
-.groupInfoIcon { display: grid; place-items: center; width: 72px; height: 72px; margin: 8px auto 16px; border-radius: 24px; color: var(--teal-deep); background: var(--teal-pale); }
-.groupPanelHeader h2 { font: 650 20px/1.5 var(--font-be-vietnam), sans-serif; overflow-wrap: anywhere; margin-bottom: 5px; }
-.groupPanelHeader p { font-size: 12px; }
-.groupDetailsDialog .inviteForm { border: 1px solid var(--line); border-radius: 12px; background: var(--bg); padding: 14px; }
-.groupDetailsDialog .inviteForm > label { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
-.groupDetailsDialog .inviteHint { font-size: 12px; line-height: 1.7; }
-.groupDetailsDialog .memberList li { padding: 14px 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; gap: 10px; }
-.groupDetailsDialog .memberList strong { font-size: 13px; }
-.groupDetailsDialog .memberList small { font-size: 11px; }
-.groupDetailsDialog .memberActions { flex-wrap: wrap; }
-.groupDetailsDialog .memberActions button { font-size: 11px; padding: 6px 9px; min-height: 32px; }
-@media(max-width: 760px) { .groupDetailsDialog { margin-inline: auto; }.groupDetailsDialog .memberActions button { min-height: 40px; }.manageGroupButton { margin-inline: 12px; } }
+.groupManagement {
+  max-height: none;
+  overflow: visible;
+  flex: 0 0 auto;
+  background: var(--surface);
+}
+.manageGroupButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  margin: 6px 22px;
+  padding: 5px 10px;
+  border: 0;
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 500;
+}
+.manageGroupButton:hover {
+  background: var(--bg);
+}
+.groupDetailsDialog {
+  width: min(420px, calc(100% - 24px));
+  margin-right: 24px;
+  font-family: var(--font-be-vietnam), sans-serif;
+}
+.groupDetailsDialog .groupPanel {
+  display: grid;
+  gap: 20px;
+  max-height: none;
+  padding: 22px;
+  overflow: visible;
+}
+.groupPanelHeader {
+  position: relative;
+  text-align: center;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--line);
+}
+.groupPanelHeader > button {
+  position: absolute;
+  right: 0;
+  top: 0;
+  padding: 8px;
+  border-radius: 50%;
+  background: var(--bg);
+}
+.groupInfoIcon {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  margin: 8px auto 16px;
+  border-radius: 24px;
+  color: var(--teal-deep);
+  background: var(--teal-pale);
+}
+.groupPanelHeader h2 {
+  font:
+    650 20px/1.5 var(--font-be-vietnam),
+    sans-serif;
+  overflow-wrap: anywhere;
+  margin-bottom: 5px;
+}
+.groupPanelHeader p {
+  font-size: 12px;
+}
+.groupDetailsDialog .inviteForm {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+  padding: 14px;
+}
+.groupDetailsDialog .inviteForm > label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.groupDetailsDialog .inviteHint {
+  font-size: 12px;
+  line-height: 1.7;
+}
+.groupDetailsDialog .memberList li {
+  padding: 14px 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  gap: 10px;
+}
+.groupDetailsDialog .memberList strong {
+  font-size: 13px;
+}
+.groupDetailsDialog .memberList small {
+  font-size: 11px;
+}
+.groupDetailsDialog .memberActions {
+  flex-wrap: wrap;
+}
+.groupDetailsDialog .memberActions button {
+  font-size: 11px;
+  padding: 6px 9px;
+  min-height: 32px;
+}
+@media (max-width: 760px) {
+  .groupDetailsDialog {
+    margin-inline: auto;
+  }
+  .groupDetailsDialog .memberActions button {
+    min-height: 40px;
+  }
+  .manageGroupButton {
+    margin-inline: 12px;
+  }
+}

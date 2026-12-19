@@ -36,7 +36,48 @@ const ACTION_LABELS: Record<Action, string> = {
   REMOVE_SENSITIVE_WARNING: 'Gỡ cảnh báo nội dung nhạy cảm',
 }
 
-const ACTIONS = Object.keys(ACTION_LABELS) as Action[]
+// Removal leads: an admin who agrees with a report takes the content down.
+// RESTORE never applies to an open case (reports only reach visible content).
+const OPEN_CASE_ACTIONS: readonly Action[] = [
+  'REMOVE',
+  'HIDE',
+  'NO_ACTION',
+  'RESTRICT_COMMUNITY_ACCESS',
+  'APPLY_SENSITIVE_WARNING',
+  'REMOVE_SENSITIVE_WARNING',
+]
+const POST_ONLY_ACTIONS = new Set<Action>([
+  'APPLY_SENSITIVE_WARNING',
+  'REMOVE_SENSITIVE_WARNING',
+])
+
+function actionLabel(action: Action, target: ModerationCase['targetType']) {
+  if (action === 'REMOVE')
+    return target === 'POST' ? 'Gỡ bài viết' : 'Gỡ bình luận'
+  if (action === 'HIDE')
+    return target === 'POST' ? 'Ẩn bài viết' : 'Ẩn bình luận'
+  return ACTION_LABELS[action]
+}
+
+function actionEffect(action: Action, target: ModerationCase['targetType']) {
+  const thing = target === 'POST' ? 'Bài viết' : 'Bình luận'
+  const where =
+    target === 'POST' ? 'khỏi bảng tin và trang chi tiết' : 'khỏi bài viết'
+  switch (action) {
+    case 'REMOVE':
+      return `${thing} sẽ biến mất ${where} với mọi thành viên.${target === 'POST' ? ' Tác giả nhận thông báo đã gỡ, không kèm lý do hay người báo cáo.' : ''} Người báo cáo nhận kết quả.`
+    case 'HIDE':
+      return `${thing} bị ẩn ${where} với mọi thành viên và có thể khôi phục sau. Người báo cáo nhận kết quả.`
+    case 'NO_ACTION':
+      return `${thing} được giữ nguyên. Báo cáo được đóng và người báo cáo nhận kết quả.`
+    case 'RESTRICT_COMMUNITY_ACCESS':
+      return 'Tác giả không dùng được Cộng đồng cho tới khi được gỡ hạn chế. Người báo cáo nhận kết quả.'
+    case 'APPLY_SENSITIVE_WARNING':
+      return 'Bài viết vẫn hiển thị nhưng nằm sau cảnh báo nội dung nhạy cảm. Người báo cáo nhận kết quả.'
+    default:
+      return 'Bài viết không còn cảnh báo nội dung nhạy cảm.'
+  }
+}
 
 // Free-form reason codes are bounded to [A-Z0-9_]{1,64}; offer the report reasons plus "no violation".
 const ACTION_REASONS: Record<string, string> = {
@@ -64,12 +105,23 @@ function CaseRow({
   busy: boolean
   onApply: (item: ModerationCase, input: CreateModerationActionRequest) => void
 }>) {
-  const [action, setAction] = useState<Action>('NO_ACTION')
-  const [reasonCode, setReasonCode] = useState<string>(
-    item.reportReasons[0] ?? 'OTHER',
-  )
+  const reportReason = item.reportReasons[0] ?? 'OTHER'
+  const [action, setAction] = useState<Action>('REMOVE')
+  const [reasonCode, setReasonCode] = useState<string>(reportReason)
+  const [confirming, setConfirming] = useState(false)
+  const primary = useRef<HTMLButtonElement>(null)
   const resolved = item.state === 'RESOLVED'
   const last = item.actions.at(-1)
+  const actions = OPEN_CASE_ACTIONS.filter(
+    (value) => item.targetType === 'POST' || !POST_ONLY_ACTIONS.has(value),
+  )
+
+  function choose(next: Action) {
+    setAction(next)
+    setConfirming(false)
+    if (next === 'NO_ACTION') setReasonCode('NO_VIOLATION')
+    else if (reasonCode === 'NO_VIOLATION') setReasonCode(reportReason)
+  }
 
   return (
     <li className={styles.case}>
@@ -113,7 +165,7 @@ function CaseRow({
       {resolved ? (
         last && (
           <p className={styles.reasons}>
-            {ACTION_LABELS[last.action]} ·{' '}
+            {actionLabel(last.action, item.targetType)} ·{' '}
             {dateTime.format(new Date(last.createdAt))}
           </p>
         )
@@ -122,6 +174,11 @@ function CaseRow({
           className={styles.decision}
           onSubmit={(event) => {
             event.preventDefault()
+            if (!confirming) {
+              setConfirming(true)
+              return
+            }
+            setConfirming(false)
             onApply(item, { action, reasonCode })
           }}
         >
@@ -130,11 +187,11 @@ function CaseRow({
             <select
               value={action}
               disabled={busy}
-              onChange={(event) => setAction(event.target.value as Action)}
+              onChange={(event) => choose(event.target.value as Action)}
             >
-              {ACTIONS.map((value) => (
+              {actions.map((value) => (
                 <option key={value} value={value}>
-                  {ACTION_LABELS[value]}
+                  {actionLabel(value, item.targetType)}
                 </option>
               ))}
             </select>
@@ -144,7 +201,10 @@ function CaseRow({
             <select
               value={reasonCode}
               disabled={busy}
-              onChange={(event) => setReasonCode(event.target.value)}
+              onChange={(event) => {
+                setReasonCode(event.target.value)
+                setConfirming(false)
+              }}
             >
               {Object.entries(ACTION_REASONS).map(([value, label]) => (
                 <option key={value} value={value}>
@@ -153,9 +213,66 @@ function CaseRow({
               ))}
             </select>
           </label>
-          <button type="submit" className={styles.primary} disabled={busy}>
-            {busy ? 'Đang ghi nhận…' : 'Áp dụng'}
+          <button
+            ref={primary}
+            type="submit"
+            className={`${styles.primary} ${confirming ? styles.reserved : ''}`}
+            disabled={busy}
+          >
+            {busy ? 'Đang ghi nhận…' : actionLabel(action, item.targetType)}
           </button>
+          {action !== 'NO_ACTION' && (
+            <button
+              type="button"
+              className={`${styles.secondary} ${confirming ? styles.reserved : ''}`}
+              disabled={busy}
+              onClick={() => {
+                choose('NO_ACTION')
+                setConfirming(true)
+              }}
+            >
+              Không vi phạm
+            </button>
+          )}
+          {confirming && (
+            <div
+              className={styles.confirm}
+              role="group"
+              aria-labelledby={`confirm-${item.caseId}`}
+            >
+              <p id={`confirm-${item.caseId}`}>
+                {actionEffect(action, item.targetType)}
+              </p>
+              <div className={styles.confirmActions}>
+                <button
+                  type="submit"
+                  className={
+                    action === 'NO_ACTION'
+                      ? styles.primary
+                      : `${styles.primary} ${styles.destructive}`
+                  }
+                  disabled={busy}
+                  autoFocus
+                  aria-describedby={`confirm-${item.caseId}`}
+                >
+                  {action === 'NO_ACTION'
+                    ? 'Xác nhận đóng báo cáo'
+                    : `Xác nhận ${actionLabel(action, item.targetType).toLowerCase()}`}
+                </button>
+                <button
+                  type="button"
+                  className={styles.secondary}
+                  disabled={busy}
+                  onClick={() => {
+                    setConfirming(false)
+                    requestAnimationFrame(() => primary.current?.focus())
+                  }}
+                >
+                  Quay lại
+                </button>
+              </div>
+            </div>
+          )}
         </form>
       )}
     </li>
@@ -176,6 +293,7 @@ export default function AdminCommunityModerationSection() {
   const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
     undefined,
   )
+  const applies = useRef(0)
 
   const show = useCallback((next: Toast) => {
     clearTimeout(toastTimer.current)
@@ -183,15 +301,20 @@ export default function AdminCommunityModerationSection() {
     toastTimer.current = setTimeout(() => setToast(null), 4000)
   }, [])
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (background = false) => {
+    const started = applies.current
     setLoading(true)
-    setError(false)
+    if (!background) setError(false)
     try {
       const overview = await getCommunityModerationOverview()
+      // An apply that finished meanwhile is newer than this response.
+      if (started !== applies.current) return
       setSummary(overview.summary)
       setCases(overview.cases)
+      setError(false)
     } catch {
-      setError(true)
+      // A failed tab-return refetch keeps the queue and any pending choice.
+      if (!background) setError(true)
     } finally {
       setLoading(false)
     }
@@ -204,6 +327,25 @@ export default function AdminCommunityModerationSection() {
     }
     void initialLoad()
     return () => clearTimeout(toastTimer.current)
+  }, [load])
+
+  // Admins have no notification inbox, so the queue picks up new reports
+  // whenever the admin returns to the tab.
+  useEffect(() => {
+    // focus and visibilitychange both fire on tab return: refetch once.
+    let last = 0
+    const refresh = () => {
+      if (document.visibilityState !== 'visible' || Date.now() - last < 2000)
+        return
+      last = Date.now()
+      void load(true)
+    }
+    document.addEventListener('visibilitychange', refresh)
+    window.addEventListener('focus', refresh)
+    return () => {
+      document.removeEventListener('visibilitychange', refresh)
+      window.removeEventListener('focus', refresh)
+    }
   }, [load])
 
   async function apply(
@@ -242,6 +384,7 @@ export default function AdminCommunityModerationSection() {
         text: 'Chưa thể ghi nhận xử lý. Lựa chọn được giữ nguyên để bạn thử lại.',
       })
     } finally {
+      applies.current += 1
       setBusyId(null)
     }
   }
@@ -278,10 +421,13 @@ export default function AdminCommunityModerationSection() {
         </button>
       </header>
 
+      <p className="sr-only" role="status" aria-live="polite">
+        {toast?.text ?? ''}
+      </p>
       {toast && (
         <div
           className={`${styles.toast} ${toast.type === 'error' ? styles.toastError : ''}`}
-          role="status"
+          aria-hidden="true"
         >
           {toast.type === 'error' ? (
             <AlertTriangle size={18} aria-hidden="true" />

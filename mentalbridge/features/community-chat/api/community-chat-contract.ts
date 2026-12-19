@@ -1,8 +1,16 @@
+import {
+  parseCommunityAvatarImage,
+  type CommunityAvatarImage,
+  type CommunityAvatarPreset,
+} from '@/lib/community/community-validation'
+
 export type ChatPeer =
   | Readonly<{
       state: 'AVAILABLE'
       communityProfileId: string
       displayName: string
+      avatarPreset?: CommunityAvatarPreset
+      avatarImage?: CommunityAvatarImage
     }>
   | Readonly<{ state: 'UNAVAILABLE' }>
 
@@ -136,6 +144,14 @@ export type ChatReportResult = Readonly<{
 export const UUID_PATTERN =
   /^[\da-f]{8}-[\da-f]{4}-[1-8][\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i
 const VERSION_PATTERN = /^(0|[1-9]\d{0,18})$/
+const AVATAR_PRESETS: ReadonlySet<string> = new Set<CommunityAvatarPreset>([
+  'LEAF',
+  'SUNRISE',
+  'WAVE',
+  'LOTUS',
+  'CLOUD',
+  'SPROUT',
+])
 
 function record(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -160,9 +176,17 @@ export function parseChatPeer(value: unknown): ChatPeer | null {
   if (!item) return null
   if (item.state === 'UNAVAILABLE' && exactKeys(item, ['state']))
     return { state: 'UNAVAILABLE' }
+  const keys = ['state', 'communityProfileId', 'displayName']
+  if (item.avatarPreset !== undefined) keys.push('avatarPreset')
+  if (item.avatarImage !== undefined) keys.push('avatarImage')
   if (
     item.state === 'AVAILABLE' &&
-    exactKeys(item, ['state', 'communityProfileId', 'displayName']) &&
+    exactKeys(item, keys) &&
+    (item.avatarPreset === undefined ||
+      (typeof item.avatarPreset === 'string' &&
+        AVATAR_PRESETS.has(item.avatarPreset))) &&
+    (item.avatarImage === undefined ||
+      parseCommunityAvatarImage(item.avatarImage) !== null) &&
     typeof item.communityProfileId === 'string' &&
     UUID_PATTERN.test(item.communityProfileId) &&
     typeof item.displayName === 'string' &&

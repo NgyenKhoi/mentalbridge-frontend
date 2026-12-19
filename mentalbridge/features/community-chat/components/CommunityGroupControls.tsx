@@ -8,6 +8,7 @@ import { Dialog } from '@/components/ui/Dialog'
 import type { ChatGroupMember } from '../api/browser-community-chat'
 import type { ChatPeer } from '../api/community-chat-contract'
 import type { useCommunityGroups } from './useCommunityGroups'
+import ChatPeerAvatar from './ChatPeerAvatar'
 import styles from './CommunityChatWorkspace.module.css'
 
 type Groups = ReturnType<typeof useCommunityGroups>
@@ -379,12 +380,15 @@ export function GroupManagement({
                         memberId || `${member.role}-${member.joinedAt}-${index}`
                       }
                     >
-                      <div>
-                        <strong>
-                          {memberName(member)}
-                          {self ? ' · Bạn' : ''}
-                        </strong>
-                        <small>{roleName(member.role)}</small>
+                      <div className={styles.memberIdentity}>
+                        <ChatPeerAvatar peer={member.peer} />
+                        <span>
+                          <strong>
+                            {memberName(member)}
+                            {self ? ' · Bạn' : ''}
+                          </strong>
+                          <small>{roleName(member.role)}</small>
+                        </span>
                       </div>
                       {member.peer.state === 'AVAILABLE' && (
                         <div className={styles.memberActions}>

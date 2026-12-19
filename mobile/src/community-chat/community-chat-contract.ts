@@ -1,5 +1,10 @@
 import { z } from 'zod'
 
+import {
+  avatarImageSchema,
+  avatarSchema,
+} from '../community/community-contract'
+
 export const chatId = z.uuid()
 export const chatVersion = z.string().regex(/^(0|[1-9][0-9]{0,18})$/)
 export const chatEtag = z.string().regex(/^"(0|[1-9][0-9]{0,18})"$/)
@@ -16,6 +21,8 @@ export const peerSchema = z.discriminatedUnion('state', [
     state: z.literal('AVAILABLE'),
     communityProfileId: chatId,
     displayName: boundedText(80),
+    avatarPreset: avatarSchema.optional(),
+    avatarImage: avatarImageSchema.optional(),
   }),
   z.strictObject({ state: z.literal('UNAVAILABLE') }),
 ])

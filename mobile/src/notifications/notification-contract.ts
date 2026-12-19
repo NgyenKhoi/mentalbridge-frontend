@@ -48,6 +48,7 @@ export const notificationKindSchema = z.enum([
   'SUPPORT_PLAN_DAILY_REMINDER',
   'ACCOUNT_STATUS',
   'COMMUNITY_POST_REMOVED',
+  'COMMUNITY_REPORT',
   'ACHIEVEMENT_EARNED',
 ])
 export const notificationSchema = z
