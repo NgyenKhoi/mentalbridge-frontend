@@ -50,7 +50,7 @@ describe('guideContinuation', () => {
       guideContinuation(journey('OPEN_CURRENT_PLAN'), guide(1), true),
     ).toEqual({
       href: '/support-plan?review=open',
-      label: 'Xem lại kế hoạch với kết quả mới',
+      label: 'Đổi kế hoạch theo gợi ý mới',
     })
     expect(
       guideContinuation(journey('OPEN_CURRENT_PLAN'), guide(1), false)?.href,

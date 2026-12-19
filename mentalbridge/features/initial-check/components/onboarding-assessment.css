@@ -863,6 +863,37 @@
   margin-bottom: 28px;
 }
 
+/* The explanation as one card on the ground, same surface as the score cards above. */
+.oj-meaning-panel {
+  display: grid;
+  margin-bottom: 28px;
+  padding: 24px;
+  border: 1px solid #e1ece6;
+  border-radius: 16px;
+  background: #fbfdfc;
+}
+.oj-meaning-title {
+  margin: 0 0 16px;
+  color: #16332a;
+  font-family: var(--font-fraunces-variable), serif;
+  font-size: 1.3125rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.oj-meaning-panel .oj-clinical-card {
+  background: #fff;
+}
+.oj-meaning-panel .oj-review-action-bar {
+  margin-bottom: 0;
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+@media (max-width: 640px) {
+  .oj-meaning-panel {
+    padding: 18px;
+  }
+}
+
 /* Clinical Meaning Cards */
 .oj-clinical-grid {
   display: grid;

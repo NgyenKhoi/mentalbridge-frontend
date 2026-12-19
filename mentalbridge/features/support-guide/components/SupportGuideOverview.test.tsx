@@ -127,7 +127,7 @@ describe('SupportGuideOverview', () => {
 
     expect(
       await screen.findByRole('link', {
-        name: /Xem lại kế hoạch với kết quả mới/,
+        name: /Đổi kế hoạch theo gợi ý mới/,
       }),
     ).toHaveAttribute('href', '/support-plan?review=open')
   })

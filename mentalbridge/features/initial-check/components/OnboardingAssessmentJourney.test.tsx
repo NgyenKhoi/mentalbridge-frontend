@@ -373,7 +373,7 @@ describe('OnboardingAssessmentJourney', () => {
     expect(await screen.findByText(/Tâm trạng · PHQ-9/i)).toBeInTheDocument()
     expect(screen.getByText(/Lo âu · GAD-7/i)).toBeInTheDocument()
     expect(
-      screen.getByText('Ý nghĩa kết quả', { selector: 'span' }),
+      screen.getByRole('heading', { name: 'Ý nghĩa kết quả' }),
     ).toBeInTheDocument()
     expect(
       screen.getByText('Cơ chế giao cảm cảnh giác cao'),
@@ -583,7 +583,8 @@ describe('OnboardingAssessmentJourney', () => {
     expect(
       screen.queryByRole('button', { name: 'Xem gợi ý hỗ trợ' }),
     ).not.toBeInTheDocument()
-    expect(ensureCurrentSupportGuide).not.toHaveBeenCalled()
+    // Made in the background as soon as the result shows, so the Guide link opens it ready.
+    expect(ensureCurrentSupportGuide).toHaveBeenCalledTimes(1)
     // No plan in use: the result names no plan, and points to the new Guide and to the plan page.
     const next = await screen.findByRole('navigation', {
       name: 'Sau lượt làm lại này',
@@ -645,7 +646,8 @@ describe('OnboardingAssessmentJourney', () => {
     fireEvent.click(screen.getByText('Xem nhìn lại 14 ngày →'))
 
     expect(await screen.findByText('Nhìn lại 14 ngày qua')).toBeInTheDocument()
-    expect(ensureCurrentSupportGuide).toHaveBeenCalledTimes(1)
+    // Once in the background at the result, once more on continue: both are the same idempotent call.
+    expect(ensureCurrentSupportGuide).toHaveBeenCalledTimes(2)
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
