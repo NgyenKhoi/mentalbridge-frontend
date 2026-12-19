@@ -109,6 +109,7 @@ const typeMeta: Readonly<
     icon: ShieldAlert,
     tone: 'terra',
   },
+  COMMUNITY_REPORT: { label: 'Cộng đồng', icon: Flag, tone: 'teal' },
   ACHIEVEMENT_EARNED: { label: 'Thành tựu', icon: Flower2, tone: 'sage' },
 }
 

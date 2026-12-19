@@ -190,7 +190,10 @@ test.describe('MB-618 Community closure journey', () => {
       moderation.getByText('Please review this synthetic closure case.'),
     ).toBeVisible()
     await moderation.getByLabel('Hành động').selectOption('HIDE')
-    await moderation.getByRole('button', { name: 'Áp dụng' }).click()
+    await moderation
+      .getByRole('button', { name: /^Ẩn (bài viết|bình luận)$/ })
+      .click()
+    await moderation.getByRole('button', { name: /^Xác nhận ẩn/ }).click()
     await expect(
       moderation.getByText('Không có báo cáo nào cần xử lý'),
     ).toBeVisible()

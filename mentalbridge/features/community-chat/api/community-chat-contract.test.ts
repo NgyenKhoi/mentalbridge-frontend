@@ -6,6 +6,7 @@ import {
   parseChatGroupInvitation,
   parseChatGroupMember,
   parseChatMessage,
+  parseChatPeer,
   parseChatReportInput,
   parseChatReportResult,
   parseConversationPage,
@@ -21,6 +22,32 @@ const peer = {
   communityProfileId: '10000000-0000-4000-8000-000000000001',
   displayName: 'Mầm Nắng',
 }
+
+describe('chat peer avatar', () => {
+  const image = {
+    mediaId: '50000000-0000-4000-8000-000000000001',
+    url: 'https://res.cloudinary.com/demo/image/upload/avatar.jpg',
+    width: 256,
+    height: 256,
+  }
+
+  it('keeps the optional Community avatar the feed author already exposes', () => {
+    const chosen = { ...peer, avatarPreset: 'LEAF', avatarImage: image }
+    expect(parseChatPeer(chosen)).toEqual(chosen)
+    expect(parseChatPeer(peer)).toEqual(peer)
+  })
+
+  it('rejects an unknown preset, a non-HTTPS image or an unexpected key', () => {
+    expect(parseChatPeer({ ...peer, avatarPreset: 'MOON' })).toBeNull()
+    expect(
+      parseChatPeer({
+        ...peer,
+        avatarImage: { ...image, url: 'http://example.com/a.jpg' },
+      }),
+    ).toBeNull()
+    expect(parseChatPeer({ ...peer, avatarUrl: image.url })).toBeNull()
+  })
+})
 
 function direct(index: number) {
   return {
