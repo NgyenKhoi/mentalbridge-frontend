@@ -199,7 +199,9 @@ describe('CommunityGroupsScreen', () => {
     await press('Tạo nhóm riêng')
     await screen.findByText('Bạn chưa có bạn bè để mời')
     expect(
-      screen.getByText('Bạn vẫn có thể tạo nhóm ngay bây giờ và mời bạn bè sau.'),
+      screen.getByText(
+        'Bạn vẫn có thể tạo nhóm ngay bây giờ và mời bạn bè sau.',
+      ),
     ).toBeOnTheScreen()
     await press('Tìm bạn bè')
     expect(props.onOpenFriends).toHaveBeenCalled()
