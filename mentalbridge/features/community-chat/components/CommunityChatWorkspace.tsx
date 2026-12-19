@@ -35,6 +35,7 @@ import { useCommunityFriends } from '@/features/community/components/useCommunit
 import CommunityNewConversation from './CommunityNewConversation'
 import CommunityCreateGroup from './CommunityCreateGroup'
 import { GroupInvitations, GroupManagement } from './CommunityGroupControls'
+import ChatPeerAvatar from './ChatPeerAvatar'
 import styles from './CommunityChatWorkspace.module.css'
 import { useCommunityPresenceContext } from './CommunityPresenceProvider'
 
@@ -62,15 +63,6 @@ function peerName(peer: ChatPeer | undefined) {
   return peer?.state === 'AVAILABLE'
     ? peer.displayName
     : 'Thành viên không khả dụng'
-}
-
-function initials(name: string) {
-  return name
-    .split(/\s+/u)
-    .slice(-2)
-    .map((part) => part[0])
-    .join('')
-    .toUpperCase()
 }
 
 function time(value: string) {
@@ -108,15 +100,6 @@ function messageDay(value: string) {
         day: 'numeric',
         month: 'numeric',
       }).format(date)
-}
-
-function Avatar({ peer }: Readonly<{ peer?: ChatPeer }>) {
-  const name = peerName(peer)
-  return (
-    <span className={styles.avatar} aria-hidden="true">
-      {peer?.state === 'AVAILABLE' ? initials(name) : '—'}
-    </span>
-  )
 }
 
 function PrivacyPanel({
@@ -646,7 +629,7 @@ export default function CommunityChatWorkspace({
                                 <Users size={20} />
                               </span>
                             ) : (
-                              <Avatar peer={peer} />
+                              <ChatPeerAvatar peer={peer} />
                             )}
                             <span className={styles.rowCopy}>
                               <strong>
@@ -758,7 +741,7 @@ export default function CommunityChatWorkspace({
                   {chat.requests.map((request) => (
                     <li key={request.requestId}>
                       <div className={styles.requestIdentity}>
-                        <Avatar peer={request.requester} />
+                        <ChatPeerAvatar peer={request.requester} />
                         <span>
                           <strong>{peerName(request.requester)}</strong>
                           <small>Hết hạn {day(request.expiresAt)}</small>
@@ -869,7 +852,7 @@ export default function CommunityChatWorkspace({
                     <Users size={25} strokeWidth={1.7} />
                   </span>
                 ) : (
-                  <Avatar peer={activePeer} />
+                  <ChatPeerAvatar peer={activePeer} />
                 )}
                 <span>
                   <strong>
@@ -1004,7 +987,7 @@ export default function CommunityChatWorkspace({
                               className={`${styles.messageAvatar} ${grouped ? styles.avatarSpacer : ''}`}
                               aria-hidden="true"
                             >
-                              <Avatar peer={message.sender} />
+                              <ChatPeerAvatar peer={message.sender} />
                             </span>
                           )}
                           <div className={styles.messageContent}>

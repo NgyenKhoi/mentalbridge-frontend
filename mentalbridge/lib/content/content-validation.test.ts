@@ -520,6 +520,8 @@ describe('Content response validation', () => {
     }
     expect(parseNotification(removed)).toEqual(removed)
     expect(parseNotification(earned)).toEqual(earned)
+    const report = { ...removed, kind: 'COMMUNITY_REPORT' }
+    expect(parseNotification(report)).toEqual(report)
     expect(
       parseNotificationPage({
         items: [removed, earned],

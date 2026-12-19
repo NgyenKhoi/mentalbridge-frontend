@@ -1657,6 +1657,20 @@ export interface components {
             /** Format: uuid */
             communityProfileId: string;
             displayName: string;
+            /**
+             * @description Community-owned avatar preset; omitted when the member has none.
+             * @enum {string}
+             */
+            avatarPreset?: "LEAF" | "SUNRISE" | "WAVE" | "LOTUS" | "CLOUD" | "SPROUT";
+            /** @description Current Community-only avatar image, same shape as the Community feed author avatarImage; omitted when absent or unavailable. */
+            avatarImage?: {
+                /** Format: uuid */
+                mediaId: string;
+                /** Format: uri */
+                url: string;
+                width: number;
+                height: number;
+            };
         } | {
             /** @constant */
             state: "UNAVAILABLE";
@@ -1710,7 +1724,7 @@ export interface components {
             /** Format: uuid */
             recipientRoutingReference: string;
             /** @enum {string} */
-            kind: "MESSAGE_RECEIVED" | "DIRECT_REQUESTED" | "GROUP_INVITED";
+            kind: "MESSAGE_RECEIVED" | "DIRECT_REQUESTED" | "GROUP_INVITED" | "GROUP_INVITATION_ACCEPTED";
             /** Format: uuid */
             targetId: string;
             /** Format: uuid */

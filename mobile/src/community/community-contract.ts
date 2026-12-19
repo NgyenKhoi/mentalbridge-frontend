@@ -53,7 +53,7 @@ export const reportReasonSchema = z.enum([
   'SEXUAL_OR_VIOLENT_CONTENT',
   'OTHER',
 ])
-const avatarImageSchema = z.strictObject({
+export const avatarImageSchema = z.strictObject({
   mediaId: id,
   url: https,
   width: z.number().int().positive(),
