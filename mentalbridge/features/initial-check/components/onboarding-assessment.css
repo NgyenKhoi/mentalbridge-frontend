@@ -1220,6 +1220,124 @@
   max-width: 500px;
 }
 
+/* Reassessment result: where the Guide and the plan go from here. */
+.oj-next-steps {
+  /* Global `nav` is a flex row: stack the title above the grid. */
+  flex: 1 0 100%;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  margin: 8px auto 12px;
+  max-width: 640px;
+  animation: oj-next-steps-rise var(--motion-slow) var(--ease-standard) 160ms
+    both;
+}
+
+.oj-next-steps-title {
+  margin: 0 0 12px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #16332a;
+  text-align: center;
+}
+
+.oj-next-steps-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.oj-next-step {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 72px;
+  padding: 14px 16px;
+  border: 1px solid #dbe6e0;
+  border-radius: 14px;
+  background: #ffffff;
+  color: #16332a;
+  text-decoration: none;
+  transition:
+    transform var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard),
+    background-color var(--motion-fast) var(--ease-standard);
+}
+
+.oj-next-step:hover {
+  transform: translateY(-2px);
+  border-color: #9cc3b2;
+  background: #f7fbf9;
+}
+
+.oj-next-step:active {
+  transform: scale(0.98);
+}
+
+.oj-next-step:focus-visible {
+  outline: 2px solid #1e4a43;
+  outline-offset: 2px;
+}
+
+.oj-next-step-icon {
+  flex-shrink: 0;
+  color: #1e5646;
+}
+
+.oj-next-step-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: #4d6359;
+}
+
+.oj-next-step-text strong {
+  font-size: 15px;
+  color: #16332a;
+}
+
+.oj-next-step-arrow {
+  flex-shrink: 0;
+  color: #1e5646;
+  transition: transform var(--motion-fast) var(--ease-standard);
+}
+
+.oj-next-step:hover .oj-next-step-arrow {
+  transform: translateX(3px);
+}
+
+@keyframes oj-next-steps-rise {
+  from {
+    opacity: 0;
+    transform: translateY(var(--motion-distance-md));
+  }
+}
+
+@media (max-width: 640px) {
+  .oj-next-steps-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .oj-next-steps,
+  .oj-next-step,
+  .oj-next-step-arrow {
+    animation: none;
+    transition: none;
+  }
+
+  .oj-next-step:hover,
+  .oj-next-step:active,
+  .oj-next-step:hover .oj-next-step-arrow {
+    transform: none;
+  }
+}
+
 /* ========================================================== */
 /* Step 4: Support Plan Proposal & Confirmation               */
 /* ========================================================== */

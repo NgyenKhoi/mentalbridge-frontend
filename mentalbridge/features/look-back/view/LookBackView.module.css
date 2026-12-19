@@ -51,8 +51,27 @@
 
 .dueTextGroup {
   display: flex;
+  flex: 1 1 280px;
   flex-direction: column;
   gap: 3px;
+}
+
+/* The 14 days are done: the check draws in once, after the card has risen. */
+.dueDoneIcon {
+  flex-shrink: 0;
+  color: var(--color-primary);
+}
+
+.dueDoneIcon path {
+  stroke-dasharray: 24;
+  stroke-dashoffset: 24;
+  animation: dueCheckDraw var(--motion-slow) var(--ease-standard) 260ms forwards;
+}
+
+@keyframes dueCheckDraw {
+  to {
+    stroke-dashoffset: 0;
+  }
 }
 
 .dueTitle {
@@ -85,7 +104,9 @@
   color: var(--color-on-primary);
   font-size: 0.875rem;
   font-weight: 600;
-  transition: background-color 150ms ease, transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition:
+    background-color 150ms ease,
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .duePrimaryButton:hover {
@@ -95,7 +116,8 @@
 
 .duePrimaryButton:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary-hover) 30%, transparent); /* taste-skill-ignore: focus or selection ring */
+  box-shadow: 0 0 0 3px
+    color-mix(in srgb, var(--color-primary-hover) 30%, transparent); /* taste-skill-ignore: focus or selection ring */
 }
 
 .dueSecondaryButton {
@@ -146,7 +168,8 @@
   height: 44px;
   border-radius: 12px;
   background-color: var(--color-primary-hover);
-  transition: transform 260ms cubic-bezier(0.16, 1, 0.3, 1),
+  transition:
+    transform 260ms cubic-bezier(0.16, 1, 0.3, 1),
     width 260ms cubic-bezier(0.16, 1, 0.3, 1);
   pointer-events: none;
   z-index: 0;
@@ -166,7 +189,9 @@
   white-space: nowrap;
   flex-shrink: 0;
   font-variant-numeric: tabular-nums;
-  transition: color 180ms ease, background-color 150ms ease;
+  transition:
+    color 180ms ease,
+    background-color 150ms ease;
 }
 
 .tabButton:hover:not(.tabButtonActive) {
@@ -255,7 +280,10 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  transition: background-color 150ms ease, border-color 150ms ease, transform 150ms ease;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    transform 150ms ease;
 }
 
 .outlineActionButton:hover {
@@ -360,7 +388,10 @@
   color: var(--color-primary-hover);
   font-size: 0.875rem;
   font-weight: 500;
-  transition: background-color 150ms ease, border-color 150ms ease, transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .choiceButton:hover {
@@ -545,5 +576,10 @@
   .skeletonBlock {
     animation: none;
     transition: none;
+  }
+
+  .dueDoneIcon path {
+    animation: none;
+    stroke-dashoffset: 0;
   }
 }

@@ -9,6 +9,8 @@ import {
   User,
   Calendar,
   ArrowRight,
+  BookOpen,
+  CalendarCheck,
   LifeBuoy,
   Moon,
   Zap,
@@ -252,6 +254,7 @@ export default function OnboardingAssessmentJourney({
     'loading',
   )
   const [planAttempt, setPlanAttempt] = useState(0)
+  const withPlan = planReview || hasPlan
   const [profileVersion, setProfileVersion] = useState<number | undefined>(
     undefined,
   )
@@ -819,8 +822,10 @@ export default function OnboardingAssessmentJourney({
     }
   }
 
+  // From the result (step 3) on: its next-step links already depend on whether a plan is in use.
+  const resultShown = currentStep >= 3
   useEffect(() => {
-    if (currentStep !== 4 || !isReassessment || planReview) return
+    if (!resultShown || !isReassessment || planReview) return
     let active = true
     getHomeNextStep()
       .then((home) => {
@@ -832,7 +837,7 @@ export default function OnboardingAssessmentJourney({
     return () => {
       active = false
     }
-  }, [currentStep, isReassessment, planReview, planAttempt])
+  }, [resultShown, isReassessment, planReview, planAttempt])
 
   const userInitial = displayName.trim()
     ? displayName.trim().charAt(0).toUpperCase()
@@ -1622,10 +1627,69 @@ export default function OnboardingAssessmentJourney({
               )}
               <span className="oj-cta-note">
                 {isReassessment
-                  ? 'Kết quả này sẽ được đặt cạnh những gì bạn đã chia sẻ trong 14 ngày qua. Kế hoạch của bạn chưa thay đổi.'
+                  ? withPlan
+                    ? 'Kết quả này sẽ được đặt cạnh những gì bạn đã chia sẻ trong 14 ngày qua.'
+                    : 'Kết quả này sẽ được đặt cạnh lần sàng lọc trước và những gì bạn đã chia sẻ trong 14 ngày qua.'
                   : `Dựa trên kết quả PHQ-9 (${phq9Score}đ) và GAD-7 (${gad7Score}đ), gợi ý hỗ trợ sẽ chỉ ra những bước tiếp theo phù hợp với bạn.`}
               </span>
             </div>
+
+            {/* A retake changes what fits next: the Guide is made again for it, the plan waits for the user's choice. */}
+            {isReassessment &&
+              resultTier !== null &&
+              resultTier !== 'SAFETY_FOLLOW_UP_RECOMMENDED' && (
+                <nav
+                  className="oj-next-steps"
+                  aria-labelledby="oj-next-steps-title"
+                >
+                  <h3 id="oj-next-steps-title" className="oj-next-steps-title">
+                    Sau lượt làm lại này
+                  </h3>
+                  <div className="oj-next-steps-grid">
+                    <Link href="/support-guides" className="oj-next-step">
+                      <BookOpen
+                        size={20}
+                        aria-hidden="true"
+                        className="oj-next-step-icon"
+                      />
+                      <div className="oj-next-step-text">
+                        <strong>Gợi ý hỗ trợ mới</strong>
+                        <div>Được làm lại theo kết quả hôm nay.</div>
+                      </div>
+                      <ArrowRight
+                        size={16}
+                        aria-hidden="true"
+                        className="oj-next-step-arrow"
+                      />
+                    </Link>
+                    <Link
+                      href={
+                        withPlan ? '/support-plan?review=open' : '/support-plan'
+                      }
+                      className="oj-next-step"
+                    >
+                      <CalendarCheck
+                        size={20}
+                        aria-hidden="true"
+                        className="oj-next-step-icon"
+                      />
+                      <div className="oj-next-step-text">
+                        <strong>Kế hoạch hỗ trợ</strong>
+                        <div>
+                          {withPlan
+                            ? 'Chưa tự đổi. Bạn chọn giữ, chỉnh hay lập kế hoạch mới.'
+                            : 'Xem kế hoạch 14 ngày hợp với kết quả mới.'}
+                        </div>
+                      </div>
+                      <ArrowRight
+                        size={16}
+                        aria-hidden="true"
+                        className="oj-next-step-arrow"
+                      />
+                    </Link>
+                  </div>
+                </nav>
+              )}
           </div>
         )}
 
@@ -1647,25 +1711,37 @@ export default function OnboardingAssessmentJourney({
             </div>
             <ReassessmentReview
               planReview={planReview}
+              withPlan={
+                planReview || planState === 'known' ? withPlan : undefined
+              }
               footer={
                 planReview || planState === 'known' ? (
-                  <>
-                    <Link
-                      href={
-                        hasPlan || planReview
-                          ? '/support-plan?review=open'
-                          : '/dashboard'
-                      }
-                      className="oj-btn-primary oj-btn-large oj-review-next"
-                    >
-                      {hasPlan || planReview
-                        ? 'Xem lại kế hoạch →'
-                        : 'Về trang tổng quan →'}
-                    </Link>
-                    <Link href="/nhin-lai" className="rr-link">
-                      Xem phiếu chặng vừa qua
-                    </Link>
-                  </>
+                  withPlan ? (
+                    <>
+                      <Link
+                        href="/support-plan?review=open"
+                        className="oj-btn-primary oj-btn-large oj-review-next"
+                      >
+                        Xem lại kế hoạch →
+                      </Link>
+                      <Link href="/nhin-lai" className="rr-link">
+                        Xem phiếu chặng vừa qua
+                      </Link>
+                    </>
+                  ) : (
+                    // Without a plan, the Guide made for this retake is the next step.
+                    <>
+                      <Link
+                        href="/support-guides"
+                        className="oj-btn-primary oj-btn-large oj-review-next"
+                      >
+                        Xem gợi ý hỗ trợ mới →
+                      </Link>
+                      <Link href="/dashboard" className="rr-link">
+                        Về trang tổng quan
+                      </Link>
+                    </>
+                  )
                 ) : planState === 'failed' ? (
                   <div className="oj-plan-error" role="alert">
                     Chưa kiểm tra được kế hoạch của bạn.{' '}

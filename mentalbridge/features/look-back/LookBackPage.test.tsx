@@ -236,7 +236,7 @@ describe('LookBackPage', () => {
     api.getLookBack.mockResolvedValue(lookBack([summary()], 'REVIEW_DUE'))
     render(<LookBackPage />)
     fireEvent.click(
-      (await screen.findAllByRole('button', { name: 'Khép chặng' }))[0],
+      await screen.findByRole('button', { name: 'Bắt đầu làm lại' }),
     )
 
     const next = screen.getByRole('button', { name: /Tiếp: bài sàng lọc/ })
@@ -275,7 +275,7 @@ describe('LookBackPage', () => {
     api.getLookBack.mockResolvedValue(lookBack([summary()], 'REVIEW_DUE'))
     render(<LookBackPage />)
     fireEvent.click(
-      (await screen.findAllByRole('button', { name: 'Khép chặng' }))[0],
+      await screen.findByRole('button', { name: 'Bắt đầu làm lại' }),
     )
     fireEvent.click(screen.getByRole('radio', { name: /Dễ chịu hơn trước/ }))
     fireEvent.click(screen.getByRole('button', { name: /Tiếp: bài sàng lọc/ }))
@@ -299,7 +299,7 @@ describe('LookBackPage', () => {
     render(<LookBackPage />)
     // Saved answers turn the banner into the next step.
     expect(
-      await screen.findByRole('link', { name: 'Làm bài sàng lọc' }),
+      await screen.findByRole('link', { name: 'Làm lại bài sàng lọc' }),
     ).toHaveAttribute('href', '/initial-check?purpose=reassessment')
     fireEvent.click(screen.getByRole('button', { name: 'Sửa cảm nhận' }))
     expect(

@@ -234,7 +234,7 @@ test.describe('look-back', () => {
 
       await page.getByRole('button', { name: 'Lưu và để sau' }).click()
       await expect(
-        page.getByRole('link', { name: 'Làm bài sàng lọc' }),
+        page.getByRole('link', { name: 'Làm lại bài sàng lọc' }),
       ).toHaveAttribute('href', '/initial-check?purpose=reassessment', {
         // Saving makes three cold BFF calls on the first test of a run.
         timeout: 15_000,
