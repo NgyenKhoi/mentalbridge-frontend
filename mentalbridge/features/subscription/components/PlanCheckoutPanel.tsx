@@ -35,12 +35,12 @@ const PLAN_COPY: Record<
   PLUS: {
     eyebrow: 'ĐỒNG HÀNH',
     description: (plan) =>
-      `Có kế hoạch hỗ trợ 14 ngày và ${plan.consultationCredits} buổi tư vấn với chuyên gia mỗi tháng.`,
+      `Có kế hoạch hỗ trợ 14 ngày, ${plan.consultationCredits} buổi tư vấn với chuyên gia mỗi tháng và trò chuyện với Mầm nhiều hơn gói Cơ bản.`,
   },
   PREMIUM: {
     eyebrow: 'TOÀN DIỆN',
     description: (plan) =>
-      `Dành cho bạn cần chuyên gia đồng hành sát hơn: ${plan.consultationCredits} buổi tư vấn mỗi tháng.`,
+      `Dành cho bạn cần chuyên gia đồng hành sát hơn: ${plan.consultationCredits} buổi tư vấn mỗi tháng và hạn mức trò chuyện với Mầm lớn nhất.`,
   },
 }
 

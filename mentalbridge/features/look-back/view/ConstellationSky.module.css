@@ -1,0 +1,797 @@
+/* /nhin-lai: the journey as a night sky on the light look-back ground.
+   The sky's loops (aurora, clouds, shooting star, fireflies, twinkle, breathing stars) follow the
+   approved reference and override the no-loop default of UI-WORKFLOW rule 12; all stop under reduced motion. */
+.journey {
+  --forest-900: #0f291e;
+  --forest-700: #1b4332;
+  --forest-600: #2d6a4f;
+  --forest-500: #40916c;
+  --forest-200: #b7e4c7;
+  --forest-100: #d8f3dc;
+  --forest-50: #f1faf5;
+  --healing-border: #e3ebe3;
+  --healing-muted: #5f6f66;
+  --slate-600: #475569;
+  --plum: #6d597a;
+  display: grid;
+  min-width: 0;
+  gap: var(--space-4);
+}
+
+.card {
+  display: grid;
+  /* Without minmax the implicit column grows to the scroller's fixed-width plane and the page scrolls sideways. */
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: var(--space-4);
+  padding: var(--space-6);
+  border: 1px solid var(--healing-border);
+  border-radius: 24px;
+  background: var(--surface);
+}
+
+.head {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-6);
+}
+
+.title {
+  margin: 0;
+  color: var(--forest-900);
+  font-family: var(--font-display);
+  font-size: 1.375rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.lead {
+  margin: 4px 0 0;
+  color: var(--slate-600);
+  font-size: 15px;
+}
+
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.tool,
+.toolIcon {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid var(--healing-border);
+  border-radius: 12px;
+  background: var(--forest-50);
+  color: var(--forest-700);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    transform var(--motion-fast) var(--ease-standard);
+}
+
+.tool {
+  padding: 8px 14px;
+}
+
+.toolIcon {
+  width: 44px;
+}
+
+.tool:hover,
+.toolIcon:hover {
+  background: var(--forest-100);
+}
+
+.tool:active,
+.toolIcon:active {
+  transform: scale(0.97);
+}
+
+.tool:focus-visible,
+.toolIcon:focus-visible {
+  outline: 3px solid var(--forest-500);
+  outline-offset: 3px;
+}
+
+.wrap {
+  position: relative;
+  min-width: 0;
+}
+
+/* The compositor hint is only worth its memory while the sky is moving. */
+.stage {
+  --layer-hint: auto;
+  position: relative;
+  overflow: hidden;
+  border: 1px solid #1e3b44;
+  border-radius: 22px;
+  background: linear-gradient(
+    180deg,
+    #091720 0%,
+    #102631 44%,
+    #173640 78%,
+    #1f4348 100%
+  );
+  box-shadow: inset 0 1px 0 rgba(214, 240, 232, 0.14);
+}
+
+.aurora {
+  position: absolute;
+  inset: -18% -10% 12%;
+  background:
+    radial-gradient(
+      ellipse 48% 36% at 24% 36%,
+      rgba(90, 186, 152, 0.15) 0%,
+      rgba(90, 186, 152, 0) 74%
+    ),
+    radial-gradient(
+      ellipse 44% 32% at 74% 44%,
+      rgba(246, 204, 114, 0.12) 0%,
+      rgba(246, 204, 114, 0) 72%
+    );
+  pointer-events: none;
+  animation: sky-aurora 22s ease-in-out infinite alternate;
+  will-change: var(--layer-hint, auto);
+}
+
+.shootingWrap {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.shooting {
+  position: absolute;
+  top: 28px;
+  left: 22%;
+  width: 88px;
+  height: 1.5px;
+  border-radius: 9999px;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 246, 214, 0),
+    rgba(255, 246, 214, 0.65) 75%,
+    #fffdf5
+  );
+  opacity: 0;
+  transform: rotate(14deg) translate3d(-120px, -24px, 0);
+  animation: sky-shooting 13s ease-in-out 2s infinite;
+  will-change: var(--layer-hint, auto);
+}
+
+.scroller {
+  position: relative;
+  z-index: 1;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  /* Keeps a keyboard-focused star (and its focus ring) clear of the panel edge. */
+  scroll-padding-inline: 64px;
+  padding: 14px 0 10px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(173, 214, 198, 0.32) transparent;
+}
+
+.plane {
+  position: relative;
+  margin: 0 auto;
+  user-select: none;
+}
+
+.svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* Everything that loops is an HTML element moved by transform and opacity, on its own layer: the
+   browser repaints a moving SVG child every frame, but only composites these. */
+.ambient {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.twinkle,
+.cloudSlow,
+.cloudReverse,
+.firefly {
+  position: absolute;
+  will-change: var(--layer-hint, auto);
+}
+
+.twinkle {
+  border-radius: 50%;
+  opacity: var(--twinkle-opacity);
+  animation: sky-twinkle var(--twinkle-duration, 4.4s) ease-in-out
+    var(--twinkle-delay, 0s) infinite alternate;
+}
+
+.cloudSlow {
+  opacity: 0.13;
+  animation: sky-cloud 26s ease-in-out infinite alternate;
+}
+
+.cloudReverse {
+  opacity: 0.1;
+  animation: sky-cloud 32s ease-in-out infinite alternate-reverse;
+}
+
+.cloudSlow svg,
+.cloudReverse svg {
+  display: block;
+}
+
+.firefly {
+  z-index: 2;
+  width: 3.4px;
+  height: 3.4px;
+  border-radius: 50%;
+  background: #fce192;
+  animation: sky-firefly var(--duration, 6s) ease-in-out var(--delay, 0s)
+    infinite alternate;
+  pointer-events: none;
+}
+
+.stage:not([data-paused]) {
+  --layer-hint: transform, opacity;
+}
+
+/* Out of sight, or behind the day dialog: every loop of the sky holds still. */
+.stage[data-paused] *,
+.stage[data-paused] *::before,
+.stage[data-paused] *::after {
+  animation-play-state: paused !important;
+}
+
+.glow,
+.core {
+  fill: none;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  animation: sky-draw 580ms var(--ease-standard) var(--delay) backwards;
+  transition:
+    stroke-opacity var(--motion-base) var(--ease-standard),
+    stroke-width var(--motion-base) var(--ease-standard);
+}
+
+.glow {
+  stroke: #7bd3b8;
+  stroke-opacity: var(--glow);
+  stroke-width: 6.5;
+}
+
+.core {
+  stroke-opacity: var(--core);
+  stroke-width: 1.9;
+}
+
+/* The days beside the star the pointer or focus is on shine brighter. */
+g[data-hot] .glow {
+  stroke-width: 8.5;
+}
+
+g[data-hot] .core {
+  stroke: #fff3c9;
+  stroke-width: 2.5;
+}
+
+.future {
+  fill: none;
+  stroke: rgba(186, 218, 214, 0.3);
+  stroke-width: 1.4;
+  stroke-dasharray: 3 6;
+  stroke-linecap: round;
+}
+
+.zone {
+  position: absolute;
+  top: 0;
+  padding: 8px 8px 0;
+  pointer-events: none;
+}
+
+.zone span {
+  display: block;
+  overflow: hidden;
+  color: #d9efe6;
+  font-size: 13px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.futureSlot {
+  position: absolute;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  opacity: 0.72;
+  translate: -50% -50%;
+  transition: opacity var(--motion-base) var(--ease-standard);
+  pointer-events: none;
+}
+
+.futureSlot[data-muted] {
+  opacity: 0.24;
+}
+
+.futureSlot .date {
+  color: rgba(154, 189, 178, 0.75);
+}
+
+.orb {
+  position: relative;
+  display: block;
+  width: 22px;
+  height: 22px;
+}
+
+.orbit,
+.orbitCore {
+  position: absolute;
+  border-radius: 50%;
+  will-change: var(--layer-hint, auto);
+}
+
+.orbit {
+  inset: 4px;
+  border: 1.1px dashed rgba(165, 201, 190, 0.55);
+  background: rgba(214, 240, 232, 0.06);
+  animation:
+    sky-orbit 28s linear infinite,
+    sky-orbit-breath 5.2s ease-in-out infinite alternate;
+}
+
+.orbitCore {
+  inset: 9px;
+  background: rgba(203, 229, 220, 0.55);
+  animation: sky-core 3.8s ease-in-out infinite alternate;
+}
+
+.star {
+  position: absolute;
+  z-index: 6;
+  display: grid;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+  translate: -50% -50%;
+  transition:
+    transform var(--motion-base) var(--ease-standard),
+    opacity var(--motion-base) var(--ease-standard);
+}
+
+.star:focus-visible {
+  outline: 3px solid #fff1c2;
+  outline-offset: 1px;
+}
+
+/* A day the filter lights: a little larger, with a warm ring. */
+.star[data-filter='match'] {
+  z-index: 16;
+  transform: scale(1.13);
+}
+
+.star[data-filter='match'] .halo {
+  background: radial-gradient(
+    circle,
+    rgba(255, 241, 194, 0.36) 0%,
+    rgba(126, 224, 186, 0.18) 54%,
+    transparent 78%
+  );
+  box-shadow: 0 0 0 1.5px rgba(248, 228, 168, 0.48);
+}
+
+.star[data-filter='match'] .date {
+  color: #fff6d9;
+}
+
+/* A day the filter dims stays in place, and comes back when pointed at. */
+.star[data-filter='dim'] {
+  z-index: 4;
+  opacity: 0.24;
+  filter: saturate(0.4);
+}
+
+.star[data-filter='dim'] * {
+  animation-play-state: paused;
+}
+
+.star[data-filter='dim']:hover,
+.star[data-filter='dim']:focus-visible {
+  opacity: 0.9;
+  filter: saturate(0.95);
+}
+
+.star:hover,
+.star:focus-visible {
+  z-index: 30;
+  transform: scale(1.16);
+}
+
+/* The day last opened stays selected. */
+.star[aria-current='true'] {
+  z-index: 25;
+  transform: scale(1.14);
+}
+
+.starIn {
+  display: grid;
+  place-items: center;
+  animation: sky-bloom 520ms var(--ease-standard) var(--delay) backwards;
+}
+
+.halo {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border-radius: 50%;
+  transition: transform var(--motion-base) var(--ease-standard);
+}
+
+.star[data-lit] .halo {
+  background: radial-gradient(
+    circle,
+    rgba(248, 212, 128, 0.22) 0%,
+    rgba(126, 224, 186, 0.1) 50%,
+    transparent 74%
+  );
+  animation: sky-halo var(--breath-dur, 6s) ease-in-out var(--breath-delay, 0s)
+    infinite alternate;
+  will-change: var(--layer-hint, auto);
+}
+
+.star:hover .halo,
+.star:focus-visible .halo,
+.star[aria-current='true'] .halo {
+  transform: scale(1.18);
+  animation: none;
+  background: radial-gradient(
+    circle,
+    rgba(255, 241, 194, 0.38) 0%,
+    rgba(144, 218, 192, 0.16) 56%,
+    transparent 78%
+  );
+  filter: brightness(1.25);
+}
+
+.star:focus-visible .halo {
+  box-shadow: 0 0 0 2px rgba(255, 241, 194, 0.9);
+}
+
+.star[aria-current='true'] .halo {
+  box-shadow: 0 0 0 2px rgba(255, 241, 194, 0.7);
+}
+
+.date {
+  position: absolute;
+  top: calc(100% - 4px);
+  left: 50%;
+  color: rgba(217, 236, 228, 0.88);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-shadow: 0 1px 4px rgba(6, 16, 22, 0.92);
+  translate: -50% 0;
+  white-space: nowrap;
+  pointer-events: none;
+  transition: color var(--motion-fast) var(--ease-standard);
+}
+
+.star:hover .date,
+.star:focus-visible .date,
+.star[aria-current='true'] .date {
+  color: #fff6d9;
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  color: var(--slate-600);
+  font-size: 14px;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px var(--space-4);
+}
+
+.legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.legend i {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border: 1px solid #1e3b44;
+  border-radius: 50%;
+  background: radial-gradient(circle, #142f3c 0%, #091822 100%);
+}
+
+.caption {
+  margin: 0;
+}
+
+/* The quick look floats beside its star, above it or below when the star sits high. */
+.dayPreview {
+  position: absolute;
+  z-index: 40;
+  display: grid;
+  gap: 10px;
+  padding: var(--space-4);
+  border: 1px solid var(--healing-border);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 18px 32px -12px rgba(15, 41, 30, 0.28);
+  font-size: 14px;
+  pointer-events: none;
+  translate: -50% 0;
+  animation: sky-preview 180ms var(--ease-standard);
+}
+
+.dayPreview[data-place='above'] {
+  translate: -50% -100%;
+}
+
+.previewHead {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.previewDate {
+  color: var(--forest-900);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.previewWeekday {
+  color: var(--slate-600);
+  font-size: 13px;
+}
+
+.previewMood {
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  background: #f1f5f9;
+  color: var(--slate-600);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.previewNote {
+  color: var(--ink);
+  line-height: 1.5;
+}
+
+.previewFacts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px var(--space-3);
+  color: var(--slate-600);
+  font-size: 13px;
+}
+
+.previewFacts > div {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.previewHint {
+  color: var(--forest-600);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+@keyframes sky-aurora {
+  from {
+    transform: translate3d(-1.5%, 0, 0) scale(1);
+    opacity: 0.78;
+  }
+  to {
+    transform: translate3d(2%, -2.5%, 0) scale(1.03);
+    opacity: 1;
+  }
+}
+
+@keyframes sky-shooting {
+  0%,
+  74% {
+    opacity: 0;
+    transform: rotate(14deg) translate3d(-120px, -26px, 0);
+  }
+  77% {
+    opacity: 0.78;
+  }
+  85%,
+  100% {
+    opacity: 0;
+    transform: rotate(14deg) translate3d(230px, 48px, 0);
+  }
+}
+
+@keyframes sky-cloud {
+  from {
+    transform: translate3d(-10px, 0, 0);
+  }
+  to {
+    transform: translate3d(14px, -2px, 0);
+  }
+}
+
+@keyframes sky-firefly {
+  from {
+    opacity: 0.25;
+    transform: translate3d(0, 3px, 0) scale(0.85);
+  }
+  to {
+    opacity: 0.85;
+    transform: translate3d(3px, -5px, 0) scale(1.15);
+  }
+}
+
+@keyframes sky-twinkle {
+  from {
+    opacity: 0.34;
+    transform: scale(0.88);
+  }
+  to {
+    opacity: 0.92;
+    transform: scale(1.14);
+  }
+}
+
+@keyframes sky-halo {
+  from {
+    transform: scale(0.94);
+    opacity: 0.8;
+  }
+  to {
+    transform: scale(1.1);
+    opacity: 1;
+  }
+}
+
+@keyframes sky-core {
+  from {
+    transform: scale(0.84);
+    opacity: 0.72;
+  }
+  to {
+    transform: scale(1.18);
+    opacity: 1;
+  }
+}
+
+@keyframes sky-orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes sky-orbit-breath {
+  from {
+    opacity: 0.46;
+  }
+  to {
+    opacity: 0.84;
+  }
+}
+
+@keyframes sky-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes sky-bloom {
+  from {
+    opacity: 0;
+    scale: 0.55;
+    translate: 0 4px;
+  }
+}
+
+@keyframes sky-preview {
+  from {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+
+@media (max-width: 560px) {
+  .card {
+    padding: var(--space-4);
+    border-radius: 20px;
+  }
+
+  .stage {
+    border-radius: 18px;
+  }
+}
+
+/* Final static frame; pointing at a star still brightens it, without moving it. */
+@media (prefers-reduced-motion: reduce) {
+  .stage:not([data-paused]) {
+    --layer-hint: auto;
+  }
+
+  .aurora,
+  .shooting,
+  .twinkle,
+  .cloudSlow,
+  .cloudReverse,
+  .firefly,
+  .glow,
+  .core,
+  .orbit,
+  .orbitCore,
+  .starIn,
+  .star[data-lit] .halo,
+  .dayPreview {
+    animation: none;
+  }
+
+  .shooting {
+    display: none;
+  }
+
+  .star,
+  .halo,
+  .tool,
+  .toolIcon,
+  .glow,
+  .core,
+  .date,
+  .futureSlot {
+    transition: none;
+  }
+
+  .tool:active,
+  .toolIcon:active,
+  .star[data-filter='match'],
+  .star:hover,
+  .star:focus-visible,
+  .star[aria-current='true'],
+  .star:hover .halo,
+  .star:focus-visible .halo,
+  .star[aria-current='true'] .halo {
+    transform: none;
+  }
+}

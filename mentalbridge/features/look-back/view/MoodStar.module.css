@@ -1,0 +1,109 @@
+/* The micro-motion of each star shape. Every moving part is an HTML layer, moved by transform and
+   opacity only, so it is composited; every loop stops under reduced motion. */
+.glyph {
+  position: relative;
+  display: block;
+}
+
+.layer {
+  position: absolute;
+  inset: 0;
+}
+
+.layer > svg {
+  display: block;
+  overflow: visible;
+}
+
+.breath,
+.sway,
+.rock,
+.ring,
+.core {
+  will-change: var(--layer-hint, auto);
+}
+
+.breath {
+  animation: glyph-breath var(--breath-dur, 5.8s) ease-in-out
+    var(--breath-delay, 0s) infinite alternate;
+}
+
+.sway {
+  animation: glyph-sway 9s ease-in-out var(--breath-delay, 0s) infinite alternate;
+}
+
+.rock {
+  animation: glyph-rock 7.2s ease-in-out var(--breath-delay, 0s) infinite
+    alternate;
+}
+
+.ring {
+  animation: glyph-ring 5.6s ease-in-out var(--breath-delay, 0s) infinite
+    alternate;
+}
+
+.core {
+  animation: glyph-core var(--twinkle-core-dur, 3.8s) ease-in-out
+    var(--breath-delay, 0s) infinite alternate;
+}
+
+@keyframes glyph-breath {
+  from {
+    transform: scale(0.95);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(1.05);
+    opacity: 1;
+  }
+}
+
+@keyframes glyph-sway {
+  from {
+    transform: rotate(-6deg) scale(0.95);
+  }
+  to {
+    transform: rotate(6deg) scale(1.06);
+  }
+}
+
+@keyframes glyph-rock {
+  from {
+    transform: rotate(-4deg) translateY(0.8px);
+  }
+  to {
+    transform: rotate(4deg) translateY(-0.8px);
+  }
+}
+
+@keyframes glyph-ring {
+  from {
+    transform: scale(0.9);
+    opacity: 0.45;
+  }
+  to {
+    transform: scale(1.14);
+    opacity: 0.85;
+  }
+}
+
+@keyframes glyph-core {
+  from {
+    transform: scale(0.84);
+    opacity: 0.72;
+  }
+  to {
+    transform: scale(1.18);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .breath,
+  .sway,
+  .rock,
+  .ring,
+  .core {
+    animation: none;
+  }
+}

@@ -368,6 +368,30 @@ describe('LookBackPage', () => {
     )
   })
 
+  it('lights the days of one mood in the sky, dims the rest and shows all again', async () => {
+    api.getLookBack.mockResolvedValue(lookBack([summary()], 'IN_PROGRESS'))
+    render(<LookBackPage />)
+    const stars = await screen.findAllByRole('button', {
+      name: /^Chặng \d+, ngày \d+,/,
+    })
+    expect(stars.every((star) => !star.dataset.filter)).toBe(true)
+
+    const chip = screen.getByRole('button', { name: /Ngày vui/ })
+    fireEvent.click(chip)
+    expect(chip).toHaveAttribute('aria-pressed', 'true')
+    const lit = stars.filter((star) => star.dataset.filter === 'match')
+    expect(
+      lit.length + stars.filter((s) => s.dataset.filter === 'dim').length,
+    ).toBe(stars.length)
+    expect(screen.getByRole('status')).toHaveTextContent(
+      lit.length > 0 ? `${lit.length} ngày vui` : 'Chưa có ngày vui nào',
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hiện tất cả' }))
+    expect(chip).toHaveAttribute('aria-pressed', 'false')
+    expect(stars.every((star) => !star.dataset.filter)).toBe(true)
+  })
+
   it('offers a retry after a failed load', async () => {
     api.getLookBack.mockRejectedValueOnce(new Error('down'))
     api.getLookBack.mockResolvedValue(lookBack([], 'IN_PROGRESS'))
