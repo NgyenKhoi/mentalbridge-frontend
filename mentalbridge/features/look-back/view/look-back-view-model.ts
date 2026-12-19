@@ -113,6 +113,8 @@ export interface ReviewDueChapter {
     helpfulContext?: string
     difficultContext?: string
   } | null
+  /** The screening is already retaken; only its comparison is left to open. */
+  retakeDone?: boolean
 }
 
 export interface LookBackPayload {

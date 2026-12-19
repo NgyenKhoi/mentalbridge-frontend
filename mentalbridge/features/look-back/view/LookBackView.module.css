@@ -583,3 +583,10 @@
     stroke-dashoffset: 0;
   }
 }
+
+/* The retake comparison: the header lines up with the 1040px review column below it; the
+   doubled class outranks the shell's .ref-shell .ref-content [data-user-page-header] margin. */
+.page > .pageHeader.comparisonHeader[data-user-page-header] {
+  width: min(100%, 1040px);
+  margin-inline: auto;
+}

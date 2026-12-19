@@ -74,11 +74,12 @@ export function guideContinuation(
         professional: true,
       }
     case 'OPEN_CURRENT_PLAN':
-      // A plan whose review is due continues into that review, where the new result is read.
+      // A plan whose review is due continues into that review: switch to the plan this Guide suggests, or keep or adjust it
+      // when the suggestion would not change it.
       if (planReviewDue)
         return {
           href: '/support-plan?review=open',
-          label: 'Xem lại kế hoạch với kết quả mới',
+          label: 'Đổi kế hoạch theo gợi ý mới',
         }
       return { href: '/support-plan', label: 'Tiếp tục kế hoạch hiện tại' }
     case 'REVIEW_PLAN_DRAFT':

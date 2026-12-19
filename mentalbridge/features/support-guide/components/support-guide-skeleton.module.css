@@ -1,0 +1,154 @@
+/* Mirrors the loaded Guide page so nothing jumps when it arrives. */
+.root {
+  display: grid;
+  gap: 24px;
+  width: 100%;
+}
+
+.status {
+  margin: 0;
+  font-size: 15px;
+  color: var(--text-secondary, #3e5a51);
+}
+
+.steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+  padding: 20px 24px;
+  border-radius: 20px;
+  background: #ffffff;
+}
+
+.step {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.stepDot {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+}
+
+.stepText {
+  display: grid;
+  flex: 1;
+  gap: 6px;
+}
+
+/* The hero is dark green when loaded: a tone that matches, with a slow fade instead of a shimmer. */
+.hero {
+  display: grid;
+  gap: 14px;
+  justify-items: start;
+  padding: 40px 36px;
+  border-radius: 24px;
+  background: #1e4a43;
+}
+
+.heroLine,
+.heroPill,
+.heroButton {
+  display: block;
+  height: 14px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.16);
+  animation: guide-skeleton-breathe 1.6s var(--ease-standard, ease-in-out)
+    infinite alternate;
+}
+
+.heroPills {
+  display: flex;
+  gap: 10px;
+}
+
+.heroPill {
+  width: 132px;
+  height: 30px;
+  border-radius: 999px;
+}
+
+.heroButton {
+  width: 220px;
+  height: 44px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.82);
+}
+
+.section {
+  display: grid;
+  gap: 20px;
+  padding: 28px;
+  border-radius: 24px;
+  background: #ffffff;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.card {
+  display: grid;
+  gap: 10px;
+  padding: 20px;
+  border-radius: 16px;
+  background: #f6faf8;
+}
+
+.cardIcon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+}
+
+.cardButton {
+  height: 44px;
+  margin-top: 8px;
+}
+
+.score {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 16px;
+  border-radius: 14px;
+  background: #f6faf8;
+}
+
+@keyframes guide-skeleton-breathe {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 768px) {
+  .steps {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .hero {
+    padding: 28px 22px;
+  }
+
+  .cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .heroLine,
+  .heroPill,
+  .heroButton {
+    animation: none;
+  }
+}

@@ -18,17 +18,53 @@ describe('LockedPlanPreview', () => {
     const sample = screen.getByRole('figure', {
       name: 'Ví dụ minh hoạ, không phải kế hoạch của bạn',
     })
-    expect(sample).toHaveTextContent('Ngày 3 trên 14 · 4 việc đã làm')
+    expect(sample).toHaveTextContent(/4\s*việc đã làm/)
+    expect(screen.getByRole('progressbar')).toHaveAttribute(
+      'aria-valuenow',
+      '0',
+    )
     const task = screen.getByRole('button', {
       name: /Đọc một bài ngắn về giấc ngủ/,
     })
     expect(task).toHaveAttribute('aria-pressed', 'false')
     await userEvent.click(task)
     expect(task).toHaveAttribute('aria-pressed', 'true')
-    expect(sample).toHaveTextContent('5 việc đã làm')
+    expect(sample).toHaveTextContent(/5\s*việc đã làm/)
+    expect(screen.getByRole('progressbar')).toHaveAttribute(
+      'aria-valuenow',
+      '33',
+    )
+    expect(
+      screen.getByText('Đã thử đánh dấu 1/3 việc mẫu hôm nay.'),
+    ).toBeVisible()
     expect(
       screen.getByRole('link', { name: 'Xem lại gợi ý hỗ trợ' }),
     ).toHaveAttribute('href', '/g')
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Đặt lại bản thử' }),
+    )
+    expect(task).toHaveAttribute('aria-pressed', 'false')
+    expect(sample).toHaveTextContent(/4\s*việc đã làm/)
+  })
+
+  it('keeps the pending-payment and expired copy and hides the price caption', () => {
+    const { rerender } = render(<LockedPlanPreview />)
+    expect(
+      screen.getByText('Giá và quyền lợi có ở trang tiếp theo.'),
+    ).toBeVisible()
+
+    rerender(<LockedPlanPreview pendingPayment />)
+    expect(
+      screen.getByRole('link', { name: 'Xem trạng thái thanh toán' }),
+    ).toHaveAttribute('href', '/subscription')
+    expect(screen.queryByText(/Giá và quyền lợi/)).toBeNull()
+
+    rerender(<LockedPlanPreview expired />)
+    expect(
+      screen.getByRole('heading', { name: 'Gói của bạn đã hết hạn' }),
+    ).toBeVisible()
+    expect(screen.getByRole('link', { name: 'Gia hạn Plus' })).toBeVisible()
   })
 
   it('remembers the upgrade intent when the user leaves to upgrade', async () => {

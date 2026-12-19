@@ -186,6 +186,7 @@ export function toLookBackView({
     reviewDue: due
       ? {
           chapterNumber: due.number,
+          retakeDone: journey?.retakeReviewPending === true,
           startLocalDate: due.startLocalDate,
           endLocalDate: shiftDate(due.startLocalDate, due.lengthDays - 1),
           saved: dueReport
