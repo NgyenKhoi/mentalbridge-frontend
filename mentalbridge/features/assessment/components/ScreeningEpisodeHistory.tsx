@@ -147,7 +147,12 @@ function ScoreCard({
 
 function EpisodeCard({
   item,
-}: Readonly<{ item: ScreeningEpisodeHistoryItem }>) {
+  newestRetake = false,
+}: Readonly<{
+  item: ScreeningEpisodeHistoryItem
+  /** The newest finished retake: its comparison with the screening before is one click away. */
+  newestRetake?: boolean
+}>) {
   const titleId = `screening-episode-${item.episodeId}-title`
   const displayAt = item.completedAt ?? item.updatedAt
   const occurredAt = new Date(displayAt)
@@ -252,12 +257,23 @@ function EpisodeCard({
                 </Link>
               )}
               <Link
-                className={styles.primaryAction}
+                className={
+                  newestRetake && !safety
+                    ? styles.secondaryAction
+                    : styles.primaryAction
+                }
                 href={`/assessments/results/${item.presentationEvaluationId}`}
               >
                 {safety ? 'Xem hướng dẫn an toàn' : 'Xem kết quả'}{' '}
-                <ArrowRight aria-hidden="true" />
+                {!(newestRetake && !safety) && (
+                  <ArrowRight aria-hidden="true" />
+                )}
               </Link>
+              {newestRetake && !safety && (
+                <Link className={styles.primaryAction} href="/nhin-lai/so-sanh">
+                  So sánh với lần trước <ArrowRight aria-hidden="true" />
+                </Link>
+              )}
             </div>
           </div>
         </>
@@ -361,6 +377,10 @@ export function ScreeningEpisodeHistory() {
     }
   }, [load])
 
+  // History is newest first: the first finished retake is the one the comparison page shows.
+  const newestRetakeId = items.find(
+    (item) => item.purpose === 'REASSESSMENT' && item.completedAt,
+  )?.episodeId
   const visibleItems = useMemo(
     () =>
       filter === 'ALL'
@@ -451,7 +471,11 @@ export function ScreeningEpisodeHistory() {
       {visibleItems.length > 0 && (
         <div className={styles.list}>
           {visibleItems.map((item) => (
-            <EpisodeCard item={item} key={item.episodeId} />
+            <EpisodeCard
+              item={item}
+              key={item.episodeId}
+              newestRetake={item.episodeId === newestRetakeId}
+            />
           ))}
         </div>
       )}

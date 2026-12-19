@@ -165,6 +165,7 @@ const labels: Record<string, string> = {
   '/safety-directory': 'Hỗ trợ an toàn theo khu vực',
   '/support-plan': 'Kế hoạch hỗ trợ',
   '/nhin-lai': 'Nhìn lại',
+  '/nhin-lai/so-sanh': 'Kết quả làm lại',
   '/specialists': 'Chuyên gia tư vấn',
   '/appointments': 'Lịch hẹn',
   '/messages': 'Tin nhắn',

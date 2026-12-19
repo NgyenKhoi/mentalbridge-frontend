@@ -13,6 +13,7 @@ import {
   validTimezone,
   windowDays,
 } from '@/features/look-back/look-back-model'
+import { summaryCoversRetake } from '@/features/assessment/reassessment-pair'
 import { ApiError } from '@/lib/api/api-error'
 import { correlationIdFrom } from '@/lib/auth/bff-response'
 import {
@@ -100,6 +101,7 @@ export async function GET(request: NextRequest) {
     summaries,
     plan,
     pastPlans,
+    retake,
   ] = await Promise.allSettled([
     // 90 days reach the older chapters; the rolling view keeps the last 14 local days.
     careClient.activityDashboard(token, timezone, 90, correlationId),
@@ -110,6 +112,8 @@ export async function GET(request: NextRequest) {
     supportPlanActionClient.current(token, correlationId),
     // shortcut: one page (Care's max 20) of ended plans; page on when someone has ended more than 20.
     supportPlanActionClient.history(token, 20, undefined, correlationId),
+    // The newest retake: done but never looked at, the due chặng points to its comparison.
+    careClient.reassessmentContext(token, correlationId),
   ])
   // The mood chart is the point of the page: without it there is nothing to show.
   if (dashboard.status === 'rejected')
@@ -171,6 +175,20 @@ export async function GET(request: NextRequest) {
         })
       : null
 
+  // Retaken on or after the review day but no summary yet: the comparison was never opened (left at step 3).
+  const cycle = plan.status === 'fulfilled' ? (plan.value.cycle ?? null) : null
+  const retakeReviewPending =
+    cycle?.state === 'REVIEW_DUE' &&
+    !!cycle.reviewDueOn &&
+    retake.status === 'fulfilled' &&
+    retake.value.state === 'READY' &&
+    localDateOf(retake.value.currentPeriod.endAt, timezone) >=
+      cycle.reviewDueOn &&
+    summaries.status === 'fulfilled' &&
+    !summaries.value.items.some((summary) =>
+      summaryCoversRetake(summary, retake.value),
+    )
+
   const { daily, asOfLocalDate } = dashboard.value
   // A chặng can only be looked at while its days are inside the activity window.
   if (
@@ -224,7 +242,7 @@ export async function GET(request: NextRequest) {
           result.status === 'fulfilled' ? [result.value] : [],
         ),
         degraded,
-        journey,
+        journey: journey && { ...journey, retakeReviewPending },
         fromLocalDate: from,
         toLocalDate: to,
         chapterScreening: closed?.screening,

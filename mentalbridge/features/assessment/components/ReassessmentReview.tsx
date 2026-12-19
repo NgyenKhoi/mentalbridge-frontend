@@ -20,6 +20,7 @@ import {
   ChapterDetail,
   ChapterDetailSkeleton,
 } from '@/features/look-back/ChapterDetail'
+import { summaryCoversRetake } from '@/features/assessment/reassessment-pair'
 import { buildJourney } from '@/features/look-back/look-back-chapters'
 import { dateRange } from '@/features/look-back/look-back-copy'
 import { useResourceTitles } from '@/features/look-back/use-resource-titles'
@@ -80,14 +81,7 @@ async function terminalJob(initial: LongitudinalAnalysisJob) {
   return job
 }
 
-const samePair = (summary: ReassessmentSummary, context: ReassessmentContext) =>
-  summary.screening.trends.every(
-    (trend) =>
-      trend.current.assessmentId ===
-      (trend.instrument === 'PHQ9'
-        ? context.phq9AssessmentId
-        : context.gad7AssessmentId),
-  )
+const samePair = summaryCoversRetake
 
 const PREFILL_WITHIN_MS = 14 * 86_400_000
 

@@ -824,6 +824,13 @@ export default function OnboardingAssessmentJourney({
 
   // From the result (step 3) on: its next-step links already depend on whether a plan is in use.
   const resultShown = currentStep >= 3
+  // Start making the retake's Guide as soon as the result shows, so "Gợi ý hỗ trợ mới" opens it ready.
+  useEffect(() => {
+    if (!resultShown || !isReassessment) return
+    ensureCurrentSupportGuide().catch(() => {
+      // The Guide page makes it again on open.
+    })
+  }, [resultShown, isReassessment])
   useEffect(() => {
     if (!resultShown || !isReassessment || planReview) return
     let active = true
@@ -1510,77 +1517,82 @@ export default function OnboardingAssessmentJourney({
               />
             </div>
 
-            {/* Clinical Meaning Section */}
-            <div className="oj-section-title" style={{ marginTop: 12 }}>
-              <span>Ý nghĩa kết quả</span>
-            </div>
+            {/* Clinical Meaning Section: one card so the explanation reads as a block, not loose on the ground (owner 12-20). */}
+            <section
+              className="oj-meaning-panel"
+              aria-labelledby="oj-meaning-title"
+            >
+              <h2 id="oj-meaning-title" className="oj-meaning-title">
+                Ý nghĩa kết quả
+              </h2>
 
-            <div className="oj-clinical-grid">
-              <div className="oj-clinical-card">
-                <div className="oj-clinical-head">
-                  <Zap size={18} className="oj-clinical-icon" />
-                  <span className="oj-clinical-title">
-                    Cơ chế giao cảm cảnh giác cao
-                  </span>
+              <div className="oj-clinical-grid">
+                <div className="oj-clinical-card">
+                  <div className="oj-clinical-head">
+                    <Zap size={18} className="oj-clinical-icon" />
+                    <span className="oj-clinical-title">
+                      Cơ chế giao cảm cảnh giác cao
+                    </span>
+                  </div>
+                  <p className="oj-clinical-desc">
+                    Hệ thần kinh thực vật đang duy trì trạng thái ứng phó liên
+                    tục, khiến bạn dễ cảm thấy căng cơ, hồi hộp và khó thư giãn
+                    hoàn toàn sau những giờ làm việc.
+                  </p>
                 </div>
-                <p className="oj-clinical-desc">
-                  Hệ thần kinh thực vật đang duy trì trạng thái ứng phó liên
-                  tục, khiến bạn dễ cảm thấy căng cơ, hồi hộp và khó thư giãn
-                  hoàn toàn sau những giờ làm việc.
-                </p>
-              </div>
 
-              <div className="oj-clinical-card">
-                <div className="oj-clinical-head">
-                  <Moon size={18} className="oj-clinical-icon" />
-                  <span className="oj-clinical-title">
-                    Ảnh hưởng nhịp sinh học &amp; ngủ
-                  </span>
+                <div className="oj-clinical-card">
+                  <div className="oj-clinical-head">
+                    <Moon size={18} className="oj-clinical-icon" />
+                    <span className="oj-clinical-title">
+                      Ảnh hưởng nhịp sinh học &amp; ngủ
+                    </span>
+                  </div>
+                  <p className="oj-clinical-desc">
+                    Tâm trạng và sự bận tâm đang tác động nhẹ lên chất lượng
+                    giấc ngủ sâu và độ tập trung ban ngày, tạo cảm giác mệt mỏi
+                    tích tụ dù không vận động nặng.
+                  </p>
                 </div>
-                <p className="oj-clinical-desc">
-                  Tâm trạng và sự bận tâm đang tác động nhẹ lên chất lượng giấc
-                  ngủ sâu và độ tập trung ban ngày, tạo cảm giác mệt mỏi tích tụ
-                  dù không vận động nặng.
-                </p>
               </div>
-            </div>
 
-            {/* Specialist comfort box */}
-            <div className="oj-reassurance-box">
-              <Heart size={20} className="oj-reassurance-icon" />
-              <div>
-                <strong>Thông điệp an ủi từ đội ngũ chuyên gia:</strong> Đây là
-                chỉ số lượng giá khoa học mang tính định hướng chăm sóc, hoàn
-                toàn không phải là một phán xét tiêu cực hay chẩn đoán bệnh lý
-                cố định. Trạng thái này rất phổ biến và hoàn toàn có thể điều
-                hòa hiệu quả bằng các phương pháp can thiệp hành vi và kế hoạch
-                chăm sóc phù hợp.
+              {/* Specialist comfort box */}
+              <div className="oj-reassurance-box">
+                <Heart size={20} className="oj-reassurance-icon" />
+                <div>
+                  <strong>Thông điệp an ủi từ đội ngũ chuyên gia:</strong> Đây
+                  là chỉ số lượng giá khoa học mang tính định hướng chăm sóc,
+                  hoàn toàn không phải là một phán xét tiêu cực hay chẩn đoán
+                  bệnh lý cố định. Trạng thái này rất phổ biến và hoàn toàn có
+                  thể điều hòa hiệu quả bằng các phương pháp can thiệp hành vi
+                  và kế hoạch chăm sóc phù hợp.
+                </div>
               </div>
-            </div>
 
-            {/* Quick action bar */}
-            <div className="oj-review-action-bar">
-              <button
-                type="button"
-                className="oj-text-action-btn"
-                onClick={() => {
-                  setReviewTab('PHQ9')
-                  setShowReviewModal(true)
-                }}
-              >
-                <FileText size={16} />
-                <span>Xem lại chi tiết câu trả lời (PHQ-9 &amp; GAD-7)</span>
-              </button>
+              {/* Quick action bar */}
+              <div className="oj-review-action-bar">
+                <button
+                  type="button"
+                  className="oj-text-action-btn"
+                  onClick={() => {
+                    setReviewTab('PHQ9')
+                    setShowReviewModal(true)
+                  }}
+                >
+                  <FileText size={16} />
+                  <span>Xem lại chi tiết câu trả lời (PHQ-9 &amp; GAD-7)</span>
+                </button>
 
-              <button
-                type="button"
-                className="oj-text-action-btn"
-                onClick={handleRetakeAssessment}
-              >
-                <RotateCcw size={16} />
-                <span>Làm lại bài sàng lọc</span>
-              </button>
-            </div>
+                <button
+                  type="button"
+                  className="oj-text-action-btn"
+                  onClick={handleRetakeAssessment}
+                >
+                  <RotateCcw size={16} />
+                  <span>Làm lại bài sàng lọc</span>
+                </button>
+              </div>
+            </section>
 
             {/* The 14-day focus goal (mam-v3): the first screening's result, never a SAFETY one. */}
             {!isReassessment &&

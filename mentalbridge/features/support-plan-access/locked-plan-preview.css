@@ -24,17 +24,31 @@
 }
 
 /* The example sits on its own tone so it never reads as the user's plan. */
+.lpp-stage {
+  display: grid;
+  gap: var(--space-5);
+  padding: var(--space-4);
+  background:
+    radial-gradient(
+      560px 220px at 100% 0%,
+      color-mix(in srgb, var(--amber-pale) 70%, transparent),
+      transparent 70%
+    ),
+    var(--surface-soft);
+  border-radius: var(--radius-shell);
+}
+
 .lpp-sample {
   display: grid;
   gap: var(--space-4);
   margin: 0;
-  padding: var(--space-6);
-  background: var(--surface-soft);
-  border-radius: var(--radius-panel);
 }
 
 .lpp-label {
   justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
   padding: var(--space-1) var(--space-3);
   /* Control radius, not pill: the label wraps to two lines on phones. */
   border-radius: var(--radius-control);
@@ -44,69 +58,199 @@
   font-weight: 600;
 }
 
-.lpp-steps {
-  display: grid;
-  gap: var(--space-4);
-  margin: 0;
-  padding: 0;
-  list-style: none;
+.lpp-label svg {
+  flex: none;
 }
 
-@media (max-width: 599px) {
-  .lpp-sample,
-  .lpp-step {
-    padding: var(--space-4);
-  }
+.lpp-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  min-height: 44px;
 }
 
-@media (min-width: 900px) {
-  .lpp-steps {
-    grid-template-columns: 1.4fr 1fr 1fr;
-    align-items: start;
-  }
+.lpp-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--ink-soft);
 }
 
-.lpp-step {
-  display: grid;
-  gap: var(--space-3);
-  padding: var(--space-5);
-  background: var(--surface);
+.lpp-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--amber);
+}
+
+.lpp-hint {
+  font-size: var(--type-card-meta-size);
+  line-height: var(--type-card-meta-leading);
+  color: var(--ink-soft);
+}
+
+.lpp-reset {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 0 var(--space-4);
   border-radius: var(--radius-control);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--teal-deep);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    transform var(--motion-instant) var(--ease-standard);
 }
 
-.lpp-step h3 {
-  font-size: var(--type-card-title-size);
-  line-height: var(--type-card-title-leading);
+.lpp-reset:hover {
+  background: var(--teal-pale);
 }
 
-.lpp-step p {
-  font-size: 16px;
-  line-height: 1.55;
+.lpp-reset:active {
+  transform: scale(var(--motion-scale-enter));
 }
 
-.lpp-today {
+.lpp-reset:focus-visible,
+button.lpp-task:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+
+/* One column on phones, 2 + 1 on tablets, 3 on desktop. */
+.lpp-bento {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.lpp-bento > * {
+  min-width: 0;
+}
+
+@media (min-width: 641px) {
+  .lpp-stage {
+    padding: var(--space-6);
+  }
+
+  .lpp-bento {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .lpp-milestone {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 1100px) {
+  .lpp-bento {
+    grid-template-columns:
+      minmax(0, 1.32fr) minmax(0, 1.08fr)
+      minmax(0, 0.94fr);
+  }
+
+  .lpp-milestone {
+    grid-column: auto;
+  }
+}
+
+.lpp-pane,
+.lpp-milestone {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-5);
+  overflow: hidden;
+  border-radius: var(--radius-panel);
+}
+
+.lpp-pane {
+  background: var(--surface);
+}
+
+.lpp-pane::before,
+.lpp-milestone::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+}
+
+.lpp-pane-today::before {
+  background: linear-gradient(90deg, var(--teal-deep), var(--teal));
+}
+
+.lpp-pane-progress::before {
+  background: linear-gradient(90deg, var(--amber), var(--teal));
+}
+
+.lpp-pane-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.lpp-pane-head h3 {
+  font-size: 19px;
+  line-height: 1.3;
+}
+
+.lpp-badge,
+.lpp-pane-meta {
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.lpp-badge {
+  padding: 0 var(--space-2);
+  border-radius: 6px;
+  background: var(--surface-soft);
+  color: var(--teal-deep);
+}
+
+.lpp-pane-meta {
+  color: var(--ink-soft);
+}
+
+/* Today */
+.lpp-tasks {
   display: grid;
   gap: var(--space-2);
-  margin: 0;
+  margin: 0 0 var(--space-4);
   padding: 0;
   list-style: none;
 }
 
 .lpp-task {
   position: relative;
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
+  display: flex;
+  align-items: flex-start;
   gap: var(--space-3);
   width: 100%;
   min-height: 52px;
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-3);
   border-radius: var(--radius-control);
   background: var(--surface-soft);
   color: var(--ink);
   font-size: 16px;
   text-align: left;
   isolation: isolate;
+  cursor: pointer;
+  touch-action: manipulation;
   transition: transform var(--motion-instant) var(--ease-standard);
 }
 
@@ -122,46 +266,52 @@
   transition: opacity var(--motion-base) var(--ease-standard);
 }
 
-button.lpp-task {
-  cursor: pointer;
-  touch-action: manipulation;
+.lpp-task[aria-pressed='true']::before {
+  opacity: 1;
+}
+
+.lpp-task:active {
+  transform: scale(var(--motion-scale-enter));
 }
 
 @media (hover: hover) {
-  button.lpp-task:hover::before {
+  .lpp-task:hover::before {
     opacity: 0.45;
+  }
+
+  .lpp-task[aria-pressed='true']:hover::before {
+    opacity: 1;
   }
 
   .mbw-primary.lpp-cta:hover {
     transform: translateY(calc(var(--motion-distance-sm) * -0.5));
   }
-}
 
-button.lpp-task:active {
-  transform: scale(var(--motion-scale-enter));
-}
-
-button.lpp-task:focus-visible {
-  outline: 2px solid var(--teal);
-  outline-offset: 2px;
-}
-
-.lpp-task[aria-pressed='true']::before {
-  opacity: 1;
+  .lpp-cta:hover svg {
+    transform: translateX(var(--motion-distance-sm));
+  }
 }
 
 .lpp-check {
-  display: inline-grid;
+  position: relative;
+  flex: none;
+  display: grid;
   place-items: center;
   width: 26px;
   height: 26px;
+  margin-top: 1px;
   border-radius: var(--radius-pill);
   background: var(--surface);
   box-shadow: inset 0 0 0 2px var(--line);
+  color: #fff;
 }
 
-.lpp-check svg {
-  color: var(--teal-deep);
+.lpp-check::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--teal-deep);
   opacity: 0;
   transform: scale(0.6);
   transition:
@@ -169,41 +319,505 @@ button.lpp-task:focus-visible {
     transform var(--motion-fast) var(--ease-emphasis);
 }
 
+.lpp-check svg {
+  position: relative;
+  opacity: 0;
+  transform: scale(0.6);
+  transition:
+    opacity var(--motion-fast) var(--ease-standard),
+    transform var(--motion-fast) var(--ease-emphasis);
+}
+
+.lpp-task[aria-pressed='true'] .lpp-check::before,
 .lpp-task[aria-pressed='true'] .lpp-check svg {
   opacity: 1;
   transform: scale(1);
 }
 
-.lpp-task-meta {
-  font-size: var(--type-card-meta-size);
-  white-space: nowrap;
+/* The first task invites a tap: a ring that fades out, three times. */
+.lpp-check[data-invite] {
+  box-shadow: inset 0 0 0 2px var(--teal);
 }
 
-.lpp-task.is-static {
+.lpp-check[data-invite]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 0 0 2px var(--teal);
+  animation: lpp-ring 1.6s var(--ease-standard) 3 both;
+}
+
+.lpp-task-body {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.lpp-task-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.lpp-task-text {
+  line-height: 1.4;
+  font-weight: 500;
+}
+
+.lpp-task[aria-pressed='true'] .lpp-task-text {
+  color: var(--ink-soft);
+  text-decoration: line-through;
+  text-decoration-color: var(--teal);
+}
+
+.lpp-task-meta {
+  flex: none;
+  font-size: var(--type-card-meta-size);
+  white-space: nowrap;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.lpp-task-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  font-size: var(--type-card-meta-size);
   color: var(--ink-soft);
 }
 
-.lpp-hint,
-.lpp-note {
+.lpp-tag {
+  padding: 0 var(--space-2);
+  border-radius: 6px;
+  background: var(--teal-pale);
+  color: var(--teal-deep);
+  font-weight: 600;
+}
+
+.lpp-footnote {
+  margin-top: auto;
+  padding-top: var(--space-3);
+  border-top: 1px dashed var(--line);
   font-size: var(--type-card-meta-size);
   line-height: var(--type-card-meta-leading);
+  color: var(--ink-soft);
+}
+
+/* Progress */
+.lpp-metric {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+  margin-bottom: var(--space-3);
 }
 
 .lpp-count {
   display: inline-block;
-  font-weight: 700;
+  font-family: var(--font-fraunces), serif;
+  font-size: 40px;
+  font-weight: 600;
+  line-height: 1;
   font-variant-numeric: tabular-nums;
-  animation: lpp-settle var(--motion-base) var(--ease-emphasis);
+  transform-origin: left bottom;
+  animation: lpp-bump var(--motion-base) var(--ease-emphasis);
 }
 
+.lpp-metric-label {
+  font-size: 16px;
+  color: var(--ink-soft);
+}
+
+.lpp-delta {
+  padding: 0 var(--space-2);
+  border-radius: 6px;
+  background: var(--teal-pale);
+  color: var(--teal-deep);
+  font-size: 14px;
+  font-weight: 700;
+  animation: lpp-pop var(--motion-base) var(--ease-emphasis);
+}
+
+.lpp-bar {
+  height: 10px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--surface-soft);
+}
+
+.lpp-bar-fill {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, var(--teal-deep), var(--teal));
+  transform-origin: left center;
+  transition: transform var(--motion-slow) var(--ease-standard);
+}
+
+.lpp-bar-note {
+  margin: var(--space-2) 0 var(--space-3);
+  font-size: var(--type-card-meta-size);
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.lpp-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+.lpp-stats p {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--surface-soft);
+}
+
+.lpp-stats strong {
+  display: block;
+  font-family: var(--font-fraunces), serif;
+  font-size: 18px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.lpp-stats span {
+  display: block;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.lpp-rhythm {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: auto;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+
+.lpp-rhythm-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.lpp-rhythm-head h4 {
+  font-size: 16px;
+}
+
+.lpp-rhythm-head span {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.lpp-week {
+  display: grid;
+  grid-template-columns: 3.4rem minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.lpp-week-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .lpp-week {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+  }
+}
+
+.lpp-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lpp-day {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--ink-faint);
+}
+
+.lpp-day[data-status='done'] {
+  background: var(--teal-pale);
+  box-shadow: none;
+  color: var(--teal-deep);
+}
+
+.lpp-day[data-status='today-active'] {
+  background: var(--amber-pale);
+  box-shadow: inset 0 0 0 2px var(--amber);
+  color: var(--amber-deep);
+  font-weight: 800;
+}
+
+.lpp-day[data-status='today-active']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 0 0 2px var(--amber);
+  animation: lpp-ring 1.6s var(--ease-standard) 3 both;
+}
+
+.lpp-day[data-status='today-done'] {
+  background: var(--teal-deep);
+  box-shadow: none;
+  color: #fff;
+  font-weight: 800;
+  animation: lpp-pop var(--motion-base) var(--ease-emphasis);
+}
+
+.lpp-day[data-status='today-done']::before {
+  content: '';
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 5px;
+  height: 5px;
+  border-radius: var(--radius-pill);
+  background: var(--amber);
+}
+
+.lpp-day[data-status='milestone'] {
+  background: var(--teal-deep);
+  box-shadow: none;
+  color: var(--amber);
+}
+
+.lpp-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.lpp-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.lpp-legend span::before {
+  content: '';
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+.lpp-legend [data-swatch='done']::before {
+  background: var(--teal-pale);
+}
+
+.lpp-legend [data-swatch='today']::before {
+  background: var(--amber-pale);
+  box-shadow: inset 0 0 0 2px var(--amber);
+}
+
+.lpp-legend [data-swatch='milestone']::before {
+  background: var(--teal-deep);
+}
+
+/* Review milestone: the one dark card, so Day 14 reads as the destination. */
+.lpp-milestone {
+  background:
+    radial-gradient(
+      300px 180px at 90% 0%,
+      color-mix(in srgb, var(--amber) 30%, transparent),
+      transparent 70%
+    ),
+    linear-gradient(
+      160deg,
+      var(--teal-deep),
+      color-mix(in srgb, var(--teal-deep) 55%, #000)
+    );
+  color: #f4f7f4;
+}
+
+.lpp-milestone::before {
+  background: linear-gradient(
+    90deg,
+    var(--amber),
+    color-mix(in srgb, var(--teal-pale) 60%, transparent)
+  );
+}
+
+.lpp-milestone .lpp-pane-head h3 {
+  color: #fff;
+}
+
+.lpp-milestone .lpp-badge {
+  background: color-mix(in srgb, var(--amber) 18%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--amber) 40%, transparent);
+  color: var(--amber);
+}
+
+.lpp-sky {
+  position: relative;
+  margin-bottom: var(--space-3);
+  border-radius: var(--radius-control);
+  background: rgba(0, 0, 0, 0.24);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+}
+
+.lpp-sky svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* Sits over the day-14 star (206,20 of 240x76) and breathes very slowly. */
+.lpp-sky-glow {
+  position: absolute;
+  left: 85.83%;
+  top: 26.32%;
+  width: 34px;
+  height: 34px;
+  margin: -17px 0 0 -17px;
+  border-radius: var(--radius-pill);
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--amber) 70%, transparent),
+    transparent 70%
+  );
+  animation: lpp-twinkle 6s ease-in-out infinite alternate;
+}
+
+.lpp-milestone-copy {
+  margin-bottom: var(--space-4);
+  font-size: 15px;
+  line-height: 1.55;
+  color: #dce8e0;
+}
+
+.lpp-loop {
+  display: grid;
+  gap: var(--space-2);
+  margin: auto 0 0;
+  padding: var(--space-3) 0 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+  list-style: none;
+}
+
+.lpp-loop li {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--space-2);
+  font-size: 14px;
+  line-height: 1.45;
+  color: #e4efe8;
+}
+
+.lpp-loop-step {
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--amber);
+}
+
+/* Mầm + the real calls to action */
 .lpp-actions {
   display: grid;
+  gap: var(--space-4);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--line);
+}
+
+@media (min-width: 900px) {
+  .lpp-actions {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-6);
+  }
+
+  .lpp-cta-group {
+    justify-items: end;
+  }
+}
+
+.lpp-mam {
+  display: flex;
+  align-items: center;
   gap: var(--space-3);
+  min-width: 0;
+}
+
+.lpp-mam-face {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  border-radius: var(--radius-pill);
+  background: radial-gradient(
+    circle at 35% 30%,
+    var(--surface),
+    var(--teal-pale)
+  );
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
+.lpp-mam-face:not([data-mood='idle']) {
+  animation: lpp-celebrate var(--motion-medium) var(--ease-emphasis);
+}
+
+.lpp-bubble {
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+.lpp-bubble span {
+  display: block;
+  animation: lpp-fade var(--motion-base) var(--ease-standard);
+}
+
+.lpp-cta-group {
+  display: grid;
+  gap: var(--space-2);
 }
 
 .lpp-status {
   font-size: 16px;
   font-weight: 600;
+}
+
+.lpp-note {
+  font-size: var(--type-card-meta-size);
+  line-height: var(--type-card-meta-leading);
+  color: var(--ink-soft);
+}
+
+.lpp-cta svg {
+  transition: transform var(--motion-fast) var(--ease-standard);
 }
 
 /* Two classes so the press scale wins over .mbw-primary:active whatever the CSS order. */
@@ -212,23 +826,54 @@ button.lpp-task:focus-visible {
   transform: scale(var(--motion-scale-enter));
 }
 
-/* A link inside a sentence; .mbw-text-link is a 44px block control. */
-.lpp-inline-link {
+/* Value strip */
+.lpp-values {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 768px) {
+  .lpp-values {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-4);
+  }
+}
+
+.lpp-value {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.lpp-value-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-control);
+  background: var(--teal-pale);
   color: var(--teal-deep);
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 
-.lpp-inline-link:hover {
-  color: var(--ink);
-  text-decoration-thickness: 2px;
+.lpp-value h3 {
+  margin-bottom: var(--space-1);
+  font-size: 18px;
+  line-height: 1.3;
 }
 
-.lpp-inline-link:focus-visible {
-  outline: 2px solid var(--teal);
-  outline-offset: 2px;
-  border-radius: 4px;
+.lpp-value p {
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--ink-soft);
 }
 
 /* Return from checkout: the one next step once access is confirmed. */
@@ -290,35 +935,99 @@ button.lpp-task:focus-visible {
   }
 }
 
-@keyframes lpp-settle {
+@keyframes lpp-bump {
   from {
     opacity: 0.4;
-    transform: translateY(calc(var(--motion-distance-sm) * -1));
+    transform: scale(0.88);
   }
 }
 
-/* Reduced motion: no movement, but the done state still fades so the action is acknowledged. */
+@keyframes lpp-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.82);
+  }
+}
+
+@keyframes lpp-fade {
+  from {
+    opacity: 0.4;
+    transform: translateY(var(--motion-distance-sm));
+  }
+}
+
+@keyframes lpp-ring {
+  from {
+    opacity: 0.7;
+    transform: scale(1);
+  }
+
+  to {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+}
+
+@keyframes lpp-celebrate {
+  45% {
+    transform: translateY(calc(var(--motion-distance-md) * -0.75)) scale(1.08);
+  }
+}
+
+@keyframes lpp-twinkle {
+  from {
+    opacity: 0.35;
+    transform: scale(0.85);
+  }
+
+  to {
+    opacity: 0.9;
+    transform: scale(1.15);
+  }
+}
+
+/* Reduced motion: no movement, no pulses; the done state still fades so the action is acknowledged. */
 @media (prefers-reduced-motion: reduce) {
   .lpp-rise,
-  .lpp-count {
+  .lpp-count,
+  .lpp-delta,
+  .lpp-day,
+  .lpp-mam-face,
+  .lpp-bubble span,
+  .lpp-sky-glow {
     animation: none;
   }
 
+  .lpp-sky-glow {
+    opacity: 0.6;
+  }
+
   .lpp-task,
+  .lpp-reset,
   .lpp-cta,
-  .lpp-go {
+  .lpp-cta svg,
+  .lpp-go,
+  .lpp-bar-fill {
     transition: none;
   }
 
-  button.lpp-task:active,
+  .lpp-task:active,
+  .lpp-reset:active,
   .mbw-primary.lpp-cta:hover,
   .mbw-primary.lpp-cta:active,
-  .lpp-go.lpp-cta:active {
+  .lpp-go.lpp-cta:active,
+  .lpp-cta:hover svg {
     transform: none;
   }
 
+  .lpp-check::before,
   .lpp-check svg {
     transform: none;
     transition: opacity var(--motion-fast) linear;
+  }
+
+  .lpp-day::after,
+  .lpp-check::after {
+    display: none;
   }
 }

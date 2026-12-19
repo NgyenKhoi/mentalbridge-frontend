@@ -90,6 +90,8 @@ export type LookBackJourney = Readonly<{
   chapters: readonly LookBackChapter[]
   /** null when there is no cycle running, or the cycle is already closed by a reassessment. */
   running: RunningChapter | null
+  /** Retaken on or after the review day, but the comparison was never opened. Set by the BFF. */
+  retakeReviewPending?: boolean
   /** The cycle waits for the owner's keep/change choice although a reassessment already closed it. */
   closedAwaitingChoice: boolean
 }>
