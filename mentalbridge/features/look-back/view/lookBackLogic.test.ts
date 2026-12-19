@@ -4,21 +4,26 @@ import {
   applyChapterCloseDraft,
   buildOverviewSections,
   buildWeekSections,
+  computeEmotionFilterCounts,
   countRecordedDays,
   formatChapterDateRange,
   getChapterComparison,
+  getEmotionFilterSummary,
   getOverviewScreeningRows,
   getTopHelpfulActivities,
   hasClosedChapters,
   isAspectDimmed,
   isSparseChapter,
+  layoutSky,
+  matchesEmotionFilter,
+  SKY_STEP,
   toggleChangedAspect,
 } from './lookBackLogic'
 import {
   LOOK_BACK_MOCK_DATA,
   LOOK_BACK_NO_CLOSED_MOCK,
 } from './look-back-view-fixture'
-import type { ChapterDayEntry } from './look-back-view-model'
+import type { ChapterDayEntry, EmotionLevel } from './look-back-view-model'
 
 test('mock data populates 14 full days per closed chapter and validates closed status', () => {
   assert.equal(LOOK_BACK_MOCK_DATA.chapters[0].days.length, 14)
@@ -152,4 +157,119 @@ test('applyChapterCloseDraft updates chapter answer immutably and clears matchin
 test('chapter date ranges read in Vietnamese', () => {
   assert.equal(formatChapterDateRange('2026-11-10', '2026-11-23'), '10–23/11')
   assert.equal(formatChapterDateRange('2026-11-24', '2026-12-07'), '24/11–7/12')
+})
+
+const dayOf = (index: number, emotionLevel: EmotionLevel | null) => ({
+  localDate: `2026-11-${String(index + 1).padStart(2, '0')}`,
+  emotionLevel,
+})
+
+test('filters light one mood or a group, and the counts ignore days without a mood', () => {
+  const days = [5, 4, 3, 2, 1, null, 4].map((level, index) =>
+    dayOf(index, level as EmotionLevel | null),
+  )
+  const counts = computeEmotionFilterCounts(days)
+  assert.deepEqual(
+    [counts.all, counts.bright, counts.care, counts.byLevel[4]],
+    [6, 3, 2, 2],
+  )
+  assert.equal(matchesEmotionFilter(5, 'BRIGHT'), true)
+  assert.equal(matchesEmotionFilter(3, 'BRIGHT'), false)
+  assert.equal(matchesEmotionFilter(1, 'CARE'), true)
+  assert.equal(matchesEmotionFilter(null, 'ALL'), true)
+  assert.equal(matchesEmotionFilter(null, 'CARE'), false)
+  assert.equal(matchesEmotionFilter(3, 3), true)
+  assert.equal(getEmotionFilterSummary('ALL', 6), null)
+  assert.match(getEmotionFilterSummary('BRIGHT', 3) ?? '', /3 ngày vui/)
+  assert.match(getEmotionFilterSummary('CARE', 0) ?? '', /Không có ngày nào/)
+})
+
+test('the sky puts a star on every day, higher for a lighter mood, and draws dotted to the days to come', () => {
+  const sky = layoutSky(
+    buildWeekSections(2, [dayOf(0, 5), dayOf(1, null), dayOf(2, 1)], {
+      lengthDays: 14,
+    }),
+  )
+  assert.equal(sky.stations.length, 3)
+  assert.equal(sky.future.length, 11)
+  const [high, between, low] = sky.stations
+  assert.ok(high.y < low.y)
+  // A day without a mood sits on the line between its neighbours.
+  assert.ok(between.y > high.y && between.y < low.y)
+  assert.equal(sky.curves.length, 13)
+  assert.deepEqual(
+    sky.curves.map((curve) => curve.future),
+    [false, false, ...Array(11).fill(true)],
+  )
+  assert.deepEqual([sky.curves[0].from, sky.curves[0].to], [0, 1])
+  assert.equal(sky.curves[2].to, null)
+  // Two weeks, side by side, each wide enough for its label.
+  assert.equal(sky.zones.length, 2)
+  assert.ok(sky.zones[1].x >= sky.zones[0].x + sky.zones[0].width)
+  assert.ok(sky.stations.every((station) => station.x < sky.width))
+})
+
+test('a one-day section keeps room for its label and every star keeps its distance', () => {
+  const sky = layoutSky(
+    buildOverviewSections({
+      ...LOOK_BACK_MOCK_DATA,
+      chapters: LOOK_BACK_MOCK_DATA.chapters.slice(0, 1),
+      running: {
+        number: 3,
+        startLocalDate: '2026-12-08',
+        currentDay: 1,
+        lengthDays: 14,
+        supportCompleted: null,
+        days: [dayOf(0, 3)],
+      },
+    }),
+  )
+  assert.equal(sky.stations.length, 15)
+  assert.ok(sky.zones[1].width >= 4 * SKY_STEP)
+  for (let index = 1; index < sky.stations.length; index += 1)
+    assert.ok(sky.stations[index].x - sky.stations[index - 1].x >= SKY_STEP)
+})
+
+test('a day without a mood follows only its own section, and with no neighbour sits on the middle line', () => {
+  const sky = layoutSky([
+    {
+      key: 'a',
+      label: 'a',
+      chapterNumber: 1,
+      firstDay: 1,
+      days: [dayOf(0, 5), dayOf(1, 5)],
+    },
+    {
+      key: 'b',
+      label: 'b',
+      chapterNumber: 2,
+      firstDay: 1,
+      days: [dayOf(2, null), dayOf(3, 1)],
+    },
+  ])
+  // The first day of section b has no recorded neighbour before it: it takes the one after it, in b.
+  assert.equal(sky.stations[2].y, sky.stations[3].y)
+  const none = layoutSky(
+    buildWeekSections(1, [dayOf(0, null), dayOf(1, null)], { lengthDays: 14 }),
+  )
+  assert.equal(none.stations.length, 2)
+  assert.ok(none.stations.every((station) => Number.isFinite(station.y)))
+  assert.equal(none.stations[0].y, none.future[0].y)
+})
+
+test('a chặng spreads over a wide panel, squeezes a little, and scrolls when it cannot fit', () => {
+  const sections = buildWeekSections(
+    1,
+    Array.from({ length: 14 }, (_, index) => dayOf(index, 3)),
+  )
+  const gap = (width?: number) => {
+    const { stations } = layoutSky(sections, width)
+    return stations[1].x - stations[0].x
+  }
+  assert.equal(gap(), SKY_STEP)
+  assert.ok(gap(1200) > SKY_STEP)
+  const squeezed = gap(1000)
+  assert.ok(squeezed >= 56 && squeezed < SKY_STEP)
+  assert.equal(gap(600), SKY_STEP)
+  assert.ok(layoutSky(sections, 1000).width <= 1000)
 })

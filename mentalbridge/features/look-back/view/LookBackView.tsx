@@ -12,9 +12,9 @@ import {
 } from 'react'
 
 import { ChapterCloseStep, type ChapterCloseDraft } from './ChapterCloseStep'
+import { ConstellationSky } from './ConstellationSky'
 import { DetailsDisclosure } from './DetailsDisclosure'
 import { HelpfulList } from './HelpfulList'
-import { JourneyMap } from './JourneyMap'
 import { ToldCard } from './ToldCard'
 import {
   buildOverviewSections,
@@ -340,10 +340,10 @@ export function LookBackView({
       return (
         <div key="overview" className={styles.panelStage}>
           {overviewSections.length > 0 && (
-            <JourneyMap
+            <ConstellationSky
               title="Bản đồ chòm sao từ lúc bắt đầu"
               sections={overviewSections}
-              jump
+              overview
               onOpenDay={onOpenChapter}
             />
           )}
@@ -385,7 +385,7 @@ export function LookBackView({
     if (activeTab.id === 'running' && data.running) {
       return (
         <div key="running" className={styles.panelStage}>
-          <JourneyMap
+          <ConstellationSky
             title={`Bản đồ chòm sao Chặng ${data.running.number}`}
             meta={[
               `Ngày ${data.running.currentDay}/${data.running.lengthDays}`,
@@ -415,7 +415,7 @@ export function LookBackView({
       return (
         <div key={`ch-${chapter.number}`} className={styles.panelStage}>
           {chapter.days.length > 0 && (
-            <JourneyMap
+            <ConstellationSky
               title={`Bản đồ chòm sao Chặng ${chapter.number}`}
               sections={buildWeekSections(chapter.number, chapter.days, {
                 weekMood: chapter.weekMood,

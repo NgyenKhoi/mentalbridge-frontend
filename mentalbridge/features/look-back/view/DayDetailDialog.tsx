@@ -36,9 +36,9 @@ import {
   type DayActivity,
 } from './day-detail'
 import { dayMonth, moodLabel, moodTone, weekdayOf } from '../look-back-copy'
-import type { MapStation } from './journey-map-layout'
+import type { MapStation } from './lookBackLogic'
 import type { ChapterDayEntry } from './look-back-view-model'
-import styles from './JourneyMap.module.css'
+import styles from './DayDetailDialog.module.css'
 
 type Tab = 'overview' | 'timeline'
 type Details =
