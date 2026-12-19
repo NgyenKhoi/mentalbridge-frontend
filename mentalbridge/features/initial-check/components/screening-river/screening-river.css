@@ -83,12 +83,8 @@
   overflow: visible;
 }
 
-/* One questionnaire on its own: only its reach is framed, so the other reach and both signs stay out. */
-.sr-stage[data-part] .sr-map {
-  overflow: hidden;
-}
-.sr-stage[data-part] .sr-sign,
-.sr-stage[data-part] .sr-bridge {
+/* One questionnaire on its own: the whole map stays (owner 12-19); only the part signs go. */
+.sr-stage[data-part] .sr-sign {
   display: none;
 }
 

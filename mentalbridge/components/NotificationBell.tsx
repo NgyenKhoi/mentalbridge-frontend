@@ -11,6 +11,8 @@ import {
   useState,
 } from 'react'
 
+import AchievementEarnedDialog from '@/components/AchievementEarnedDialog'
+import { ACHIEVEMENT_RECHECK_EVENT } from '@/features/achievements/achievement-celebration'
 import { useFeedback } from '@/components/ui/FeedbackProvider'
 import {
   getNotifications,
@@ -22,7 +24,6 @@ import { subscribeNotificationCreated } from '@/features/notifications/api/realt
 import styles from './NotificationBell.module.css'
 
 export const NOTIFICATIONS_UPDATED_EVENT = 'mb:notifications-updated'
-const POLL_MS = 20_000
 const PREVIEW_COUNT = 5
 
 function relativeTime(iso: string) {
@@ -52,6 +53,8 @@ export default function NotificationBell({
   const [open, setOpen] = useState(false)
   const [pops, setPops] = useState(0)
   const [marking, setMarking] = useState(false)
+  const [notices, setNotices] = useState<Notification[]>([])
+  const seenNotices = useRef<Set<string> | null>(null)
   const previous = useRef<number | null>(null)
   const inflight = useRef(false)
   const queued = useRef(false)
@@ -78,11 +81,36 @@ export default function NotificationBell({
           setItems(page.items)
           setUnread(page.unreadCount)
           setFailed(false)
+          const achievements = page.items.filter(
+            (item) => item.kind === 'ACHIEVEMENT_EARNED' && !item.read,
+          )
+          // The first read only records what is already unread: a dialog is for
+          // an unlock that arrives while the user is here, not for a backlog.
+          const fresh =
+            seenNotices.current === null
+              ? []
+              : achievements.filter(
+                  (item) => !seenNotices.current?.has(item.id),
+                )
+          seenNotices.current = new Set([
+            ...(seenNotices.current ?? []),
+            ...achievements.map((item) => item.id),
+          ])
+          if (fresh.length > 0) {
+            // On /achievements the gallery celebrates it itself after a recheck.
+            if (window.location.pathname.startsWith('/achievements'))
+              window.dispatchEvent(new Event(ACHIEVEMENT_RECHECK_EVENT))
+            else setNotices((queue) => [...queue, ...fresh])
+          }
           if (before !== null && page.unreadCount > before) {
             const newest =
               page.items.find((item) => !item.read) ?? page.items[0]
             setPops((count) => count + 1)
-            if (newest && toasted.current !== newest.id) {
+            if (
+              newest &&
+              newest.kind !== 'ACHIEVEMENT_EARNED' &&
+              toasted.current !== newest.id
+            ) {
               toasted.current = newest.id
               showNotificationToast({
                 title: newest.title,
@@ -109,39 +137,33 @@ export default function NotificationBell({
     [showNotificationToast],
   )
 
-  // Push: refetch at once when the server says a notification exists; polling
-  // below stays as the fallback. The unread-count rise toasts once however the
-  // read was triggered, so socket and poll cannot double-toast.
+  // Push, not polling: the socket pointer refetches at once. A pointer sent
+  // while the socket was down or the tab was away is caught by one refetch on
+  // socket reconnect and on focus/visibility regain. The unread-count rise
+  // toasts once however the read was triggered.
   const loadRef = useRef(load)
   useEffect(() => {
     loadRef.current = load
   })
   useEffect(
-    () => subscribeNotificationCreated(() => void loadRef.current(true)),
+    () =>
+      subscribeNotificationCreated(
+        () => void loadRef.current(true),
+        () => void loadRef.current(true),
+      ),
     [],
   )
 
-  // Poll only while the tab is visible; refresh on focus/visibility.
   useEffect(() => {
-    let timer: number | undefined
-    const stop = () => {
-      window.clearInterval(timer)
-      timer = undefined
+    const refresh = () => {
+      if (document.visibilityState === 'visible') void load()
     }
-    const start = () => {
-      if (document.visibilityState !== 'visible') return
-      void load()
-      if (timer === undefined) timer = window.setInterval(load, POLL_MS)
-    }
-    const onVisibility = () =>
-      document.visibilityState === 'visible' ? start() : stop()
-    start()
-    document.addEventListener('visibilitychange', onVisibility)
-    window.addEventListener('focus', start)
+    refresh()
+    document.addEventListener('visibilitychange', refresh)
+    window.addEventListener('focus', refresh)
     return () => {
-      stop()
-      document.removeEventListener('visibilitychange', onVisibility)
-      window.removeEventListener('focus', start)
+      document.removeEventListener('visibilitychange', refresh)
+      window.removeEventListener('focus', refresh)
     }
   }, [load])
 
@@ -204,7 +226,12 @@ export default function NotificationBell({
     const next = Math.max(0, unread - 1)
     previous.current = next
     setUnread(next)
-    void markNotificationRead(item.id).catch(() => undefined)
+    void Promise.resolve(markNotificationRead(item.id)).catch(() => undefined)
+  }
+
+  const finishNotice = (notice: Notification, viewed: boolean) => {
+    setNotices((queue) => queue.filter((entry) => entry.id !== notice.id))
+    if (viewed) openItem(notice)
   }
 
   const label = unread > 0 ? `Thông báo, ${unread} chưa đọc` : 'Thông báo'
@@ -239,6 +266,13 @@ export default function NotificationBell({
           </b>
         )}
       </button>
+      {notices[0] && (
+        <AchievementEarnedDialog
+          key={notices[0].id}
+          notice={notices[0]}
+          onDone={(viewed) => finishNotice(notices[0], viewed)}
+        />
+      )}
       {open && (
         <div
           ref={popover}

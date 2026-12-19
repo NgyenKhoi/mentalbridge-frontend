@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 
 import {
   SEEN_ACHIEVEMENTS_KEY,
+  noteAchievementNoticeShown,
   achievementSeenKey,
   findNewAchievements,
   markAchievementsSeen,
@@ -49,6 +50,22 @@ describe('findNewAchievements', () => {
     expect(findNewAchievements(items)).toEqual([second])
     markAchievementsSeen([achievementSeenKey(second)])
     expect(findNewAchievements(items)).toEqual([])
+  })
+
+  it('stands down once after the shell notice celebrated, and records what is earned', () => {
+    findNewAchievements(collection([open]))
+    noteAchievementNoticeShown()
+    expect(findNewAchievements(collection([first]))).toEqual([])
+    expect(readSeenAchievements()).toEqual(new Set([achievementSeenKey(first)]))
+    expect(findNewAchievements(collection([first, second]))).toEqual([second])
+  })
+
+  it('keeps the notice flag while the collection is hidden', () => {
+    findNewAchievements(collection([open]))
+    noteAchievementNoticeShown()
+    expect(findNewAchievements(collection([first], 'HIDDEN'))).toEqual([])
+    expect(findNewAchievements(collection([first]))).toEqual([])
+    expect(findNewAchievements(collection([first, second]))).toEqual([second])
   })
 
   it('never celebrates a hidden collection and leaves the record alone', () => {

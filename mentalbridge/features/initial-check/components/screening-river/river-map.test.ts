@@ -7,7 +7,6 @@ import {
   DOCK_1_L,
   DOCK_2_L,
   HARBOR_POS,
-  PART_VIEWBOX,
   REACH_1,
   REACH_2,
   partStations,
@@ -18,21 +17,10 @@ import {
 } from './river-map'
 
 describe('river map', () => {
-  it('frames one questionnaire with only its own stations in view', () => {
+  it('draws only the stations of one questionnaire on its own', () => {
     expect(partStations('PHQ9')).toEqual([0, 9])
     expect(partStations('GAD7')).toEqual([9, 16])
     expect(partStations()).toEqual([0, 16])
-    for (const part of ['PHQ9', 'GAD7'] as const) {
-      const [x, y, w, h] = PART_VIEWBOX[part].split(' ').map(Number)
-      const [first, end] = partStations(part)
-      for (let i = first; i < end; i++) {
-        const a = stationFrame(i)
-        expect(a.x).toBeGreaterThan(x)
-        expect(a.x).toBeLessThan(x + w)
-        expect(a.y).toBeGreaterThan(y)
-        expect(a.y).toBeLessThan(y + h)
-      }
-    }
   })
 
   it('puts PHQ-9 on reach 1 and GAD-7 on reach 2, in order along the water', () => {

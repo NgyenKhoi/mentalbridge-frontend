@@ -17,7 +17,6 @@ import type {
 } from '@/features/assessment/api/care-contract'
 import {
   assessmentErrorMessage,
-  clearAnonymousAssessmentSession,
   createAssessmentIdempotencyKey,
   getCurrentQuestionnaire,
   getQuestionnaireDefinition,
@@ -448,7 +447,6 @@ export default function AssessmentFlow({
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [disclosure, setDisclosure] = useState<PrivacyDisclosure | null>(null)
-  const [disclosureAcknowledged, setDisclosureAcknowledged] = useState(false)
   const [privacyGranted, setPrivacyGranted] = useState(false)
   const idempotencyKey = useRef(createAssessmentIdempotencyKey())
 
@@ -489,7 +487,6 @@ export default function AssessmentFlow({
 
         const { currentQuestionnaire, currentDisclosure, currentConsents } =
           await initializeCare(mode, instrument)
-        if (mode === 'anonymous') await startAnonymousAssessmentSession()
         setQuestionnaire(currentQuestionnaire)
         setDisclosure(currentDisclosure)
         setPrivacyGranted(
@@ -543,15 +540,20 @@ export default function AssessmentFlow({
   }, [onProgress, step, questions, answers, instrument, submitting])
 
   const restart = async () => {
+    // A fresh anonymous run gets its own Care session; AnonymousScreening opens the first one.
     if (mode === 'anonymous') {
-      await clearAnonymousAssessmentSession().catch(() => undefined)
+      try {
+        await startAnonymousAssessmentSession()
+      } catch (startError) {
+        setError(assessmentErrorMessage(startError))
+        return
+      }
     }
     idempotencyKey.current = createAssessmentIdempotencyKey()
     setAssessment(null)
     setQuestionnaire(null)
     setAnswers({})
     setStep(0)
-    setDisclosureAcknowledged(false)
     if (initialAssessmentId)
       window.history.replaceState(
         null,
@@ -562,12 +564,7 @@ export default function AssessmentFlow({
   }
 
   const submit = async () => {
-    if (
-      !questionnaire ||
-      !disclosure ||
-      !disclosureAcknowledged ||
-      answeredCount !== questions.length
-    )
+    if (!questionnaire || !disclosure || answeredCount !== questions.length)
       return
     setSubmitting(true)
     setError(null)
@@ -736,24 +733,20 @@ export default function AssessmentFlow({
         </div>
       </fieldset>
 
+      {/* Sending is the explicit consent action (privacy-capstone-v3); the full notice stays one tap away. */}
       {isLast && disclosure && (
-        <aside className="care-disclosure">
-          <strong>{disclosure.title}</strong>
-          <p>{disclosure.content}</p>
-          <label>
-            <input
-              type="checkbox"
-              checked={disclosureAcknowledged}
-              onChange={(event) =>
-                setDisclosureAcknowledged(event.target.checked)
-              }
-            />
+        <Disclosure
+          className="care-disclosure"
+          summaryLabel={`Khi gửi bài, bạn đồng ý với ${disclosure.title}. Mở để đọc toàn văn.`}
+          summary={
             <span>
-              Tôi đã đọc và xác nhận: tôi đồng ý cho MentalBridge xử lý dữ liệu
-              sàng lọc theo nội dung trên.
+              Khi gửi bài, bạn đồng ý với{' '}
+              <span className="care-disclosure-title">{disclosure.title}</span>
             </span>
-          </label>
-        </aside>
+          }
+        >
+          <p>{disclosure.content}</p>
+        </Disclosure>
       )}
 
       {error && (
@@ -775,11 +768,7 @@ export default function AssessmentFlow({
           <button
             className="btn btn-primary"
             type="button"
-            disabled={
-              answeredCount !== questions.length ||
-              !disclosureAcknowledged ||
-              submitting
-            }
+            disabled={answeredCount !== questions.length || submitting}
             onClick={() => void submit()}
           >
             {submitting ? completionPendingLabel : completionLabel}

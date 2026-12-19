@@ -164,7 +164,7 @@ async function completeQuestions(
       await page.getByRole('button', { name: 'Câu tiếp theo →' }).click()
     }
   }
-  await page.getByRole('checkbox', { name: /tôi đồng ý/i }).check()
+  await expect(page.getByText(/Khi gửi bài, bạn đồng ý/i)).toBeVisible()
   if (beforeSubmit) await beforeSubmit()
   await page.getByRole('button', { name: completionLabel }).click()
 }

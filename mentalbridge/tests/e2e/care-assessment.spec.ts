@@ -39,7 +39,7 @@ async function answerPublishedQuestionnaire(
   }
   await expect(page.getByText(/Đối với người dùng đã đăng nhập/)).toBeVisible()
   await expect(page.getByText(/Đối với phiên ẩn danh/)).toBeVisible()
-  await page.getByRole('checkbox', { name: /tôi đồng ý/i }).check()
+  await expect(page.getByText(/Khi gửi bài, bạn đồng ý/i)).toBeVisible()
   await page.getByRole('button', { name: 'Xem kết quả' }).click()
   await expect(page.getByRole('heading', { name: resultHeading })).toBeVisible()
   await expect(page.getByText('Có câu trả lời cần bạn lưu ý')).toBeVisible()
@@ -66,7 +66,7 @@ async function answerPublishedGad7(page: Page) {
       await page.getByRole('button', { name: 'Câu tiếp theo →' }).click()
     }
   }
-  await page.getByRole('checkbox', { name: /tôi đồng ý/i }).check()
+  await expect(page.getByText(/Khi gửi bài, bạn đồng ý/i)).toBeVisible()
   await page.getByRole('button', { name: 'Xem kết quả' }).click()
   await expect(
     page.getByRole('heading', { name: 'Kết quả sàng lọc GAD-7' }),

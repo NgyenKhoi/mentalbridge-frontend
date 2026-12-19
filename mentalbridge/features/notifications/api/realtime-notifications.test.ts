@@ -88,6 +88,21 @@ describe('subscribeNotificationCreated', () => {
     expect(credential).toHaveBeenCalledTimes(2)
   })
 
+  it('asks the caller to refetch once the socket is back after a drop, not on the first connect', async () => {
+    const onReconnected = vi.fn()
+    subscribeNotificationCreated(vi.fn(), onReconnected)
+    await vi.advanceTimersByTimeAsync(0)
+    sockets[0].fire('connect')
+    expect(onReconnected).not.toHaveBeenCalled()
+
+    sockets[0].fire('disconnect')
+    await vi.advanceTimersByTimeAsync(5_000)
+    sockets[1].fire('connect')
+    expect(onReconnected).toHaveBeenCalledTimes(1)
+    sockets[1].fire('connect')
+    expect(onReconnected).toHaveBeenCalledTimes(1)
+  })
+
   it('backs off silently when no credential can be issued', async () => {
     credential.mockRejectedValue(new Error('forbidden'))
     const stop = subscribeNotificationCreated(vi.fn())

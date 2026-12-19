@@ -11,6 +11,7 @@ import {
   ClipboardCheck,
   CloudSun,
   Flag,
+  Flower2,
   Heart,
   Lightbulb,
   ListChecks,
@@ -19,6 +20,7 @@ import {
   MessagesSquare,
   PenLine,
   Reply,
+  ShieldAlert,
   ShieldCheck,
   Smartphone,
   Sun,
@@ -102,6 +104,12 @@ const typeMeta: Readonly<
     icon: ListChecks,
     tone: 'sage',
   },
+  COMMUNITY_POST_REMOVED: {
+    label: 'Cộng đồng',
+    icon: ShieldAlert,
+    tone: 'terra',
+  },
+  ACHIEVEMENT_EARNED: { label: 'Thành tựu', icon: Flower2, tone: 'sage' },
 }
 
 function notificationTime(value: string) {

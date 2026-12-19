@@ -29,7 +29,8 @@ const PLAN_COPY: Record<
 > = {
   FREE: {
     eyebrow: 'CƠ BẢN',
-    description: () => 'Các công cụ tự chăm sóc để bạn hiểu mình hơn mỗi ngày.',
+    description: () =>
+      'Các công cụ tự chăm sóc và thư viện tài nguyên để bạn hiểu mình hơn mỗi ngày.',
   },
   PLUS: {
     eyebrow: 'ĐỒNG HÀNH',
@@ -47,6 +48,7 @@ const FREE_PERKS = [
   'Bài sàng lọc và gợi ý hỗ trợ',
   'Nhật ký và check-in cảm xúc',
   'Trò chuyện với Mầm mỗi ngày',
+  'Thư viện tài nguyên tự chăm sóc',
 ]
 
 // Zero-valued API limits are omitted; a plan with nothing left shows the free perks.
