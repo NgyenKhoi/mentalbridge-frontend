@@ -188,7 +188,10 @@
   background: #fffdf9;
 }
 
-.svc-popular {
+/* The shell's global span ink rule (.ref-shell :is(p, span, small), !important) outranks a lone class. */
+.svc-popular,
+.ref-shell .svc-popular,
+.role-shell .svc-popular {
   position: absolute;
   top: 8px;
   right: 16px;
