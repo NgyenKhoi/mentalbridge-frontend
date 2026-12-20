@@ -382,6 +382,23 @@ describe('Content response validation', () => {
     ).toBeNull()
   })
 
+  it('accepts an achievement action that highlights its flower, and only that', () => {
+    const earned = (href: string, targetId: string | null = null) =>
+      parseNotification({
+        ...notification,
+        kind: 'ACHIEVEMENT_EARNED',
+        action: { type: 'OPEN_ACHIEVEMENTS', targetId, href },
+      })
+    expect(earned('/achievements')).not.toBeNull()
+    expect(earned('/achievements?highlight=journal.first-entry')).not.toBeNull()
+    expect(earned('/achievements?highlight=')).toBeNull()
+    expect(earned('/achievements?highlight=x&next=//evil')).toBeNull()
+    expect(earned('/achievements?highlight=Bad%20Id')).toBeNull()
+    expect(
+      earned('/achievements', '00000000-0000-4000-8000-000000000000'),
+    ).toBeNull()
+  })
+
   it('accepts the closed notification shape and rejects arbitrary or mismatched actions', () => {
     expect(parseNotification(notification)).toEqual(notification)
     for (const kind of [

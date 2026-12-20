@@ -1227,6 +1227,9 @@ const TARGETLESS_NOTIFICATION_ACTIONS: Readonly<Record<string, string>> = {
   OPEN_ACHIEVEMENTS: '/achievements',
   OPEN_COMMUNITY_GUIDELINES: '/terms',
 }
+// Content links an earned flower as /achievements?highlight=<definitionId>.
+const ACHIEVEMENT_HREF =
+  /^\/achievements(\?highlight=[a-z0-9][a-z0-9._-]{0,99})?$/
 const COMMUNITY_CHAT_NOTIFICATION_ACTIONS: Readonly<
   Record<string, { kind: string; segment: string }>
 > = {
@@ -1315,6 +1318,9 @@ export function parseNotification(value: unknown): Notification | null {
       if (typeof action.targetId !== 'string' || !UUID.test(action.targetId))
         return null
       if (action.href !== `/support-guides/${action.targetId}`) return null
+    } else if (action.type === 'OPEN_ACHIEVEMENTS') {
+      if (action.targetId !== null || !ACHIEVEMENT_HREF.test(action.href))
+        return null
     } else if (
       TARGETLESS_NOTIFICATION_ACTIONS[action.type] !== action.href ||
       action.targetId !== null
