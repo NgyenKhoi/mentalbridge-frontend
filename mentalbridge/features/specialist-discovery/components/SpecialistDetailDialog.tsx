@@ -28,6 +28,7 @@ import AccountAvatar, {
 } from '@/features/community/components/AccountAvatar'
 import { appointmentBrowserClient } from '@/features/appointments/api/browser-client'
 import type { VerifiedCredentialBadge } from '@/features/specialist-profile/api/credential-validation'
+import { ratingText } from '@/features/mam/assist/assist-slot-flow'
 import styles from './SpecialistDetailDialog.module.css'
 
 const areaLabels: Record<string, string> = {
@@ -364,8 +365,7 @@ export default function SpecialistDetailDialog({
                   <>
                     {' '}
                     · <Star size={13} aria-hidden="true" />{' '}
-                    {item.ratingAggregate.averageRating.toFixed(1)} ·{' '}
-                    {item.ratingAggregate.ratingCount} đánh giá
+                    {ratingText(item.ratingAggregate)}
                   </>
                 )}
               </p>
