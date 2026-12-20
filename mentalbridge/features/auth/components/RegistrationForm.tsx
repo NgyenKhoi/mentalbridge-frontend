@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 
+import { bindPendingAnonymousClaim } from '@/features/assessment/api/anonymous-claim'
 import { ApiError } from '@/lib/api/api-error'
 
 import type { PublicRegistrationRole } from '../api/identity-contract'
@@ -108,6 +109,7 @@ export default function RegistrationForm() {
         },
         key,
       )
+      bindPendingAnonymousClaim(email)
       setRegisteredEmail(email)
     } catch (error) {
       setSubmissionError(registrationErrorMessage(error))

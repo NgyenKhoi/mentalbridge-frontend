@@ -64,7 +64,8 @@ function Actions({
       >
         <h2 id="anonymous-next-title">Bước tiếp theo</h2>
         <p>
-          Kết quả này chưa được lưu. Tạo tài khoản để giữ lại và xem lại sau.
+          Kết quả này chưa được lưu. Tạo tài khoản mới để giữ lại và xem lại
+          sau. Đăng nhập tài khoản đã có sẽ không lưu kết quả này.
         </p>
         <div className="anonymous-next-actions">
           <Link
@@ -74,11 +75,7 @@ function Actions({
           >
             Tạo tài khoản để lưu kết quả
           </Link>
-          <Link
-            className="combined-meaning-quiet"
-            href="/login"
-            onClick={() => savePendingAnonymousClaim()}
-          >
+          <Link className="combined-meaning-quiet" href="/login">
             Đăng nhập
           </Link>
         </div>

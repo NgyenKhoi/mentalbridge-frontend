@@ -280,7 +280,10 @@ describe('OnboardingAssessmentJourney', () => {
   it('says a screening done before sign-up waits and saves the profile straight into that result', async () => {
     window.localStorage.setItem(
       'mentalbridge.anonymous-claim',
-      String(Date.now() + 60_000),
+      JSON.stringify({
+        expiresAt: Date.now() + 60_000,
+        email: 'member@example.com',
+      }),
     )
     render(<OnboardingAssessmentJourney />)
 

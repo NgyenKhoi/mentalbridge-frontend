@@ -41,9 +41,7 @@ function message(error: unknown) {
     CONSULTATION_BRIEF_VERSION_MISMATCH:
       'Tóm tắt vừa thay đổi. Hãy tải lại trước khi tiếp tục.',
     CONSULTATION_BRIEF_APPOINTMENT_NOT_CONFIRMED:
-      'Chỉ có thể chuẩn bị tóm tắt cho lịch đã được xác nhận.',
-    CONSULTATION_BRIEF_APPOINTMENT_ALREADY_STARTED:
-      'Chỉ có thể chuẩn bị và phê duyệt tóm tắt trước khi lịch hẹn bắt đầu.',
+      'Chỉ có thể chuẩn bị tóm tắt cho lịch đã xác nhận hoặc đang diễn ra.',
     SUPPORT_EVALUATION_NOT_FOUND:
       'Bối cảnh sàng lọc đã chọn không còn khả dụng.',
     APPOINTMENT_CONTEXT_UNAVAILABLE:
@@ -54,23 +52,11 @@ function message(error: unknown) {
 
 export function ConsultationBriefEditor({
   appointmentId,
-  scheduledStartAt,
   earlierAppointments = [],
 }: Readonly<{
   appointmentId: string
-  scheduledStartAt?: string
   earlierAppointments?: readonly Appointment[]
 }>) {
-  const [preparationClosed, setPreparationClosed] = useState(() =>
-    scheduledStartAt ? Date.parse(scheduledStartAt) <= Date.now() : false,
-  )
-  useEffect(() => {
-    if (!scheduledStartAt || preparationClosed) return
-    const timer = window.setInterval(() => {
-      if (Date.now() >= Date.parse(scheduledStartAt)) setPreparationClosed(true)
-    }, 1000)
-    return () => window.clearInterval(timer)
-  }, [scheduledStartAt, preparationClosed])
   const { confirm, showActionToast } = useFeedback()
   const [brief, setBrief] = useState<ConsultationBrief | null>(null)
   const [choices, setChoices] = useState<
@@ -293,7 +279,7 @@ export function ConsultationBriefEditor({
     parsedGoals.every((goal, index) => goal === brief.userGoals[index])
 
   async function save() {
-    if (!valid || preparationClosed) return
+    if (!valid) return
     setBusy(true)
     setError('')
     try {
@@ -314,11 +300,6 @@ export function ConsultationBriefEditor({
         tone: 'success',
       })
     } catch (caught) {
-      if (
-        caught instanceof ApiError &&
-        caught.code === 'CONSULTATION_BRIEF_APPOINTMENT_ALREADY_STARTED'
-      )
-        setPreparationClosed(true)
       setError(message(caught))
     } finally {
       setBusy(false)
@@ -326,7 +307,7 @@ export function ConsultationBriefEditor({
   }
 
   async function action(value: 'approve' | 'revoke') {
-    if (!brief || (value === 'approve' && preparationClosed)) return
+    if (!brief) return
     if (value === 'approve') {
       const accepted = await confirm({
         title: 'Phê duyệt bản tóm tắt này?',
@@ -387,29 +368,19 @@ export function ConsultationBriefEditor({
           </span>
         )}
       </div>
-      {preparationClosed && (
-        <p className={styles.notice} role="status">
-          Đã đến giờ hẹn nên không thể lưu hoặc phê duyệt bản chuẩn bị nữa. Nội
-          dung đã nhập vẫn được giữ trên màn hình; bạn có thể trao đổi trực tiếp
-          với chuyên gia trong phiên.
-        </p>
-      )}
       <EarlierSessionSummaries
         appointments={earlierAppointments}
         disabled={
-          preparationClosed ||
           busy ||
           brief?.sharingStatus === 'ACTIVE' ||
           (choices.length === 0 && !brief)
         }
         disabledReason={
-          preparationClosed
-            ? 'Đã đến giờ hẹn nên không thể đưa thêm vào tóm tắt.'
-            : brief?.sharingStatus === 'ACTIVE'
-              ? 'Tóm tắt đang chia sẻ với chuyên gia. Thu hồi quyền truy cập để chỉnh sửa rồi mới đưa thêm vào.'
-              : choices.length === 0 && !brief
-                ? 'Hoàn thành cặp sàng lọc PHQ-9 và GAD-7 thì mới tạo được tóm tắt để đưa vào.'
-                : ''
+          brief?.sharingStatus === 'ACTIVE'
+            ? 'Tóm tắt đang chia sẻ với chuyên gia. Thu hồi quyền truy cập để chỉnh sửa rồi mới đưa thêm vào.'
+            : choices.length === 0 && !brief
+              ? 'Hoàn thành cặp sàng lọc PHQ-9 và GAD-7 thì mới tạo được tóm tắt để đưa vào.'
+              : ''
         }
         onUse={(text) => {
           const next = (
@@ -435,9 +406,7 @@ export function ConsultationBriefEditor({
                 visibleDraftRef.current.situation = event.target.value
                 setSituation(event.target.value)
               }}
-              disabled={
-                busy || preparationClosed || brief?.sharingStatus === 'ACTIVE'
-              }
+              disabled={busy || brief?.sharingStatus === 'ACTIVE'}
             />
           </label>
           <label>
@@ -448,9 +417,7 @@ export function ConsultationBriefEditor({
                 visibleDraftRef.current.evaluationId = event.target.value
                 setEvaluationId(event.target.value)
               }}
-              disabled={
-                busy || preparationClosed || brief?.sharingStatus === 'ACTIVE'
-              }
+              disabled={busy || brief?.sharingStatus === 'ACTIVE'}
             >
               {choices.map((choice) => (
                 <option
@@ -471,17 +438,14 @@ export function ConsultationBriefEditor({
                 visibleDraftRef.current.goals = event.target.value
                 setGoals(event.target.value)
               }}
-              disabled={
-                busy || preparationClosed || brief?.sharingStatus === 'ACTIVE'
-              }
+              disabled={busy || brief?.sharingStatus === 'ACTIVE'}
             />
           </label>
           <p className={styles.privacy}>
             Không bao gồm nhật ký thô, câu trả lời sàng lọc, chat, ghi chú riêng
             hay chẩn đoán.
           </p>
-          {!preparationClosed &&
-            brief?.status === 'DRAFT' &&
+          {brief?.status === 'DRAFT' &&
             (exactDraftIsSaved || aiJob !== null) && (
               <div className={styles.aiPanel}>
                 <strong>Gợi ý AI tùy chọn</strong>
@@ -546,7 +510,7 @@ export function ConsultationBriefEditor({
               <button
                 type="button"
                 onClick={() => void save()}
-                disabled={busy || preparationClosed || !valid}
+                disabled={busy || !valid}
               >
                 {busy ? 'Đang lưu…' : 'Lưu bản nháp'}
               </button>
@@ -557,10 +521,7 @@ export function ConsultationBriefEditor({
                 className={styles.primary}
                 onClick={() => void action('approve')}
                 disabled={
-                  busy ||
-                  preparationClosed ||
-                  brief.status !== 'DRAFT' ||
-                  !exactDraftIsSaved
+                  busy || brief.status !== 'DRAFT' || !exactDraftIsSaved
                 }
               >
                 Phê duyệt chia sẻ

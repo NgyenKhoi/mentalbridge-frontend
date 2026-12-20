@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import {
+  bindPendingAnonymousClaim,
+  canClaimAnonymousResult,
   claimTarget,
   clearPendingAnonymousClaim,
   hasPendingAnonymousClaim,
@@ -34,15 +36,45 @@ describe('pending anonymous claim marker', () => {
   it('is absent until the user taps save, then expires with the session cap', () => {
     expect(hasPendingAnonymousClaim()).toBe(false)
     savePendingAnonymousClaim(1_000)
+    bindPendingAnonymousClaim('member@example.com', 1_000)
     expect(hasPendingAnonymousClaim(2_000)).toBe(true)
     expect(hasPendingAnonymousClaim(1_000 + 2 * 60 * 60 * 1000 + 1)).toBe(false)
     // An expired marker is dropped, not kept for a later sign-in.
     expect(hasPendingAnonymousClaim(2_000)).toBe(false)
   })
 
+  it('is not claimable until registration binds it to the new account e-mail', () => {
+    savePendingAnonymousClaim(1_000)
+    expect(hasPendingAnonymousClaim(2_000)).toBe(false)
+    expect(canClaimAnonymousResult('member@example.com', 2_000)).toBe(false)
+    // An unbound marker survives so registration can still bind it.
+    bindPendingAnonymousClaim(' Member@Example.com ', 2_000)
+    expect(hasPendingAnonymousClaim(3_000)).toBe(true)
+    expect(canClaimAnonymousResult('MEMBER@example.com', 3_000)).toBe(true)
+    expect(canClaimAnonymousResult('other@example.com', 3_000)).toBe(false)
+    expect(hasPendingAnonymousClaim(1_000 + 2 * 60 * 60 * 1000 + 1)).toBe(false)
+  })
+
+  it('binds nothing without a pending marker, and treats the legacy numeric marker as unbound', () => {
+    bindPendingAnonymousClaim('member@example.com')
+    expect(window.localStorage.length).toBe(0)
+    window.localStorage.setItem(
+      'mentalbridge.anonymous-claim',
+      String(Date.now() + 60_000),
+    )
+    expect(hasPendingAnonymousClaim()).toBe(false)
+    expect(canClaimAnonymousResult('member@example.com')).toBe(false)
+    window.localStorage.setItem('mentalbridge.anonymous-claim', 'garbage')
+    expect(hasPendingAnonymousClaim()).toBe(false)
+    expect(window.localStorage.length).toBe(0)
+  })
+
   it('never stores a token or session id', () => {
     savePendingAnonymousClaim()
-    expect(Object.values(window.localStorage).join('')).toMatch(/^\d+$/)
+    bindPendingAnonymousClaim('member@example.com')
+    expect(
+      Object.keys(JSON.parse(Object.values(window.localStorage).join(''))),
+    ).toEqual(['expiresAt', 'email'])
     clearPendingAnonymousClaim()
     expect(hasPendingAnonymousClaim()).toBe(false)
   })

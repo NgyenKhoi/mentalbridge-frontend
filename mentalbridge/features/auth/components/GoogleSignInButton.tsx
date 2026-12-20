@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react'
 
+import { clearPendingAnonymousClaim } from '@/features/assessment/api/anonymous-claim'
+
 import type { PublicRegistrationRole } from '../api/identity-contract'
 
 /** Full navigation to the BFF, which redirects to Google; the session comes back through the callback. */
@@ -45,6 +47,8 @@ export default function GoogleSignInButton({
           ) {
             return
           }
+          // Google cannot prove a brand-new account, so it never claims an anonymous result.
+          clearPendingAnonymousClaim()
           setPending(true)
         }}
       >

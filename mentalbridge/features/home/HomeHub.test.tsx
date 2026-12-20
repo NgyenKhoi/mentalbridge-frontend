@@ -128,7 +128,10 @@ describe('HomeHub', () => {
 
     window.localStorage.setItem(
       'mentalbridge.anonymous-claim',
-      String(Date.now() + 60_000),
+      JSON.stringify({
+        expiresAt: Date.now() + 60_000,
+        email: 'member@example.com',
+      }),
     )
     vi.mocked(getCareProfile).mockResolvedValueOnce({
       displayName: 'An',
@@ -163,7 +166,10 @@ describe('HomeHub', () => {
     async (_case, profile) => {
       window.localStorage.setItem(
         'mentalbridge.anonymous-claim',
-        String(Date.now() + 60_000),
+        JSON.stringify({
+          expiresAt: Date.now() + 60_000,
+          email: 'member@example.com',
+        }),
       )
       vi.mocked(getCareProfile).mockImplementationOnce(profile as never)
       render(<HomeHub />)
