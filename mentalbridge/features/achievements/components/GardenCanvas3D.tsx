@@ -42,6 +42,8 @@ import type {
 interface GardenCanvas3DProps {
   milestones: MilestoneAchievement[]
   selectedId: string | null
+  /** A flower pointed at from outside (a notification): shows its callout once. */
+  highlightId?: string | null
   mood: GardenTimeMood
   replayNonce: number
   replayTargetId: string | null
@@ -76,9 +78,22 @@ function detectSoftwareWebGL(): boolean {
   }
 }
 
+function stageLabel(ms: MilestoneAchievement) {
+  return ms.backendStatus === 'SOURCE_UNAVAILABLE'
+    ? 'Chưa thể xác minh'
+    : ms.backendStatus === 'DEFERRED'
+      ? 'Chưa mở trong phiên bản này'
+      : ms.stage === 'bloomed'
+        ? `Đã nở · ${ms.unlockedAt ?? ''}`
+        : ms.stage === 'sprouting'
+          ? 'Đang nhú mầm · Chạm để xem'
+          : 'Hạt giống · Chạm để xem'
+}
+
 export function GardenCanvas3D({
   milestones,
   selectedId,
+  highlightId = null,
   mood,
   replayNonce,
   replayTargetId,
@@ -127,6 +142,9 @@ export function GardenCanvas3D({
   // Mutable refs for React -> Three.js bridge without tearing down WebGL context
   const milestonesRef = useRef(milestones)
   const selectedIdRef = useRef(selectedId)
+  const highlightRef = useRef(highlightId)
+  const calloutRef = useRef<HTMLDivElement | null>(null)
+  const [dismissedFor, setDismissedFor] = useState<string | null>(null)
   const moodRef = useRef(mood)
   const onSelectRef = useRef(onSelectMilestone)
   const handlesRef = useRef<Map<string, FlowerInstanceHandle>>(new Map())
@@ -173,6 +191,12 @@ export function GardenCanvas3D({
     cameraGlideRef.current.active = true
     wakeRef.current?.()
   }, [selectedId])
+
+  useEffect(() => {
+    highlightRef.current = highlightId
+    // The callout mounts after hover ends or a flower is chosen: draw it once.
+    wakeRef.current?.()
+  }, [highlightId, dismissedFor, hoveredInfo])
 
   useEffect(() => {
     moodRef.current = mood
@@ -423,6 +447,8 @@ export function GardenCanvas3D({
         const hitId: unknown = hits[0].object.userData.milestoneId
         if (typeof hitId !== 'string') return
         currentHoverId = hitId
+        if (hitId !== highlightRef.current)
+          setDismissedFor(highlightRef.current)
         renderer.domElement.style.cursor = 'pointer'
         wakeRef.current?.()
         const handle = handlesMap.get(hitId)
@@ -434,16 +460,7 @@ export function GardenCanvas3D({
           setHoveredInfo({
             id: ms.id,
             title: ms.title,
-            stageLabel:
-              ms.backendStatus === 'SOURCE_UNAVAILABLE'
-                ? 'Chưa thể xác minh'
-                : ms.backendStatus === 'DEFERRED'
-                  ? 'Chưa mở trong phiên bản này'
-                  : ms.stage === 'bloomed'
-                    ? `Đã nở · ${ms.unlockedAt ?? ''}`
-                    : ms.stage === 'sprouting'
-                      ? 'Đang nhú mầm · Chạm để xem'
-                      : 'Hạt giống · Chạm để xem',
+            stageLabel: stageLabel(ms),
             rewardLabel: ms.reward.label,
             x: Math.max(110, Math.min(rect.width - 110, sx)),
             y: Math.max(46, Math.min(rect.height - 96, sy - 14)),
@@ -841,6 +858,20 @@ export function GardenCanvas3D({
       controls.update()
       renderer.render(scene, camera)
 
+      // Highlight callout follows its flower through the camera glide.
+      const callout = calloutRef.current
+      const highlighted = highlightRef.current
+        ? handlesMap.get(highlightRef.current)
+        : undefined
+      if (callout && highlighted) {
+        const width = renderer.domElement.clientWidth
+        const height = renderer.domElement.clientHeight
+        _projVec.copy(highlighted.worldTopPos).project(camera)
+        callout.style.left = `${Math.max(110, Math.min(width - 110, ((_projVec.x + 1) / 2) * width))}px`
+        callout.style.top = `${Math.max(46, Math.min(height - 96, ((-_projVec.y + 1) / 2) * height - 14))}px`
+        callout.dataset.ready = 'true'
+      }
+
       drawing = false
       if (moving && visible()) {
         scheduled = true
@@ -896,6 +927,8 @@ export function GardenCanvas3D({
   }, [attempt])
 
   const selectedMilestone = milestones.find((m) => m.id === selectedId) ?? null
+  const highlightedMilestone =
+    milestones.find((m) => m.id === highlightId) ?? null
 
   // Trigger bloom replay animation from 0.05 -> 1.0 when requested
   useEffect(() => {
@@ -964,6 +997,21 @@ export function GardenCanvas3D({
           <span>{hoveredInfo.rewardLabel}</span>
         </div>
       )}
+      {!hoveredInfo &&
+        !failure &&
+        highlightId &&
+        dismissedFor !== highlightId &&
+        highlightedMilestone && (
+          <div
+            key={highlightId}
+            ref={calloutRef}
+            className={`${styles.callout} ${styles.highlightCallout}`}
+          >
+            <strong>{highlightedMilestone.title}</strong>
+            <span>{stageLabel(highlightedMilestone)}</span>
+            <span>{highlightedMilestone.reward.label}</span>
+          </div>
+        )}
       <div
         className={styles.dockWrap}
         inert={failure ? true : undefined}

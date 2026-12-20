@@ -17,6 +17,12 @@ const hints = vi.hoisted(() => ({
   confirm: vi.fn(),
   toast: vi.fn(),
 }))
+// Evaluation runs on its own debounce timer; journal tests count fetch calls.
+vi.mock('@/lib/api/achievement-evaluation', () => ({
+  requestAchievementEvaluation: vi.fn(),
+  NOTIFICATIONS_RELOAD_EVENT: 'mb:notifications-reload',
+}))
+
 vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(hints.query),
 }))
@@ -195,7 +201,7 @@ describe('Journal canonical plan handoff', () => {
       ).toHaveAttribute('href', expectedReturn),
     )
     const posts = fetcher.mock.calls.filter(
-      ([, options]) => options?.method === 'POST',
+      ([url, options]) => url === '/api/journals' && options?.method === 'POST',
     )
     expect(posts).toHaveLength(2)
     expect(posts[0][1]?.headers).toEqual(posts[1][1]?.headers)

@@ -7,6 +7,12 @@ import JournalPage from './page'
 
 // MB-897: what Mầm is told about a confirmed save.
 const mam = vi.hoisted(() => ({ dispatch: vi.fn() }))
+// Evaluation runs on its own debounce timer; journal tests count fetch calls.
+vi.mock('@/lib/api/achievement-evaluation', () => ({
+  requestAchievementEvaluation: vi.fn(),
+  NOTIFICATIONS_RELOAD_EVENT: 'mb:notifications-reload',
+}))
+
 vi.mock('@/features/mam/mam-events', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/mam/mam-events')>()),
   dispatchMamEvent: mam.dispatch,

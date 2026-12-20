@@ -11,6 +11,7 @@ import {
 } from 'react'
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
 import {
   Bird,
   Fish,
@@ -61,6 +62,15 @@ const GardenCanvas3D = dynamic(
 )
 type Filter = 'ALL' | 'EARNED' | 'UNEARNED'
 
+function scrollToGarden(garden: HTMLElement | null) {
+  garden?.scrollIntoView({
+    behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      ? 'auto'
+      : 'smooth',
+    block: 'center',
+  })
+}
+
 export default function AchievementGallery() {
   useMamPageTarget({ kind: 'achievements.page' })
   const [collection, setCollection] = useState<AchievementCollection | null>(
@@ -81,6 +91,10 @@ export default function AchievementGallery() {
   const [celebrationOpen, setCelebrationOpen] = useState(false)
   const [pending, setPending] = useState<AchievementItem[]>([])
   const [selectionNotice, setSelectionNotice] = useState('')
+  // The flower a notification or link pointed at; cleared by choosing another.
+  const [highlightId, setHighlightId] = useState<string | null>(null)
+  const highlightParam = useSearchParams()?.get('highlight') ?? null
+  const handledHighlight = useRef<string | null>(null)
   const latestRead = useRef(0)
   const alive = useRef(false)
   const celebrationId = useId()
@@ -158,17 +172,39 @@ export default function AchievementGallery() {
   const latest = milestones.find((milestone) => milestone.isLatest) ?? null
   const selected =
     milestones.find((milestone) => milestone.id === selectedId) ?? null
-  const hasCollection = collection !== null
   useEffect(() => {
-    if (!hasCollection) return
+    if (!highlightParam) {
+      handledHighlight.current = null
+      return
+    }
+    if (!collection || handledHighlight.current === highlightParam) return
+    const item = collection.items.find(
+      (entry) => entry.definitionId === highlightParam,
+    )
+    if (!item) return
     const timer = window.setTimeout(() => {
-      const id = new URLSearchParams(window.location.search).get('highlight')
-      if (id) setSelectedId(id)
+      handledHighlight.current = highlightParam
+      setFilter('ALL')
+      setSelectedId(highlightParam)
+      setHighlightId(highlightParam)
+      setSelectionNotice(`${item.title}. ${statusLabel[item.status]}.`)
+      scrollToGarden(galleryRef.current)
     }, 0)
     return () => window.clearTimeout(timer)
-  }, [hasCollection])
+  }, [collection, highlightParam])
+  useEffect(() => {
+    if (!highlightId) return
+    const timer = window.setTimeout(() => {
+      document
+        .getElementById(`achievement-card-${highlightId}`)
+        ?.querySelector('button')
+        ?.focus({ preventScroll: true })
+    }, 0)
+    return () => window.clearTimeout(timer)
+  }, [highlightId])
 
   const select = (id: string) => {
+    setHighlightId((current) => (current === id ? current : null))
     setSelectedId(id)
     const item = collection?.items.find((entry) => entry.definitionId === id)
     if (item) setSelectionNotice(`${item.title}. ${statusLabel[item.status]}.`)
@@ -182,12 +218,7 @@ export default function AchievementGallery() {
   const viewInGarden = (id: string, play = false) => {
     if (play) replayBloom(id)
     else select(id)
-    galleryRef.current?.scrollIntoView({
-      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
-        ? 'auto'
-        : 'smooth',
-      block: 'center',
-    })
+    scrollToGarden(galleryRef.current)
   }
   const closeCelebration = (all = false) => {
     const acknowledged = all ? pending : celebration ? [celebration] : []
@@ -377,6 +408,7 @@ export default function AchievementGallery() {
           key={milestones.map((milestone) => milestone.id).join('|')}
           milestones={milestones}
           selectedId={selectedId}
+          highlightId={highlightId}
           mood={mood}
           replayNonce={replay.nonce}
           replayTargetId={replay.targetId}
@@ -386,6 +418,7 @@ export default function AchievementGallery() {
           onReplayBloom={replayBloom}
           onResetOverview={() => {
             setSelectedId(null)
+            setHighlightId(null)
             setOverview((value) => value + 1)
           }}
         />
@@ -497,6 +530,7 @@ export default function AchievementGallery() {
                     data-status={item.status}
                     className={styles.card}
                     data-selected={item.definitionId === selectedId}
+                    data-highlighted={item.definitionId === highlightId}
                   >
                     <div className={styles.cardMeta}>
                       <span>{domainLabel[item.domain]}</span>
