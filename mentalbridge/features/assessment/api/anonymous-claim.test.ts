@@ -33,6 +33,21 @@ const claim = (
 describe('pending anonymous claim marker', () => {
   beforeEach(() => window.localStorage.clear())
 
+  it('binds an unbound marker only when the Google callback flagged a new account', () => {
+    savePendingAnonymousClaim(1_000)
+    expect(hasPendingAnonymousClaim(2_000)).toBe(false)
+
+    document.cookie = 'mb_new_google_account=1; Path=/'
+    expect(hasPendingAnonymousClaim(2_000)).toBe(true)
+    expect(document.cookie).not.toContain('mb_new_google_account=1')
+    expect(canClaimAnonymousResult('member@example.com', 2_000)).toBe(false)
+
+    clearPendingAnonymousClaim()
+    document.cookie = 'mb_new_google_account=1; Path=/'
+    expect(hasPendingAnonymousClaim(2_000)).toBe(false)
+    document.cookie = 'mb_new_google_account=; Max-Age=0; Path=/'
+  })
+
   it('is absent until the user taps save, then expires with the session cap', () => {
     expect(hasPendingAnonymousClaim()).toBe(false)
     savePendingAnonymousClaim(1_000)

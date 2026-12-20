@@ -13,6 +13,10 @@ import {
 import { identityClient } from '@/lib/auth/identity-client'
 import { applySessionCookies } from '@/lib/auth/session-cookies'
 
+// shortcut: same literal as features/assessment/api/anonymous-claim.ts; share a module if a third user appears.
+const NEW_GOOGLE_ACCOUNT_COOKIE = 'mb_new_google_account'
+const NEW_ACCOUNT_WINDOW_MS = 2 * 60 * 1000
+
 export async function GET(request: NextRequest) {
   const correlationId = correlationIdFrom(request)
   const redirectUri = googleRedirectUri(request)
@@ -54,6 +58,16 @@ export async function GET(request: NextRequest) {
     if (!workspace) return redirectTo('/login?google=failed')
     const response = redirectTo(workspace)
     applySessionCookies(response, tokenPair)
+    // Identity creates a missing Google account inside this sign-in, so a fresh createdAt means it is new.
+    // The browser may then let it claim a pending anonymous result; an existing account never gets the flag.
+    if (Date.now() - Date.parse(account.createdAt) < NEW_ACCOUNT_WINDOW_MS) {
+      response.cookies.set(NEW_GOOGLE_ACCOUNT_COOKIE, '1', {
+        maxAge: 300,
+        path: '/',
+        sameSite: 'lax',
+        secure: process.env.NODE_ENV === 'production',
+      })
+    }
     return response
   } catch (error) {
     return redirectTo(`/login?google=${googleSignInFailure(error)}`)

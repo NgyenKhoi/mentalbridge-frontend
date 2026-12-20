@@ -89,7 +89,7 @@ describe('RegistrationForm', () => {
     window.localStorage.clear()
   })
 
-  it('drops a pending anonymous result when the user continues with Google', async () => {
+  it('keeps a pending anonymous result unbound when the user continues with Google', async () => {
     window.localStorage.clear()
     savePendingAnonymousClaim()
     const user = userEvent.setup()
@@ -97,9 +97,12 @@ describe('RegistrationForm', () => {
     const google = screen.getByRole('link', { name: 'Tiếp tục với Google' })
     google.addEventListener('click', (event) => event.preventDefault())
     await user.click(google)
-    expect(
-      window.localStorage.getItem('mentalbridge.anonymous-claim'),
-    ).toBeNull()
+    const marker = JSON.parse(
+      window.localStorage.getItem('mentalbridge.anonymous-claim') ?? 'null',
+    )
+    expect(marker).toMatchObject({ expiresAt: expect.any(Number) })
+    expect(marker.email).toBeUndefined()
+    window.localStorage.clear()
   })
 
   it('enforces the password character and UTF-8 byte limits before submission', async () => {
