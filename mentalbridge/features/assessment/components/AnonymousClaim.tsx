@@ -34,12 +34,14 @@ export default function AnonymousClaim() {
     try {
       const claim = await claimAnonymousSession()
       const target = claimTarget(claim)
-      // PROFILE_REQUIRED keeps the marker: the profile step sends the user back here.
+      // PROFILE_REQUIRED keeps the marker: Home explains the wait and the profile step sends the user back here.
       if (target.kind !== 'profile') clearPendingAnonymousClaim()
       router.replace(
         target.kind === 'combined'
           ? `/assessments/results/${encodeURIComponent(target.evaluationId)}`
-          : '/initial-check',
+          : target.kind === 'profile'
+            ? '/dashboard'
+            : '/initial-check',
       )
     } catch (error) {
       const code = error instanceof ApiError ? error.code : ''

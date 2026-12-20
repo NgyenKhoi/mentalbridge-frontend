@@ -277,6 +277,33 @@ describe('OnboardingAssessmentJourney', () => {
     expect(screen.getByText(/Câu 1\/9/i)).toBeInTheDocument()
   })
 
+  it('says a screening done before sign-up waits and saves the profile straight into that result', async () => {
+    window.localStorage.setItem(
+      'mentalbridge.anonymous-claim',
+      String(Date.now() + 60_000),
+    )
+    render(<OnboardingAssessmentJourney />)
+
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Hoàn thiện hồ sơ để xem kết quả bạn vừa làm.',
+      }),
+    ).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText(/Tên gọi thân mật/i), {
+      target: { value: 'Minh Khôi' },
+    })
+    fireEvent.change(screen.getByLabelText(/Năm sinh/i), {
+      target: { value: '1998' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /xem kết quả/i }))
+
+    await waitFor(() =>
+      expect(mockReplace).toHaveBeenCalledWith('/assessment/anonymous/claim'),
+    )
+    expect(screen.queryByText(/Câu 1\/9/i)).toBeNull()
+    window.localStorage.removeItem('mentalbridge.anonymous-claim')
+  })
+
   it('stays on the profile step with an error when saving the profile fails', async () => {
     vi.mocked(saveCareProfile).mockRejectedValueOnce(new Error('down'))
     render(<OnboardingAssessmentJourney />)
@@ -583,8 +610,8 @@ describe('OnboardingAssessmentJourney', () => {
     expect(
       screen.queryByRole('button', { name: 'Xem gợi ý hỗ trợ' }),
     ).not.toBeInTheDocument()
-    // Made in the background as soon as the result shows, so the Guide link opens it ready.
-    expect(ensureCurrentSupportGuide).toHaveBeenCalledTimes(1)
+    // Not made at the result: the Guide waits for the review's self-report (Guide map v2).
+    expect(ensureCurrentSupportGuide).not.toHaveBeenCalled()
     // No plan in use: the result names no plan, and points to the new Guide and to the plan page.
     const next = await screen.findByRole('navigation', {
       name: 'Sau lượt làm lại này',
@@ -637,40 +664,14 @@ describe('OnboardingAssessmentJourney', () => {
     expect(screen.queryByText(/Kế hoạch của bạn chưa thay đổi/)).toBeNull()
   })
 
-  it('still reaches the review when preparing the reassessment Guide fails', async () => {
-    vi.mocked(ensureCurrentSupportGuide).mockRejectedValueOnce(
-      new Error('down'),
-    )
+  it('makes no reassessment Guide before the review, so the Guide can read the self-report', async () => {
     await reachStep3('REASSESSMENT')
 
     fireEvent.click(screen.getByText('Xem nhìn lại 14 ngày →'))
 
     expect(await screen.findByText('Nhìn lại 14 ngày qua')).toBeInTheDocument()
-    // Once in the background at the result, once more on continue: both are the same idempotent call.
-    expect(ensureCurrentSupportGuide).toHaveBeenCalledTimes(2)
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-  })
-
-  it('reaches the review after 6 s even when the reassessment Guide never settles', async () => {
-    vi.mocked(ensureCurrentSupportGuide).mockReturnValueOnce(
-      new Promise(() => {}) as never,
-    )
-    await reachStep3('REASSESSMENT')
-    const realSetTimeout = window.setTimeout.bind(window)
-    const waits: unknown[] = []
-    vi.spyOn(window, 'setTimeout').mockImplementation(((
-      fn: () => void,
-      ms?: number,
-    ) => {
-      waits.push(ms)
-      return ms === 6000 ? (fn(), 0) : realSetTimeout(fn, ms)
-    }) as never)
-
-    fireEvent.click(screen.getByText('Xem nhìn lại 14 ngày →'))
-
-    expect(await screen.findByText('Nhìn lại 14 ngày qua')).toBeInTheDocument()
-    expect(waits).toContain(6000)
-    vi.mocked(window.setTimeout).mockRestore()
+    // Guide map v2 uses the review's self-report; the Guide page makes the Guide when the user opens it.
+    expect(ensureCurrentSupportGuide).not.toHaveBeenCalled()
   })
 
   it('holds the step-4 action until Care says whether a plan is in use', async () => {
