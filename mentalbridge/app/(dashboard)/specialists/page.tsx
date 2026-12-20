@@ -6,6 +6,7 @@ type Props = Readonly<{
     from?: string | string[]
     supportGuideId?: string | string[]
     specialist?: string | string[]
+    mam?: string | string[]
   }>
 }>
 
@@ -19,6 +20,7 @@ export default async function SpecialistsPage({ searchParams }: Props) {
           : undefined
       }
       openSpecialistId={isUuid(query.specialist) ? query.specialist : undefined}
+      askBook={query.mam === 'book'}
     />
   )
 }

@@ -19,6 +19,7 @@ import {
   resetAssist,
   waitForKind,
 } from './assist-test-kit'
+import { BOOK_HREF } from './assist-help'
 import { shortestOpenToday, useSupportPlanAssist } from './use-plan-assist'
 
 vi.mock('../MamDockSlot', async (original) => ({
@@ -269,5 +270,52 @@ describe('useSupportPlanAssist', () => {
     const again = offerFor()
     await act(async () => {})
     expect(again.spec()).toBeNull()
+  })
+
+  it('"Nhờ Mầm giúp" brings the ask back after "Để sau", and "Làm các việc" opens the shortest task', async () => {
+    const offer = offerFor()
+    await waitForKind(offer.spec, 'note')
+    await pressButton(offer.spec(), 'Để sau')
+    expect(offer.spec()).toBeNull()
+    await act(async () => offer.hook().askHelp?.())
+    expect(offer.spec()?.text).toBe('Bạn muốn Mầm giúp gì nè?')
+    expect(buttonsOf(offer.spec()).map((b) => [b.label, b.href])).toEqual([
+      ['Đặt lịch với chuyên gia', BOOK_HREF],
+      ['Làm các việc còn lại trong kế hoạch', undefined],
+      ['Để sau', undefined],
+    ])
+    await pressButton(offer.spec(), 'Làm các việc còn lại trong kế hoạch')
+    expect(offer.spec()?.text).toBe(
+      'Hôm nay còn 3 việc. Làm việc ngắn nhất cùng Mầm?',
+    )
+    expect(
+      localStorage.getItem('mentalbridge_mam_assist-later-support-plan:acct-1'),
+    ).toBe('')
+  })
+
+  it('"?mam=tasks" (askTasks) reopens the task ask, or says the day is done', async () => {
+    const offer = offerFor()
+    await waitForKind(offer.spec, 'note')
+    await pressButton(offer.spec(), 'Để sau')
+    await act(async () => offer.hook().askTasks?.())
+    await waitForKind(offer.spec, 'note')
+    expect(offer.spec()?.text).toMatch(/Hôm nay còn 3 việc/)
+    offer.unmount()
+    const none = offerFor('paid', [])
+    await act(async () => none.hook().askTasks?.())
+    expect(none.spec()?.text).toBe(
+      'Hôm nay bạn không còn việc nào để làm cùng Mầm.',
+    )
+    await pressButton(none.spec(), 'Xong')
+    expect(none.spec()).toBeNull()
+  })
+
+  it('a free user picking the tasks still sees the Plus teaser', async () => {
+    const offer = offerFor('free')
+    await waitForKind(offer.spec, 'note')
+    await pressButton(offer.spec(), 'Để sau')
+    await act(async () => offer.hook().askHelp?.())
+    await pressButton(offer.spec(), 'Làm các việc còn lại trong kế hoạch')
+    expect(buttonsOf(offer.spec())[0]).toMatchObject({ label: 'Xem gói Plus' })
   })
 })

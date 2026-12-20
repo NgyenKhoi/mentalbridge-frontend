@@ -67,6 +67,8 @@ import { dispatchMamMoment, missedDayStreak } from '@/features/mam/mam-moments'
 import { dispatchMamSaved } from '@/features/mam/mam-saved'
 import { useMamSuppress } from '@/features/mam/mam-suppression'
 import { useMamPageTarget } from '@/features/mam/use-mam-target'
+import { MamAskButton } from '@/features/mam/assist/MamAskButton'
+import { useMamAskParam } from '@/features/mam/assist/use-mam-ask-param'
 import { useSupportPlanAssist } from '@/features/mam/assist/use-plan-assist'
 import PlanPreferenceRefresh from '../components/PlanPreferenceRefresh'
 import SupportPlanPersonalization from '../components/SupportPlanPersonalization'
@@ -320,6 +322,7 @@ export default function SupportPlanWorkspace({
   openReview: openReviewOnLoad = false,
   preferKind,
   mamEnabled = false,
+  askTasks = false,
 }: Readonly<{
   returnOrigin?: ReturnOrigin
   invalidOrigin?: boolean
@@ -329,6 +332,8 @@ export default function SupportPlanWorkspace({
   preferKind?: ReviewPreference
   /** The global Mầm owns the explanations; the page always passes it (tests default to false). */
   mamEnabled?: boolean
+  /** Arrived from "Nhờ Mầm giúp" on /specialists: Mầm offers the shortest open task. */
+  askTasks?: boolean
 }>) {
   const { confirm, showActionToast } = useFeedback()
   const { access, retry: retryAccess } = usePlanAccess()
@@ -1403,7 +1408,7 @@ export default function SupportPlanWorkspace({
       : (focus?.kind ?? '')
   }`
   // Mầm assist: the shortest open activity of today; "đã xong" is written only after the user confirms in her bubble.
-  useSupportPlanAssist({
+  const mam = useSupportPlanAssist({
     status: mamEnabled ? access.status : 'loading',
     plan: current,
     occurrences: known,
@@ -1413,6 +1418,7 @@ export default function SupportPlanWorkspace({
     reload: () => latestLoad.current(),
     openCheckIn: setCheckInFor,
   })
+  useMamAskParam(askTasks, mam.askTasks)
   useMamPageTarget(
     mamEnabled && current ? { kind: 'support-plan.page' } : null,
     mamEnabled
@@ -1799,6 +1805,7 @@ export default function SupportPlanWorkspace({
                 ? 'Đang tạm dừng'
                 : 'Đang theo kế hoạch')}
           </p>
+          <MamAskButton onAsk={mam.askHelp} />
           <CycleStrip
             plan={current}
             occurrences={known}
