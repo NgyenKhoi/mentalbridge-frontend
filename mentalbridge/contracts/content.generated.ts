@@ -353,6 +353,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/achievements/evaluations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Evaluate the caller's achievements now and record new ACHIEVEMENT_EARNED notices
+         * @description Runs the same evaluation as the reminder scheduler for the authenticated USER only, so a newly earned achievement reaches the inbox and the live notification channel without waiting for the next scheduler tick. No request body. The owner's notification gates apply: notifications disabled, in-app channel off, or quiet hours evaluate nothing and return 0. The first evaluation of an owner baselines already-earned achievements silently. A call made while another evaluation for the same owner is running returns 0 without evaluating.
+         */
+        post: operations["evaluateAchievements"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/achievements/preference": {
         parameters: {
             query?: never;
@@ -800,7 +820,7 @@ export interface components {
             type: components["schemas"]["NotificationActionType"];
             /** Format: uuid */
             targetId: string | null;
-            /** @description Server-derived relative route from the approved action type; never a producer URL. */
+            /** @description Server-derived relative route from the approved action type; never a producer URL. An ACHIEVEMENT_EARNED notice keeps targetId null (definition ids are not UUIDs) and carries its achievement definition id only here, as `/achievements?highlight=<definitionId>` (for example `/achievements?highlight=journal.streak-3-days`). */
             href: string;
         };
         Notification: {
@@ -2786,6 +2806,34 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             422: components["responses"]["ValidationError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    evaluateAchievements: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Caller correlation identifier; the server generates one when omitted */
+                "X-Correlation-Id"?: components["parameters"]["CorrelationId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Number of new achievement notifications delivered by this evaluation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        notified: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             503: components["responses"]["ServiceUnavailable"];
         };
     };

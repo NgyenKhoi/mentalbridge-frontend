@@ -14,6 +14,7 @@ import type { Workspace } from '@/features/auth/model/workspace'
 import { ApiError } from '@/lib/api/api-error'
 import OnboardingTour from '@/features/onboarding/OnboardingTour'
 import NotificationBell from '@/components/NotificationBell'
+import { requestAchievementEvaluation } from '@/lib/api/achievement-evaluation'
 import {
   ONBOARDING_NAV_TARGETS,
   requestOnboardingReplay,
@@ -244,6 +245,9 @@ export default function AuthenticatedShell({
     setShownPath(pathname)
     setEnteredPath(null)
   }
+
+  // Baselines a brand-new account's achievements once per shell mount.
+  useEffect(() => requestAchievementEvaluation(), [])
 
   useEffect(() => {
     const timer = window.setTimeout(() => setEnteredPath(pathname), 1200)

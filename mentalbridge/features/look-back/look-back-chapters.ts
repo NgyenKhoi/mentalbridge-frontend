@@ -196,6 +196,13 @@ function chapterOf(
   )
   const engagement = summary.supportPlanEngagement
   const engaged = engagement.state === 'AVAILABLE'
+  // Chặng 1 has no previous period, so Care says INSUFFICIENT_DATA; this chặng's own counts are still real.
+  const currentKnown =
+    engaged ||
+    (engagement.state === 'INSUFFICIENT_DATA' &&
+      engagement.currentPeriod.completedCount +
+        engagement.currentPeriod.skippedCount >
+        0)
   const coverage = summary.journalContext.dataCoverage
   const checkIns = (list: readonly ActivityDashboardDay[] | null) =>
     list ? list.filter((day) => day.emotionLevel !== null).length : null
@@ -218,8 +225,8 @@ function chapterOf(
       }
     }),
     support: {
-      completed: engaged ? engagement.currentPeriod.completedCount : null,
-      skipped: engaged ? engagement.currentPeriod.skippedCount : null,
+      completed: currentKnown ? engagement.currentPeriod.completedCount : null,
+      skipped: currentKnown ? engagement.currentPeriod.skippedCount : null,
       previousCompleted: engaged
         ? engagement.previousPeriod.completedCount
         : null,

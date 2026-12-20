@@ -284,6 +284,44 @@ describe('buildJourney', () => {
     expect(chapter.journal).toEqual({ current: null, previous: null })
   })
 
+  it('shows chặng 1 counts when only the previous period is missing', () => {
+    const journey = build({
+      summaries: [
+        summary('a', '2026-11-01', '2026-11-15', {
+          supportPlanEngagement: {
+            state: 'INSUFFICIENT_DATA',
+            previousPeriod: { completedCount: 0, skippedCount: 0 },
+            currentPeriod: { completedCount: 9, skippedCount: 2 },
+            sources: [],
+          },
+        }),
+      ],
+    })
+    const [chapter] = journey.chapters
+    expect(chapter.support).toEqual({
+      completed: 9,
+      skipped: 2,
+      previousCompleted: null,
+      previousSkipped: null,
+    })
+  })
+
+  it('keeps an empty insufficient chặng as null, not zero', () => {
+    const journey = build({
+      summaries: [
+        summary('a', '2026-11-01', '2026-11-15', {
+          supportPlanEngagement: {
+            state: 'INSUFFICIENT_DATA',
+            previousPeriod: { completedCount: 0, skippedCount: 0 },
+            currentPeriod: { completedCount: 0, skippedCount: 0 },
+            sources: [],
+          },
+        }),
+      ],
+    })
+    expect(journey.chapters[0].support.completed).toBeNull()
+  })
+
   it('has no mood days when the mood source cannot be read', () => {
     const journey = build({
       summaries: [summary('a', '2026-11-01', '2026-11-05')],
