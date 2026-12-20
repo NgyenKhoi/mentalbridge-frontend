@@ -20,6 +20,14 @@ const discoveryClient = vi.hoisted(() => ({
 const appointmentClient = vi.hoisted(() => ({ request: vi.fn() }))
 const creditsClient = vi.hoisted(() => ({ get: vi.fn() }))
 const communityApi = vi.hoisted(() => ({ getCommunityAvatars: vi.fn() }))
+const mamAssist = vi.hoisted(() => ({
+  askHelp: null as (() => void) | null,
+  askBook: null as (() => void) | null,
+}))
+
+vi.mock('@/features/mam/assist/use-specialist-assist', () => ({
+  useSpecialistAssist: () => mamAssist,
+}))
 
 vi.mock('../api/browser-client', () => ({
   specialistDiscoveryBrowserClient: discoveryClient,
@@ -97,6 +105,8 @@ describe('SpecialistDiscovery', () => {
     discoveryClient.badges.mockReset().mockResolvedValue([])
     appointmentClient.request.mockReset()
     communityApi.getCommunityAvatars.mockReset().mockResolvedValue([])
+    mamAssist.askHelp = null
+    mamAssist.askBook = null
     creditsClient.get
       .mockReset()
       .mockResolvedValue({ balance: { available: 2 } })
@@ -134,7 +144,7 @@ describe('SpecialistDiscovery', () => {
     ).toBeDisabled()
     expect(screen.getByText('Bạn đang dùng gói Miễn phí.')).toBeInTheDocument()
     expect(screen.queryByText('Free')).not.toBeInTheDocument()
-    expect(screen.queryByText(item.bio)).not.toBeInTheDocument()
+    expect(screen.getByText(item.bio)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Hồ sơ' }))
     const dialog = await screen.findByRole('dialog')
     expect(await within(dialog).findByText(item.bio)).toBeInTheDocument()
@@ -198,6 +208,26 @@ describe('SpecialistDiscovery', () => {
     expect(communityApi.getCommunityAvatars).toHaveBeenCalledWith([
       item.specialistAccountId,
     ])
+  })
+
+  it('writes the card rating in vi-VN with a hidden star and a spoken label', async () => {
+    discoveryClient.list.mockResolvedValue({
+      ...page('PLUS'),
+      items: [
+        { ...item, ratingAggregate: { averageRating: 4.4, ratingCount: 12 } },
+      ],
+    })
+    renderDiscovery()
+
+    const card = (
+      await screen.findByRole('heading', { name: item.displayName })
+    ).closest('article')!
+    expect(within(card).getByText('4,4 · 12 đánh giá')).toBeInTheDocument()
+    expect(within(card).getByText('Điểm:')).toHaveClass('sr-only')
+    expect(card.querySelector('svg.lucide-star')).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    )
   })
 
   it('keeps initials when the avatar lookup fails', async () => {
@@ -717,7 +747,8 @@ describe('SpecialistDiscovery', () => {
       await screen.findByText('Chưa có chuyên gia phù hợp'),
     ).toBeInTheDocument()
     expect(screen.queryByRole('article')).not.toBeInTheDocument()
-    expect(screen.getByText('0 chuyên gia')).toBeInTheDocument()
+    expect(screen.getByText(/^0 chuyên gia đã duyệt/)).toBeInTheDocument()
+    expect(screen.queryByTestId('featured-specialist')).toBeNull()
   })
 
   it('shows a retry state when discovery is unavailable', async () => {
@@ -752,5 +783,206 @@ describe('SpecialistDiscovery', () => {
     expect(
       await screen.findByText('Chưa có chuyên gia phù hợp'),
     ).toBeInTheDocument()
+  })
+
+  describe('featured specialist and layout', () => {
+    const second = {
+      ...item,
+      specialistAccountId: '5c1f6a0e-7a52-4a7e-9d0e-2b6a0f4a9c11',
+      displayName: 'Chuyên gia Bình',
+      bio: 'Lắng nghe không phán xét.',
+      supportAreas: ['ANXIETY_SYMPTOMS', 'DEPRESSIVE_SYMPTOMS'],
+      ratingAggregate: { averageRating: 4.75, ratingCount: 23 },
+      selectableSlots: [
+        '2099-01-04T02:00:00Z',
+        '2099-01-03T02:00:00Z',
+        '2099-01-05T02:00:00Z',
+        '2099-01-06T02:00:00Z',
+      ].map((startAt, index) => ({
+        ...item.selectableSlots[0],
+        id: `b0b0b0b0-0000-4000-8000-00000000000${index}`,
+        specialistAccountId: '5c1f6a0e-7a52-4a7e-9d0e-2b6a0f4a9c11',
+        startAt,
+        endAt: startAt.replace('T02', 'T03'),
+      })),
+    }
+    const noSlots = {
+      ...item,
+      specialistAccountId: '7d2e1c3b-1111-4222-8333-444455556666',
+      displayName: 'Chuyên gia Cúc',
+      selectableSlots: [],
+      explanation: { ...item.explanation, earliestSelectableStartAt: null },
+    }
+
+    function twoSpecialists() {
+      discoveryClient.list.mockResolvedValue({
+        ...page('PLUS'),
+        items: [noSlots, second],
+        count: 2,
+      })
+      discoveryClient.detail.mockResolvedValue(second)
+    }
+
+    it('features the first bookable specialist with real slots and rating, and keeps the rest in the grid', async () => {
+      twoSpecialists()
+      renderDiscovery()
+
+      const hero = await screen.findByTestId('featured-specialist')
+      expect(
+        within(hero).getByRole('heading', { name: 'Chuyên gia Bình' }),
+      ).toBeInTheDocument()
+      expect(within(hero).getByText('4,8 · 23 đánh giá')).toBeInTheDocument()
+      expect(
+        within(hero).getByText('Lo âu · Khí sắc và trầm buồn'),
+      ).toBeInTheDocument()
+      // Up to three chips, earliest first, no invented times.
+      const chips = within(hero)
+        .getAllByRole('button')
+        .filter((button) =>
+          /^(Hôm nay|Ngày mai|T|CN|Th)/.test(button.textContent ?? ''),
+        )
+      expect(chips).toHaveLength(3)
+      expect(
+        within(hero).getByText(/Chọn nhanh lịch trống gần nhất/),
+      ).toBeInTheDocument()
+
+      const cards = screen.getAllByRole('article')
+      expect(cards).toHaveLength(1)
+      expect(
+        within(cards[0]).getByRole('heading', { name: 'Chuyên gia Cúc' }),
+      ).toBeInTheDocument()
+      expect(
+        within(cards[0]).getByText('Chưa có lịch trống'),
+      ).toBeInTheDocument()
+      expect(within(cards[0]).getByText('Chưa có đánh giá')).toBeInTheDocument()
+      expect(screen.getByText('1 hồ sơ khác')).toBeInTheDocument()
+    })
+
+    it('opens the booking dialog on slots with the chosen hero time selected', async () => {
+      const user = userEvent.setup()
+      twoSpecialists()
+      renderDiscovery()
+      const hero = await screen.findByTestId('featured-specialist')
+      const earliest = within(hero).getAllByRole('button')[0]
+      expect(earliest).toHaveTextContent(/09:00/)
+      await user.click(
+        within(hero).getByRole('button', { name: 'Đặt lịch ngay' }),
+      )
+      const dialog = await screen.findByRole('dialog')
+      expect(
+        await within(dialog).findByRole('tab', {
+          name: 'Lịch trống',
+          selected: true,
+        }),
+      ).toBeInTheDocument()
+      expect(discoveryClient.detail).toHaveBeenCalledWith(
+        second.specialistAccountId,
+        expect.anything(),
+      )
+    })
+
+    it('preselects the slot chip that was clicked', async () => {
+      const user = userEvent.setup()
+      twoSpecialists()
+      renderDiscovery()
+      const hero = await screen.findByTestId('featured-specialist')
+      // Second chip (not the default first slot); weekday text differs across ICU builds.
+      const chip = within(hero).getAllByRole('button', { name: / với / })[1]
+      await user.click(chip)
+      const dialog = await screen.findByRole('dialog')
+      const radios = await within(dialog).findAllByRole('radio')
+      expect(
+        radios.filter((radio) => (radio as HTMLInputElement).checked),
+      ).toHaveLength(1)
+    })
+
+    it('the helper card applies a topic filter, and list view drops hero and helper', async () => {
+      const user = userEvent.setup()
+      twoSpecialists()
+      renderDiscovery()
+      await screen.findByTestId('featured-specialist')
+      await user.click(
+        screen.getByRole('button', { name: /Lo âu, suy nghĩ nhiều/ }),
+      )
+      await waitFor(() =>
+        expect(discoveryClient.list).toHaveBeenLastCalledWith(
+          expect.objectContaining({ supportArea: 'ANXIETY_SYMPTOMS' }),
+        ),
+      )
+
+      await user.click(
+        screen.getByRole('button', { name: 'Xem dạng danh sách' }),
+      )
+      expect(screen.queryByTestId('featured-specialist')).toBeNull()
+      expect(screen.queryByLabelText('Gợi ý chọn chuyên gia nhanh')).toBeNull()
+      expect(screen.getAllByRole('article')).toHaveLength(2)
+    })
+
+    it('searching hides the hero and matches names', async () => {
+      const user = userEvent.setup()
+      twoSpecialists()
+      renderDiscovery()
+      await screen.findByTestId('featured-specialist')
+      await user.type(
+        screen.getByRole('searchbox', {
+          name: 'Tìm trong danh sách chuyên gia',
+        }),
+        'Cúc',
+      )
+      expect(screen.queryByTestId('featured-specialist')).toBeNull()
+      expect(screen.getAllByRole('article')).toHaveLength(1)
+      expect(
+        screen.getByRole('heading', { name: 'Chuyên gia Cúc' }),
+      ).toBeInTheDocument()
+    })
+
+    it('shows no hero when no specialist can be booked', async () => {
+      discoveryClient.list.mockResolvedValue({
+        ...page('PLUS'),
+        items: [
+          noSlots,
+          {
+            ...noSlots,
+            specialistAccountId: '7d2e1c3b-1111-4222-8333-444455557777',
+            displayName: 'Chuyên gia Dung',
+          },
+        ],
+        count: 2,
+      })
+      renderDiscovery()
+      await screen.findByRole('heading', { name: 'Chuyên gia Cúc' })
+      expect(screen.queryByTestId('featured-specialist')).toBeNull()
+      expect(screen.getAllByRole('article')).toHaveLength(2)
+    })
+  })
+
+  describe('Mầm assist', () => {
+    it('shows the header button only when Mầm can be asked, and runs the ask', async () => {
+      const user = userEvent.setup()
+      discoveryClient.list.mockResolvedValue(page('PLUS'))
+      const { unmount } = renderDiscovery()
+      await screen.findByRole('heading', { name: 'Chuyên gia An' })
+      expect(screen.queryByRole('button', { name: 'Nhờ Mầm giúp' })).toBeNull()
+      unmount()
+
+      mamAssist.askHelp = vi.fn()
+      renderDiscovery()
+      await user.click(
+        await screen.findByRole('button', { name: 'Nhờ Mầm giúp' }),
+      )
+      expect(mamAssist.askHelp).toHaveBeenCalledTimes(1)
+    })
+
+    it('starts the booking ask once when arriving from the plan', async () => {
+      discoveryClient.list.mockResolvedValue(page('PLUS'))
+      mamAssist.askBook = vi.fn()
+      render(
+        <FeedbackProvider>
+          <SpecialistDiscovery askBook />
+        </FeedbackProvider>,
+      )
+      await screen.findByRole('heading', { name: 'Chuyên gia An' })
+      expect(mamAssist.askBook).toHaveBeenCalledTimes(1)
+    })
   })
 })
