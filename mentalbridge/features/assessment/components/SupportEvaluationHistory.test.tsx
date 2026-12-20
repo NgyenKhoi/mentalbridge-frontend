@@ -67,7 +67,7 @@ describe('SupportEvaluationHistory unified Meaning', () => {
     expect(container.querySelectorAll('.combined-meaning-score')).toHaveLength(
       2,
     )
-    expect(container.querySelector('.combined-meaning-summary')).toBeVisible()
+    expect(container.querySelector('.combined-meaning-body')).toBeVisible()
     expect(
       screen.getByRole('link', { name: 'Mở trang kết quả' }),
     ).toHaveAttribute(

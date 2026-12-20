@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
+  bindPendingAnonymousClaim,
   hasPendingAnonymousClaim,
   savePendingAnonymousClaim,
 } from '@/features/assessment/api/anonymous-claim'
@@ -54,6 +55,7 @@ describe('AnonymousClaim', () => {
 
   it('opens the combined meaning of the claimed episode and clears the marker', async () => {
     savePendingAnonymousClaim()
+    bindPendingAnonymousClaim('member@example.com')
     mockServer.use(
       http.post(URL, () =>
         HttpResponse.json({
@@ -75,6 +77,7 @@ describe('AnonymousClaim', () => {
 
   it('goes to the remaining instrument when only one was claimed', async () => {
     savePendingAnonymousClaim()
+    bindPendingAnonymousClaim('member@example.com')
     mockServer.use(
       http.post(URL, () =>
         HttpResponse.json({
@@ -97,6 +100,7 @@ describe('AnonymousClaim', () => {
 
   it('keeps the marker while the profile is missing so the claim runs again after it', async () => {
     savePendingAnonymousClaim()
+    bindPendingAnonymousClaim('member@example.com')
     mockServer.use(
       http.post(URL, () =>
         HttpResponse.json({
@@ -121,6 +125,7 @@ describe('AnonymousClaim', () => {
     'says the result could not be saved on %s %s and clears the marker',
     async (status, code) => {
       savePendingAnonymousClaim()
+      bindPendingAnonymousClaim('member@example.com')
       mockServer.use(http.post(URL, () => problem(status, code)))
       render(<AnonymousClaim />)
       expect(
@@ -136,6 +141,7 @@ describe('AnonymousClaim', () => {
 
   it('explains an unfinished screening and clears the marker', async () => {
     savePendingAnonymousClaim()
+    bindPendingAnonymousClaim('member@example.com')
     mockServer.use(
       http.post(URL, () => problem(409, 'SCREENING_EPISODE_IN_PROGRESS')),
     )
@@ -148,6 +154,7 @@ describe('AnonymousClaim', () => {
 
   it('keeps the marker and offers a retry on a temporary failure', async () => {
     savePendingAnonymousClaim()
+    bindPendingAnonymousClaim('member@example.com')
     mockServer.use(http.post(URL, () => problem(503, 'CARE_UNAVAILABLE')))
     render(<AnonymousClaim />)
     await userEvent.click(

@@ -13,6 +13,11 @@ vi.mock('@/features/auth/api/browser-auth', () => ({
   registrationErrorMessage: () => 'Không thể tạo tài khoản.',
 }))
 
+import {
+  hasPendingAnonymousClaim,
+  savePendingAnonymousClaim,
+} from '@/features/assessment/api/anonymous-claim'
+
 import RegistrationForm from './RegistrationForm'
 
 async function completeForm(user: ReturnType<typeof userEvent.setup>) {
@@ -64,6 +69,37 @@ describe('RegistrationForm', () => {
       '/api/identity/google/start?actorType=USER',
     )
     expect(mocks.register).not.toHaveBeenCalled()
+  })
+
+  it('binds a pending anonymous result to the registered e-mail, and only on success', async () => {
+    window.localStorage.clear()
+    savePendingAnonymousClaim()
+    mocks.register.mockRejectedValueOnce(new Error('taken'))
+    const user = userEvent.setup()
+    render(<RegistrationForm />)
+    await completeForm(user)
+    await user.click(screen.getByRole('button', { name: 'Tạo tài khoản' }))
+    expect(hasPendingAnonymousClaim()).toBe(false)
+
+    await user.click(screen.getByRole('button', { name: 'Tạo tài khoản' }))
+    expect(hasPendingAnonymousClaim()).toBe(true)
+    expect(
+      JSON.parse(window.localStorage.getItem('mentalbridge.anonymous-claim')!),
+    ).toMatchObject({ email: 'member@example.com' })
+    window.localStorage.clear()
+  })
+
+  it('drops a pending anonymous result when the user continues with Google', async () => {
+    window.localStorage.clear()
+    savePendingAnonymousClaim()
+    const user = userEvent.setup()
+    render(<RegistrationForm />)
+    const google = screen.getByRole('link', { name: 'Tiếp tục với Google' })
+    google.addEventListener('click', (event) => event.preventDefault())
+    await user.click(google)
+    expect(
+      window.localStorage.getItem('mentalbridge.anonymous-claim'),
+    ).toBeNull()
   })
 
   it('enforces the password character and UTF-8 byte limits before submission', async () => {

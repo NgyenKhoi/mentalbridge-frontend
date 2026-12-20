@@ -59,17 +59,22 @@ describe('CombinedMeaningCard', () => {
     })
     render(<CombinedMeaningCard meaning={meaning} />)
 
-    expect(screen.getByText('5/27 điểm')).toBeVisible()
+    expect(
+      screen.getByText(
+        (_, node) =>
+          node?.tagName === 'STRONG' && node.textContent === '5/27 điểm',
+      ),
+    ).toBeVisible()
     expect(
       screen.getByText('Trong 2 tuần qua, dấu hiệu có thể xuất hiện vài ngày.'),
     ).toBeVisible()
     expect(
       screen.getByRole('list', {
-        name: 'Những dấu hiệu bạn ghi nhận thường xuyên',
+        name: 'Ghi nhận thường xuyên',
       }),
     ).toHaveTextContent('mệt mỏi, thiếu năng lượng')
     expect(
-      screen.getByRole('list', { name: 'Những dấu hiệu bạn không ghi nhận' }),
+      screen.getByRole('list', { name: 'Không ghi nhận' }),
     ).toHaveTextContent('khó tập trung')
   })
 
@@ -93,14 +98,19 @@ describe('CombinedMeaningCard', () => {
   it('shows only the score for a payload without explanation or answers', () => {
     render(<CombinedMeaningCard meaning={combinedMeaningFixture()} />)
 
-    expect(screen.getByText('4/21 điểm')).toBeVisible()
+    expect(
+      screen.getByText(
+        (_, node) =>
+          node?.tagName === 'STRONG' && node.textContent === '4/21 điểm',
+      ),
+    ).toBeVisible()
     expect(
       screen.queryByRole('list', {
-        name: 'Những dấu hiệu bạn ghi nhận thường xuyên',
+        name: 'Ghi nhận thường xuyên',
       }),
     ).not.toBeInTheDocument()
     expect(
-      screen.queryByRole('list', { name: 'Những dấu hiệu bạn không ghi nhận' }),
+      screen.queryByRole('list', { name: 'Không ghi nhận' }),
     ).not.toBeInTheDocument()
   })
 
@@ -144,6 +154,50 @@ describe('CombinedMeaningCard', () => {
       ).toBe(false)
     },
   )
+
+  it('draws the hero rings and band markers from the real scores and keeps both disclosures', () => {
+    const { container } = render(
+      <CombinedMeaningCard meaning={combinedMeaningFixture()} />,
+    )
+
+    // Rings are a decorative twin of the cards: same numbers, hidden from assistive technology.
+    const rings = container.querySelectorAll('.combined-meaning-ring')
+    expect(rings).toHaveLength(2)
+    expect(rings[0].closest('[aria-hidden="true"]')).not.toBeNull()
+    expect(rings[0]).toHaveTextContent('5/27Trầm cảm')
+    expect(rings[0]).toHaveStyle({ '--ring-offset': '81.5' })
+    expect(rings[1]).toHaveTextContent('4/21Lo âu')
+    // 5 of PHQ-9 is the first slot of the "Nhẹ" band; 4 of GAD-7 the last slot of "Tối thiểu".
+    const scales = container.querySelectorAll('.combined-meaning-scale')
+    expect(scales[0]).toHaveStyle({ '--marker-left': '27.5%' })
+    expect(scales[1]).toHaveStyle({ '--marker-left': '22.5%' })
+    expect(scales[0].querySelector('.is-active')).not.toBeNull()
+    expect(
+      screen.getByRole('button', { name: 'Vì sao có gợi ý này?' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', {
+        name: 'Xem chi tiết điểm số và giới hạn công cụ',
+      }),
+    ).toBeInTheDocument()
+    expect(
+      container.querySelector('.combined-meaning-mam img'),
+    ).toHaveAttribute('src', '/mam/mam-v03-idle.svg')
+  })
+
+  it('shows no Mầm pose and no sweep target on a SAFETY result', () => {
+    const { container } = render(
+      <CombinedMeaningCard
+        meaning={combinedMeaningFixture({ priority: 'SAFETY' })}
+      />,
+    )
+
+    expect(container.querySelector('.combined-meaning-mam')).toBeNull()
+    expect(container.querySelector('.combined-meaning-guide')).toHaveClass(
+      'is-plain',
+    )
+    expect(container.querySelector('.combined-meaning-ring')).not.toBeNull()
+  })
 
   it('hides Mầm while a SAFETY result is on screen, and only then', () => {
     const safe = render(

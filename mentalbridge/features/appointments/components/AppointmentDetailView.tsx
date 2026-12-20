@@ -376,12 +376,12 @@ export function AppointmentDetailView({
 
       <div className={styles.grid}>
         <div className={styles.main}>
-          {appointment.status === 'CONFIRMED' && (
+          {(appointment.status === 'CONFIRMED' ||
+            appointment.status === 'IN_PROGRESS') && (
             <section className={styles.block}>
               <ConsultationBriefEditor
                 key={appointment.id}
                 appointmentId={appointment.id}
-                scheduledStartAt={appointment.scheduledStartAt}
                 earlierAppointments={earlierAppointments}
               />
             </section>

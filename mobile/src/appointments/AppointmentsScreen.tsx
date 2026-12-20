@@ -749,14 +749,15 @@ function AccountAppointmentsScreen({
                       />
                     </>
                   )}
-                  {item.status === 'CONFIRMED' && consultationBriefApi && (
-                    <ConsultationBriefPanel
-                      key={item.id}
-                      api={consultationBriefApi}
-                      appointmentId={item.id}
-                      scheduledStartAt={item.scheduledStartAt}
-                    />
-                  )}
+                  {(item.status === 'CONFIRMED' ||
+                    item.status === 'IN_PROGRESS') &&
+                    consultationBriefApi && (
+                      <ConsultationBriefPanel
+                        key={item.id}
+                        api={consultationBriefApi}
+                        appointmentId={item.id}
+                      />
+                    )}
                   {item.sessionOutcome === 'COMPLETED' && sessionSummaryApi && (
                     <UserSessionSummaryPanel
                       key={`${subject}:${item.id}`}

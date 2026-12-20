@@ -245,7 +245,9 @@ describe('AnonymousScreening', () => {
     expect(
       screen.getByRole('heading', { name: 'Bước tiếp theo' }),
     ).toBeVisible()
-    expect(hasPendingAnonymousClaim()).toBe(false)
+    expect(
+      window.localStorage.getItem('mentalbridge.anonymous-claim'),
+    ).toBeNull()
     const save = screen.getByRole('link', {
       name: 'Tạo tài khoản để lưu kết quả',
     })
@@ -256,7 +258,11 @@ describe('AnonymousScreening', () => {
     )
     save.addEventListener('click', (event) => event.preventDefault())
     await userEvent.click(save)
-    expect(hasPendingAnonymousClaim()).toBe(true)
+    // Bound to the new account's e-mail only at registration; the login link never records the intent.
+    expect(
+      window.localStorage.getItem('mentalbridge.anonymous-claim'),
+    ).not.toBeNull()
+    expect(hasPendingAnonymousClaim()).toBe(false)
   })
 
   it('shows plain-word choices with the recommended pair first and "Bài 1/2" in the flow', async () => {
