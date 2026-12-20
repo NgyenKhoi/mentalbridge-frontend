@@ -1,0 +1,135 @@
+.body {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  max-width: 420px;
+  padding: 36px 32px 28px;
+  color: var(--ink);
+  text-align: center;
+}
+
+.mark {
+  color: var(--primary);
+  animation: mark-settle var(--motion-slow) var(--ease-emphasis)
+    var(--motion-instant) backwards;
+}
+
+.heading {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 22px;
+  line-height: 1.3;
+  text-wrap: balance;
+  animation: notice-rise var(--motion-medium) var(--ease-standard) 160ms
+    backwards;
+}
+
+.copy {
+  display: grid;
+  gap: 6px;
+  font-size: 16px;
+  line-height: 1.55;
+  text-wrap: pretty;
+  animation: notice-rise var(--motion-medium) var(--ease-standard) 220ms
+    backwards;
+}
+
+.copy p {
+  margin: 0;
+}
+
+.copy .note {
+  font-size: 14px;
+}
+
+.actions {
+  display: grid;
+  width: 100%;
+  gap: 8px;
+  margin-top: 8px;
+  animation: notice-rise var(--motion-medium) var(--ease-standard) 300ms
+    backwards;
+}
+
+.primary,
+.later {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: var(--radius-control);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    transform var(--motion-instant) var(--ease-standard);
+}
+
+.primary {
+  background: var(--color-primary-action);
+  color: var(--color-on-primary);
+}
+
+.later {
+  background: transparent;
+  color: var(--ink);
+}
+
+.primary:active,
+.later:active {
+  transform: scale(var(--motion-scale-enter));
+}
+
+.primary:focus-visible,
+.later:focus-visible {
+  outline: 2px solid var(--teal-deep);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .primary:hover {
+    background: var(--color-primary-hover);
+  }
+
+  .later:hover {
+    background: var(--surface-soft);
+  }
+}
+
+@keyframes mark-settle {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.85);
+  }
+}
+
+@keyframes notice-rise {
+  from {
+    opacity: 0;
+    transform: translateY(var(--motion-distance-md));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mark,
+  .heading,
+  .copy,
+  .actions {
+    animation: none;
+  }
+
+  .primary,
+  .later {
+    transition: none;
+  }
+
+  .primary:active,
+  .later:active {
+    transform: none;
+  }
+}

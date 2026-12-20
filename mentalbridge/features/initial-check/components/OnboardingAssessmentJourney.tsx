@@ -223,6 +223,8 @@ export default function OnboardingAssessmentJourney({
   )
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
+  // A screening done before sign-up waits for this profile; saving it continues to that result (read after mount).
+  const [claimWaiting, setClaimWaiting] = useState(false)
   const isReassessment = purpose === 'REASSESSMENT'
   const [guideFailed, setGuideFailed] = useState(false)
   // Care's tier for the finished screening; null until it is known (or when the evaluation call failed).
@@ -310,6 +312,7 @@ export default function OnboardingAssessmentJourney({
           ])
 
         if (!active) return
+        if (!isReassessment) setClaimWaiting(hasPendingAnonymousClaim())
 
         // A retake after a completed initial check is a reassessment, so it closes the chặng and feeds plan review.
         const journey =
@@ -791,22 +794,11 @@ export default function OnboardingAssessmentJourney({
   }
 
   // INITIAL_CHECK opens the Support Guide of the finished screening episode (the create call is
-  // idempotent per episode). A reassessment also prepares its Guide (the Guide follows the latest
-  // screening) and waits for it, but at most 6 s so the move to the review step never hangs; it
-  // never touches the plan: the user reviews the last 14 days and decides about the plan afterwards.
+  // idempotent per episode). A reassessment does not make its Guide here: Guide map v2 reads the
+  // self-report the user writes in the review step, and a saved Guide never changes, so the Guide is
+  // made when the user opens it. It never touches the plan either.
   const handleContinue = async () => {
     if (isReassessment) {
-      setSubmitting(true)
-      try {
-        await Promise.race([
-          ensureCurrentSupportGuide(),
-          new Promise((resolve) => window.setTimeout(resolve, 6000)),
-        ])
-      } catch {
-        // The review does not need the Guide; History retries it for the latest screening.
-      } finally {
-        setSubmitting(false)
-      }
       setCurrentStep(4)
       window.scrollTo({ top: 0, behavior: 'smooth' })
       return
@@ -824,13 +816,6 @@ export default function OnboardingAssessmentJourney({
 
   // From the result (step 3) on: its next-step links already depend on whether a plan is in use.
   const resultShown = currentStep >= 3
-  // Start making the retake's Guide as soon as the result shows, so "Gợi ý hỗ trợ mới" opens it ready.
-  useEffect(() => {
-    if (!resultShown || !isReassessment) return
-    ensureCurrentSupportGuide().catch(() => {
-      // The Guide page makes it again on open.
-    })
-  }, [resultShown, isReassessment])
   useEffect(() => {
     if (!resultShown || !isReassessment || planReview) return
     let active = true
@@ -1019,12 +1004,14 @@ export default function OnboardingAssessmentJourney({
 
             <div className="oj-card">
               <h1 className="oj-card-title">
-                Chào mừng bạn đến với MentalBridge. Hãy hoàn thiện hồ sơ của
-                bạn.
+                {claimWaiting
+                  ? 'Hoàn thiện hồ sơ để xem kết quả bạn vừa làm.'
+                  : 'Chào mừng bạn đến với MentalBridge. Hãy hoàn thiện hồ sơ của bạn.'}
               </h1>
               <p className="oj-card-subtitle">
-                Ba thông tin này cũng nằm ở trang Hồ sơ, bạn sửa được bất cứ lúc
-                nào.
+                {claimWaiting
+                  ? 'Bài sàng lọc bạn vừa làm đang chờ. Lưu hồ sơ để đưa kết quả vào tài khoản và xem ý nghĩa của nó.'
+                  : 'Ba thông tin này cũng nằm ở trang Hồ sơ, bạn sửa được bất cứ lúc nào.'}
               </p>
 
               <form onSubmit={handleSaveProfile} noValidate>
@@ -1138,7 +1125,9 @@ export default function OnboardingAssessmentJourney({
                     disabled={submitting}
                   >
                     <span>
-                      Lưu thông tin &amp; Bắt đầu bài sàng lọc đầu tiên
+                      {claimWaiting
+                        ? 'Lưu hồ sơ & xem kết quả'
+                        : 'Lưu thông tin & Bắt đầu bài sàng lọc đầu tiên'}
                     </span>
                     <ArrowRight size={17} />
                   </button>

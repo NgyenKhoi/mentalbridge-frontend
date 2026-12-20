@@ -12,6 +12,8 @@ import {
   isMamFeatureSuppressed,
 } from '@/features/mam/mam-suppression'
 import { getMamPageTarget } from '@/features/mam/use-mam-target'
+import { getCareProfile } from '@/features/assessment/api/browser-care'
+import { ApiError } from '@/lib/api/api-error'
 import { HomeHub } from './HomeHub'
 import { getHomeNextStep } from './browser-home-next-step'
 import { homeDestination } from './home-destination'
@@ -29,6 +31,12 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(location.query),
 }))
 vi.mock('./browser-home-next-step', () => ({ getHomeNextStep: vi.fn() }))
+vi.mock('@/features/assessment/api/browser-care', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('@/features/assessment/api/browser-care')
+  >()),
+  getCareProfile: vi.fn(),
+}))
 vi.mock('./home-destination', () => ({ homeDestination: vi.fn() }))
 vi.mock('./HomeScreeningNotice', () => ({ HomeScreeningNotice: () => null }))
 const review = vi.hoisted(() => ({ exists: true }))
@@ -112,19 +120,68 @@ beforeEach(() => {
 })
 
 describe('HomeHub', () => {
-  it('sends a pending anonymous-result save to the claim step (Google sign-in lands here), and nothing else', () => {
+  it('sends a pending anonymous-result save to the claim step once a profile exists (Google sign-in lands here), and nothing else', async () => {
     const { unmount } = render(<HomeHub />)
     expect(router.replace).not.toHaveBeenCalled()
+    expect(getCareProfile).not.toHaveBeenCalled()
     unmount()
 
     window.localStorage.setItem(
       'mentalbridge.anonymous-claim',
       String(Date.now() + 60_000),
     )
+    vi.mocked(getCareProfile).mockResolvedValueOnce({
+      displayName: 'An',
+    } as never)
     render(<HomeHub />)
-    expect(router.replace).toHaveBeenCalledWith('/assessment/anonymous/claim')
+    await waitFor(() =>
+      expect(router.replace).toHaveBeenCalledWith(
+        '/assessment/anonymous/claim',
+      ),
+    )
+    expect(
+      screen.queryByRole('dialog', { name: /đang chờ/ }),
+    ).not.toBeInTheDocument()
     window.localStorage.removeItem('mentalbridge.anonymous-claim')
   })
+
+  it.each([
+    ['no profile yet', () => Promise.resolve(null)],
+    [
+      'PROFILE_NOT_FOUND',
+      () =>
+        Promise.reject(
+          new ApiError({
+            message: 'Not found',
+            status: 404,
+            code: 'PROFILE_NOT_FOUND',
+          } as never),
+        ),
+    ],
+  ])(
+    'explains a waiting anonymous result and leads to the in-flow profile step (%s)',
+    async (_case, profile) => {
+      window.localStorage.setItem(
+        'mentalbridge.anonymous-claim',
+        String(Date.now() + 60_000),
+      )
+      vi.mocked(getCareProfile).mockImplementationOnce(profile as never)
+      render(<HomeHub />)
+      const dialog = await screen.findByRole('dialog', {
+        name: 'Bài sàng lọc bạn vừa làm đang chờ',
+      })
+      expect(
+        within(dialog).getByRole('link', { name: 'Hoàn thiện hồ sơ' }),
+      ).toHaveAttribute('href', '/initial-check')
+      expect(router.replace).not.toHaveBeenCalled()
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Để sau' }))
+      // The marker stays: the result can still be saved until it expires.
+      expect(
+        window.localStorage.getItem('mentalbridge.anonymous-claim'),
+      ).not.toBeNull()
+      window.localStorage.removeItem('mentalbridge.anonymous-claim')
+    },
+  )
 
   it('keeps every section in approved reading order while the next step loads', () => {
     vi.mocked(getHomeNextStep).mockReturnValue(new Promise(() => {}))
