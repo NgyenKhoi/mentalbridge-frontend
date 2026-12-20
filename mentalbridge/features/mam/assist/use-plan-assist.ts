@@ -15,6 +15,7 @@ import {
 } from '@/features/support-plan/workspace/workspace-model'
 import type { ActionOccurrence } from '@/features/support-plan/api/support-plan-contract'
 import { ASK_MOTION, ERROR_MOTION, OK_MOTION } from './assist-motion'
+import { BOOK_HREF, helpSpec } from './assist-help'
 import {
   useAssistGate,
   usePublishMamAssist,
@@ -106,12 +107,50 @@ export function useSupportPlanAssist({
   // The activity Mầm just opened in a dialog: she waits quietly until today's next one.
   const [openedId, setOpenedId] = useState<string | null>(null)
   const [flow, setFlow] = useState<Flow>({ s: 'ask' })
+  // "Nhờ Mầm giúp": the two-choice ask is showing; `asked`: the user picked the tasks, so an empty day is said, not silent.
+  const [menu, setMenu] = useState(false)
+  const [asked, setAsked] = useState(false)
+  const [seen, setSeen] = useState(gate.reopened)
+  if (seen !== gate.reopened) {
+    setSeen(gate.reopened)
+    setClosed(false)
+    setOpenedId(null)
+    setFlow({ s: 'ask' })
+  }
+  const emptyDay = (
+    base: Readonly<{ key: string; onLater: () => void }>,
+  ): MamAssistSpec => ({
+    ...base,
+    text: 'Hôm nay bạn không còn việc nào để làm cùng Mầm.',
+    motion: OK_MOTION,
+    body: {
+      kind: 'note',
+      status: 'Hôm nay không còn việc nào để làm cùng Mầm',
+      tone: 'plain',
+      buttons: [
+        { label: 'Xong', tone: 'primary', onClick: () => setClosed(true) },
+      ],
+    },
+  })
   const build = (): MamAssistSpec | null => {
-    if (closed || !gate.open) return null
+    if (!gate.open) return null
     const later = () => {
       gate.later()
       setClosed(true)
+      setMenu(false)
     }
+    if (menu)
+      return helpSpec({
+        book: { href: BOOK_HREF },
+        tasks: {
+          onClick: () => {
+            setMenu(false)
+            setAsked(true)
+          },
+        },
+        onLater: later,
+      })
+    if (closed) return null
     const laterButton: AssistButton = {
       label: 'Để sau',
       tone: 'later',
@@ -136,10 +175,25 @@ export function useSupportPlanAssist({
     if (status !== 'paid' || !plan || !ready) return null
     const task = shortestOpenToday(plan, occurrences, today)
     if (task && task.item.occurrence.occurrenceId === openedId) return null
-    if (!task && flow.s !== 'ended') return null
+    if (!task && flow.s !== 'ended') return asked ? emptyDay(base) : null
     return buildPaid({ base, laterButton, task, flow, setFlow, setClosed })
   }
   usePublishMamAssist(build())
+
+  return {
+    askHelp: gate.canAsk
+      ? () => {
+          gate.reopen()
+          setMenu(true)
+        }
+      : null,
+    askTasks: gate.canAsk
+      ? () => {
+          gate.reopen()
+          setAsked(true)
+        }
+      : null,
+  }
 
   function buildPaid({
     base,

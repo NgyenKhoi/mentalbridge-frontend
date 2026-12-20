@@ -24,7 +24,8 @@ async function rawPropsFor(query: Record<string, string | string[]>) {
 }
 // Every path hands Mầm on; the route cases below look at the rest.
 async function propsFor(query: Record<string, string | string[]>) {
-  const { mamEnabled, ...rest } = await rawPropsFor(query)
+  const { mamEnabled, askTasks, ...rest } = await rawPropsFor(query)
+  void askTasks // covered by its own test
   expect(mamEnabled).toBe(true)
   return rest
 }
@@ -87,6 +88,12 @@ describe('SupportPlan return route discrimination', () => {
   })
   it('opens plainly without return parameters', async () => {
     expect(await propsFor({})).toEqual({})
+  })
+  it.each([
+    ['tasks', true],
+    ['book', false],
+  ])('?mam=%s sets askTasks to %s', async (mam, expected) => {
+    expect((await rawPropsFor({ mam })).askTasks).toBe(expected)
   })
   it('reopens the plan review for the exact return token', async () => {
     expect(await propsFor({ review: 'open' })).toEqual({ openReview: true })

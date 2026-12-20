@@ -40,7 +40,15 @@ export type SlotChoice = Readonly<{
   endAt: string
   timezone: string
   modality: AppointmentModality
+  /** The specialist's reviews as the list already carries them. */
+  rating?: SpecialistDiscoveryItem['ratingAggregate']
 }>
+
+/** "★ 4,8 · 23 đánh giá", or "Chưa có đánh giá". */
+export const ratingLabel = (rating: SlotChoice['rating']) =>
+  rating
+    ? `★ ${rating.averageRating.toFixed(1).replace('.', ',')} · ${rating.ratingCount} đánh giá`
+    : 'Chưa có đánh giá'
 
 /** The first `limit` selectable slots in the server's own order (never re-ranked, never by rating). */
 export function flattenSlots(
@@ -61,6 +69,7 @@ export function flattenSlots(
         endAt: slot.endAt,
         timezone: slot.timezone,
         modality: slot.modality,
+        rating: item.ratingAggregate,
       })
     }
   return out
@@ -172,6 +181,13 @@ export function useAssistSlotFlow(o: SlotFlowOptions): MamAssistSpec | null {
   const plan = useAssistPlan(gate.open && o.enabled)
   const [closed, setClosed] = useState(false)
   const [flow, setFlow] = useState<Flow>({ s: 'ask' })
+  const [seen, setSeen] = useState(gate.reopened)
+  // The page's "Nhờ Mầm giúp" was pressed: start the ask again.
+  if (seen !== gate.reopened) {
+    setSeen(gate.reopened)
+    setClosed(false)
+    setFlow({ s: 'ask' })
+  }
   const day = useRef<AssistDay>('today')
   const [account, setAccount] = useState<ServiceCreditAccount | null>(null)
   const key = useRef('')

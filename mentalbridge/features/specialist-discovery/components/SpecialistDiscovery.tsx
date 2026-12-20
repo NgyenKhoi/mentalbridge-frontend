@@ -28,6 +28,8 @@ import {
   type CommunityAvatarSummary,
 } from '@/features/community/api/browser-community'
 import { browserServiceCredits } from '@/features/service-credits/api/browser-client'
+import { MamAskButton } from '@/features/mam/assist/MamAskButton'
+import { useMamAskParam } from '@/features/mam/assist/use-mam-ask-param'
 import { useSpecialistAssist } from '@/features/mam/assist/use-specialist-assist'
 import type { VerifiedCredentialBadge } from '@/features/specialist-profile/api/credential-validation'
 import {
@@ -133,10 +135,13 @@ function discoveryError(error: unknown) {
 export default function SpecialistDiscovery({
   returnSupportGuideId,
   openSpecialistId,
+  askBook = false,
 }: Readonly<{
   returnSupportGuideId?: string
   /** Opens this specialist's slots on arrival (rebook links). */
   openSpecialistId?: string
+  /** Arrived from "Nhờ Mầm giúp" on the plan: Mầm starts the booking ask. */
+  askBook?: boolean
 }> = {}) {
   const [originatingPlanActionId, setOriginatingPlanActionId] = useState<
     string | null
@@ -359,10 +364,11 @@ export default function SpecialistDiscovery({
   }
 
   // Mầm can find free slots and book one after the user's confirm (Plus and Premium).
-  useSpecialistAssist({
+  const mam = useSpecialistAssist({
     originatingPlanActionId,
     onBooked: () => void booked(),
   })
+  useMamAskParam(askBook, mam.askBook)
 
   const avatarOf = (entry: SpecialistDiscoveryItem) => {
     const row = avatars[entry.specialistAccountId]
@@ -446,6 +452,8 @@ export default function SpecialistDiscovery({
             Xem hồ sơ chuyên gia đã được phê duyệt và chọn khung giờ chat hoặc
             video 60 phút đang khả dụng.
           </p>
+
+          <MamAskButton onAsk={mam.askHelp} />
 
           <div className={styles.heroCards}>
             {/* Card 1 */}

@@ -15,12 +15,14 @@ export const api = (code: string, status = 409) =>
   new ApiError({ message: code, code, status })
 
 /** Mounts `useOffer` and the dock host's reader of the published offer. */
-export function mountOffer(useOffer: () => void) {
+export function mountOffer<T = void>(useOffer: () => T) {
   // The page and the dock host are separate components, as in the app.
   const page = renderHook(useOffer)
   const host = renderHook(() => useMamAssist())
   return {
     rerender: page.rerender,
+    /** What the page hook returned on its last render (the "Nhờ Mầm giúp" handlers). */
+    hook: () => page.result.current,
     unmount: () => {
       page.unmount()
       host.unmount()

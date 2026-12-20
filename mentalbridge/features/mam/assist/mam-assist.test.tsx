@@ -4,7 +4,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { SpecialistDiscoveryItem } from '@/lib/consultation/consultation-validation'
 import { dayBounds, flattenSlots, slotTimeLabel } from './assist-slot-flow'
 import {
+  assistSilencedToday,
+  reopenAssist,
   resetMamAssistForTests,
+  silenceAssistToday,
   useMamAssist,
   usePublishMamAssist,
   type MamAssistSpec,
@@ -87,6 +90,17 @@ const items = [
     ],
   },
 ] as unknown as SpecialistDiscoveryItem[]
+
+describe('reopenAssist', () => {
+  it('lifts today’s "Để sau" for that page only', () => {
+    silenceAssistToday('specialists', 'acct-1')
+    silenceAssistToday('support-plan', 'acct-1')
+    expect(assistSilencedToday('specialists', 'acct-1')).toBe(true)
+    reopenAssist('specialists', 'acct-1')
+    expect(assistSilencedToday('specialists', 'acct-1')).toBe(false)
+    expect(assistSilencedToday('support-plan', 'acct-1')).toBe(true)
+  })
+})
 
 describe('slots', () => {
   it('flattens in the server order of specialists, earliest first within one, at most three', () => {
