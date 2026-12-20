@@ -14,6 +14,10 @@ const api = vi.hoisted(() => ({
 vi.mock('@/features/specialist-earnings/api/browser-client', () => ({
   specialistEarningsBrowserClient: api,
 }))
+const profile = vi.hoisted(() => ({ own: vi.fn() }))
+vi.mock('@/features/specialist-profile/api/browser-client', () => ({
+  browserConsultation: profile,
+}))
 
 const at = '2026-11-04T03:00:00Z'
 const banks = [
@@ -85,6 +89,7 @@ describe('SpecialistEarningsManager under PayOS', () => {
     api.banks.mockResolvedValue({ generatedAt: at, items: banks })
     api.saveDestination.mockResolvedValue(pendingDestination)
     api.createPayout.mockResolvedValue(base)
+    profile.own.mockRejectedValue(new Error('offline'))
   })
 
   async function openBankDialog(user: ReturnType<typeof userEvent.setup>) {
@@ -129,6 +134,39 @@ describe('SpecialistEarningsManager under PayOS', () => {
     expect(
       screen.getByText(/Chúng tôi kiểm tra tên chủ tài khoản một lần/),
     ).toBeInTheDocument()
+  })
+
+  it('opens "Cập nhật" with the current bank, the profile name as the holder, and the masked account as a hint', async () => {
+    api.get.mockResolvedValue(base)
+    profile.own.mockResolvedValue({ data: { displayName: 'Nguyễn Thị Đông' } })
+    const user = userEvent.setup()
+    render(<SpecialistEarningsManager />)
+    await user.click(
+      await screen.findByRole('button', { name: 'Cập nhật nơi nhận tiền' }),
+    )
+    const bank = await screen.findByRole('combobox', { name: 'Ngân hàng' })
+    await waitFor(() => expect(bank).toHaveValue('Vietcombank'))
+    await waitFor(() =>
+      expect(screen.getByLabelText('Tên chủ tài khoản')).toHaveValue(
+        'NGUYEN THI DONG',
+      ),
+    )
+    const reference = screen.getByLabelText('Số tài khoản')
+    expect(reference).toHaveValue('')
+    expect(reference).toHaveAttribute('placeholder', '••••7890')
+    expect(
+      screen.getByText('Nhập lại số tài khoản đầy đủ để lưu thay đổi.'),
+    ).toBeInTheDocument()
+    await user.type(reference, '1234567890')
+    await user.click(screen.getByRole('button', { name: 'Lưu thông tin nhận' }))
+    await waitFor(() =>
+      expect(api.saveDestination).toHaveBeenCalledWith({
+        destinationType: 'BANK_ACCOUNT',
+        bankCode: '970436',
+        accountReference: '1234567890',
+        accountHolderName: 'NGUYEN THI DONG',
+      }),
+    )
   })
 
   it('does not accept free text as a bank', async () => {
@@ -234,9 +272,7 @@ describe('SpecialistEarningsManager under PayOS', () => {
     expect(screen.getByText('••••7890')).toBeInTheDocument()
     expect(screen.queryByText(/970436/)).not.toBeInTheDocument()
     expect(screen.queryByText('Đã xác minh')).not.toBeInTheDocument()
-    expect(
-      screen.getByRole('button', { name: 'Rút tiền' }),
-    ).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Rút tiền' })).toBeDisabled()
   })
 
   it('enables withdrawal once the exact account is confirmed', async () => {
@@ -244,9 +280,7 @@ describe('SpecialistEarningsManager under PayOS', () => {
     render(<SpecialistEarningsManager />)
     expect(await screen.findByText('Đã xác nhận')).toBeInTheDocument()
     expect(screen.getByText(/Xác nhận lúc/)).toBeInTheDocument()
-    expect(
-      screen.getByRole('button', { name: 'Rút tiền' }),
-    ).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Rút tiền' })).toBeEnabled()
   })
 
   it('shows the exact short hold and enables withdrawal at the demo minimum', async () => {
@@ -264,9 +298,7 @@ describe('SpecialistEarningsManager under PayOS', () => {
       await screen.findByText('Chờ đối soát · 10 phút'),
     ).toBeInTheDocument()
     expect(screen.getByText(/Tối thiểu.*2.000/)).toBeInTheDocument()
-    expect(
-      screen.getByRole('button', { name: 'Rút tiền' }),
-    ).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Rút tiền' })).toBeEnabled()
   })
 
   it('keeps the production hold in days and the 100,000 minimum', async () => {
@@ -297,9 +329,7 @@ describe('SpecialistEarningsManager under PayOS', () => {
     expect(
       screen.getByText(/Ví MoMo không còn nhận tiền rút/),
     ).toBeInTheDocument()
-    expect(
-      screen.getByRole('button', { name: 'Rút tiền' }),
-    ).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Rút tiền' })).toBeDisabled()
     await user.click(
       screen.getByRole('button', { name: 'Thêm tài khoản ngân hàng' }),
     )
@@ -326,9 +356,7 @@ describe('SpecialistEarningsManager under PayOS', () => {
       ),
     ).toBeInTheDocument()
     expect(screen.queryByText(/PAYOUT_CONFIGURATION/)).not.toBeInTheDocument()
-    expect(
-      screen.getByRole('button', { name: 'Rút tiền' }),
-    ).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Rút tiền' })).toBeDisabled()
   })
 
   it('shows the simulated notice only for the configured FAKE mode', async () => {
@@ -484,9 +512,7 @@ describe('SpecialistEarningsManager under PayOS', () => {
       new ApiError({ status: 503, code: 'REAL_PAYOUT_DISABLED', message: 'x' }),
     )
     render(<SpecialistEarningsManager />)
-    await user.click(
-      await screen.findByRole('button', { name: 'Rút tiền' }),
-    )
+    await user.click(await screen.findByRole('button', { name: 'Rút tiền' }))
     await user.click(screen.getByRole('button', { name: 'Xác nhận rút tiền' }))
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Rút tiền tạm thời chưa mở',
@@ -530,6 +556,8 @@ describe('SpecialistEarningsManager under PayOS', () => {
       screen.getByRole('button', { name: 'Cập nhật nơi nhận tiền' }),
     )
     const bank = await screen.findByRole('combobox', { name: 'Ngân hàng' })
+    // The form opens on the current bank; pick another one.
+    await user.clear(bank)
     await user.type(bank, 'dong a')
     await user.keyboard('{Enter}')
     await user.type(screen.getByLabelText('Tên chủ tài khoản'), 'nguyen van a')
@@ -625,16 +653,12 @@ describe('SpecialistEarningsManager under PayOS', () => {
         payouts: [failed, second],
       })
     render(<SpecialistEarningsManager />)
-    await user.click(
-      await screen.findByRole('button', { name: 'Rút tiền' }),
-    )
+    await user.click(await screen.findByRole('button', { name: 'Rút tiền' }))
     await user.click(screen.getByRole('button', { name: 'Xác nhận rút tiền' }))
     await waitFor(() => expect(api.createPayout).toHaveBeenCalledTimes(1))
     // New funds become withdrawable on the mounted screen.
     await user.click(await screen.findByRole('button', { name: 'Làm mới' }))
-    await user.click(
-      await screen.findByRole('button', { name: 'Rút tiền' }),
-    )
+    await user.click(await screen.findByRole('button', { name: 'Rút tiền' }))
     await user.click(screen.getByRole('button', { name: 'Xác nhận rút tiền' }))
     await waitFor(() => expect(api.createPayout).toHaveBeenCalledTimes(2))
     expect(api.createPayout.mock.calls[1][1]).not.toBe(

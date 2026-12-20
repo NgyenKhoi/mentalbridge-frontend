@@ -17,6 +17,7 @@ import Link from 'next/link'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { specialistEarningsBrowserClient } from '@/features/specialist-earnings/api/browser-client'
+import { browserConsultation } from '@/features/specialist-profile/api/browser-client'
 import {
   BankCombobox,
   type BankOption,
@@ -294,6 +295,15 @@ function PayoutSteps({ complete }: { complete: boolean }) {
   )
 }
 
+// PAYOS wants the name as printed on the card: upper case, no diacritics.
+function bankHolderName(name: string) {
+  return name
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .replace(/[đĐ]/g, 'd')
+    .toUpperCase()
+}
+
 export default function SpecialistEarningsManager() {
   const { showActionToast } = useFeedback()
   const reduced = useReducedMotion()
@@ -327,6 +337,8 @@ export default function SpecialistEarningsManager() {
   const celebrateTimer = useRef<number | undefined>(undefined)
   const nameInput = useRef<HTMLInputElement>(null)
   const referenceInput = useRef<HTMLInputElement>(null)
+  // Drops a profile-name lookup that answers after the dialog closed or reopened.
+  const seedRun = useRef(0)
   const bankInput = useRef<HTMLInputElement>(null)
 
   const resetForm = useCallback(() => {
@@ -514,15 +526,30 @@ export default function SpecialistEarningsManager() {
   )
   function closeDialog() {
     if (mutationBusy.current) return
+    seedRun.current += 1
     setDialog(null)
     resetForm()
   }
   function openDestination() {
     if (mutationBusy.current || unconfirmedPayout) return
     resetForm()
+    const run = ++seedRun.current
+    // The API never returns the full account number (ADR 0047), so only the type and bank carry over.
     setDestinationType(
       payos ? 'BANK_ACCOUNT' : (destination?.destinationType ?? 'MOMO_WALLET'),
     )
+    setBankCode(destination?.bankCode ?? '')
+    if (destination)
+      void browserConsultation
+        .own()
+        .then(({ data }) => {
+          if (run !== seedRun.current) return
+          const name = payos
+            ? bankHolderName(data.displayName)
+            : data.displayName
+          setAccountHolderName((current) => current || name)
+        })
+        .catch(() => undefined) // The holder name stays empty and the user types it.
     setDialog('destination')
     if (payos && (!banks || banksFailed)) void loadBanks()
   }
@@ -808,6 +835,10 @@ export default function SpecialistEarningsManager() {
     : destination?.destinationType === 'MOMO_WALLET'
       ? 'Ví MoMo'
       : (destination?.bankName ?? 'Tài khoản ngân hàng')
+  // Editing: the masked current account stands in as the placeholder while the full number is retyped.
+  const keepsCurrent = Boolean(
+    destination && destinationType === destination.destinationType,
+  )
   const changeDisabled =
     loading || submitting || Boolean(error) || unconfirmedPayout
   const motionEnter = (delay = 0) => ({
@@ -1261,33 +1292,50 @@ export default function SpecialistEarningsManager() {
                 />
               </label>
             )}
-            <label className={styles.field}>
-              <span>
-                {destinationType === 'MOMO_WALLET'
-                  ? 'Số điện thoại MoMo'
-                  : 'Số tài khoản'}
-              </span>
-              <input
-                ref={referenceInput}
-                required
-                type="text"
-                inputMode="numeric"
-                autoComplete="off"
-                spellCheck={false}
-                maxLength={32}
-                value={accountReference}
-                onChange={(e) =>
-                  setAccountReference(e.target.value.replace(/\s/g, ''))
-                }
-                placeholder="Từ 6 đến 32 chữ số"
-                aria-invalid={invalidField === 'reference'}
-                aria-describedby={
-                  invalidField === 'reference'
-                    ? 'earnings-form-error'
-                    : undefined
-                }
-              />
-            </label>
+            <div className={styles.fieldGroup}>
+              <label className={styles.field}>
+                <span>
+                  {destinationType === 'MOMO_WALLET'
+                    ? 'Số điện thoại MoMo'
+                    : 'Số tài khoản'}
+                </span>
+                <input
+                  ref={referenceInput}
+                  required
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  spellCheck={false}
+                  maxLength={32}
+                  value={accountReference}
+                  onChange={(e) =>
+                    setAccountReference(e.target.value.replace(/\s/g, ''))
+                  }
+                  placeholder={
+                    keepsCurrent
+                      ? maskedHint(destination?.displayHint ?? '')
+                      : 'Từ 6 đến 32 chữ số'
+                  }
+                  aria-invalid={invalidField === 'reference'}
+                  aria-describedby={
+                    invalidField === 'reference'
+                      ? 'earnings-form-error'
+                      : keepsCurrent
+                        ? 'earnings-reference-hint'
+                        : undefined
+                  }
+                />
+              </label>
+              {keepsCurrent && (
+                <small id="earnings-reference-hint">
+                  Nhập lại{' '}
+                  {destinationType === 'MOMO_WALLET'
+                    ? 'số điện thoại'
+                    : 'số tài khoản'}{' '}
+                  đầy đủ để lưu thay đổi.
+                </small>
+              )}
+            </div>
           </fieldset>
           {formError && (
             <p

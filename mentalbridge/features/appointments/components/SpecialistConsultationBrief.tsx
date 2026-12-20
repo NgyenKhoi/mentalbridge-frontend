@@ -27,7 +27,7 @@ function denied(error: unknown) {
       'Chưa thể xác minh lịch hẹn lúc này. Vui lòng tải lại sau.',
     CONSULTATION_BRIEF_NOT_FOUND: 'Lịch hẹn này chưa có bản chuẩn bị đã lưu.',
     CONSULTATION_BRIEF_ACCESS_TOO_EARLY:
-      'Tóm tắt chỉ mở trong 24 giờ trước lịch hẹn.',
+      'Tóm tắt sẽ hiện ngay khi người dùng phê duyệt chia sẻ.',
     CONSULTATION_BRIEF_ACCESS_EXPIRED:
       'Khung thời gian đọc tóm tắt đã kết thúc.',
     CONSULTATION_BRIEF_ACCESS_DENIED:

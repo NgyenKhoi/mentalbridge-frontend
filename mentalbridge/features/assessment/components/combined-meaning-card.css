@@ -6,6 +6,8 @@
   /* Room under the last line for the shell's floating help button. */
   padding-bottom: 72px;
   color: var(--ink);
+  /* Lets the disclosures animate to their natural height. */
+  interpolate-size: allow-keywords;
 }
 /* The surface-to-canvas tone step is small, so the 1px edge keeps cards visible for low vision. */
 .combined-meaning-summary,
@@ -35,7 +37,18 @@
   text-decoration: none;
 }
 .combined-meaning-history-bar a {
+  padding: 0 0.85rem;
+  border: 1px solid #d5e4d8;
+  border-radius: 0.65rem;
+  background: var(--surface);
+  color: #1b4332;
   font-size: 0.9rem;
+}
+@media (hover: hover) {
+  .combined-meaning-history-bar a:hover {
+    border-color: #2d6a4f;
+    background: #f1faf4;
+  }
 }
 .combined-meaning svg {
   width: 17px;
@@ -47,6 +60,11 @@
   gap: var(--space-6);
   padding: clamp(var(--space-6), 3vw, var(--space-10));
 }
+.combined-meaning-body {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-5);
+}
 .combined-meaning-context {
   justify-content: space-between;
   flex-wrap: wrap;
@@ -56,13 +74,15 @@
   font-size: 0.85rem;
   font-variant-numeric: tabular-nums;
 }
-.combined-meaning-title {
+/* The workspace shell sets serif h1-h4 with !important; the owner's reference uses the heavy sans heading face, so family, weight and the hero size are forced here. */
+.combined-meaning .combined-meaning-title {
   max-width: 40ch;
   margin: 0;
-  font:
-    650 clamp(1.5rem, 2.6vw, 2rem)/1.3 var(--font-fraunces),
-    Georgia,
-    serif;
+  font-family:
+    var(--font-plus-jakarta), var(--font-be-vietnam-variable), sans-serif !important;
+  font-size: clamp(1.5rem, 2.8vw, 2.15rem) !important;
+  font-weight: 800 !important;
+  line-height: 1.18;
   letter-spacing: -0.025em;
   text-wrap: balance;
 }
@@ -70,99 +90,384 @@
   display: grid;
   gap: var(--space-4);
 }
-.combined-meaning-scores {
+
+/* Hero: the shell restyles p/span/strong ink on every surface unless data-surface="dark" is set, so the light text below only needs the hero scope. Layered gradients, gold meta pill and tinted ring tiles follow the owner's AI Studio reference (owner override of the flat-colour rule); all of it is static, no drift loop. */
+.combined-meaning-hero {
+  position: relative;
+  overflow: hidden;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-6);
-}
-/* One instrument (anonymous single result): use the whole card, not half of it. */
-.combined-meaning-scores:has(> :only-child) {
   grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+  padding: 1.45rem;
+  border: 1px solid #245742;
+  border-radius: 1.55rem;
+  background:
+    radial-gradient(
+      520px 220px at 94% 0%,
+      rgba(246, 196, 83, 0.24),
+      transparent 66%
+    ),
+    radial-gradient(
+      400px 200px at 6% 100%,
+      rgba(82, 183, 136, 0.16),
+      transparent 68%
+    ),
+    linear-gradient(150deg, #143728 0%, #1d4b38 56%, #102a20 100%);
+  color: #f5f9f6;
+  box-shadow:
+    inset 0 1px 0 rgba(246, 196, 83, 0.28),
+    0 22px 44px -26px rgba(15, 41, 30, 0.62);
 }
-.combined-meaning-score {
+.combined-meaning-hero::before {
+  content: '';
+  position: absolute;
+  top: -65px;
+  right: -55px;
+  width: 240px;
+  height: 240px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(246, 196, 83, 0.2) 0%,
+    transparent 70%
+  );
+  pointer-events: none;
+}
+.combined-meaning-hero > * {
+  position: relative;
+  z-index: 1;
+}
+@media (min-width: 880px) {
+  .combined-meaning-hero {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: var(--space-8);
+    padding: 1.75rem 2rem;
+  }
+  .combined-meaning-ring {
+    min-width: 118px;
+  }
+}
+.combined-meaning-hero-copy {
   display: grid;
   min-width: 0;
-  align-content: start;
-  gap: var(--space-3);
+  max-width: 58ch;
+  align-content: center;
+  gap: 0.75rem;
 }
-/* Header, scale, explanation and answers line up across the two results. */
-.combined-meaning-scores
-  > .combined-meaning-score:has(> .combined-meaning-explanation) {
-  grid-row: span 4;
-  grid-template-rows: subgrid;
+.combined-meaning-hero .combined-meaning-context {
+  justify-content: flex-start;
+  margin: 0;
+  color: #f6c453;
 }
-.combined-meaning-score header {
+.combined-meaning-hero .combined-meaning-context time {
+  word-spacing: 0.3em;
+}
+.combined-meaning-hero .combined-meaning-context > span {
+  padding: 0.24rem 0.62rem;
+  border: 1px solid rgba(246, 196, 83, 0.34);
+  border-radius: 0.55rem;
+  background: rgba(246, 196, 83, 0.14);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.combined-meaning-hero .combined-meaning-title {
+  max-width: none;
+  color: #fff;
+}
+.combined-meaning-hero .combined-meaning-disclaimer {
+  color: #cfe1d6;
+}
+.combined-meaning-done svg {
+  width: 20px;
+  height: 20px;
+}
+.combined-meaning-rings {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.8rem;
+}
+.combined-meaning-rings:has(> :only-child) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.combined-meaning-ring {
+  --ring-tone: #52b788;
+  display: grid;
+  min-width: 0;
+  justify-items: center;
+  align-content: center;
+  gap: 0.38rem;
+  padding: 0.82rem 0.95rem;
+  border: 1px solid rgba(216, 243, 220, 0.2);
+  border-radius: 1rem;
+  background: rgba(11, 31, 23, 0.46);
+}
+.combined-meaning-ring.instrument-gad7 {
+  --ring-tone: #f6c453;
+}
+.combined-meaning-ring.level-moderately-severe,
+.combined-meaning-ring.level-severe {
+  --ring-tone: color-mix(in srgb, var(--terracotta) 60%, var(--surface));
+}
+.combined-meaning-ring-dial {
+  position: relative;
+  width: 60px;
+  height: 60px;
+}
+.combined-meaning .combined-meaning-ring-dial svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+.combined-meaning-ring-track,
+.combined-meaning-ring-fill {
+  fill: none;
+  stroke-width: 5;
+}
+.combined-meaning-ring-track {
+  stroke: rgba(216, 243, 220, 0.18);
+}
+.combined-meaning-ring-fill {
+  stroke: var(--ring-tone);
+  stroke-linecap: round;
+  stroke-dasharray: 100 100;
+  stroke-dashoffset: var(--ring-offset);
+}
+.combined-meaning-ring-value {
+  position: absolute;
+  inset: 0;
   display: flex;
   align-items: center;
+  justify-content: center;
+  color: #fff;
+  font:
+    800 0.95rem/1 var(--font-plus-jakarta),
+    var(--font-be-vietnam-variable),
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.combined-meaning-ring-value > span {
+  color: #bfd5c8;
+  font-size: 0.68rem;
+  font-weight: 600;
+}
+.combined-meaning-ring-name {
+  color: #e4f0e8;
+  font-size: 0.82rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+@media (hover: hover) {
+  .combined-meaning-ring {
+    transition:
+      transform var(--motion-base) var(--ease-standard),
+      border-color var(--motion-base) var(--ease-standard);
+  }
+  .combined-meaning-ring:hover {
+    border-color: rgba(246, 196, 83, 0.48);
+    transform: translateY(-3px);
+  }
+}
+
+/* Two instrument cards: equal height, and header, scale, explanation and the signal boxes share rows (subgrid). Gradient surface, top accent strip and filled band bars follow the owner's AI Studio reference. */
+.combined-meaning-scores {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  column-gap: var(--space-5);
+  row-gap: 0;
+}
+@media (min-width: 900px) {
+  .combined-meaning-scores:not(:has(> :only-child)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.combined-meaning-score {
+  --tone: var(--teal-deep);
+  --tone-soft: #dff5e6;
+  --tone-edge: #b6e3c6;
+  --tone-ink: var(--teal-deep);
+  --bar: linear-gradient(90deg, #1b4332 0%, #40916c 100%);
+  --strip: linear-gradient(90deg, #1b4332 0%, #52b788 100%);
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  min-width: 0;
+  grid-row: span 4;
+  grid-template-rows: subgrid;
+  padding: 1.35rem;
+  border: 1px solid #d2e2d6;
+  border-radius: 1.35rem;
+  background: linear-gradient(180deg, #fff 0%, #fcfefc 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    0 2px 4px rgba(15, 41, 30, 0.04),
+    0 16px 32px -22px rgba(15, 41, 30, 0.25);
+}
+@media (min-width: 768px) {
+  .combined-meaning-score {
+    padding: 1.55rem;
+  }
+}
+.combined-meaning-score::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 4px;
+  background: var(--strip);
+}
+.combined-meaning-score.instrument-gad7 {
+  --bar: linear-gradient(90deg, #4a748a 0%, #2d6a4f 100%);
+  --strip: linear-gradient(90deg, #4a748a 0%, #40916c 100%);
+}
+.combined-meaning-score + .combined-meaning-score {
+  margin-top: var(--space-5);
+}
+@media (min-width: 900px) {
+  .combined-meaning-score + .combined-meaning-score {
+    margin-top: 0;
+  }
+}
+.combined-meaning-score.level-moderate {
+  --tone: var(--amber-deep);
+  --tone-soft: var(--amber-soft);
+  --tone-edge: color-mix(in srgb, var(--amber) 55%, var(--amber-soft));
+  --tone-ink: var(--amber-deep);
+  --bar: linear-gradient(90deg, var(--amber-deep) 0%, var(--amber) 100%);
+  --strip: var(--bar);
+}
+.combined-meaning-score.level-moderately-severe,
+.combined-meaning-score.level-severe {
+  --tone: var(--terracotta);
+  --tone-soft: var(--terracotta-soft);
+  --tone-edge: color-mix(
+    in srgb,
+    var(--terracotta) 45%,
+    var(--terracotta-soft)
+  );
+  --tone-ink: color-mix(in srgb, var(--terracotta) 50%, var(--ink));
+  --bar: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--terracotta) 70%, var(--ink)) 0%,
+    var(--terracotta) 100%
+  );
+  --strip: var(--bar);
+}
+.combined-meaning-score > header {
+  grid-row: 1;
+  display: flex;
+  align-items: flex-start;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: var(--space-2) var(--space-3);
 }
+.combined-meaning-score-name {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
 .combined-meaning-score :is(h2, h3) {
   margin: 0;
-  font-size: 1rem;
-  font-weight: 650;
+  font-family:
+    var(--font-plus-jakarta), var(--font-be-vietnam-variable), sans-serif !important;
+  font-size: 1.15rem !important;
+  font-weight: 800 !important;
+  line-height: 1.3;
+}
+.combined-meaning-code {
+  padding: 2px 7px;
+  border: 1px solid #d4e4d8;
+  border-radius: 0.42rem;
+  background: #edf5ef;
+  color: #466052;
+  font-size: 0.72rem;
+  font-weight: 700;
 }
 /* A div, not a span: app/theme-sync.css forces `color: var(--ink-soft) !important` on every shell p, span and small. */
 .combined-meaning-level {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 10px;
-  border-radius: var(--radius-pill);
-  background: var(--teal-pale);
-  color: var(--teal-deep);
-  font-size: 0.8rem;
+  padding: 3px 9px;
+  border: 1px solid var(--tone-edge);
+  border-radius: 0.5rem;
+  background: var(--tone-soft);
+  color: var(--tone-ink);
+  font-size: 0.78rem;
   font-weight: 700;
+  white-space: nowrap;
 }
 .combined-meaning-level-dot {
   width: 6px;
   height: 6px;
   flex: none;
   border-radius: 50%;
-  background: var(--teal-deep);
-}
-.level-moderate .combined-meaning-level {
-  background: var(--amber-soft);
-  color: var(--amber-deep);
-}
-.level-moderate .combined-meaning-level-dot {
-  background: var(--amber-deep);
-}
-.level-moderately-severe .combined-meaning-level,
-.level-severe .combined-meaning-level {
-  background: var(--terracotta-soft);
-  color: color-mix(in srgb, var(--terracotta) 50%, var(--ink));
-}
-.level-moderately-severe .combined-meaning-level-dot,
-.level-severe .combined-meaning-level-dot {
-  background: var(--terracotta);
+  background: var(--tone-ink);
 }
 .combined-meaning-scale {
+  position: relative;
+  grid-row: 2;
   display: grid;
   align-content: start;
   gap: var(--space-2);
+  margin-top: var(--space-3);
+  padding-top: 38px;
+}
+/* The track spans the scale so the whole marker slides on one transform; the pin sits at its band position inside it. */
+.combined-meaning-marker {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 21px;
+  pointer-events: none;
+}
+.combined-meaning-marker-pin {
+  position: absolute;
+  bottom: 0;
+  left: clamp(14px, var(--marker-left), calc(100% - 14px));
+  transform: translateX(-50%);
+}
+.combined-meaning-marker-value {
+  position: relative;
+  min-width: 26px;
+  padding: 2px 6px;
+  border-radius: 0.35rem;
+  background: var(--tone-ink);
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 800;
+  line-height: 1.4;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 3px 8px -3px rgba(15, 41, 30, 0.45);
+}
+/* The gold dot sits on the bar, under the number bubble. */
+.combined-meaning-marker-value::after {
+  content: '';
+  position: absolute;
+  top: calc(100% + 3px);
+  left: 50%;
+  width: 11px;
+  height: 11px;
+  border: 2px solid var(--tone-ink);
+  border-radius: 50%;
+  background: #f6c453;
+  transform: translateX(-50%);
 }
 .combined-meaning-scale-bars,
 .combined-meaning-scale-labels {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
+  gap: 5px;
 }
 .combined-meaning-scale-bars > span {
-  height: 10px;
+  height: 8px;
   border-radius: var(--radius-pill);
-  background: var(--surface-soft);
+  background: #e4ede6;
 }
-.combined-meaning-scale-bars > .is-active {
-  background: var(--teal-deep);
-}
-.level-moderate .combined-meaning-scale-bars > .is-active {
-  background: var(--amber-deep);
-}
-.level-moderately-severe .combined-meaning-scale-bars > .is-active,
-.level-severe .combined-meaning-scale-bars > .is-active {
-  background: var(--terracotta);
+/* Bars fill up to and including the user's band. */
+.combined-meaning-scale-bars > :is(.is-passed, .is-active) {
+  background: var(--bar);
 }
 .combined-meaning-scale-labels {
   margin: 0;
@@ -171,59 +476,133 @@
 }
 .combined-meaning-scale-labels > li {
   color: var(--ink-soft);
-  font-size: 0.8rem;
-  line-height: 1.4;
+  font-size: 0.78rem;
+  line-height: 1.35;
 }
 .combined-meaning-scale-labels > .is-active {
-  color: var(--ink);
-  font-weight: 650;
+  color: #143829;
+  font-weight: 700;
 }
 .combined-meaning-scale-labels small {
-  font-size: inherit;
-  white-space: nowrap;
-}
-.combined-meaning-scale-labels > li:last-child {
-  text-align: right;
+  display: block;
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
 }
 .combined-meaning-readout {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: var(--space-3);
 }
 .combined-meaning-readout > strong {
-  font-size: 1.05rem;
+  font:
+    800 1.35rem/1.2 var(--font-plus-jakarta),
+    var(--font-be-vietnam-variable),
+    sans-serif;
   font-variant-numeric: tabular-nums;
 }
+.combined-meaning-readout .combined-meaning-unit {
+  font-size: 0.8rem;
+  font-weight: 600;
+}
 .combined-meaning-explanation {
-  max-width: 65ch;
-  margin: 0;
-  line-height: 1.65;
+  grid-row: 3;
+  margin: var(--space-4) 0 0;
+  font-size: 0.9rem;
+  line-height: 1.6;
 }
-.combined-meaning-answers {
+/* Signal boxes sit side by side while they fit (one alone takes the full width), stacked on narrow cards. */
+.combined-meaning-signal-grid {
+  grid-row: 4;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-  gap: var(--space-3) var(--space-4);
-  font-size: 0.95rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: 0.72rem;
+  margin-top: var(--space-4);
 }
-.combined-meaning-answers > div {
+.combined-meaning-signals {
   min-width: 0;
+  padding: 0.82rem 0.92rem;
+  border: 1px solid #cde5d4;
+  border-radius: 0.95rem;
+  font-size: 0.84rem;
 }
-.combined-meaning-answers p {
-  margin: var(--space-1) 0 0;
-  line-height: 1.6;
+.combined-meaning-signals.is-frequent {
+  border-color: #ead8b3;
+  background: linear-gradient(155deg, #fdf7eb 0%, #fefbf4 100%);
 }
-.combined-meaning-answers ul {
-  margin: var(--space-1) 0 0;
-  padding-left: 1.1rem;
-  list-style: disc;
-  line-height: 1.6;
+.combined-meaning-signals.is-fine {
+  background: linear-gradient(155deg, #f2faf4 0%, #f8fcf9 100%);
+}
+/* A div: shell strong, span and small text is forced to ink, which would lose the box tone. */
+.combined-meaning-signals-title {
+  display: flex;
+  align-items: center;
+  gap: 0.38rem;
+  margin-bottom: 0.5rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.combined-meaning-signals.is-frequent .combined-meaning-signals-title {
+  color: #7c5412;
+}
+.combined-meaning-signals.is-fine .combined-meaning-signals-title {
+  color: var(--teal-deep);
+}
+.combined-meaning .combined-meaning-signals-title svg {
+  width: 14px;
+  height: 14px;
+}
+.combined-meaning-signals p {
+  margin: 0;
+  line-height: 1.5;
+}
+.combined-meaning-signals ul {
+  display: grid;
+  gap: 0.38rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  line-height: 1.4;
+}
+.combined-meaning-signals li {
+  position: relative;
+  padding-left: 0.95rem;
+  color: #2c4036;
+}
+.combined-meaning-signals li::before {
+  content: '';
+  position: absolute;
+  top: 0.45em;
+  left: 0;
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
+}
+.combined-meaning-signals.is-frequent li::before {
+  background: #d97706;
+}
+.combined-meaning-signals.is-fine li::before {
+  background: #40916c;
 }
 /* Care labels are lower-case phrases; each list item starts with a capital. */
-.combined-meaning-answers li::first-letter {
+.combined-meaning-signals li::first-letter {
   text-transform: uppercase;
 }
-.combined-meaning-answers li::marker {
-  color: var(--teal-deep);
+@media (hover: hover) {
+  .combined-meaning-signals {
+    transition:
+      transform var(--motion-fast) var(--ease-standard),
+      border-color var(--motion-fast) var(--ease-standard);
+  }
+  .combined-meaning-signals:hover {
+    transform: translateY(-2px);
+  }
+  .combined-meaning-signals.is-frequent:hover {
+    border-color: #dec084;
+  }
+  .combined-meaning-signals.is-fine:hover {
+    border-color: #a6d5b4;
+  }
 }
 .combined-meaning-disclaimer {
   display: flex;
@@ -234,37 +613,111 @@
   font-size: 0.85rem;
   line-height: 1.6;
 }
-.combined-meaning-next {
+
+/* Next step: Mầm beside Care's own copy, the saved-Guide action to its right (below 880px under it). Tinted gradient surface follows the owner's reference. */
+.combined-meaning-guide {
   display: grid;
-  gap: var(--space-2);
+  min-width: 0;
+  gap: var(--space-4);
+  padding: 1.25rem 1.4rem;
+  border: 1px solid #cce0d1;
+  border-radius: 1.4rem;
+  background:
+    radial-gradient(
+      540px 200px at 94% 0%,
+      rgba(217, 119, 6, 0.11),
+      transparent 64%
+    ),
+    linear-gradient(155deg, #eef6f0 0%, #fafcf9 56%, #f0f6f0 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 16px 34px -26px rgba(15, 41, 30, 0.28);
+}
+.combined-meaning-guide.is-plain {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+@media (min-width: 880px) {
+  .combined-meaning-guide:not(.is-plain) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: var(--space-8);
+    padding: 1.35rem 1.65rem;
+  }
+  .combined-meaning-guide
+    > :not(.combined-meaning-next, .combined-meaning-actions) {
+    grid-column: 1 / -1;
+  }
+}
+.combined-meaning-next {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-4);
+}
+.combined-meaning-mam {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 62px;
+  height: 62px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ebf8ee 0%, #c8e6d1 100%);
+  box-shadow: 0 10px 22px -12px rgba(15, 41, 30, 0.42);
+}
+.combined-meaning-mam img {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+}
+.combined-meaning-next-copy {
+  display: grid;
+  min-width: 0;
   max-width: 65ch;
+  gap: var(--space-2);
 }
 .combined-meaning-next-title {
   margin: 0;
-  font-size: 1.05rem;
-  font-weight: 650;
+  font-family:
+    var(--font-plus-jakarta), var(--font-be-vietnam-variable), sans-serif !important;
+  font-size: 1.05rem !important;
+  font-weight: 800 !important;
+  line-height: 1.35;
 }
-.combined-meaning-next p {
+.combined-meaning-next-copy p {
   margin: 0;
-  color: var(--ink-soft);
-  line-height: 1.7;
+  color: var(--ink);
+  line-height: 1.6;
 }
 .combined-meaning-actions {
   flex-wrap: wrap;
   gap: var(--space-3);
+}
+.combined-meaning-actions:empty {
+  display: none;
+}
+/* Inside the anonymous white card the actions tuck closer to the result above them. */
+.combined-meaning-summary .combined-meaning-actions {
   margin-top: calc(-1 * var(--space-2));
+}
+.combined-meaning-summary .combined-meaning-utility {
+  margin-top: calc(-1 * var(--space-3));
 }
 .combined-meaning-primary,
 .combined-meaning-secondary {
   justify-content: center;
   width: fit-content;
   min-height: 46px;
-  padding: var(--space-3) var(--space-4);
-  border: 0;
-  border-radius: var(--radius-control);
+  padding: var(--space-3) 1.3rem;
+  border: 1px solid transparent;
+  border-radius: 0.85rem;
   font: inherit;
   font-size: 0.9rem;
-  font-weight: 650;
+  font-weight: 700;
   text-decoration: none;
   cursor: pointer;
   transition:
@@ -273,20 +726,25 @@
     transform var(--motion-fast) var(--ease-standard);
 }
 .combined-meaning-primary {
-  background: var(--teal-deep);
+  border-color: #1b4332;
+  background: linear-gradient(135deg, #1b4332 0%, #245742 100%);
   color: var(--surface);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 10px 22px -12px rgba(27, 67, 50, 0.65);
 }
 .combined-meaning-secondary {
-  background: var(--surface-soft);
-  color: var(--teal-deep);
+  border-color: #cddcd1;
+  background: var(--surface);
+  color: #1b4332;
 }
 .combined-meaning-primary:hover {
-  background: var(--teal);
+  background: linear-gradient(135deg, #245742 0%, #2d6a4f 100%);
 }
 @media (hover: hover) {
   .combined-meaning-primary:hover {
     /* taste-skill-ignore: transient hover lift, nothing at rest */
-    box-shadow: var(--elevation-2); /* taste-skill-ignore */
+    box-shadow: 0 16px 28px -14px rgba(27, 67, 50, 0.72);
     transform: translateY(-1px);
   }
   .combined-meaning a:hover .lucide-arrow-right {
@@ -294,7 +752,8 @@
   }
 }
 .combined-meaning-secondary:hover {
-  background: var(--teal-pale);
+  border-color: #2d6a4f;
+  background: #f1faf5;
 }
 .combined-meaning :is(a, button):not(:disabled):active {
   transform: scale(var(--motion-scale-enter));
@@ -303,6 +762,23 @@
 /* The arrow leans toward where the link goes. */
 .combined-meaning .lucide-arrow-right {
   transition: transform var(--motion-fast) var(--ease-standard);
+}
+/* Light sweep over the saved-Guide action: once after the reveal, again on hover or keyboard focus. Transform and opacity only; the reveal rules below start it. */
+.combined-meaning-guide:not(.is-plain) .combined-meaning-primary {
+  position: relative;
+  overflow: hidden;
+}
+.combined-meaning-guide:not(.is-plain) .combined-meaning-primary::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  /* Owner asked for the light sweep; subtle, invisible at rest. */
+  --tint: color-mix(in srgb, var(--surface) 26%, transparent);
+  /* prettier-ignore */
+  background: linear-gradient(105deg, #0000 32%, var(--tint) 50%, #0000 68%); /* taste-skill-ignore */
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-120%);
 }
 .combined-meaning button[aria-busy='true'] .lucide-rotate-ccw {
   animation: combined-meaning-busy 900ms linear infinite;
@@ -316,16 +792,10 @@
   cursor: wait;
   transform: none;
 }
-.combined-meaning-done svg {
-  width: 20px;
-  height: 20px;
-  color: var(--teal-deep);
-}
 .combined-meaning-utility {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1) var(--space-4);
-  margin-top: calc(-1 * var(--space-3));
 }
 .combined-meaning-quiet {
   display: inline-flex;
@@ -352,6 +822,16 @@
   display: grid;
   gap: var(--space-1);
 }
+.combined-meaning-body > .combined-meaning-disclosures {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-4);
+}
+@media (min-width: 860px) {
+  .combined-meaning-body > .combined-meaning-disclosures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 .combined-meaning-disclosures summary > span > span {
   display: flex;
   align-items: center;
@@ -373,6 +853,59 @@
   margin: 0 0 var(--space-3);
   color: var(--ink-soft);
   line-height: 1.65;
+}
+.combined-meaning-more {
+  border: 1px solid #d5e4d8;
+  border-radius: 1.15rem;
+  background: linear-gradient(180deg, #fff 0%, #fcfefc 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    0 10px 24px -20px rgba(15, 41, 30, 0.24);
+  transition: border-color var(--motion-fast) var(--ease-standard);
+}
+.combined-meaning-more > summary {
+  min-height: 56px;
+  padding: 0 1.2rem;
+  font:
+    700 0.94rem/1.35 var(--font-plus-jakarta),
+    var(--font-be-vietnam-variable),
+    sans-serif;
+}
+.combined-meaning-more-body {
+  padding: 0 1.2rem 0.6rem;
+}
+.combined-meaning-more-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid #d1ebd7;
+  border-radius: 0.6rem;
+  background: #eff8f2;
+}
+.combined-meaning .combined-meaning-more-icon svg {
+  width: 16px;
+  height: 16px;
+  color: var(--teal-deep);
+}
+@media (hover: hover) {
+  .combined-meaning-more:hover {
+    border-color: color-mix(in srgb, var(--teal-deep) 30%, var(--line));
+  }
+}
+/* Height follows the open state in both directions where the browser can animate details content; elsewhere the content just fades in (Disclosure). */
+@supports selector(::details-content) {
+  .combined-meaning-more::details-content {
+    block-size: 0;
+    overflow: hidden;
+    transition:
+      block-size var(--motion-base) var(--ease-standard),
+      content-visibility var(--motion-base) allow-discrete;
+  }
+  .combined-meaning-more[open]::details-content {
+    block-size: auto;
+  }
 }
 .combined-meaning-detail-scores {
   display: grid;
@@ -526,16 +1059,26 @@
   .combined-meaning {
     gap: var(--space-4);
   }
-  .combined-meaning-title {
-    font-size: 1.35rem;
+  .combined-meaning-body {
+    gap: var(--space-4);
   }
-  /* Narrow columns: only the user's band keeps its score range. */
-  .combined-meaning-scale-labels > li:not(.is-active) small {
-    display: none;
+  .combined-meaning .combined-meaning-title {
+    font-size: 1.4rem !important;
   }
-  .combined-meaning-scores {
-    grid-template-columns: 1fr;
-    gap: var(--space-5);
+  .combined-meaning-hero {
+    padding: var(--space-5);
+  }
+  .combined-meaning-ring {
+    padding: 0.75rem 0.5rem;
+  }
+  .combined-meaning-score {
+    padding: 1.15rem;
+  }
+  .combined-meaning-scale-labels > li {
+    font-size: 0.72rem;
+  }
+  .combined-meaning-scale-labels small {
+    font-size: 0.68rem;
   }
   .combined-meaning-summary {
     gap: var(--space-5);
@@ -575,42 +1118,79 @@
     height: 26px;
   }
 }
-/* Result reveal, once on load, in reading order: the meaning arrives, the two
-   bands follow, then each band's level settles in place (never a left-to-right
-   sweep, so it does not read as a progress bar). Everything is still while the
-   user reads. Safety results appear at once. */
+/* Result reveal, once on load, in reading order (70 ms apart): hero, the two instrument cards, the next step, the two disclosures. Then the rings draw, the numbers settle, the marker slides to its band and the saved-Guide action takes one light sweep. Everything is still while the user reads. A safety result appears at once, with no ring, marker or sweep motion. Backwards fill only: nothing is held after the animation, so hover states stay in charge. */
 .combined-meaning:not(.priority-safety)
   :is(
     .combined-meaning-summary,
+    .combined-meaning-hero,
     .combined-meaning-score,
+    .combined-meaning-guide,
+    .combined-meaning-more,
     .combined-meaning-reassurance
   ) {
   animation: combined-meaning-arrive var(--motion-medium) var(--ease-standard)
-    both;
+    backwards;
 }
 .combined-meaning:not(.priority-safety) .combined-meaning-score {
-  animation-delay: 80ms;
+  animation-delay: 70ms;
 }
 .combined-meaning:not(.priority-safety)
   .combined-meaning-score
   + .combined-meaning-score {
   animation-delay: 140ms;
 }
-.combined-meaning:not(.priority-safety) .combined-meaning-reassurance {
-  animation-delay: 200ms;
+.combined-meaning:not(.priority-safety) .combined-meaning-guide {
+  animation-delay: 210ms;
+}
+.combined-meaning:not(.priority-safety) .combined-meaning-more {
+  animation-delay: 280ms;
 }
 .combined-meaning:not(.priority-safety)
-  .combined-meaning-scale-bars
-  > .is-active {
-  animation: combined-meaning-band var(--motion-medium) var(--ease-standard)
-    220ms both;
+  .combined-meaning-more
+  + .combined-meaning-more {
+  animation-delay: 350ms;
+}
+.combined-meaning:not(.priority-safety) .combined-meaning-reassurance {
+  animation-delay: 420ms;
+}
+.combined-meaning:not(.priority-safety) .combined-meaning-ring-fill {
+  animation: combined-meaning-ring-draw 900ms var(--ease-standard) 200ms
+    backwards;
+}
+.combined-meaning:not(.priority-safety) .combined-meaning-ring-value {
+  animation: combined-meaning-settle 450ms var(--ease-standard) 350ms backwards;
+}
+.combined-meaning:not(.priority-safety) .combined-meaning-marker {
+  animation: combined-meaning-slide 800ms var(--ease-standard) 330ms backwards;
 }
 .combined-meaning:not(.priority-safety)
   .combined-meaning-score
   + .combined-meaning-score
-  .combined-meaning-scale-bars
-  > .is-active {
-  animation-delay: 280ms;
+  .combined-meaning-marker {
+  animation-delay: 400ms;
+}
+.combined-meaning:not(.priority-safety)
+  .combined-meaning-guide:not(.is-plain)
+  .combined-meaning-primary::after {
+  animation: combined-meaning-sweep 700ms var(--ease-standard) 1100ms backwards;
+}
+@media (hover: hover) {
+  .combined-meaning-score {
+    transition:
+      transform var(--motion-base) var(--ease-standard),
+      border-color var(--motion-base) var(--ease-standard);
+  }
+  .combined-meaning-score:hover {
+    border-color: color-mix(in srgb, var(--tone) 40%, var(--line));
+    transform: translateY(-2px);
+  }
+}
+@media (hover: hover) {
+  .combined-meaning:not(.priority-safety)
+    .combined-meaning-guide:not(.is-plain)
+    .combined-meaning-primary:hover::after {
+    animation: combined-meaning-sweep-again 700ms var(--ease-standard);
+  }
 }
 @keyframes combined-meaning-arrive {
   from {
@@ -618,10 +1198,47 @@
     transform: translateY(var(--motion-distance-md));
   }
 }
-@keyframes combined-meaning-band {
+@keyframes combined-meaning-ring-draw {
   from {
-    opacity: 0.2;
-    transform: scaleY(0.3);
+    stroke-dashoffset: 100;
+  }
+}
+@keyframes combined-meaning-settle {
+  from {
+    opacity: 0;
+    transform: translateY(var(--motion-distance-sm));
+  }
+}
+@keyframes combined-meaning-slide {
+  from {
+    opacity: 0;
+    transform: translateX(calc(-1 * var(--marker-left)));
+  }
+}
+@keyframes combined-meaning-sweep {
+  0% {
+    opacity: 0;
+    transform: translateX(-120%);
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(120%);
+  }
+}
+@keyframes combined-meaning-sweep-again {
+  0% {
+    opacity: 0;
+    transform: translateX(-120%);
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(120%);
   }
 }
 @keyframes combined-meaning-busy {
@@ -655,42 +1272,21 @@
     stroke-dashoffset: 0;
   }
 }
+/* Reduced motion: no animation or movement; every end state is the resting style. */
 @media (prefers-reduced-motion: reduce) {
-  .combined-meaning:not(.priority-safety)
-    .combined-meaning-done
-    :is(circle, path) {
-    animation: none;
-  }
-  .combined-meaning-primary,
-  .combined-meaning-secondary,
-  .combined-meaning .lucide-arrow-right {
-    transition: none;
+  .combined-meaning *,
+  .combined-meaning ::after,
+  .combined-meaning-more::details-content {
+    animation: none !important;
+    transition: none !important;
   }
   .combined-meaning :is(a, button):not(:disabled):active,
   .combined-meaning-primary:hover,
+  .combined-meaning-score:hover,
+  .combined-meaning-ring:hover,
+  .combined-meaning-signals:hover,
   .combined-meaning a:hover .lucide-arrow-right,
   .combined-meaning-disclosures details:not([open]) > summary:hover > svg {
     transform: none;
-  }
-  /* Keep the reveal as a short fade; drop the movement. */
-  .combined-meaning:not(.priority-safety)
-    :is(
-      .combined-meaning-summary,
-      .combined-meaning-score,
-      .combined-meaning-reassurance
-    ) {
-    animation-name: combined-meaning-fade;
-  }
-  .combined-meaning:not(.priority-safety)
-    .combined-meaning-scale-bars
-    > .is-active,
-  .combined-meaning button[aria-busy='true'] .lucide-rotate-ccw,
-  .combined-meaning-spin {
-    animation: none;
-  }
-}
-@keyframes combined-meaning-fade {
-  from {
-    opacity: 0;
   }
 }

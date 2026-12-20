@@ -6,7 +6,13 @@ const markerKey = 'mentalbridge.anonymous-claim'
 
 async function setPendingMarker(page: Page) {
   await page.addInitScript((key) => {
-    window.localStorage.setItem(key, String(Date.now() + 60 * 60 * 1000))
+    window.localStorage.setItem(
+      key,
+      JSON.stringify({
+        expiresAt: Date.now() + 60 * 60 * 1000,
+        email: 'member@example.com',
+      }),
+    )
   }, markerKey)
 }
 /** A signed-in account with no Care profile: records PUT /care/profile; the claim step is held out of the way. */

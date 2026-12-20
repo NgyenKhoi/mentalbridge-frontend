@@ -250,7 +250,7 @@ test('MB-667 post-screening tab and Results share the exact saved Meaning UI', a
     panel.getByRole('heading', { name: meaning.baseMeaning.text }),
   ).toBeVisible()
   const cards = panel.locator('.combined-meaning-score')
-  const summary = panel.locator('.combined-meaning-summary')
+  const summary = panel.locator('.combined-meaning-body')
   const scoresMarkup = await panel
     .locator('.combined-meaning-scores')
     .innerHTML()
@@ -258,14 +258,15 @@ test('MB-667 post-screening tab and Results share the exact saved Meaning UI', a
   for (const width of [1440, 1280, 768, 640, 375]) {
     await page.setViewportSize({ width, height: 900 })
     await expectNoHorizontalOverflow(page)
-    // The two bands sit inside the white meaning card, after the meaning.
-    // The shell theme paints every summary surface; only require it to be white.
-    await expect(summary).toHaveCSS('background-color', /^rgba?\(255, 255, 255/)
+    // The hero banner leads, then the two instrument cards (side by side from 900px, equal height).
+    await expect(summary.locator('.combined-meaning-hero')).toBeVisible()
     await expect(summary.locator('.combined-meaning-score')).toHaveCount(2)
     const first = (await cards.nth(0).boundingBox())!
     const second = (await cards.nth(1).boundingBox())!
-    if (width > 700) expect(Math.abs(first.y - second.y)).toBeLessThan(2)
-    else expect(second.y).toBeGreaterThan(first.y + first.height)
+    if (width >= 900) {
+      expect(Math.abs(first.y - second.y)).toBeLessThan(2)
+      expect(Math.abs(first.height - second.height)).toBeLessThan(2)
+    } else expect(second.y).toBeGreaterThan(first.y + first.height)
     const compositionBox = (await panel
       .locator('.combined-meaning')
       .boundingBox())!
@@ -289,7 +290,7 @@ test('MB-667 post-screening tab and Results share the exact saved Meaning UI', a
   expect(
     sameLevel(await page.locator('.combined-meaning-scores').innerHTML()),
   ).toBe(sameLevel(scoresMarkup))
-  expect(await page.locator('.combined-meaning-summary').textContent()).toBe(
+  expect(await page.locator('.combined-meaning-body').textContent()).toBe(
     summaryContent,
   )
   await page.getByRole('link', { name: /Quay lại lịch sử sàng lọc/ }).click()

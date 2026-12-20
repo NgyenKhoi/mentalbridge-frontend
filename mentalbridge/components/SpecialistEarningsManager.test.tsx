@@ -19,6 +19,10 @@ const api = vi.hoisted(() => ({
 vi.mock('@/features/specialist-earnings/api/browser-client', () => ({
   specialistEarningsBrowserClient: api,
 }))
+const profile = vi.hoisted(() => ({ own: vi.fn() }))
+vi.mock('@/features/specialist-profile/api/browser-client', () => ({
+  browserConsultation: profile,
+}))
 
 const response = {
   currency: 'VND' as const,
@@ -63,6 +67,7 @@ describe('SpecialistEarningsManager', () => {
     api.get.mockResolvedValue(response)
     api.saveDestination.mockResolvedValue(response.destination)
     api.createPayout.mockResolvedValue(response)
+    profile.own.mockRejectedValue(new Error('offline'))
   })
 
   async function openWithdraw(user: ReturnType<typeof userEvent.setup>) {
@@ -326,6 +331,67 @@ describe('SpecialistEarningsManager', () => {
     expect(screen.getByLabelText('Số điện thoại MoMo')).toHaveValue('')
     expect(screen.queryByLabelText('Mã ngân hàng')).not.toBeInTheDocument()
     expect(api.saveDestination).not.toHaveBeenCalled()
+  })
+
+  it('opens the update form with the current type, bank and profile name, and the masked account as a hint', async () => {
+    api.get.mockResolvedValue({
+      ...response,
+      destination: {
+        ...response.destination,
+        destinationType: 'BANK_ACCOUNT' as const,
+        displayHint: '•••• 7890',
+        bankCode: 'VCB',
+        bankName: 'Vietcombank',
+      },
+    })
+    profile.own.mockResolvedValue({ data: { displayName: 'Nguyễn Thị An' } })
+    const user = userEvent.setup()
+    render(<SpecialistEarningsManager />)
+    await user.click(
+      await screen.findByRole('button', { name: 'Cập nhật nơi nhận tiền' }),
+    )
+    expect(
+      screen.getByRole('radio', { name: 'Tài khoản ngân hàng' }),
+    ).toBeChecked()
+    expect(screen.getByLabelText('Mã ngân hàng')).toHaveValue('VCB')
+    await waitFor(() =>
+      expect(
+        screen.getByLabelText('Tên chủ tài khoản hoặc chủ ví'),
+      ).toHaveValue('Nguyễn Thị An'),
+    )
+    const reference = screen.getByLabelText('Số tài khoản')
+    expect(reference).toHaveValue('')
+    expect(reference).toHaveAttribute('placeholder', '•••• 7890')
+    expect(
+      screen.getByText('Nhập lại số tài khoản đầy đủ để lưu thay đổi.'),
+    ).toBeInTheDocument()
+    // The full number is never prefilled, so it must be retyped before saving.
+    await user.click(screen.getByRole('button', { name: 'Lưu thông tin nhận' }))
+    expect(screen.getByLabelText('Số tài khoản')).toHaveFocus()
+    expect(api.saveDestination).not.toHaveBeenCalled()
+  })
+
+  it('keeps what the user typed when the profile name arrives late', async () => {
+    let resolveProfile!: (value: unknown) => void
+    profile.own.mockReturnValue(
+      new Promise((resolve) => {
+        resolveProfile = resolve
+      }),
+    )
+    const user = userEvent.setup()
+    render(<SpecialistEarningsManager />)
+    await user.click(
+      await screen.findByRole('button', { name: 'Cập nhật nơi nhận tiền' }),
+    )
+    await user.type(
+      screen.getByLabelText('Tên chủ tài khoản hoặc chủ ví'),
+      'Lê Văn B',
+    )
+    resolveProfile({ data: { displayName: 'Nguyễn Thị An' } })
+    await waitFor(() => expect(profile.own).toHaveBeenCalled())
+    expect(screen.getByLabelText('Tên chủ tài khoản hoặc chủ ví')).toHaveValue(
+      'Lê Văn B',
+    )
   })
 
   it('validates and focuses the invalid input; keeps Vietnamese holder names', async () => {
