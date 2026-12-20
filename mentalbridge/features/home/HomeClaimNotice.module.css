@@ -3,6 +3,8 @@
   justify-items: center;
   gap: var(--space-3);
   max-width: 420px;
+  /* The shared Dialog panel is wider than this column: centre it instead of hugging the left edge. */
+  margin-inline: auto;
   padding: 36px 32px 28px;
   color: var(--ink);
   text-align: center;
