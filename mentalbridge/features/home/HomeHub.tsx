@@ -4,6 +4,8 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { hasPendingAnonymousClaim } from '@/features/assessment/api/anonymous-claim'
+import { getCareProfile } from '@/features/assessment/api/browser-care'
+import { ApiError } from '@/lib/api/api-error'
 import type { HomeNextStep } from '@/features/assessment/api/care-contract'
 import type { PublicResourceSummary } from '@/features/resources/api/browser-resources'
 import { PlanEmotionCheckIn } from '@/features/emotion-check-in/PlanEmotionCheckIn'
@@ -16,6 +18,7 @@ import HomeNextStepCard from './HomeNextStepCard'
 import { HomeGreeting } from './HomeGreeting'
 import { HomeEmotionSection } from './HomeEmotionSection'
 import { HomeCheckInDialog } from './HomeCheckInDialog'
+import { HomeClaimNotice } from './HomeClaimNotice'
 import { HomeResources } from './HomeResources'
 import { HomeUpcomingAppointment } from './HomeUpcomingAppointment'
 import { HomeLookBackEntry } from './HomeLookBackEntry'
@@ -79,10 +82,28 @@ export function HomeLoading() {
 
 export function HomeHub() {
   const router = useRouter()
-  // Google sign-in lands here from the server: like LoginForm, a pending "save my result" goes to the claim step.
+  // A pending "save my result" goes to the claim step once a Care profile exists; until then Care saves
+  // nothing, so Home explains why and leads to the profile step of the screening flow.
+  const [claimNeedsProfile, setClaimNeedsProfile] = useState(false)
   useEffect(() => {
-    if (hasPendingAnonymousClaim())
-      router.replace('/assessment/anonymous/claim')
+    if (!hasPendingAnonymousClaim()) return
+    let active = true
+    void getCareProfile()
+      .then((profile) => profile !== null)
+      .catch((error: unknown) =>
+        error instanceof ApiError && error.code === 'PROFILE_NOT_FOUND'
+          ? false
+          : // Any other failure: the claim step owns retry and error copy.
+            true,
+      )
+      .then((hasProfile) => {
+        if (!active) return
+        if (hasProfile) router.replace('/assessment/anonymous/claim')
+        else setClaimNeedsProfile(true)
+      })
+    return () => {
+      active = false
+    }
   }, [router])
   const search = useSearchParams()
   const planEmotion = ['occurrenceId', 'actionId', 'localDate'].some((key) =>
@@ -209,6 +230,7 @@ export function HomeHub() {
           }}
         />
       )}
+      {claimNeedsProfile && <HomeClaimNotice />}
       <div className="home-secondary-row" data-page-motion="off">
         <HomeResources
           home={home}

@@ -107,7 +107,8 @@ describe('AnonymousClaim', () => {
       ),
     )
     render(<AnonymousClaim />)
-    await waitFor(() => expect(replace).toHaveBeenCalledWith('/initial-check'))
+    // Home explains the wait and leads to the profile step of the screening flow.
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/dashboard'))
     expect(hasPendingAnonymousClaim()).toBe(true)
   })
 
