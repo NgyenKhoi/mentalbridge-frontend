@@ -283,6 +283,7 @@ describe('NotificationBell', () => {
         expect.objectContaining({
           title: 'Một bông hoa vừa nở trong khu vườn của bạn',
           description: 'Trang viết đầu tiên',
+          tone: 'celebrate',
           action: {
             label: 'Xem hoa',
             href: '/achievements?highlight=journal.first-entry',

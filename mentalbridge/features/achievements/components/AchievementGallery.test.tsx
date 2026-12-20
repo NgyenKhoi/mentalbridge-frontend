@@ -16,9 +16,10 @@ import { gardenFixture } from '../testing/garden-fixture'
 import AchievementGallery from './AchievementGallery'
 
 const api = vi.hoisted(() => ({ getAchievements: vi.fn() }))
-const nav = vi.hoisted(() => ({ query: '' }))
+const nav = vi.hoisted(() => ({ query: '', replace: vi.fn() }))
 vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(nav.query),
+  useRouter: () => ({ replace: nav.replace }),
 }))
 vi.mock('../api/browser-achievements', () => api)
 vi.mock('next/dynamic', () => ({
@@ -266,17 +267,53 @@ describe('AchievementGallery', () => {
     expect(Element.prototype.scrollIntoView).toHaveBeenCalledWith(
       expect.objectContaining({ behavior: 'smooth', block: 'center' }),
     )
+    // Focus goes to the visible garden region, not the offscreen card button.
     await waitFor(() =>
       expect(
-        within(card).getByRole('button', { name: /^Khám phá ba/ }),
+        screen.getByRole('region', {
+          name: /đang chỉ vào Khám phá ba tài nguyên khác nhau/,
+        }),
       ).toHaveFocus(),
     )
+    // The param is dropped so the same link works again later.
+    expect(nav.replace).toHaveBeenCalledWith('/achievements', { scroll: false })
     // Choosing another flower clears the emphasis.
     const user = userEvent.setup()
     await user.click(
       screen.getAllByRole('button', { name: /^Xem trong vườn: / })[0],
     )
     expect(card).toHaveAttribute('data-highlighted', 'false')
+  })
+
+  it('handles the same highlight link again after the param was dropped', async () => {
+    nav.query = 'highlight=resource.variety-3'
+    const { rerender } = render(<AchievementGallery />)
+    const id = 'achievement-card-resource.variety-3'
+    await waitFor(() =>
+      expect(document.getElementById(id)).toHaveAttribute(
+        'data-highlighted',
+        'true',
+      ),
+    )
+    const user = userEvent.setup()
+    await user.click(
+      screen.getAllByRole('button', { name: /^Xem trong vườn: / })[0],
+    )
+    expect(document.getElementById(id)).toHaveAttribute(
+      'data-highlighted',
+      'false',
+    )
+    nav.query = ''
+    rerender(<AchievementGallery />)
+    nav.query = 'highlight=resource.variety-3'
+    rerender(<AchievementGallery />)
+    await waitFor(() =>
+      expect(document.getElementById(id)).toHaveAttribute(
+        'data-highlighted',
+        'true',
+      ),
+    )
+    expect(nav.replace).toHaveBeenCalledTimes(2)
   })
 
   it('ignores a highlight for an unknown flower', async () => {

@@ -11,7 +11,7 @@ import {
 } from 'react'
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
-import { useSearchParams } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import {
   Bird,
   Fish,
@@ -93,6 +93,7 @@ export default function AchievementGallery() {
   const [selectionNotice, setSelectionNotice] = useState('')
   // The flower a notification or link pointed at; cleared by choosing another.
   const [highlightId, setHighlightId] = useState<string | null>(null)
+  const router = useRouter()
   const highlightParam = useSearchParams()?.get('highlight') ?? null
   const handledHighlight = useRef<string | null>(null)
   const latestRead = useRef(0)
@@ -170,6 +171,10 @@ export default function AchievementGallery() {
   )
   const stats = useMemo(() => gardenStats(milestones), [milestones])
   const latest = milestones.find((milestone) => milestone.isLatest) ?? null
+  const highlightedItem =
+    (highlightId &&
+      collection?.items.find((entry) => entry.definitionId === highlightId)) ||
+    null
   const selected =
     milestones.find((milestone) => milestone.id === selectedId) ?? null
   useEffect(() => {
@@ -189,16 +194,15 @@ export default function AchievementGallery() {
       setHighlightId(highlightParam)
       setSelectionNotice(`${item.title}. ${statusLabel[item.status]}.`)
       scrollToGarden(galleryRef.current)
+      // Drop the param so the same link, used again later, is handled again.
+      router.replace('/achievements', { scroll: false })
     }, 0)
     return () => window.clearTimeout(timer)
-  }, [collection, highlightParam])
+  }, [collection, highlightParam, router])
   useEffect(() => {
     if (!highlightId) return
     const timer = window.setTimeout(() => {
-      document
-        .getElementById(`achievement-card-${highlightId}`)
-        ?.querySelector('button')
-        ?.focus({ preventScroll: true })
+      galleryRef.current?.focus({ preventScroll: true })
     }, 0)
     return () => window.clearTimeout(timer)
   }, [highlightId])
@@ -380,7 +384,12 @@ export default function AchievementGallery() {
       <section
         className={styles.garden}
         ref={galleryRef}
-        aria-label="Khu vườn đang nở hoa của bạn"
+        tabIndex={-1}
+        aria-label={
+          highlightedItem
+            ? `Khu vườn đang nở hoa của bạn, đang chỉ vào ${highlightedItem.title}`
+            : 'Khu vườn đang nở hoa của bạn'
+        }
       >
         <header className={styles.gardenHeader}>
           <div>

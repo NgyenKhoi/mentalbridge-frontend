@@ -204,6 +204,8 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .highlightCallout {
+    opacity: 1;
+    translate: 0 0;
     transition: none;
   }
   .frame button {

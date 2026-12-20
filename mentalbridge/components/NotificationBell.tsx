@@ -130,7 +130,7 @@ export default function NotificationBell({
                   ? 'Một bông hoa vừa nở trong khu vườn của bạn'
                   : newest.title,
                 description: newest.body,
-                tone: 'info',
+                tone: earned ? 'celebrate' : 'info',
                 ...(newest.action
                   ? {
                       action: {

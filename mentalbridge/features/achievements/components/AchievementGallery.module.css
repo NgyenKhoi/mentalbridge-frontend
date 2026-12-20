@@ -466,19 +466,8 @@
   }
 }
 
-/* A flower opened from a notification: one soft lift, then a quiet outline. */
+/* A flower opened from a notification keeps a quiet outline. */
 .card[data-highlighted='true'] {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
-  animation: cardLift var(--motion-medium) var(--ease-standard) 1;
-}
-@keyframes cardLift {
-  40% {
-    transform: translateY(calc(var(--motion-distance-sm) * -1));
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .card[data-highlighted='true'] {
-    animation: none;
-  }
 }

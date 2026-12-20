@@ -192,6 +192,16 @@ export function GardenCanvas3D({
     wakeRef.current?.()
   }, [selectedId])
 
+  // A narrow screen starts a highlight with the dock folded so it hides nothing.
+  useEffect(() => {
+    if (!highlightId) return
+    const timer = window.setTimeout(() => {
+      if (window.matchMedia('(max-width: 767px)').matches)
+        setDockCollapsed(true)
+    }, 0)
+    return () => window.clearTimeout(timer)
+  }, [highlightId])
+
   useEffect(() => {
     highlightRef.current = highlightId
     // The callout mounts after hover ends or a flower is chosen: draw it once.
@@ -869,7 +879,8 @@ export function GardenCanvas3D({
         _projVec.copy(highlighted.worldTopPos).project(camera)
         callout.style.left = `${Math.max(110, Math.min(width - 110, ((_projVec.x + 1) / 2) * width))}px`
         callout.style.top = `${Math.max(46, Math.min(height - 96, ((-_projVec.y + 1) / 2) * height - 14))}px`
-        callout.dataset.ready = 'true'
+        // Fade in only once the flower is drawn and the camera has settled on it.
+        if (!cameraGlideRef.current.active) callout.dataset.ready = 'true'
       }
 
       drawing = false
@@ -1006,6 +1017,7 @@ export function GardenCanvas3D({
             key={highlightId}
             ref={calloutRef}
             className={`${styles.callout} ${styles.highlightCallout}`}
+            aria-hidden="true"
           >
             <strong>{highlightedMilestone.title}</strong>
             <span>{stageLabel(highlightedMilestone)}</span>
