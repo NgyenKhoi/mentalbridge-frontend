@@ -68,19 +68,32 @@ describe('PlanChapterOutcome', () => {
     expect(
       screen.queryByText(/nhẹ hơn tuần đầu|nặng hơn|Chưa đổi nhiều/),
     ).toBeNull()
-    expect(
-      screen.getByText('Cảm xúc tuần 1: 2,8 / 5, tuần 2: 4,0 / 5'),
-    ).toBeInTheDocument()
+    expect(screen.getByText('Cảm xúc trung bình')).toBeInTheDocument()
+    expect(screen.getByText('2,8 / 5')).toBeInTheDocument()
+    expect(screen.getByText('4,0 / 5')).toBeInTheDocument()
+    expect(screen.getByText('+1,2 điểm')).toBeInTheDocument()
   })
 
   it('says how long a heavy day takes to settle, with the week before', () => {
     const levels = [2, 3, 4, 4, 4, 4, 4, 1, null, 3, 4, 4, 4, 4]
     render(<PlanChapterOutcome chapter={chapter(levels)} />)
     expect(
-      screen.getByText(
-        'Sau một ngày nặng, bạn cần khoảng 2,0 ngày để ổn lại (tuần trước 1,0).',
-      ),
+      screen.getByText('Thời gian ổn lại sau một ngày nặng'),
     ).toBeInTheDocument()
+    expect(screen.getByText('1,0 ngày')).toBeInTheDocument()
+    expect(screen.getByText('2,0 ngày')).toBeInTheDocument()
+    expect(screen.getByText('Chậm hơn 1,0 ngày')).toBeInTheDocument()
+  })
+
+  it('says a heavy day settles faster, or the same, without colouring either', () => {
+    const faster = [2, null, null, null, null, 3, 3, 2, 3, 3, 3, 3, 3, 3]
+    const { rerender } = render(
+      <PlanChapterOutcome chapter={chapter(faster)} />,
+    )
+    expect(screen.getByText('Nhanh hơn 4,0 ngày')).toBeInTheDocument()
+    const same = [2, 3, 3, 3, 3, 3, 3, 2, 3, 3, 3, 3, 3, 3]
+    rerender(<PlanChapterOutcome chapter={chapter(same)} />)
+    expect(screen.getByText('Như tuần trước')).toBeInTheDocument()
   })
 
   it('never turns a band that went up into a verdict on the chặng', () => {
@@ -106,10 +119,9 @@ describe('PlanChapterOutcome', () => {
       },
     } as LookBackChapter
     render(<PlanChapterOutcome chapter={own} />)
-    expect(
-      screen.getByText('Bạn tự thấy: Dễ chịu hơn trước'),
-    ).toBeInTheDocument()
-    expect(screen.queryByText('Bạn tự thấy: Nặng hơn')).toBeNull()
+    expect(screen.getByText('Bạn tự thấy:')).toBeInTheDocument()
+    expect(screen.getByText('Dễ chịu hơn trước')).toBeInTheDocument()
+    expect(screen.queryByText('Nặng hơn')).toBeNull()
   })
 
   it('says how many of the completed activities helped, counted past the three examples', () => {
@@ -188,7 +200,7 @@ describe('PlanChapterOutcome', () => {
       ],
     }
     render(<PlanChapterOutcome chapter={chapter(BETTER)} />)
-    expect(screen.getByText('Bạn tự thấy: Nhẹ hơn')).toBeInTheDocument()
+    expect(screen.getByText('Nhẹ hơn')).toBeInTheDocument()
   })
 })
 
@@ -201,8 +213,8 @@ describe('PlanChapterOutcome same-day stress chặng', () => {
       ],
     }
     render(<PlanChapterOutcome chapter={chapter(BETTER)} />)
-    expect(screen.getByText('Bạn tự thấy: Nhẹ hơn')).toBeInTheDocument()
-    expect(screen.queryByText('Bạn tự thấy: Nặng hơn')).toBeNull()
+    expect(screen.getByText('Nhẹ hơn')).toBeInTheDocument()
+    expect(screen.queryByText('Nặng hơn')).toBeNull()
   })
 
   it('shows no self-rating when only a stress chặng has one', () => {
