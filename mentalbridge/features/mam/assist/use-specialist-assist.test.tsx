@@ -14,6 +14,7 @@ import {
   resetAssist,
   waitForKind,
 } from './assist-test-kit'
+import { TASKS_HREF } from './assist-help'
 import { GONE_COPY, NETWORK_COPY } from './assist-slot-flow'
 import { useSpecialistAssist } from './use-specialist-assist'
 
@@ -103,6 +104,59 @@ describe('useSpecialistAssist', () => {
     )
   })
 
+  it('shows the proposed specialist’s rating on the confirm card, with a decimal comma', async () => {
+    mocks.list.mockResolvedValue({
+      items: [
+        { ...item, ratingAggregate: { averageRating: 4.8, ratingCount: 23 } },
+      ],
+    })
+    const offer = mountOffer(() => useSpecialistAssist())
+    await toConfirm(offer)
+    const confirm = offer.spec()?.body
+    if (confirm?.kind !== 'confirm') throw new Error('confirm expected')
+    expect(confirm.rows).toContainEqual({
+      term: 'Đánh giá',
+      detail: '★ 4,8 · 23 đánh giá',
+    })
+  })
+
+  it('"Nhờ Mầm giúp" brings the offer back after "Để sau", as a two-choice ask', async () => {
+    const offer = mountOffer(() => useSpecialistAssist())
+    await waitForKind(offer.spec, 'choices')
+    await pressButton(offer.spec(), 'Để sau')
+    expect(offer.spec()).toBeNull()
+    await act(async () => offer.hook().askHelp?.())
+    expect(offer.spec()?.text).toBe('Bạn muốn Mầm giúp gì nè?')
+    expect(buttonsOf(offer.spec()).map((b) => [b.label, b.href])).toEqual([
+      ['Đặt lịch với chuyên gia', undefined],
+      ['Làm các việc còn lại trong kế hoạch', TASKS_HREF],
+      ['Để sau', undefined],
+    ])
+    await pressButton(offer.spec(), 'Đặt lịch với chuyên gia')
+    await waitForKind(offer.spec, 'choices')
+    expect(offer.spec()?.text).toBe('Tìm lịch trống giúp bạn nhé?')
+    expect(
+      localStorage.getItem('mentalbridge_mam_assist-later-specialists:acct-1'),
+    ).toBe('')
+  })
+
+  it('"Để sau" on the two-choice ask silences the day again', async () => {
+    const offer = mountOffer(() => useSpecialistAssist())
+    await waitForKind(offer.spec, 'choices')
+    await act(async () => offer.hook().askHelp?.())
+    await pressButton(offer.spec(), 'Để sau')
+    expect(offer.spec()).toBeNull()
+  })
+
+  it('"?mam=book" (askBook) starts the booking ask again after "Để sau"', async () => {
+    const offer = mountOffer(() => useSpecialistAssist())
+    await waitForKind(offer.spec, 'choices')
+    await pressButton(offer.spec(), 'Để sau')
+    await act(async () => offer.hook().askBook?.())
+    await waitForKind(offer.spec, 'choices')
+    expect(offer.spec()?.text).toBe('Tìm lịch trống giúp bạn nhé?')
+  })
+
   it('shows at most three slots, in the server order', async () => {
     mocks.list.mockResolvedValue({
       items: [
@@ -175,12 +229,14 @@ describe('useSpecialistAssist', () => {
     if (confirm?.kind !== 'confirm') throw new Error('confirm expected')
     expect(confirm.rows.map((row) => row.term)).toEqual([
       'Chuyên gia',
+      'Đánh giá',
       'Thời gian',
       'Hình thức',
       'Buổi trong gói',
       'Lịch đang giữ',
     ])
-    expect(confirm.rows[3].detail).toBe('Dùng 1 buổi · còn 3')
+    expect(confirm.rows[1].detail).toBe('Chưa có đánh giá')
+    expect(confirm.rows[4].detail).toBe('Dùng 1 buổi · còn 3')
     await pressButton(offer.spec(), 'Đặt giúp mình')
     expect(mocks.detail).toHaveBeenCalledWith('sp-1', expect.any(Object))
     expect(mocks.request).toHaveBeenCalledTimes(1)

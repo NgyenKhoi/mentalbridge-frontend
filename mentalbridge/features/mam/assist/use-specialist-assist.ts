@@ -6,18 +6,21 @@ import { getSupportEvaluationHistory } from '@/features/assessment/api/browser-c
 import { appointmentBrowserClient } from '@/features/appointments/api/browser-client'
 import { appointmentModalityLabel } from '@/features/appointments/model/appointment-view'
 import { specialistDiscoveryBrowserClient } from '@/features/specialist-discovery/api/browser-client'
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { dispatchMamMoment } from '../mam-moments'
+import { TASKS_HREF, helpSpec } from './assist-help'
 import {
   codeCopy,
   dayBounds,
   flattenSlots,
+  ratingLabel,
   rereadSlot,
   slotTimeLabel,
   useAssistSlotFlow,
 } from './assist-slot-flow'
-import { usePublishMamAssist } from './mam-assist'
+import { useAssistGate, usePublishMamAssist } from './mam-assist'
 
+/** `askHelp`: the page's "Nhờ Mầm giúp" button; `askBook`: starts the booking ask (`?mam=book`). Both null while Mầm is hidden. */
 export function useSpecialistAssist({
   originatingPlanActionId,
   onBooked,
@@ -27,6 +30,8 @@ export function useSpecialistAssist({
 }> = {}) {
   // undefined: no evaluation (or Care unavailable), the neutral list; null: not read yet.
   const evaluation = useRef<string | undefined | null>(null)
+  const [help, setHelp] = useState(false)
+  const gate = useAssistGate('specialists')
   const spec = useAssistSlotFlow({
     page: 'specialists',
     enabled: true,
@@ -61,6 +66,7 @@ export function useSpecialistAssist({
             : null,
     confirmRows: (choice, account) => [
       { term: 'Chuyên gia', detail: choice.specialistName },
+      { term: 'Đánh giá', detail: ratingLabel(choice.rating) },
       {
         term: 'Thời gian',
         detail: slotTimeLabel(choice.startAt, choice.timezone),
@@ -97,5 +103,26 @@ export function useSpecialistAssist({
       onBooked?.()
     },
   })
-  usePublishMamAssist(spec)
+  const later = () => {
+    gate.later()
+    setHelp(false)
+  }
+  usePublishMamAssist(
+    help && gate.open
+      ? helpSpec({
+          book: { onClick: () => setHelp(false) },
+          tasks: { href: TASKS_HREF },
+          onLater: later,
+        })
+      : spec,
+  )
+  return {
+    askHelp: gate.canAsk
+      ? () => {
+          gate.reopen()
+          setHelp(true)
+        }
+      : null,
+    askBook: gate.canAsk ? gate.reopen : null,
+  }
 }

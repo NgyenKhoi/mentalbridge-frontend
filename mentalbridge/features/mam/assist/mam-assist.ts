@@ -159,29 +159,61 @@ const laterKey = (page: string, accountId: string) =>
 export const assistSilencedToday = (page: string, accountId: string) =>
   readMamDaily(laterKey(page, accountId)) === localToday()
 
-export const silenceAssistToday = (page: string, accountId: string) =>
+// Bumped when a silence is written or cleared, so every gate re-reads the day's key.
+let silenceVersion = 0
+const silenceChanged = () => {
+  silenceVersion += 1
+  emit()
+}
+
+export const silenceAssistToday = (page: string, accountId: string) => {
   writeMamDaily(laterKey(page, accountId), localToday())
+  silenceChanged()
+}
+
+const reopenedPages = new Map<string, number>()
+
+/**
+ * The user asked Mầm for help on this page: today's "Để sau" no longer holds (an empty value is not today) and the
+ * page's flows start over (`useAssistGate(page).reopened` changes).
+ */
+export const reopenAssist = (page: string, accountId: string) => {
+  writeMamDaily(laterKey(page, accountId), '')
+  reopenedPages.set(page, (reopenedPages.get(page) ?? 0) + 1)
+  silenceChanged()
+}
 
 /**
  * Whether Mầm may offer anything now: a signed-in dock, not hidden, no modal, hidden tab, dirty form or safety
- * surface (the same gates as the moments), and not silenced by "Để sau" today. `later` writes that silence.
+ * surface (the same gates as the moments), and not silenced by "Để sau" today. `later` writes that silence;
+ * `reopen` lifts it (the page's "Nhờ Mầm giúp" button); `canAsk` is true while that button may show.
  */
 export function useAssistGate(page: string) {
   const accountId = useMamAccountId()
   const { hidden } = useMamPreferences()
   const suppressed = useMamSuppressed()
   const away = useMamAway()
-  const [silenced, setSilenced] = useState<string | null>(null)
-  const quiet =
-    accountId !== null &&
-    (silenced === accountId || assistSilencedToday(page, accountId))
+  useSyncExternalStore(
+    subscribe,
+    () => silenceVersion,
+    () => 0,
+  )
+  const quiet = accountId !== null && assistSilencedToday(page, accountId)
   const open = accountId !== null && !hidden && !suppressed && !away && !quiet
   const later = () => {
-    if (!accountId) return
-    silenceAssistToday(page, accountId)
-    setSilenced(accountId)
+    if (accountId) silenceAssistToday(page, accountId)
   }
-  return { accountId, open, later }
+  const reopen = () => {
+    if (accountId) reopenAssist(page, accountId)
+  }
+  return {
+    accountId,
+    open,
+    later,
+    reopen,
+    reopened: reopenedPages.get(page) ?? 0,
+    canAsk: accountId !== null && !hidden,
+  }
 }
 
 export type AssistPlan = Readonly<{

@@ -63,7 +63,7 @@ export default async function SupportPlanPage({
         preferKind={parseReviewPreference(values.prefer)}
       />
     ) : (
-      <SupportPlanWorkspace mamEnabled />
+      <SupportPlanWorkspace mamEnabled askTasks={values.mam === 'tasks'} />
     )
   const emotion = parseEmotionPlanOrigin(query)
   return emotion ? (
