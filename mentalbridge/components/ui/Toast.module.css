@@ -15,7 +15,8 @@
 }
 
 .notificationRegion {
-  top: var(--space-5);
+  /* Below the app header (72px) so the bell and avatar stay reachable. */
+  top: calc(72px + var(--space-3));
   right: var(--space-5);
 }
 
@@ -177,7 +178,7 @@
   }
 
   .notificationRegion {
-    top: 12px;
+    top: calc(66px + var(--space-3));
   }
 }
 
