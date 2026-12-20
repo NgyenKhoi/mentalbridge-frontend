@@ -10,7 +10,13 @@ type ActionToastProps = Readonly<{
   onDismiss: (id: string) => void
 }>
 
-const symbols = { success: '✓', error: '!', warning: '!', info: 'i' } as const
+const symbols = {
+  success: '✓',
+  error: '!',
+  warning: '!',
+  info: 'i',
+  celebrate: 'i', // flower icon is notification-only
+} as const
 
 export function ActionToast({ items, onDismiss }: ActionToastProps) {
   return (

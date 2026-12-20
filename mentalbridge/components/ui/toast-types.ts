@@ -1,4 +1,4 @@
-export type ToastTone = 'success' | 'error' | 'warning' | 'info'
+export type ToastTone = 'success' | 'error' | 'warning' | 'info' | 'celebrate'
 
 export type ToastInput = Readonly<{
   title: string
