@@ -40,18 +40,21 @@ function initials(name: string) {
 /** "Hôm nay, 07:00" / "Ngày mai, 08:30" / "T5, 2/1, 09:00". */
 export function slotLabel(startAt: string) {
   const date = new Date(startAt)
+  // Calendar days are compared in Vietnam time, like the labels themselves.
+  const dayKey = (value: Date) =>
+    new Intl.DateTimeFormat('en-CA', { timeZone: VIETNAM_TIME_ZONE }).format(
+      value,
+    )
   const now = new Date()
-  const tomorrow = new Date(now)
-  tomorrow.setDate(tomorrow.getDate() + 1)
+  const tomorrow = new Date(now.getTime() + 24 * 60 * 60 * 1000)
   const time = new Intl.DateTimeFormat('vi-VN', {
     hour: '2-digit',
     minute: '2-digit',
     hour12: false,
     timeZone: VIETNAM_TIME_ZONE,
   }).format(date)
-  if (date.toDateString() === now.toDateString()) return `Hôm nay, ${time}`
-  if (date.toDateString() === tomorrow.toDateString())
-    return `Ngày mai, ${time}`
+  if (dayKey(date) === dayKey(now)) return `Hôm nay, ${time}`
+  if (dayKey(date) === dayKey(tomorrow)) return `Ngày mai, ${time}`
   const day = new Intl.DateTimeFormat('vi-VN', {
     weekday: 'short',
     day: 'numeric',

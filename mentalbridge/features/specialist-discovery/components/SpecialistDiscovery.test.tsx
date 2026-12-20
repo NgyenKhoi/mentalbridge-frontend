@@ -886,10 +886,9 @@ describe('SpecialistDiscovery', () => {
       twoSpecialists()
       renderDiscovery()
       const hero = await screen.findByTestId('featured-specialist')
-      const chip = within(hero)
-        .getAllByRole('button')
-        .find((button) => /^Th 7/.test(button.textContent ?? ''))
-      await user.click(chip!)
+      // Second chip (not the default first slot); weekday text differs across ICU builds.
+      const chip = within(hero).getAllByRole('button', { name: / với / })[1]
+      await user.click(chip)
       const dialog = await screen.findByRole('dialog')
       const radios = await within(dialog).findAllByRole('radio')
       expect(
