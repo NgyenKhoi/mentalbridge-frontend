@@ -528,6 +528,7 @@
 .guide {
   display: flex;
   min-width: 0;
+  align-self: start;
   flex-direction: column;
   gap: 10px;
   border: 1px solid #c9e0d0;
