@@ -200,6 +200,30 @@ describe('Google sign-in BFF routes', () => {
     },
   )
 
+  it('flags an account Identity has just created for the anonymous result claim', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(json(tokenPair))
+        .mockResolvedValueOnce(
+          json({ ...account(['USER']), createdAt: new Date().toISOString() }),
+        ),
+    )
+
+    const response = await callback(
+      request(
+        '/api/identity/google/callback?code=c0de&state=s1',
+        `s1.${'v'.repeat(43)}`,
+      ),
+    )
+
+    expect(response.status).toBe(303)
+    expect(response.headers.get('set-cookie') ?? '').toMatch(
+      /mb_new_google_account=1; Path=\/; Expires=[^;]+; Max-Age=300; SameSite=lax/,
+    )
+  })
+
   it('signs in, sets session cookies and opens the account workspace', async () => {
     const upstream = vi
       .fn()
@@ -221,6 +245,8 @@ describe('Google sign-in BFF routes', () => {
     )
     expect(setCookie).toContain('mentalbridge_access=access-secret')
     expect(setCookie).toMatch(/mentalbridge_google_oauth=;/)
+    // An existing account never gets the new-account flag, so it cannot claim an anonymous result.
+    expect(setCookie).not.toContain('mb_new_google_account')
     expect(JSON.parse(upstream.mock.calls[0]?.[1]?.body as string)).toEqual({
       code: 'c0de',
       codeVerifier: 'v'.repeat(43),

@@ -50,8 +50,27 @@ export function bindPendingAnonymousClaim(email: string, now = Date.now()) {
   if (marker) writeMarker({ ...marker, email: email.trim().toLowerCase() })
 }
 
+// One-shot flag the Google callback sets only when it has just created the account.
+const NEW_GOOGLE_ACCOUNT_COOKIE = 'mb_new_google_account'
+const NEW_GOOGLE_ACCOUNT = 'google-new-account'
+
+/** A brand-new Google account binds a pending marker the way registration does. */
+function adoptNewGoogleAccount(now: number) {
+  try {
+    if (!document.cookie.split('; ').includes(`${NEW_GOOGLE_ACCOUNT_COOKIE}=1`))
+      return
+    document.cookie = `${NEW_GOOGLE_ACCOUNT_COOKIE}=; Max-Age=0; Path=/`
+  } catch {
+    return
+  }
+  const marker = readMarker(now)
+  if (marker && !marker.email)
+    writeMarker({ ...marker, email: NEW_GOOGLE_ACCOUNT })
+}
+
 /** A marker bound to the account that registered from the result screen. */
 export function hasPendingAnonymousClaim(now = Date.now()) {
+  adoptNewGoogleAccount(now)
   return Boolean(readMarker(now)?.email)
 }
 
