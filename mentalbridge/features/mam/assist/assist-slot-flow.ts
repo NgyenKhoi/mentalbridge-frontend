@@ -44,11 +44,15 @@ export type SlotChoice = Readonly<{
   rating?: SpecialistDiscoveryItem['ratingAggregate']
 }>
 
+/** "4,8 · 23 đánh giá", or "Chưa có đánh giá": the text after the star, shared with the specialist cards. */
+export const ratingText = (rating: SlotChoice['rating']) =>
+  rating
+    ? `${rating.averageRating.toFixed(1).replace('.', ',')} · ${rating.ratingCount} đánh giá`
+    : 'Chưa có đánh giá'
+
 /** "★ 4,8 · 23 đánh giá", or "Chưa có đánh giá". */
 export const ratingLabel = (rating: SlotChoice['rating']) =>
-  rating
-    ? `★ ${rating.averageRating.toFixed(1).replace('.', ',')} · ${rating.ratingCount} đánh giá`
-    : 'Chưa có đánh giá'
+  rating ? `★ ${ratingText(rating)}` : ratingText(rating)
 
 /** The first `limit` selectable slots in the server's own order (never re-ranked, never by rating). */
 export function flattenSlots(
