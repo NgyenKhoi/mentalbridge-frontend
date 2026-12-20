@@ -96,15 +96,33 @@ function Portrait({
   tone: number
   children?: ReactNode
 }>) {
+  const photo = avatar?.avatarImage
   return (
     <div className={styles.portrait} data-tone={tone % 4}>
-      <div
-        className={styles.portraitAvatar}
-        data-available={Boolean(item.explanation.earliestSelectableStartAt)}
-        aria-hidden="true"
-      >
-        <AccountAvatar avatar={avatar} fallback={initials(item.displayName)} />
-      </div>
+      {photo ? (
+        // The uploaded photo (512px square from the avatar editor) fills the panel like a portrait.
+        // eslint-disable-next-line @next/next/no-img-element -- signed Cloudinary URL, not optimisable
+        <img
+          className={styles.portraitPhoto}
+          src={photo.url}
+          alt=""
+          width={photo.width}
+          height={photo.height}
+          loading="lazy"
+          decoding="async"
+        />
+      ) : (
+        <div
+          className={styles.portraitAvatar}
+          data-available={Boolean(item.explanation.earliestSelectableStartAt)}
+          aria-hidden="true"
+        >
+          <AccountAvatar
+            avatar={avatar}
+            fallback={initials(item.displayName)}
+          />
+        </div>
+      )}
       {children}
     </div>
   )
