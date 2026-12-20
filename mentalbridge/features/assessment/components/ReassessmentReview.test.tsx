@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const api = vi.hoisted(() => ({
@@ -91,6 +91,24 @@ describe('ReassessmentReview', () => {
     const details = screen.getByText('Xem điểm chi tiết').closest('details')!
     expect(details).not.toHaveAttribute('open')
     expect(details).toHaveTextContent('Trầm cảm (PHQ-9): 14 → 8 điểm')
+
+    // Hero: the dates of the chặng, week-two mood against week one, days logged.
+    const hero = screen
+      .getByRole('heading', { name: 'Chặng 1 vừa khép lại' })
+      .closest('header')!
+    expect(hero).toHaveTextContent(/\d\d\/\d\d – \d\d\/\d\d/)
+    expect(hero).toHaveTextContent('0,0Cảm xúc tuần 2 so với tuần 1')
+    expect(hero).toHaveTextContent('14/14')
+
+    // One segment per level: PHQ-9 has five, GAD-7 four (no "khá nặng"), both from the current level up.
+    const bands = screen
+      .getByRole('heading', { name: 'Kết quả tự đánh giá' })
+      .closest('section')!
+      .querySelectorAll('li[data-level]')
+    expect(bands).toHaveLength(2)
+    expect(bands[0].querySelectorAll('[data-on="true"]')).toHaveLength(2)
+    expect(bands[0]).toHaveTextContent('Khá nặng')
+    expect(bands[1]).not.toHaveTextContent('Khá nặng')
 
     // Counts against the 14 days before, with the journal count from the summary.
     const metrics = screen.getByText('Bài nhật ký').closest('dl')!
@@ -274,7 +292,7 @@ describe('ReassessmentReview', () => {
     expect(api.composeReassessmentSummary.mock.calls[0][0]).not.toHaveProperty(
       'journalJobId',
     )
-    expect(screen.getByText('Bài nhật ký').closest('div')).toHaveTextContent(
+    expect(screen.getByText('Bài nhật ký').closest('dl')).toHaveTextContent(
       'Chưa có số liệu',
     )
     expect(screen.getAllByText('Mức trung bình → Mức nhẹ')).toHaveLength(2)
@@ -436,7 +454,11 @@ describe('ReassessmentReview', () => {
       expect.objectContaining({ selfReportId: report.selfReportId }),
       expect.any(String),
     )
-    expect(screen.getByText('Dễ chịu hơn trước')).toBeInTheDocument()
+    expect(
+      within(
+        screen.getByRole('region', { name: 'Cảm nhận của bạn' }),
+      ).getByText('Dễ chịu hơn trước'),
+    ).toBeInTheDocument()
   })
 
   it('D5: Mầm hears the band change once per reassessment, whichever snapshot Care composed', async () => {

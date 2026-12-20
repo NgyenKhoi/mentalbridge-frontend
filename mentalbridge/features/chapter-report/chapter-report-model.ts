@@ -23,6 +23,11 @@ export const RATING_LABEL: Record<CompanionChapterRating, string> = {
 /** One decimal with the Vietnamese comma: 7,4. */
 export const decimal = (value: number) =>
   (Math.round(value * 10) / 10).toFixed(1).replace('.', ',')
+/** Change between two means as the screen shows them (each rounded to one decimal first): +1,2 / -0,3 / 0,0. */
+export const signedChange = (from: number, to: number) => {
+  const tenths = Math.round(to * 10) - Math.round(from * 10)
+  return `${tenths > 0 ? '+' : tenths < 0 ? '-' : ''}${decimal(Math.abs(tenths) / 10)}`
+}
 const mean = (values: readonly number[]) =>
   values.reduce((sum, value) => sum + value, 0) / values.length
 

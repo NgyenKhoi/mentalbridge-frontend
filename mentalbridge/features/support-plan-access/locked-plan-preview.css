@@ -178,22 +178,6 @@ button.lpp-task:focus-visible {
   background: var(--surface);
 }
 
-.lpp-pane::before,
-.lpp-milestone::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto;
-  height: 3px;
-}
-
-.lpp-pane-today::before {
-  background: linear-gradient(90deg, var(--teal-deep), var(--teal));
-}
-
-.lpp-pane-progress::before {
-  background: linear-gradient(90deg, var(--amber), var(--teal));
-}
-
 .lpp-pane-head {
   display: flex;
   align-items: baseline;
@@ -655,14 +639,6 @@ button.lpp-task:focus-visible {
       color-mix(in srgb, var(--teal-deep) 55%, #000)
     );
   color: #f4f7f4;
-}
-
-.lpp-milestone::before {
-  background: linear-gradient(
-    90deg,
-    var(--amber),
-    color-mix(in srgb, var(--teal-pale) 60%, transparent)
-  );
 }
 
 .lpp-milestone .lpp-pane-head h3 {

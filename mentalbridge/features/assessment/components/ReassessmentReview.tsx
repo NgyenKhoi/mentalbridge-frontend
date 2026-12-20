@@ -1,7 +1,7 @@
 'use client'
 
 import { AnimatePresence, motion } from 'framer-motion'
-import { ChevronDown } from 'lucide-react'
+import { CalendarDays, ChevronDown, PencilLine } from 'lucide-react'
 import Link from 'next/link'
 import {
   useCallback,
@@ -14,6 +14,10 @@ import {
 } from 'react'
 
 import { useFeedback } from '@/components/ui/FeedbackProvider'
+import {
+  moodHalves,
+  signedChange,
+} from '@/features/chapter-report/chapter-report-model'
 import type { ActivityDashboard } from '@/features/analytics/api/activity-dashboard-contract'
 import { getAnalyticsEvents } from '@/features/analytics/api/browser-analytics'
 import {
@@ -154,11 +158,13 @@ function Collapse({
 function Block({
   index,
   title,
+  icon,
   children,
   wide,
 }: Readonly<{
   index: number
   title: string
+  icon: ReactNode
   children: ReactNode
   wide?: boolean
 }>) {
@@ -169,7 +175,12 @@ function Block({
       style={{ '--rr-i': index } as CSSProperties}
       aria-labelledby={headingId}
     >
-      <h3 id={headingId}>{title}</h3>
+      <div className="rr-block-head">
+        <div className="rr-icon-tile" aria-hidden="true">
+          {icon}
+        </div>
+        <h3 id={headingId}>{title}</h3>
+      </div>
       {children}
     </section>
   )
@@ -233,7 +244,12 @@ function SelfReportBlock({
   )
   if (!saved && !editable) return null
   return (
-    <Block index={8} title="Cảm nhận của bạn" wide>
+    <Block
+      index={8}
+      title="Cảm nhận của bạn"
+      icon={<PencilLine size={17} />}
+      wide
+    >
       {saved && (
         <div className="rr-self">
           <div className="rr-figure">
@@ -627,6 +643,7 @@ export function ReassessmentReview({
     (phase === 'ready' && activity === undefined)
 
   const shown = reading ? undefined : chapter
+  const heroMood = shown ? moodHalves(shown.days) : null
 
   return (
     <section
@@ -635,24 +652,80 @@ export function ReassessmentReview({
       aria-busy={reading}
     >
       <header
-        className="rr-header rr-rise"
+        className={`${shown ? 'rr-hero' : 'rr-header'} rr-rise`}
+        // Light ink on the dark banner: opts out of the shell's forced heading colour (theme-sync.css).
+        data-resource-ink={shown ? 'light' : undefined}
         style={{ '--rr-i': 0 } as CSSProperties}
       >
-        <h2 id={headingId} tabIndex={-1}>
-          {withPlan === false
-            ? 'Nhìn lại 14 ngày qua'
-            : shown
-              ? `Chặng ${shown.number} vừa khép lại`
-              : 'Chặng vừa khép lại'}
-        </h2>
-        {phase !== 'incomplete' && (
-          <p>
-            {shown
-              ? `Từ những gì bạn đã chia sẻ, ${dateRange(shown.startLocalDate, shown.endLocalDate)}.`
-              : withPlan === false
-                ? 'Từ những gì bạn đã chia sẻ trong 14 ngày qua.'
-                : 'Từ những gì bạn đã chia sẻ trong chặng này.'}
-          </p>
+        {shown ? (
+          <>
+            <div className="rr-hero-text">
+              <div className="rr-hero-title-row">
+                <h2 id={headingId} tabIndex={-1} className="rr-hero-title">
+                  {withPlan === false
+                    ? 'Nhìn lại 14 ngày qua'
+                    : `Chặng ${shown.number} vừa khép lại`}
+                </h2>
+                <div className="rr-hero-date">
+                  <CalendarDays size={13} aria-hidden="true" />
+                  {dateRange(shown.startLocalDate, shown.endLocalDate)}
+                </div>
+              </div>
+              <div className="rr-hero-sub">
+                {withPlan === false
+                  ? 'Từ những gì bạn đã chia sẻ trong 14 ngày qua.'
+                  : 'Từ những gì bạn đã chia sẻ trong chặng này.'}
+              </div>
+            </div>
+            <div className="rr-hero-side">
+              {heroMood && (
+                <div className="rr-hero-pill">
+                  <div className="rr-hero-value" data-tone="gold">
+                    {signedChange(heroMood.first, heroMood.second)}
+                  </div>
+                  <div className="rr-hero-label">
+                    Cảm xúc tuần 2 so với tuần 1
+                  </div>
+                </div>
+              )}
+              {shown.checkInDays !== null && (
+                <div className="rr-hero-pill">
+                  <div className="rr-hero-value">{shown.checkInDays}/14</div>
+                  <div className="rr-hero-label">Ngày đã ghi</div>
+                </div>
+              )}
+              <svg
+                className="rr-hero-star"
+                width="38"
+                height="38"
+                viewBox="0 0 38 38"
+                fill="none"
+                aria-hidden="true"
+              >
+                <circle cx="19" cy="19" r="15" fill="#F6C453" opacity="0.18" />
+                <path
+                  d="M19 6 L22.2 15.8 L32 19 L22.2 22.2 L19 32 L15.8 22.2 L6 19 L15.8 15.8 Z"
+                  fill="#F6C453"
+                />
+                <circle cx="19" cy="19" r="2.8" fill="#FFFDF5" />
+              </svg>
+            </div>
+          </>
+        ) : (
+          <>
+            <h2 id={headingId} tabIndex={-1}>
+              {withPlan === false
+                ? 'Nhìn lại 14 ngày qua'
+                : 'Chặng vừa khép lại'}
+            </h2>
+            {phase !== 'incomplete' && (
+              <p>
+                {withPlan === false
+                  ? 'Từ những gì bạn đã chia sẻ trong 14 ngày qua.'
+                  : 'Từ những gì bạn đã chia sẻ trong chặng này.'}
+              </p>
+            )}
+          </>
         )}
       </header>
 
@@ -739,7 +812,7 @@ export function ReassessmentReview({
               Các phần trên được đặt cạnh nhau để bạn tự nhìn lại, không gộp
               thành điểm hay kết luận.
             </p>
-            {footer}
+            <div className="rr-footer-actions">{footer}</div>
           </div>
         </>
       )}
