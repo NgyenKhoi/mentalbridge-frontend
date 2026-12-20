@@ -143,6 +143,18 @@
   box-shadow: var(--elevation-2); /* taste-skill-ignore: tooltip */
   font-size: 12px;
 }
+/* Outside-pointed flower: same card as hover, fades in once, no layout shift. */
+.highlightCallout {
+  opacity: 0;
+  translate: 0 var(--motion-distance-sm);
+  transition:
+    opacity var(--motion-base) var(--ease-standard),
+    translate var(--motion-base) var(--ease-standard);
+}
+.highlightCallout[data-ready='true'] {
+  opacity: 1;
+  translate: 0 0;
+}
 .failure {
   position: absolute;
   inset: 0;
@@ -191,6 +203,9 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .highlightCallout {
+    transition: none;
+  }
   .frame button {
     transition: none;
   }

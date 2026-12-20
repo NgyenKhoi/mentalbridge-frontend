@@ -16,6 +16,10 @@ import { gardenFixture } from '../testing/garden-fixture'
 import AchievementGallery from './AchievementGallery'
 
 const api = vi.hoisted(() => ({ getAchievements: vi.fn() }))
+const nav = vi.hoisted(() => ({ query: '' }))
+vi.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(nav.query),
+}))
 vi.mock('../api/browser-achievements', () => api)
 vi.mock('next/dynamic', () => ({
   default: () =>
@@ -51,6 +55,7 @@ describe('AchievementGallery', () => {
     vi.clearAllMocks()
     localStorage.clear()
     window.history.replaceState({}, '', '/')
+    nav.query = ''
     Element.prototype.scrollIntoView = vi.fn()
     vi.stubGlobal(
       'matchMedia',
@@ -233,11 +238,7 @@ describe('AchievementGallery', () => {
   })
 
   it('honors a shell highlight deep link', async () => {
-    window.history.replaceState(
-      {},
-      '',
-      '/achievements?highlight=resource.variety-3',
-    )
+    nav.query = 'highlight=resource.variety-3'
     render(<AchievementGallery />)
     const story = await screen.findByRole('region', {
       name: 'Chi tiết dấu mốc',
@@ -250,6 +251,44 @@ describe('AchievementGallery', () => {
     expect(
       within(story).getByRole('link', { name: 'Tới tài nguyên' }),
     ).toHaveAttribute('href', '/resources')
+  })
+
+  it('focuses and marks the highlighted flower, scrolled into view', async () => {
+    nav.query = 'highlight=resource.variety-3'
+    render(<AchievementGallery />)
+    const card = await waitFor(() => {
+      const element = document.getElementById(
+        'achievement-card-resource.variety-3',
+      )
+      expect(element).toHaveAttribute('data-highlighted', 'true')
+      return element!
+    })
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalledWith(
+      expect.objectContaining({ behavior: 'smooth', block: 'center' }),
+    )
+    await waitFor(() =>
+      expect(
+        within(card).getByRole('button', { name: /^Khám phá ba/ }),
+      ).toHaveFocus(),
+    )
+    // Choosing another flower clears the emphasis.
+    const user = userEvent.setup()
+    await user.click(
+      screen.getAllByRole('button', { name: /^Xem trong vườn: / })[0],
+    )
+    expect(card).toHaveAttribute('data-highlighted', 'false')
+  })
+
+  it('ignores a highlight for an unknown flower', async () => {
+    nav.query = 'highlight=nope.unknown'
+    render(<AchievementGallery />)
+    await screen.findByRole('heading', { name: 'Trang viết đầu tiên' })
+    expect(
+      screen.queryByRole('region', { name: 'Chi tiết dấu mốc' }),
+    ).not.toBeInTheDocument()
+    expect(
+      document.querySelector('[data-highlighted="true"]'),
+    ).not.toBeInTheDocument()
   })
 
   it('never suggests a latest flower when none is earned', async () => {

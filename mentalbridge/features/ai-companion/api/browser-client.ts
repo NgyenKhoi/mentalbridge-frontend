@@ -1,3 +1,4 @@
+import { requestAchievementEvaluation } from '@/lib/api/achievement-evaluation'
 import type {
   CompanionConversation,
   CompanionContextInput,
@@ -93,7 +94,7 @@ export const companionBrowserClient = {
     key: string,
     signal?: AbortSignal,
   ): Promise<CompanionSend> {
-    return parsed(
+    const sent = await parsed(
       await fetch(`/api/ai-companion/conversations/${id}/messages`, {
         method: 'POST',
         headers: {
@@ -106,6 +107,8 @@ export const companionBrowserClient = {
       parseSend,
       'COMPANION_OUTCOME_UNKNOWN',
     )
+    requestAchievementEvaluation()
+    return sent
   },
   async updateContext(
     id: string,

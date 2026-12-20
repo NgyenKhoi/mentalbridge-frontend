@@ -1,15 +1,15 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ACHIEVEMENT_RECHECK_EVENT } from '@/features/achievements/achievement-celebration'
+import { NOTIFICATIONS_RELOAD_EVENT } from '@/lib/api/achievement-evaluation'
 import NotificationBell, {
   NOTIFICATIONS_UPDATED_EVENT,
 } from './NotificationBell'
 import {
   getNotifications,
   markAllNotificationsRead,
-  markNotificationRead,
 } from '@/features/notifications/api/browser-notifications'
 
 vi.mock('@/features/notifications/api/browser-notifications', () => ({
@@ -256,7 +256,7 @@ describe('NotificationBell', () => {
       body: id === 'ach-2' ? 'Hạt giống đầu tiên' : 'Trang viết đầu tiên',
       action: {
         type: 'OPEN_ACHIEVEMENTS',
-        targetId: null,
+        targetId: 'journal.first-entry',
         href: '/achievements',
       },
     })
@@ -276,66 +276,69 @@ describe('NotificationBell', () => {
 
     beforeEach(() => localStorage.clear())
 
-    it('opens a dialog for a new achievement instead of a toast, and "Xem thành tựu" marks it read', async () => {
-      vi.mocked(markNotificationRead).mockResolvedValue({} as never)
-      const user = userEvent.setup()
+    it('toasts a new achievement with a link to its flower, and no dialog', async () => {
       await arrive('ach-1')
-      const dialog = await screen.findByRole('dialog', {
-        name: 'Bạn vừa đạt một thành tựu mới',
-      })
-      expect(dialog).toHaveTextContent('Trang viết đầu tiên')
-      expect(toast).not.toHaveBeenCalled()
-      expect(
-        screen.getByRole('button', { name: 'Thông báo, 1 chưa đọc' }),
-      ).toBeInTheDocument()
-
-      const view = screen.getByRole('link', { name: 'Xem thành tựu' })
-      expect(view).toHaveAttribute('href', '/achievements')
-      view.addEventListener('click', (event) => event.preventDefault())
-      await user.click(view)
-      await waitFor(() =>
-        expect(markNotificationRead).toHaveBeenCalledWith('ach-1'),
+      expect(toast).toHaveBeenCalledTimes(1)
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: 'Một bông hoa vừa nở trong khu vườn của bạn',
+          description: 'Trang viết đầu tiên',
+          action: {
+            label: 'Xem hoa',
+            href: '/achievements?highlight=journal.first-entry',
+          },
+        }),
       )
-      expect(
-        await screen.findByRole('button', { name: 'Thông báo' }),
-      ).toBeInTheDocument()
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
       // The gallery will not celebrate this unlock a second time.
       expect(
         localStorage.getItem('mentalbridge_achievement_notice_shown'),
       ).toBe('1')
     })
 
-    it('"Để sau" closes the dialog and keeps the notice unread', async () => {
+    it('opens the same flower from the popover item', async () => {
       const user = userEvent.setup()
       await arrive('ach-1')
-      await user.click(await screen.findByRole('button', { name: 'Để sau' }))
-      await waitFor(() =>
-        expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
-      )
-      expect(markNotificationRead).not.toHaveBeenCalled()
-      expect(
+      await user.click(
         screen.getByRole('button', { name: 'Thông báo, 1 chưa đọc' }),
-      ).toBeInTheDocument()
+      )
+      expect(
+        screen.getByRole('link', { name: /Bạn vừa đạt một thành tựu mới/ }),
+      ).toHaveAttribute('href', '/achievements?highlight=journal.first-entry')
     })
 
-    it('shows queued achievements one after another and never repeats one', async () => {
-      const user = userEvent.setup()
-      await arrive('ach-1', 'ach-2')
-      expect(await screen.findByRole('dialog')).toHaveTextContent(
-        'Trang viết đầu tiên',
+    it('keeps a href that already names the flower and reloads on the evaluation event', async () => {
+      vi.mocked(getNotifications)
+        .mockResolvedValueOnce(page([item('a', 'Cũ', true)], 0) as never)
+        .mockResolvedValue(
+          page(
+            [
+              {
+                ...earned('ach-3'),
+                action: {
+                  type: 'OPEN_ACHIEVEMENTS',
+                  targetId: 'x',
+                  href: '/achievements?highlight=resource.variety-3',
+                },
+              },
+              item('a', 'Cũ', true),
+            ],
+            1,
+          ) as never,
+        )
+      renderBell()
+      await act(async () => {})
+      await act(async () => {
+        window.dispatchEvent(new Event(NOTIFICATIONS_RELOAD_EVENT))
+      })
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: {
+            label: 'Xem hoa',
+            href: '/achievements?highlight=resource.variety-3',
+          },
+        }),
       )
-      await user.click(screen.getByRole('button', { name: 'Để sau' }))
-      await waitFor(() =>
-        expect(screen.getByRole('dialog')).toHaveTextContent(
-          'Hạt giống đầu tiên',
-        ),
-      )
-      await user.click(screen.getByRole('button', { name: 'Để sau' }))
-      await waitFor(() =>
-        expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
-      )
-      await act(async () => push.emit?.('ach-1'))
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
 
     it('stays silent for an achievement already unread on the first load', async () => {
@@ -345,6 +348,7 @@ describe('NotificationBell', () => {
       renderBell()
       await act(async () => {})
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(toast).not.toHaveBeenCalled()
     })
 
     it('leaves the celebration to the gallery when the user is already on /achievements', async () => {
@@ -352,7 +356,7 @@ describe('NotificationBell', () => {
       const recheck = vi.fn()
       window.addEventListener(ACHIEVEMENT_RECHECK_EVENT, recheck)
       await arrive('ach-1')
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(toast).toHaveBeenCalledTimes(1)
       expect(recheck).toHaveBeenCalledTimes(1)
       window.removeEventListener(ACHIEVEMENT_RECHECK_EVENT, recheck)
       window.history.pushState({}, '', '/')

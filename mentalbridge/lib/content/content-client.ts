@@ -538,6 +538,24 @@ export const contentAchievementClient = {
     })
     return achievementResult(collection, etag)
   },
+  // Hand-written until the content OpenAPI sync carries POST /achievements/evaluations.
+  evaluate(accessToken: string, correlationId: string) {
+    return contentRequest<{ notified: number }>({
+      method: 'POST',
+      path: '/api/v1/achievements/evaluations',
+      expectedStatus: 200,
+      accessToken,
+      correlationId,
+      parseSuccess: (value) =>
+        typeof value === 'object' &&
+        value !== null &&
+        Number.isInteger((value as { notified?: unknown }).notified) &&
+        (value as { notified: number }).notified >= 0
+          ? { notified: (value as { notified: number }).notified }
+          : null,
+      mutation: true,
+    })
+  },
 }
 
 function preferenceResult(

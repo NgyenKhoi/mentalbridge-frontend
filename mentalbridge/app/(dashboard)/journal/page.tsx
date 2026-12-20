@@ -37,6 +37,7 @@ import { dispatchMamGuide } from '@/features/mam/mam-guide'
 const GUIDE_PLACEHOLDER =
   'Viết ra 3 thứ đang làm bạn khó chịu nhất hôm nay. Không cần viết hay, chỉ cần viết thật.\n1.\n2.\n3.'
 import { useFeedback } from '@/components/ui/FeedbackProvider'
+import { requestAchievementEvaluation } from '@/lib/api/achievement-evaluation'
 import { lockBodyScroll } from '@/lib/dom/body-scroll-lock'
 import { Dialog } from '@/components/ui/Dialog'
 import {
@@ -802,6 +803,7 @@ export default function JournalPage() {
         },
         parseJournalEntry,
       )
+      requestAchievementEvaluation()
       if (mountedRef.current) {
         dispatchMamEvent({
           type: 'journal-saved',

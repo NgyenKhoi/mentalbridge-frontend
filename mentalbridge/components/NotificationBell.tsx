@@ -11,8 +11,11 @@ import {
   useState,
 } from 'react'
 
-import AchievementEarnedDialog from '@/components/AchievementEarnedDialog'
-import { ACHIEVEMENT_RECHECK_EVENT } from '@/features/achievements/achievement-celebration'
+import {
+  ACHIEVEMENT_RECHECK_EVENT,
+  noteAchievementNoticeShown,
+} from '@/features/achievements/achievement-celebration'
+import { NOTIFICATIONS_RELOAD_EVENT } from '@/lib/api/achievement-evaluation'
 import { useFeedback } from '@/components/ui/FeedbackProvider'
 import {
   getNotifications,
@@ -25,6 +28,19 @@ import styles from './NotificationBell.module.css'
 
 export const NOTIFICATIONS_UPDATED_EVENT = 'mb:notifications-updated'
 const PREVIEW_COUNT = 5
+
+/** Where a notification leads; an achievement always names its flower. */
+function notificationHref(item: Notification, fallback: string) {
+  const action = item.action
+  if (!action) return fallback
+  if (
+    item.kind === 'ACHIEVEMENT_EARNED' &&
+    action.targetId &&
+    !action.href.includes('highlight=')
+  )
+    return `/achievements?highlight=${encodeURIComponent(action.targetId)}`
+  return action.href
+}
 
 function relativeTime(iso: string) {
   const minutes = Math.floor((Date.now() - Date.parse(iso)) / 60000)
@@ -53,7 +69,6 @@ export default function NotificationBell({
   const [open, setOpen] = useState(false)
   const [pops, setPops] = useState(0)
   const [marking, setMarking] = useState(false)
-  const [notices, setNotices] = useState<Notification[]>([])
   const seenNotices = useRef<Set<string> | null>(null)
   const previous = useRef<number | null>(null)
   const inflight = useRef(false)
@@ -97,27 +112,32 @@ export default function NotificationBell({
             ...achievements.map((item) => item.id),
           ])
           if (fresh.length > 0) {
-            // On /achievements the gallery celebrates it itself after a recheck.
+            // On /achievements the gallery re-reads and replays its bloom.
             if (window.location.pathname.startsWith('/achievements'))
               window.dispatchEvent(new Event(ACHIEVEMENT_RECHECK_EVENT))
-            else setNotices((queue) => [...queue, ...fresh])
+            // The toast replaces the gallery's own first celebration of it.
+            else noteAchievementNoticeShown()
           }
           if (before !== null && page.unreadCount > before) {
             const newest =
               page.items.find((item) => !item.read) ?? page.items[0]
             setPops((count) => count + 1)
-            if (
-              newest &&
-              newest.kind !== 'ACHIEVEMENT_EARNED' &&
-              toasted.current !== newest.id
-            ) {
+            if (newest && toasted.current !== newest.id) {
               toasted.current = newest.id
+              const earned = newest.kind === 'ACHIEVEMENT_EARNED'
               showNotificationToast({
-                title: newest.title,
+                title: earned
+                  ? 'Một bông hoa vừa nở trong khu vườn của bạn'
+                  : newest.title,
                 description: newest.body,
                 tone: 'info',
                 ...(newest.action
-                  ? { action: { label: 'Xem', href: newest.action.href } }
+                  ? {
+                      action: {
+                        label: earned ? 'Xem hoa' : 'Xem',
+                        href: notificationHref(newest, newest.action.href),
+                      },
+                    }
                   : {}),
               })
             }
@@ -153,6 +173,13 @@ export default function NotificationBell({
       ),
     [],
   )
+
+  // An evaluation that earned something reloads at once, even with the socket down.
+  useEffect(() => {
+    const reload = () => void loadRef.current(true)
+    window.addEventListener(NOTIFICATIONS_RELOAD_EVENT, reload)
+    return () => window.removeEventListener(NOTIFICATIONS_RELOAD_EVENT, reload)
+  }, [])
 
   useEffect(() => {
     const refresh = () => {
@@ -229,11 +256,6 @@ export default function NotificationBell({
     void Promise.resolve(markNotificationRead(item.id)).catch(() => undefined)
   }
 
-  const finishNotice = (notice: Notification, viewed: boolean) => {
-    setNotices((queue) => queue.filter((entry) => entry.id !== notice.id))
-    if (viewed) openItem(notice)
-  }
-
   const label = unread > 0 ? `Thông báo, ${unread} chưa đọc` : 'Thông báo'
   const preview = items.slice(0, PREVIEW_COUNT)
 
@@ -266,13 +288,6 @@ export default function NotificationBell({
           </b>
         )}
       </button>
-      {notices[0] && (
-        <AchievementEarnedDialog
-          key={notices[0].id}
-          notice={notices[0]}
-          onDone={(viewed) => finishNotice(notices[0], viewed)}
-        />
-      )}
       {open && (
         <div
           ref={popover}
@@ -298,7 +313,7 @@ export default function NotificationBell({
               {preview.map((item) => (
                 <li key={item.id}>
                   <Link
-                    href={item.action?.href ?? viewAllHref}
+                    href={notificationHref(item, viewAllHref)}
                     className={styles.item}
                     onClick={() => openItem(item)}
                   >
