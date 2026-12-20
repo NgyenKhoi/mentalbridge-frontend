@@ -165,6 +165,8 @@ type Props = Readonly<{
   error: string
   open: boolean
   initialTab: 'profile' | 'slots'
+  /** A time picked on the list: arrive with it selected. */
+  initialSlot?: DiscoverySlot | null
   packageCode: SpecialistDiscoveryPage['packageCode'] | null
   availableCredits: number | null
   reservationCapacity?: ServiceCreditAccount['reservationCapacity'] | null
@@ -184,6 +186,7 @@ export default function SpecialistDetailDialog({
   error,
   open,
   initialTab,
+  initialSlot = null,
   packageCode,
   availableCredits,
   reservationCapacity = null,
@@ -198,8 +201,12 @@ export default function SpecialistDetailDialog({
   const whyTitleId = useId()
   const [tab, setTab] = useState<'profile' | 'slots'>(initialTab)
   const [step, setStep] = useState<'browse' | 'confirm' | 'success'>('browse')
-  const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null)
-  const [selectedDay, setSelectedDay] = useState<string | null>(null)
+  const [selectedSlotId, setSelectedSlotId] = useState<string | null>(
+    initialSlot?.id ?? null,
+  )
+  const [selectedDay, setSelectedDay] = useState<string | null>(
+    initialSlot ? dateKey(initialSlot.startAt) : null,
+  )
   const [modalityFilter, setModalityFilter] = useState<
     'ALL' | 'IN_APP_CHAT' | 'IN_APP_VIDEO'
   >('ALL')

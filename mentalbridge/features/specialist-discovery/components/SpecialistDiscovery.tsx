@@ -4,14 +4,13 @@ import Link from 'next/link'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   CalendarDays,
-  Check,
-  Clock3,
+  LayoutGrid,
   LifeBuoy,
+  List,
   Lock,
   RefreshCw,
+  Search,
   Shield,
-  Star,
-  User,
 } from 'lucide-react'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { ApiError } from '@/lib/api/api-error'
@@ -22,7 +21,6 @@ import {
   type SpecialistDiscoveryItem,
   type SpecialistDiscoveryPage,
 } from '@/lib/consultation/consultation-validation'
-import AccountAvatar from '@/features/community/components/AccountAvatar'
 import {
   getCommunityAvatars,
   type CommunityAvatarSummary,
@@ -37,14 +35,18 @@ import {
   type DiscoveryFilters,
 } from '../api/browser-client'
 import SpecialistDetailDialog from './SpecialistDetailDialog'
+import {
+  FeaturedSpecialist,
+  GuideCard,
+  SpecialistCard,
+  VIETNAM_TIME_ZONE,
+  getSpecialistTags,
+  slotLabel,
+  supportAreaLabel,
+  type OpenSpecialist,
+} from './SpecialistCards'
 import styles from './SpecialistDiscovery.module.css'
 import cardStyles from './SpecialistCards.module.css'
-
-const supportAreaLabels: Record<string, string> = {
-  DEPRESSIVE_SYMPTOMS: 'Khí sắc và trầm buồn',
-  ANXIETY_SYMPTOMS: 'Lo âu',
-}
-const VIETNAM_TIME_ZONE = 'Asia/Ho_Chi_Minh'
 
 const TOPICS = [
   { id: 'all', label: 'Tất cả', supportArea: '' },
@@ -60,48 +62,11 @@ const TOPICS = [
   },
 ] as const
 
-// Tags come only from Consultation-owned support areas (no invented specialties).
-function getSpecialistTags(item: SpecialistDiscoveryItem): string[] {
-  return item.supportAreas.map((area) => supportAreaLabels[area] ?? area)
-}
-
-function initials(name: string) {
-  return name
-    .trim()
-    .split(/\s+/)
-    .slice(-2)
-    .map((part) => part[0]?.toLocaleUpperCase('vi-VN'))
-    .join('')
-}
-
-function formatEarliestSlot(item: SpecialistDiscoveryItem) {
-  const earliest = item.explanation.earliestSelectableStartAt
-  if (!earliest) return 'Chưa có lịch trống'
-  const date = new Date(earliest)
-  const now = new Date()
-  const isToday = date.toDateString() === now.toDateString()
-  const tomorrow = new Date(now)
-  tomorrow.setDate(tomorrow.getDate() + 1)
-  const isTomorrow = date.toDateString() === tomorrow.toDateString()
-
-  const timeStr = new Intl.DateTimeFormat('vi-VN', {
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-    timeZone: VIETNAM_TIME_ZONE,
-  }).format(date)
-
-  if (isToday) return `Gần nhất: Hôm nay, ${timeStr}`
-  if (isTomorrow) return `Gần nhất: Ngày mai, ${timeStr}`
-
-  const dayStr = new Intl.DateTimeFormat('vi-VN', {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'numeric',
-    timeZone: VIETNAM_TIME_ZONE,
-  }).format(date)
-  return `Gần nhất: ${dayStr}, ${timeStr}`
-}
+// Helper-card prompts: each applies one of the topic filters above.
+const GUIDE_OPTIONS = [
+  { id: 'anxiety', label: 'Lo âu, suy nghĩ nhiều' },
+  { id: 'depression', label: 'Khí sắc trầm, thiếu năng lượng' },
+]
 
 function formatTime(value: string) {
   const date = new Date(value)
@@ -193,6 +158,8 @@ export default function SpecialistDiscovery({
   const [detailLoading, setDetailLoading] = useState(false)
   const [detailError, setDetailError] = useState('')
   const [initialTab, setInitialTab] = useState<'profile' | 'slots'>('profile')
+  const [initialSlot, setInitialSlot] = useState<DiscoverySlot | null>(null)
+  const [view, setView] = useState<'grid' | 'list'>('grid')
   const pendingDeepLink = useRef(openSpecialistId)
   // Default keeps the server's specialist-discovery-v2 order; rating and years
   // of experience are not user-facing rank keys under the consultation policy.
@@ -351,8 +318,9 @@ export default function SpecialistDiscovery({
     return () => window.clearTimeout(timer)
   }, [loadDetail])
 
-  function openDetail(id: string, tab: 'profile' | 'slots') {
+  const openDetail: OpenSpecialist = (id, tab, slot) => {
     setInitialTab(tab)
+    setInitialSlot(slot ?? null)
     setDetailId(id)
     void loadDetail(id)
     refreshCredits()
@@ -387,12 +355,9 @@ export default function SpecialistDiscovery({
 
     if (query) {
       result = result.filter((item) =>
-        [
-          item.displayName,
-          item.bio,
-          ...getSpecialistTags(item),
-          ...item.supportAreas.map((area) => supportAreaLabels[area] ?? area),
-        ].some((value) => value.toLocaleLowerCase('vi-VN').includes(query)),
+        [item.displayName, item.bio, ...getSpecialistTags(item)].some((value) =>
+          value.toLocaleLowerCase('vi-VN').includes(query),
+        ),
       )
     }
 
@@ -405,10 +370,50 @@ export default function SpecialistDiscovery({
   }, [items, searchQuery, sortBy])
 
   const activeFilters = [
-    ...(supportArea ? [supportAreaLabels[supportArea] ?? supportArea] : []),
+    ...(supportArea ? [supportAreaLabel(supportArea)] : []),
     ...(modality ? [modality === 'IN_APP_VIDEO' ? 'Video' : 'Chat'] : []),
     ...(searchQuery.trim() ? [`từ khóa "${searchQuery.trim()}"`] : []),
   ]
+
+  function selectTopic(topic: (typeof TOPICS)[number]) {
+    setSelectedTopicId(topic.id)
+    setSupportArea(topic.supportArea)
+  }
+
+  // The featured specialist is the first one in the current order who can be booked now.
+  const featured = useMemo(
+    () =>
+      view === 'grid' && !searchQuery.trim() && visibleItems.length > 1
+        ? (visibleItems.find((item) => item.selectableSlots.length > 0) ?? null)
+        : null,
+    [view, searchQuery, visibleItems],
+  )
+  const gridItems = featured
+    ? visibleItems.filter((item) => item !== featured)
+    : visibleItems
+  const showGuide =
+    view === 'grid' && !searchQuery.trim() && visibleItems.length > 0
+
+  // Header facts come from the loaded list; the session length is the first slot's own length.
+  const soonest = items
+    .flatMap((item) => item.explanation.earliestSelectableStartAt ?? [])
+    .sort()[0]
+  const firstSlot = items.find((item) => item.selectableSlots.length > 0)
+    ?.selectableSlots[0]
+  const minutes = firstSlot
+    ? Math.round(
+        (Date.parse(firstSlot.endAt) - Date.parse(firstSlot.startAt)) / 60000,
+      )
+    : 0
+  const session = [
+    `${page?.videoEnabled ? 'Chat hoặc video' : 'Chat'} 1-1`,
+    ...(minutes > 0 ? [`${minutes} phút`] : []),
+  ].join(' · ')
+  const meta = [
+    `${items.length}${page?.nextCursor ? '+' : ''} chuyên gia đã duyệt`,
+    soonest ? `Sớm nhất: ${slotLabel(soonest)}` : 'Chưa có lịch trống',
+    session,
+  ].join(' · ')
 
   function resetFilters() {
     setSelectedTopicId('all')
@@ -431,132 +436,105 @@ export default function SpecialistDiscovery({
           Quay lại gợi ý hỗ trợ
         </Link>
       )}
-      {/* Hero Section */}
-      <header className={styles.hero} data-user-page-header>
-        <div
-          className={styles.heroDecor}
-          aria-hidden="true"
-          data-user-page-decoration
-        >
-          <div className={styles.decorCircle1} />
-          <div className={styles.decorCircle2} />
-          <div className={styles.decorCircle3} />
+      <header className={styles.header} data-user-page-header>
+        <div data-user-page-heading>
+          <h1>Kết nối chuyên gia tâm lý</h1>
+          {page && <p className={styles.headerMeta}>{meta}</p>}
         </div>
-        <div className={styles.heroContent} data-user-page-heading>
-          <div className={styles.heroBadge} data-user-page-kicker>
-            <span className={styles.greenDot} />
-            <span>Kết nối trực tuyến</span>
-          </div>
-          <h1 className={styles.heroTitle}>Kết nối chuyên gia tâm lý</h1>
-          <p className={styles.heroSubtitle}>
-            Xem hồ sơ chuyên gia đã được phê duyệt và chọn khung giờ chat hoặc
-            video 60 phút đang khả dụng.
-          </p>
-
+        <div className={styles.headerAction}>
           <MamAskButton onAsk={mam.askHelp} />
-
-          <div className={styles.heroCards}>
-            {/* Card 1 */}
-            <div className={styles.statCard}>
-              <div className={styles.statIconMint}>
-                <User
-                  size={20}
-                  className={styles.iconMint}
-                  aria-hidden="true"
-                />
-              </div>
-              <div className={styles.statText}>
-                <strong className={styles.statNumber}>
-                  {loading ? '—' : `${items.length} chuyên gia`}
-                </strong>
-                <span className={styles.statLabel}>
-                  Hồ sơ đã được phê duyệt
-                </span>
-              </div>
-            </div>
-
-            {/* Card 2 */}
-            <div className={styles.statCard}>
-              <div className={styles.statIconPeach}>
-                <Clock3
-                  size={20}
-                  className={styles.iconPeach}
-                  aria-hidden="true"
-                />
-              </div>
-              <div className={styles.statText}>
-                <strong className={styles.statNumber}>60 phút</strong>
-                <span className={styles.statLabel}>
-                  Mỗi buổi tư vấn sâu 1:1
-                </span>
-              </div>
-            </div>
-
-            {/* Card 3 */}
-            <div className={styles.statCardDark}>
-              <div className={styles.statIconDark}>
-                <Shield
-                  size={20}
-                  className={styles.iconWhite}
-                  aria-hidden="true"
-                />
-              </div>
-              <div className={styles.statText}>
-                <div className={styles.statDarkTitle}>
-                  <strong>
-                    {page
-                      ? `Gói ${SERVICE_PACKAGE_LABELS[page.packageCode]} của bạn`
-                      : 'Gói của bạn'}
-                  </strong>
-                  <span className={styles.onlineDot} />
-                </div>
-                <span className={styles.statDarkLabel}>
-                  {page?.packageCode === 'FREE'
-                    ? 'Xem hồ sơ; đặt lịch cần gói Plus hoặc Premium'
-                    : availableCredits !== null
-                      ? `Còn ${availableCredits} buổi tư vấn theo gói`
-                      : 'Buổi tư vấn được kiểm tra khi đặt lịch'}
-                </span>
-              </div>
-            </div>
-          </div>
         </div>
       </header>
 
-      {/* Filter Card */}
-      <section className={styles.filterCard} aria-label="Bộ lọc chuyên gia">
-        {/* Row 1: Topics */}
-        <div className={styles.filterRow1}>
-          <span className={styles.filterLabel}>CHỦ ĐỀ:</span>
-          <div className={styles.topicChips}>
-            {TOPICS.map((topic) => {
-              const isActive = selectedTopicId === topic.id
-              return (
-                <button
-                  key={topic.id}
-                  type="button"
-                  className={`${styles.topicChip} ${isActive ? styles.topicChipActive : ''}`}
-                  data-active={isActive}
-                  disabled={loading}
-                  onClick={() => {
-                    setSelectedTopicId(topic.id)
-                    setSupportArea(topic.supportArea)
-                  }}
-                >
-                  {topic.label}
-                </button>
-              )
-            })}
+      <section className={styles.toolbar} aria-label="Bộ lọc chuyên gia">
+        <div className={styles.toolbarMain}>
+          <div className={styles.search}>
+            <Search
+              size={16}
+              className={styles.searchIcon}
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              className={styles.searchInput}
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+              placeholder="Tìm chuyên gia"
+              aria-label="Tìm trong danh sách chuyên gia"
+            />
+          </div>
+          <div className={styles.controls}>
+            <div
+              className={styles.segmented}
+              role="group"
+              aria-label="Lọc theo chủ đề"
+            >
+              {TOPICS.map((topic) => {
+                const isActive = selectedTopicId === topic.id
+                return (
+                  <button
+                    key={topic.id}
+                    type="button"
+                    className={`${styles.segment} ${isActive ? styles.segmentActive : ''}`}
+                    data-active={isActive}
+                    disabled={loading}
+                    onClick={() => selectTopic(topic)}
+                  >
+                    {topic.label}
+                  </button>
+                )
+              })}
+            </div>
+            <select
+              className={styles.sort}
+              value={sortBy}
+              disabled={loading}
+              aria-label="Sắp xếp chuyên gia"
+              onChange={(event) =>
+                setSortBy(event.target.value as typeof sortBy)
+              }
+            >
+              <option value="recommended">Phù hợp nhất</option>
+              <option value="nearest">Lịch trống gần nhất</option>
+            </select>
+            <div
+              className={styles.view}
+              role="group"
+              aria-label="Chế độ hiển thị"
+            >
+              <button
+                type="button"
+                aria-pressed={view === 'grid'}
+                aria-label="Xem dạng lưới"
+                title="Dạng lưới"
+                onClick={() => setView('grid')}
+              >
+                <LayoutGrid size={16} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                aria-pressed={view === 'list'}
+                aria-label="Xem dạng danh sách"
+                title="Dạng danh sách"
+                onClick={() => setView('list')}
+              >
+                <List size={16} aria-hidden="true" />
+              </button>
+            </div>
           </div>
         </div>
 
-        {/* Row 2: Modality, Reload */}
-        <div className={styles.filterRow2}>
-          <div className={styles.filterRow2Left}>
-            <div className={styles.modalityGroup}>
+        <div className={styles.toolbarSub}>
+          <div className={styles.subGroup}>
+            <span className={styles.filterLabel}>Hình thức</span>
+            <div
+              className={styles.segmented}
+              role="group"
+              aria-label="Lọc theo hình thức"
+            >
               <button
                 type="button"
-                className={`${styles.modalityBtn} ${modality === '' ? styles.modalityBtnActive : ''}`}
+                className={`${styles.segment} ${modality === '' ? styles.segmentActive : ''}`}
                 data-active={modality === ''}
                 disabled={loading}
                 onClick={() => setModality('')}
@@ -565,7 +543,7 @@ export default function SpecialistDiscovery({
               </button>
               <button
                 type="button"
-                className={`${styles.modalityBtn} ${modality === 'IN_APP_CHAT' ? styles.modalityBtnActive : ''}`}
+                className={`${styles.segment} ${modality === 'IN_APP_CHAT' ? styles.segmentActive : ''}`}
                 data-active={modality === 'IN_APP_CHAT'}
                 disabled={loading}
                 onClick={() => setModality('IN_APP_CHAT')}
@@ -575,7 +553,7 @@ export default function SpecialistDiscovery({
               {page?.videoEnabled ? (
                 <button
                   type="button"
-                  className={`${styles.modalityBtn} ${modality === 'IN_APP_VIDEO' ? styles.modalityBtnActive : ''}`}
+                  className={`${styles.segment} ${modality === 'IN_APP_VIDEO' ? styles.segmentActive : ''}`}
                   data-active={modality === 'IN_APP_VIDEO'}
                   disabled={loading}
                   onClick={() => setModality('IN_APP_VIDEO')}
@@ -587,7 +565,7 @@ export default function SpecialistDiscovery({
                   type="button"
                   disabled
                   aria-label="Video · sắp có"
-                  className={styles.modalityBtnDisabled}
+                  className={styles.segmentSoon}
                   title="Video trong ứng dụng hiện chưa khả dụng"
                 >
                   Video <span className={styles.badgeSoon}>sắp có</span>
@@ -595,9 +573,8 @@ export default function SpecialistDiscovery({
               )}
             </div>
           </div>
-
           <button
-            className={styles.reloadBtn}
+            className={styles.reload}
             type="button"
             onClick={resetFilters}
             disabled={loading}
@@ -611,40 +588,29 @@ export default function SpecialistDiscovery({
           </button>
         </div>
 
-        {/* Row 3: Notice Strip */}
         {page && (
-          <div className={styles.benefitNotice}>
-            <div className={styles.benefitLeft}>
-              {page.packageCode === 'FREE' ? (
-                <span>
-                  <strong>Bạn đang dùng gói Miễn phí.</strong> Bạn có thể xem hồ
-                  sơ và khung giờ; đặt lịch cần gói Plus hoặc Premium.
-                </span>
-              ) : (
-                <span>
-                  <strong>
-                    Gói {SERVICE_PACKAGE_LABELS[page.packageCode]}.
-                  </strong>{' '}
-                  Khi gửi yêu cầu, quyền lợi và buổi tư vấn sẽ được kiểm tra
-                  lại.
-                </span>
-              )}
-            </div>
-            {!page.videoEnabled && (
-              <div className={styles.benefitRight}>
-                <span>
-                  Video trong ứng dụng hiện chưa khả dụng; chỉ hiển thị lịch
-                  chat.
-                </span>
-              </div>
+          <p className={styles.notice}>
+            {page.packageCode === 'FREE' ? (
+              <>
+                <strong>Bạn đang dùng gói Miễn phí.</strong> Bạn có thể xem hồ
+                sơ và khung giờ; đặt lịch cần gói Plus hoặc Premium.
+              </>
+            ) : (
+              <>
+                <strong>Gói {SERVICE_PACKAGE_LABELS[page.packageCode]}.</strong>{' '}
+                {availableCredits !== null &&
+                  `Còn ${availableCredits} buổi tư vấn theo gói. `}
+                Khi gửi yêu cầu, quyền lợi và buổi tư vấn sẽ được kiểm tra lại.
+              </>
             )}
-          </div>
+            {!page.videoEnabled &&
+              ' Video trong ứng dụng hiện chưa khả dụng; chỉ hiển thị lịch chat.'}
+          </p>
         )}
       </section>
 
-      {/* Booked Upcoming Slot (if any) */}
       {bookedSlot && (
-        <section className={cardStyles.upcoming} aria-label="Lịch hẹn sắp tới">
+        <section className={styles.upcoming} aria-label="Lịch hẹn sắp tới">
           <CalendarDays size={20} aria-hidden="true" />
           <div>
             <strong>Lịch hẹn sắp tới</strong>
@@ -656,29 +622,6 @@ export default function SpecialistDiscovery({
         </section>
       )}
 
-      {/* Toolbar */}
-      {!loading && !error && (
-        <div className={cardStyles.toolbar}>
-          <p>
-            Hiển thị <strong>{visibleItems.length}</strong> chuyên gia phù hợp
-            tiêu chí
-          </p>
-          <label>
-            Sắp xếp:
-            <select
-              value={sortBy}
-              onChange={(event) =>
-                setSortBy(event.target.value as typeof sortBy)
-              }
-            >
-              <option value="recommended">Phù hợp nhất</option>
-              <option value="nearest">Lịch trống gần nhất</option>
-            </select>
-          </label>
-        </div>
-      )}
-
-      {/* Error State */}
       {error && (
         <section className={styles.state} role="alert">
           <h2>Chưa thể tải danh sách</h2>
@@ -689,15 +632,18 @@ export default function SpecialistDiscovery({
         </section>
       )}
 
-      {/* Loading Skeletons */}
       {loading ? (
-        <div className={styles.grid} aria-label="Đang tải chuyên gia">
-          {[0, 1, 2, 3].map((value) => (
-            <div className={styles.skeletonCard} key={value}>
-              <Skeleton height="58px" width="58px" />
+        <div
+          className={cardStyles.grid}
+          role="status"
+          aria-busy="true"
+          aria-label="Đang tải chuyên gia"
+        >
+          {[0, 1, 2].map((value) => (
+            <div className={cardStyles.skeleton} key={value}>
+              <Skeleton height="120px" />
               <Skeleton height="24px" width="70%" />
               <Skeleton height="18px" width="50%" />
-              <Skeleton height="70px" />
               <Skeleton height="40px" />
             </div>
           ))}
@@ -717,94 +663,50 @@ export default function SpecialistDiscovery({
           )}
         </section>
       ) : (
-        /* Specialists 4-Card Grid */
-        <div className={cardStyles.grid}>
-          {visibleItems.map((item, index) => {
-            const tags = getSpecialistTags(item)
-            return (
-              <article
-                className={cardStyles.card}
-                key={item.specialistAccountId}
-              >
-                <div
-                  className={cardStyles.avatar}
-                  data-tone={index % 4}
-                  data-available={Boolean(
-                    item.explanation.earliestSelectableStartAt,
-                  )}
-                  aria-hidden="true"
-                >
-                  <AccountAvatar
-                    avatar={avatarOf(item)}
-                    fallback={initials(item.displayName)}
-                  />
-                </div>
-
-                <h2>{item.displayName}</h2>
-
-                <span className={cardStyles.verified}>
-                  <Check size={12} strokeWidth={2.5} aria-hidden="true" /> Hồ sơ
-                  đã duyệt
-                </span>
-
-                <p className={cardStyles.experience}>
-                  {item.yearsOfExperience} năm kinh nghiệm
-                </p>
-
-                {item.ratingAggregate ? (
-                  <p className={cardStyles.rating}>
-                    <Star
-                      size={13}
-                      className={cardStyles.star}
-                      aria-hidden="true"
-                    />{' '}
-                    <strong>
-                      {item.ratingAggregate.averageRating.toFixed(1)}
-                    </strong>{' '}
-                    <span className={cardStyles.reviewCount}>
-                      · {item.ratingAggregate.ratingCount} đánh giá
-                    </span>
-                  </p>
-                ) : (
-                  <p className={cardStyles.rating}>Chưa có đánh giá</p>
-                )}
-
-                <div className={cardStyles.tags}>
-                  {tags.slice(0, 2).map((tag) => (
-                    <span key={tag}>{tag}</span>
-                  ))}
-                  {tags.length > 2 && <span>+{tags.length - 2}</span>}
-                </div>
-
-                <div className={cardStyles.nearest}>
-                  <Clock3 size={15} aria-hidden="true" />
-                  <span>{formatEarliestSlot(item)}</span>
-                </div>
-
-                <div className={cardStyles.actions}>
-                  <button
-                    type="button"
-                    className={cardStyles.profileBtn}
-                    onClick={() =>
-                      openDetail(item.specialistAccountId, 'profile')
-                    }
-                  >
-                    Hồ sơ
-                  </button>
-                  <button
-                    type="button"
-                    className={cardStyles.slotBtn}
-                    onClick={() =>
-                      openDetail(item.specialistAccountId, 'slots')
-                    }
-                  >
-                    Lịch trống
-                  </button>
-                </div>
-              </article>
-            )
-          })}
-        </div>
+        visibleItems.length > 0 && (
+          <>
+            {featured && (
+              <FeaturedSpecialist
+                item={featured}
+                avatar={avatarOf(featured)}
+                session={session}
+                onOpen={openDetail}
+              />
+            )}
+            <div className={styles.sectionHead}>
+              <h2 className={styles.sectionTitle}>
+                {featured
+                  ? 'Đội ngũ chuyên gia đồng hành'
+                  : 'Chuyên gia phù hợp'}
+              </h2>
+              <span className={styles.sectionCount}>
+                {featured
+                  ? `${gridItems.length} hồ sơ khác`
+                  : `${visibleItems.length} chuyên gia`}
+              </span>
+            </div>
+            <div className={cardStyles.grid} data-view={view}>
+              {gridItems.map((item, index) => (
+                <SpecialistCard
+                  key={item.specialistAccountId}
+                  item={item}
+                  index={index}
+                  avatar={avatarOf(item)}
+                  onOpen={openDetail}
+                />
+              ))}
+              {showGuide && (
+                <GuideCard
+                  options={GUIDE_OPTIONS}
+                  activeId={selectedTopicId}
+                  onPick={(id) =>
+                    selectTopic(TOPICS.find((topic) => topic.id === id)!)
+                  }
+                />
+              )}
+            </div>
+          </>
+        )
       )}
 
       {/* Pagination (if any) */}
@@ -824,7 +726,7 @@ export default function SpecialistDiscovery({
         className={styles.trustBanner}
         aria-label="Cam kết bảo mật và chuẩn mực"
       >
-        <h3 className={styles.trustTitle}>BẢO MẬT VÀ PHẠM VI HỖ TRỢ</h3>
+        <h3 className={styles.trustTitle}>Bảo mật và phạm vi hỗ trợ</h3>
         <div className={styles.trustGrid}>
           <div className={styles.trustItem}>
             <div className={styles.trustIconBox}>
@@ -894,6 +796,7 @@ export default function SpecialistDiscovery({
         error={detailError}
         packageCode={page?.packageCode ?? null}
         initialTab={initialTab}
+        initialSlot={initialSlot}
         availableCredits={availableCredits}
         reservationCapacity={reservationCapacity}
         onClose={() => {
