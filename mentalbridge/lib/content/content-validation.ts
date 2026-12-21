@@ -1230,16 +1230,17 @@ const TARGETLESS_NOTIFICATION_ACTIONS: Readonly<Record<string, string>> = {
 // Content links an earned flower as /achievements?highlight=<definitionId>.
 const ACHIEVEMENT_HREF =
   /^\/achievements(\?highlight=[a-z0-9][a-z0-9._-]{0,99})?$/
+// Content sends "your group has a new member" (GROUP_INVITATION_ACCEPTED) as COMMUNITY_INVITATION opening the conversation.
 const COMMUNITY_CHAT_NOTIFICATION_ACTIONS: Readonly<
-  Record<string, { kind: string; segment: string }>
+  Record<string, { kinds: readonly string[]; segment: string }>
 > = {
   OPEN_COMMUNITY_CONVERSATION: {
-    kind: 'COMMUNITY_MESSAGE',
+    kinds: ['COMMUNITY_MESSAGE', 'COMMUNITY_INVITATION'],
     segment: 'conversations',
   },
-  OPEN_COMMUNITY_REQUEST: { kind: 'COMMUNITY_REQUEST', segment: 'requests' },
+  OPEN_COMMUNITY_REQUEST: { kinds: ['COMMUNITY_REQUEST'], segment: 'requests' },
   OPEN_COMMUNITY_INVITATION: {
-    kind: 'COMMUNITY_INVITATION',
+    kinds: ['COMMUNITY_INVITATION'],
     segment: 'invitations',
   },
 }
@@ -1299,7 +1300,7 @@ export function parseNotification(value: unknown): Notification | null {
     const chat = COMMUNITY_CHAT_NOTIFICATION_ACTIONS[action.type]
     if (chat) {
       if (
-        item.kind !== chat.kind ||
+        !chat.kinds.includes(item.kind) ||
         typeof action.targetId !== 'string' ||
         !UUID.test(action.targetId)
       )

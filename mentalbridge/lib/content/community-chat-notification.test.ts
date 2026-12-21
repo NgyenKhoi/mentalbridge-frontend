@@ -7,6 +7,8 @@ const variants = [
   ['COMMUNITY_MESSAGE', 'OPEN_COMMUNITY_CONVERSATION', 'conversations'],
   ['COMMUNITY_REQUEST', 'OPEN_COMMUNITY_REQUEST', 'requests'],
   ['COMMUNITY_INVITATION', 'OPEN_COMMUNITY_INVITATION', 'invitations'],
+  // GROUP_INVITATION_ACCEPTED: the group owner opens the conversation
+  ['COMMUNITY_INVITATION', 'OPEN_COMMUNITY_CONVERSATION', 'conversations'],
 ] as const
 
 function notice(kind: string, type: string, segment: string) {
