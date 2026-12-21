@@ -92,6 +92,27 @@ describe('buildJourney', () => {
     expect(journey.chapters[0].endLocalDate).toBe('2026-10-14')
   })
 
+  it('reads a window Care cut at UTC midnight as calendar days, not one day longer', () => {
+    const journey = build({
+      summaries: [
+        makeSummary({
+          summaryId: 'utc',
+          composedAt: '2026-12-21T03:52:00Z',
+          currentPeriod: {
+            startAt: '2026-12-07T00:00:00Z',
+            endAt: '2026-12-21T00:00:00Z',
+          },
+          previousPeriod: {
+            startAt: '2026-11-23T00:00:00Z',
+            endAt: '2026-12-07T00:00:00Z',
+          },
+        }) as unknown as ReassessmentSummary,
+      ],
+    })
+    expect(journey.chapters[0].startLocalDate).toBe('2026-12-07')
+    expect(journey.chapters[0].endLocalDate).toBe('2026-12-20')
+  })
+
   it('keeps the newer of two overlapping summaries', () => {
     const journey = build({
       summaries: [

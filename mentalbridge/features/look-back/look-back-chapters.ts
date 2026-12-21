@@ -146,8 +146,15 @@ const overlaps = (a: Period, b: Period) =>
   Date.parse(b.startAt) < Date.parse(a.endAt)
 
 // Periods are half-open, so the last local day is the one containing the instant before endAt.
-const lastDayOf = (period: Period, timeZone: string) =>
-  localDateOf(new Date(Date.parse(period.endAt) - 1).toISOString(), timeZone)
+// Care cuts its review windows at UTC midnight (ReassessmentSummaryService.context): such an end is a
+// calendar-date boundary, so its last day is the UTC day before it, not the local day of 06:59 in UTC+7.
+const lastDayOf = (period: Period, timeZone: string) => {
+  const end = Date.parse(period.endAt)
+  return localDateOf(
+    new Date(end - 1).toISOString(),
+    end % 86_400_000 === 0 ? 'UTC' : timeZone,
+  )
+}
 
 /** The days between two local dates, or null when the window starts after `from` (the rest is not there to read). */
 function slice(
