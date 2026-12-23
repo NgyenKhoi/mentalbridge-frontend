@@ -2149,6 +2149,7 @@ export interface operations {
                     "application/json": components["schemas"]["AccountDetail"];
                 };
             };
+            400: components["responses"]["ValidationProblem"];
             401: components["responses"]["UnauthorizedProblem"];
             403: components["responses"]["ForbiddenProblem"];
             404: components["responses"]["NotFoundProblem"];
