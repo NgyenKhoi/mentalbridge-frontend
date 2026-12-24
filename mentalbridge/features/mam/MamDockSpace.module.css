@@ -1,0 +1,19 @@
+/*
+ * Lets the last row of a page scroll clear of the dock. Loaded with the light
+ * `MamDock` gate, not the lazy host, so the space is there before the dock and
+ * stays if the host fails to load (MB-781).
+ */
+:global(body):has(.space) :global(.ref-main) {
+  padding-bottom: 104px;
+}
+
+/* The shell pages reserve the same strip themselves (dashboard-shell.css); on docked routes only this one counts, or the blank below the last row doubles. */
+:global(body):has(.space) :global(:is(.ref-content-page, .ref-content-dashboard)) {
+  padding-bottom: 0;
+}
+
+@media (max-width: 900px) {
+  :global(body):has(.space) :global(.ref-main) {
+    padding-bottom: 96px;
+  }
+}

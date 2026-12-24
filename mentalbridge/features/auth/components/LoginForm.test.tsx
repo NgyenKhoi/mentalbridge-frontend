@@ -17,6 +17,12 @@ vi.mock('@/features/auth/api/browser-auth', () => ({
   loginErrorMessage: () => 'Không thể đăng nhập.',
 }))
 
+import {
+  bindPendingAnonymousClaim,
+  hasPendingAnonymousClaim,
+  savePendingAnonymousClaim,
+} from '@/features/assessment/api/anonymous-claim'
+
 import LoginForm from './LoginForm'
 
 describe('LoginForm', () => {
@@ -63,5 +69,47 @@ describe('LoginForm', () => {
 
     expect(mocks.replace).toHaveBeenCalledWith('/specialist/dashboard')
     expect(mocks.refresh).toHaveBeenCalledOnce()
+  })
+
+  it('sends the account registered from the result screen to the claim step', async () => {
+    window.localStorage.clear()
+    savePendingAnonymousClaim()
+    bindPendingAnonymousClaim('Member@example.com')
+    mocks.login.mockResolvedValue({ path: '/dashboard' })
+    const user = userEvent.setup()
+    const { container } = render(<LoginForm />)
+
+    await user.type(screen.getByLabelText('Email'), 'member@example.com')
+    await user.type(screen.getByLabelText('Mật khẩu'), 'secret')
+    await act(async () => {
+      fireEvent.submit(container.querySelector('form')!)
+    })
+
+    expect(mocks.replace).toHaveBeenCalledWith('/assessment/anonymous/claim')
+    window.localStorage.clear()
+  })
+
+  it.each([
+    ['an existing account (marker bound to another e-mail)', true],
+    ['a marker that registration never bound', false],
+  ])('does not claim for %s and drops the marker', async (_case, bound) => {
+    window.localStorage.clear()
+    savePendingAnonymousClaim()
+    if (bound) bindPendingAnonymousClaim('new@example.com')
+    mocks.login.mockResolvedValue({ path: '/dashboard' })
+    const user = userEvent.setup()
+    const { container } = render(<LoginForm />)
+
+    await user.type(screen.getByLabelText('Email'), 'member@example.com')
+    await user.type(screen.getByLabelText('Mật khẩu'), 'secret')
+    await act(async () => {
+      fireEvent.submit(container.querySelector('form')!)
+    })
+
+    expect(mocks.replace).toHaveBeenCalledWith('/dashboard')
+    expect(
+      window.localStorage.getItem('mentalbridge.anonymous-claim'),
+    ).toBeNull()
+    expect(hasPendingAnonymousClaim()).toBe(false)
   })
 })

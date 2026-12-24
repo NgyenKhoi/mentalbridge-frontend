@@ -1,0 +1,80 @@
+/* One sheet: the shared Dialog surface carries the background, radius and shadow; this only sizes and pads it. */
+.dialog {
+  width: min(620px, calc(100vw - 32px));
+}
+
+.dialog > div {
+  position: relative;
+  padding: var(--space-6) var(--space-6) var(--space-4);
+}
+
+/* The close button sits in the corner, beside the card's own heading. */
+.head {
+  position: absolute;
+  top: var(--space-4);
+  right: var(--space-4);
+  z-index: 1;
+}
+
+/* The dialog's name for screen readers; the card's heading is what sighted users read. */
+.title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 420px) {
+  .dialog > div {
+    padding: var(--space-5) var(--space-4) var(--space-3);
+  }
+
+  .head {
+    top: var(--space-3);
+    right: var(--space-3);
+  }
+}
+
+.close,
+.later {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--ink-soft);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background var(--motion-fast) var(--ease-standard);
+}
+
+.later {
+  display: flex;
+  margin: var(--space-3) auto 0;
+  padding: 0 var(--space-4);
+}
+
+.close:hover,
+.later:hover {
+  background: var(--surface-soft);
+}
+
+.close:focus-visible,
+.later:focus-visible {
+  outline: 3px solid var(--teal-pale);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .close,
+  .later {
+    transition: none;
+  }
+}

@@ -5,11 +5,19 @@ import Link from 'next/link'
 import { useRef, useState } from 'react'
 
 import {
+  canClaimAnonymousResult,
+  clearPendingAnonymousClaim,
+} from '@/features/assessment/api/anonymous-claim'
+
+import {
   loginAndResolveWorkspace,
   loginErrorMessage,
 } from '../api/browser-auth'
 
-export default function LoginForm({ notice }: Readonly<{ notice?: string }>) {
+export default function LoginForm({
+  notice,
+  warning,
+}: Readonly<{ notice?: string; warning?: string }>) {
   const router = useRouter()
   const submitting = useRef(false)
   const [email, setEmail] = useState('')
@@ -27,7 +35,12 @@ export default function LoginForm({ notice }: Readonly<{ notice?: string }>) {
 
     try {
       const session = await loginAndResolveWorkspace({ email, password })
-      router.replace(session.path)
+      // Only the account registered from the result screen goes to the explicit claim step; any other
+      // login drops the marker so an existing account never receives someone's anonymous result.
+      const claim =
+        session.path === '/dashboard' && canClaimAnonymousResult(email)
+      if (!claim) clearPendingAnonymousClaim()
+      router.replace(claim ? '/assessment/anonymous/claim' : session.path)
       router.refresh()
     } catch (caught) {
       setError(loginErrorMessage(caught))
@@ -38,10 +51,15 @@ export default function LoginForm({ notice }: Readonly<{ notice?: string }>) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="auth-form">
+    <form method="post" onSubmit={handleSubmit} className="auth-form">
       {notice ? (
         <div className="auth-success" role="status">
           {notice}
+        </div>
+      ) : null}
+      {warning ? (
+        <div className="auth-error" role="alert">
+          {warning}
         </div>
       ) : null}
       <div className="form-group">

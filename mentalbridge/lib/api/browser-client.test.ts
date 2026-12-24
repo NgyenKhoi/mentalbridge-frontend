@@ -1,9 +1,14 @@
 import { http, HttpResponse } from 'msw'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { mockServer } from '@/tests/mocks/server'
 
+import { requestAchievementEvaluation } from './achievement-evaluation'
 import { browserApiClient } from './browser-client'
+
+vi.mock('./achievement-evaluation', () => ({
+  requestAchievementEvaluation: vi.fn(),
+}))
 
 describe('browserApiClient', () => {
   it('normalizes Identity Problem Details and preserves extensions', async () => {
@@ -50,5 +55,27 @@ describe('browserApiClient', () => {
       status: 502,
       problem: undefined,
     })
+  })
+
+  it('asks for an achievement check after a successful earning write only', async () => {
+    mockServer.use(
+      http.put(
+        'http://localhost/api/care/v2/support-plan-occurrences/o1/state',
+        () => HttpResponse.json({}),
+      ),
+      http.get('http://localhost/api/care/v2/support-plan-occurrences', () =>
+        HttpResponse.json({}),
+      ),
+      http.post('http://localhost/api/emotion-check-ins', () =>
+        HttpResponse.json({}, { status: 500 }),
+      ),
+    )
+    await browserApiClient.get('/care/v2/support-plan-occurrences')
+    await expect(
+      browserApiClient.post('/emotion-check-ins', {}),
+    ).rejects.toBeDefined()
+    expect(requestAchievementEvaluation).not.toHaveBeenCalled()
+    await browserApiClient.put('/care/v2/support-plan-occurrences/o1/state', {})
+    expect(requestAchievementEvaluation).toHaveBeenCalledTimes(1)
   })
 })

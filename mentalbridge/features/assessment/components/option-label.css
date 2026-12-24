@@ -1,0 +1,17 @@
+/* Day range of an answer in the 14-day window (owner UI fix v2): quiet, right-aligned, same in both flows. */
+.option-days {
+  margin-left: auto;
+  padding-left: var(--space-3, 12px);
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* Narrow screens: the range follows the label instead of the right edge, where the floating help button sits. */
+@media (max-width: 480px) {
+  .option-days {
+    margin-left: 0;
+    padding-left: 8px;
+  }
+}

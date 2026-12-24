@@ -1,0 +1,4453 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "mentalbridge-mobile-parity",
+  "$defs": {
+    "consultation_ServicePlanCatalogue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "plans",
+        "checkoutEnabled",
+        "paymentProvider",
+        "generatedAt"
+      ],
+      "properties": {
+        "plans": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": {
+            "$ref": "#/$defs/consultation_ServicePlanVersion"
+          }
+        },
+        "checkoutEnabled": {
+          "type": "boolean"
+        },
+        "paymentProvider": {
+          "type": "string",
+          "enum": ["FAKE", "MOMO", "PAYOS"],
+          "description": "Configured collect adapter; checkoutEnabled independently reports readiness. FAKE is simulated and never requests a bank transfer."
+        },
+        "generatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "consultation_ServicePlanVersion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "planVersionId",
+        "planCode",
+        "version",
+        "displayName",
+        "currency",
+        "priceVnd",
+        "billingPeriodMonths",
+        "consultationCredits",
+        "maxActiveReservations",
+        "creditAllocationVnd",
+        "aiQuotaCode",
+        "supportPlanEnabled",
+        "entitlements",
+        "allowedUpgrades",
+        "effectiveFrom"
+      ],
+      "properties": {
+        "planVersionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "planCode": {
+          "$ref": "#/$defs/consultation_ServicePackage"
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "pricingPolicyVersion": {
+          "$ref": "#/$defs/consultation_CommercialPricingPolicy"
+        },
+        "currency": {
+          "type": "string",
+          "const": "VND"
+        },
+        "priceVnd": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 0
+        },
+        "billingPeriodMonths": {
+          "type": "integer",
+          "const": 1
+        },
+        "consultationCredits": {
+          "type": "integer",
+          "enum": [0, 4, 10]
+        },
+        "maxActiveReservations": {
+          "type": "integer",
+          "enum": [0, 2, 4]
+        },
+        "creditAllocationVnd": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 0
+        },
+        "aiQuotaCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "supportPlanEnabled": {
+          "type": "boolean"
+        },
+        "entitlements": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "allowedUpgrades": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": ["PLUS", "PREMIUM"]
+          }
+        },
+        "effectiveFrom": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "consultation_ServicePackage": {
+      "type": "string",
+      "enum": ["FREE", "PLUS", "PREMIUM"]
+    },
+    "consultation_CommercialPricingPolicy": {
+      "type": "string",
+      "enum": ["upgrade-offset-v1", "sandbox-full-price-v1"],
+      "description": "Additive owner policy provenance. sandbox-full-price-v1 uses test prices and charges the full target price without an offset; ADR 0047 permits the unchanged 5000/10000 VND catalogue through PayOS on staging only, with synthetic non-redeemable earnings. It does not enable production payment or payout. Historical responses may omit this field and retain upgrade-offset-v1 behavior."
+    },
+    "consultation_OwnSubscription": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "subscriptionId",
+        "planCode",
+        "status",
+        "currentPeriodStart",
+        "currentPeriodEnd",
+        "cancellationRequestedAt",
+        "paidAccessEndedAt",
+        "liveAppointmentId",
+        "liveSessionEndsAt",
+        "generatedAt"
+      ],
+      "properties": {
+        "subscriptionId": {
+          "type": ["string", "null"],
+          "format": "uuid"
+        },
+        "planCode": {
+          "type": "string",
+          "enum": ["FREE", "PLUS", "PREMIUM"]
+        },
+        "status": {
+          "$ref": "#/$defs/consultation_SubscriptionLifecycleState"
+        },
+        "currentPeriodStart": {
+          "type": ["string", "null"],
+          "format": "date-time"
+        },
+        "currentPeriodEnd": {
+          "type": ["string", "null"],
+          "format": "date-time"
+        },
+        "cancellationRequestedAt": {
+          "type": ["string", "null"],
+          "format": "date-time"
+        },
+        "paidAccessEndedAt": {
+          "type": ["string", "null"],
+          "format": "date-time"
+        },
+        "liveAppointmentId": {
+          "type": ["string", "null"],
+          "format": "uuid"
+        },
+        "liveSessionEndsAt": {
+          "type": ["string", "null"],
+          "format": "date-time"
+        },
+        "generatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "consultation_SubscriptionLifecycleState": {
+      "type": "string",
+      "enum": [
+        "NONE",
+        "PENDING_PAYMENT",
+        "ACTIVE",
+        "CANCEL_PENDING_SESSION_END",
+        "CANCELLED",
+        "ENDED"
+      ]
+    },
+    "consultation_SubscriptionCancellation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "subscriptionId",
+        "planCode",
+        "status",
+        "currentPeriodEnd",
+        "cancellationRequestedAt",
+        "paidAccessEndedAt",
+        "liveAppointmentId",
+        "liveSessionEndsAt",
+        "cancelledAppointments",
+        "revokedCredits",
+        "generatedAt"
+      ],
+      "properties": {
+        "subscriptionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "planCode": {
+          "type": "string",
+          "enum": ["PLUS", "PREMIUM"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["CANCEL_PENDING_SESSION_END", "CANCELLED"]
+        },
+        "currentPeriodEnd": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "cancellationRequestedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "paidAccessEndedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "liveAppointmentId": {
+          "type": ["string", "null"],
+          "format": "uuid"
+        },
+        "liveSessionEndsAt": {
+          "type": ["string", "null"],
+          "format": "date-time"
+        },
+        "cancelledAppointments": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "revokedCredits": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "generatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "consultation_PlanPayment": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Authoritative payment state. Fresh confirmed PAYOS and FAKE checkout carries all QR transfer fields; they may be absent or null for legacy, non-QR or unconfirmed attempts. amount equals amountVnd and expiredAt equals expiresAt as an RFC3339 instant. Hosted URLs are optional fallbacks and are not required for an in-app QR flow.",
+      "required": [
+        "paymentId",
+        "subscriptionId",
+        "planVersionId",
+        "planCode",
+        "planVersion",
+        "purpose",
+        "provider",
+        "status",
+        "amountVnd",
+        "currency",
+        "expiresAt",
+        "createdAt",
+        "paidAt",
+        "failedAt"
+      ],
+      "properties": {
+        "paymentId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "subscriptionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "planVersionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "planCode": {
+          "type": "string",
+          "enum": ["PLUS", "PREMIUM"]
+        },
+        "planVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "pricingPolicyVersion": {
+          "$ref": "#/$defs/consultation_CommercialPricingPolicy"
+        },
+        "purpose": {
+          "type": "string",
+          "enum": ["PURCHASE", "UPGRADE"]
+        },
+        "provider": {
+          "type": "string",
+          "enum": ["FAKE", "MOMO", "PAYOS"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["PENDING", "SUCCEEDED", "FAILED", "CHARGEBACK"]
+        },
+        "terminalReason": {
+          "type": ["string", "null"],
+          "enum": ["EXPIRED", "CANCELLED", "PROVIDER_FAILED", null],
+          "description": "Additive reason for a FAILED ledger state, persisted from server expiry or a verified provider result. Legacy failed rows may be null or omit it. PENDING, SUCCEEDED and CHARGEBACK have no terminalReason. Never inferred from return or cancel URLs."
+        },
+        "amountVnd": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 1
+        },
+        "currency": {
+          "type": "string",
+          "const": "VND"
+        },
+        "checkoutUrl": {
+          "type": ["string", "null"],
+          "format": "uri",
+          "pattern": "^https://",
+          "description": "Optional provider-controlled HTTPS fallback. PAYOS URLs must use the approved PayOS checkout host and MoMo URLs the configured MoMo host. Null or absent when no hosted URL exists or provider creation is unconfirmed; never automatically resend a charge. Verified webhook or fully matched authenticated reconciliation remains authoritative when creation times out."
+        },
+        "qrCodeUrl": {
+          "type": ["string", "null"],
+          "format": "uri",
+          "pattern": "^https://"
+        },
+        "qrCode": {
+          "type": ["string", "null"],
+          "minLength": 1,
+          "description": "VietQR payload for in-app rendering, not a URL. FAKE uses a deterministic simulated payload."
+        },
+        "bin": {
+          "type": ["string", "null"],
+          "minLength": 1,
+          "description": "Transfer bank BIN returned by the collect adapter."
+        },
+        "accountNumber": {
+          "type": ["string", "null"],
+          "minLength": 1
+        },
+        "accountName": {
+          "type": ["string", "null"],
+          "minLength": 1
+        },
+        "description": {
+          "type": ["string", "null"],
+          "minLength": 1,
+          "maxLength": 9,
+          "description": "Exact bank transfer description."
+        },
+        "amount": {
+          "type": ["integer", "null"],
+          "format": "int64",
+          "minimum": 1,
+          "description": "Integer VND transfer amount; when present equals amountVnd."
+        },
+        "expiredAt": {
+          "type": ["string", "null"],
+          "format": "date-time",
+          "description": "Chosen server expiry as RFC3339; when present equals expiresAt."
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "paidAt": {
+          "type": ["string", "null"],
+          "format": "date-time"
+        },
+        "failedAt": {
+          "type": ["string", "null"],
+          "format": "date-time"
+        }
+      }
+    },
+    "consultation_PlanPaymentHistory": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["items", "count", "generatedAt"],
+      "properties": {
+        "items": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "$ref": "#/$defs/consultation_PlanPayment"
+          }
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 50
+        },
+        "generatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "consultation_SpecialistEarnings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "currency",
+        "earningPolicyVersion",
+        "settlementHoldDays",
+        "minimumWithdrawalVnd",
+        "generatedAt",
+        "balance",
+        "earnings",
+        "payouts"
+      ],
+      "properties": {
+        "currency": {
+          "type": "string",
+          "const": "VND"
+        },
+        "earningPolicyVersion": {
+          "type": "string",
+          "enum": ["specialist-earning-v1", "staging-demo-paid-v1"]
+        },
+        "payoutProvider": {
+          "type": "string",
+          "enum": ["FAKE", "MOMO", "PAYOS"],
+          "description": "Optional additive field identifying the configured withdrawal adapter; omitted in DISABLED mode. Identifies the provider even before a destination exists. FAKE is synthetic and does not move money."
+        },
+        "payoutAvailability": {
+          "$ref": "#/$defs/consultation_PayoutAvailability"
+        },
+        "settlementHoldDays": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Whole days in the configured hold, rounded down for compatibility. Use settlementHoldSeconds for exact sub-day duration; each earning has an exact settlementAvailableAt. Production remains at least seven days."
+        },
+        "settlementHoldSeconds": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 1,
+          "description": "Optional exact configured hold in seconds, emitted only in effective staging demo mode. PT10M is 600. Default and production payloads omit this field and retain settlementHoldDays."
+        },
+        "minimumWithdrawalVnd": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 1,
+          "description": "Server-configured minimum. Production remains at least 100000; staging demo uses 2000 pending live-provider confirmation."
+        },
+        "generatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "balance": {
+          "$ref": "#/$defs/consultation_SpecialistEarningBalance"
+        },
+        "destination": {
+          "description": "Current pending or confirmed immutable revision; never falls back to an older verified revision. Legacy MoMo may be shown as unusable in PAYOS mode.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/consultation_PayoutDestination"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "earnings": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "$ref": "#/$defs/consultation_SpecialistEarning"
+          }
+        },
+        "payouts": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "$ref": "#/$defs/consultation_SpecialistPayout"
+          }
+        }
+      }
+    },
+    "consultation_PayoutAvailability": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mode", "ready", "reasonCode"],
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": ["DISABLED", "FAKE", "MOMO", "PAYOS"]
+        },
+        "ready": {
+          "type": "boolean",
+          "description": "Provider readiness only, not financial eligibility."
+        },
+        "reasonCode": {
+          "type": ["string", "null"]
+        }
+      }
+    },
+    "consultation_SpecialistEarningBalance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pendingSettlementVnd",
+        "availableVnd",
+        "processingVnd",
+        "paidVnd"
+      ],
+      "properties": {
+        "pendingSettlementVnd": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 0
+        },
+        "availableVnd": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 0,
+          "description": "Only eligible AVAILABLE earnings not linked to any prior logical payout."
+        },
+        "retryPendingVnd": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 0,
+          "description": "Linked AVAILABLE earnings awaiting explicit retry of their original failed payout."
+        },
+        "processingVnd": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 0
+        },
+        "paidVnd": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 0
+        }
+      }
+    },
+    "consultation_PayoutDestination": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "provider",
+        "destinationType",
+        "displayHint",
+        "status",
+        "verifiedAt"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "provider": {
+          "type": "string",
+          "enum": ["FAKE", "MOMO", "PAYOS"]
+        },
+        "destinationType": {
+          "type": "string",
+          "enum": ["MOMO_WALLET", "BANK_ACCOUNT"]
+        },
+        "displayHint": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "status": {
+          "type": "string",
+          "enum": ["PENDING_CONFIRMATION", "VERIFIED", "DISABLED"]
+        },
+        "verifiedAt": {
+          "type": ["string", "null"],
+          "format": "date-time"
+        },
+        "bankCode": {
+          "type": ["string", "null"],
+          "maxLength": 32,
+          "description": "Six-digit bank BIN for PAYOS; legacy MoMo codes remain historical."
+        },
+        "bankName": {
+          "type": ["string", "null"],
+          "maxLength": 255
+        },
+        "version": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 0
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "usableForPayout": {
+          "type": "boolean",
+          "description": "True only for the exact current confirmed revision compatible with the configured provider and readable with the configured encryption key. Earnings reads retain masked destination metadata when decryption is unavailable with null bank details and usableForPayout false."
+        }
+      }
+    },
+    "consultation_SpecialistEarning": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "appointmentId",
+        "consumedCreditId",
+        "planVersion",
+        "creditAllocationVnd",
+        "sharePercent",
+        "earningAmountVnd",
+        "status",
+        "earnedAt",
+        "settlementAvailableAt"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "appointmentId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "consumedCreditId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "planVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "creditAllocationVnd": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 1,
+          "maximum": 1000000000,
+          "description": "Default allocation snapshot from the consumed credit period. Under staging-demo-paid-v1 this earning-only snapshot is floor of verified collected VND divided by frozen plan credits; the nominal period allocation stays unchanged."
+        },
+        "sharePercent": {
+          "type": "integer",
+          "const": 70
+        },
+        "earningAmountVnd": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 1,
+          "description": "Floor of 70 percent of creditAllocationVnd. The default policy uses the credit allocation; staging-demo-paid-v1 uses floor of verified collected VND divided by frozen plan credits, under the explicit staging-only gate."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "PENDING_SETTLEMENT",
+            "AVAILABLE",
+            "PROCESSING",
+            "PAID",
+            "REVERSED"
+          ]
+        },
+        "earnedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "settlementAvailableAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "consultation_SpecialistPayout": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "destinationId",
+        "amountVnd",
+        "provider",
+        "status",
+        "requestedAt"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "destinationId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "amountVnd": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 1,
+          "description": "Must meet the server-configured minimum; production remains at least 100000 VND. Smaller payouts require the explicit staging demo gate."
+        },
+        "provider": {
+          "type": "string",
+          "enum": ["FAKE", "MOMO", "PAYOS"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["PENDING", "PROCESSING", "SUCCEEDED", "FAILED", "UNKNOWN"]
+        },
+        "providerReference": {
+          "type": ["string", "null"],
+          "maxLength": 128
+        },
+        "failureCode": {
+          "type": ["string", "null"],
+          "maxLength": 64,
+          "description": "Safe codes include PAYOUT_PROVIDER_REJECTED/PAYOUT_INSUFFICIENT_BALANCE/PAYOUT_SERVICE_CREDITS_INSUFFICIENT/PAYOUT_SUBMISSION_UNKNOWN/PAYOUT_RECONCILIATION_OVERDUE; never raw provider text."
+        },
+        "reconciliationStatus": {
+          "type": "string",
+          "enum": ["PENDING", "POLLING", "NEEDS_REVIEW", "COMPLETE"],
+          "description": "COMPLETE means locally terminal including definite failure."
+        },
+        "nextReconciliationAt": {
+          "type": ["string", "null"],
+          "format": "date-time"
+        },
+        "reviewRequiredAt": {
+          "type": ["string", "null"],
+          "format": "date-time"
+        },
+        "closedAt": {
+          "type": ["string", "null"],
+          "format": "date-time",
+          "description": "ADMIN closed definite failure; earning ownership released and retry forbidden; historical destination and items retained."
+        },
+        "requestedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "completedAt": {
+          "type": ["string", "null"],
+          "format": "date-time"
+        }
+      }
+    },
+    "consultation_SavePayoutDestination": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["destinationType", "accountReference", "accountHolderName"],
+      "properties": {
+        "destinationType": {
+          "type": "string",
+          "enum": ["MOMO_WALLET", "BANK_ACCOUNT"]
+        },
+        "accountReference": {
+          "type": "string",
+          "pattern": "^[0-9]{6,32}$"
+        },
+        "accountHolderName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Trimmed holder name. Any material change including holder-only edits creates a pending PAYOS revision."
+        },
+        "bankCode": {
+          "type": "string",
+          "maxLength": 32,
+          "description": "Required when destinationType is BANK_ACCOUNT. PAYOS requires a six-digit BIN from the current bank list; legacy MoMo inputs remain supported in MOMO mode."
+        }
+      }
+    },
+    "consultation_CreateSpecialistPayout": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["destinationId"],
+      "properties": {
+        "destinationId": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    },
+    "consultation_PayoutBankList": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["generatedAt", "items"],
+      "properties": {
+        "generatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "items": {
+          "type": "array",
+          "maxItems": 1000,
+          "items": {
+            "$ref": "#/$defs/consultation_PayoutBank"
+          }
+        }
+      }
+    },
+    "consultation_PayoutBank": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bin", "name", "shortName"],
+      "properties": {
+        "bin": {
+          "type": "string",
+          "pattern": "^[0-9]{6}$"
+        },
+        "name": {
+          "type": "string"
+        },
+        "shortName": {
+          "type": "string"
+        }
+      }
+    },
+    "consultation_SpecialistCredentialDocument": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "specialistAccountId",
+        "title",
+        "issuer",
+        "issueYear",
+        "credentialType",
+        "fileName",
+        "mediaType",
+        "fileBytes",
+        "verificationStatus",
+        "badgeVisible",
+        "reviewedAt",
+        "createdAt",
+        "version"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "specialistAccountId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "issuer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "issueYear": {
+          "type": "integer",
+          "minimum": 1900,
+          "maximum": 2100
+        },
+        "credentialType": {
+          "type": "string",
+          "enum": ["DEGREE", "LICENSE", "CERTIFICATE"]
+        },
+        "fileName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "mediaType": {
+          "type": "string",
+          "enum": ["application/pdf", "image/jpeg", "image/png"]
+        },
+        "fileBytes": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 1,
+          "maximum": 10485760
+        },
+        "verificationStatus": {
+          "type": "string",
+          "enum": ["PENDING", "VERIFIED", "REJECTED"]
+        },
+        "badgeVisible": {
+          "type": "boolean"
+        },
+        "reviewedAt": {
+          "type": ["string", "null"],
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "version": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 0
+        }
+      }
+    },
+    "consultation_CredentialDocumentLink": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["url"],
+      "properties": {
+        "url": {
+          "type": "string",
+          "format": "uri",
+          "description": "Signed original-file URL valid for five minutes."
+        }
+      }
+    },
+    "consultation_CredentialBadgeRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["visible"],
+      "properties": {
+        "visible": {
+          "type": "boolean"
+        }
+      }
+    },
+    "consultation_ProfileAmendment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "specialistAccountId",
+        "basePublishedVersion",
+        "status",
+        "proposedProfile",
+        "submittedAt",
+        "reviewedAt",
+        "reviewedBy",
+        "reasonCode",
+        "createdAt",
+        "updatedAt",
+        "version"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "specialistAccountId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "basePublishedVersion": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 1
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "DRAFT",
+            "PENDING_REVIEW",
+            "REJECTED",
+            "APPROVED",
+            "CANCELLED"
+          ]
+        },
+        "proposedProfile": {
+          "$ref": "#/$defs/consultation_SpecialistProfileRequest"
+        },
+        "submittedAt": {
+          "type": ["string", "null"],
+          "format": "date-time"
+        },
+        "reviewedAt": {
+          "type": ["string", "null"],
+          "format": "date-time"
+        },
+        "reviewedBy": {
+          "type": ["string", "null"],
+          "format": "uuid"
+        },
+        "reasonCode": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/consultation_SpecialistRejectionReasonCode"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "version": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 0
+        }
+      }
+    },
+    "consultation_SpecialistProfileRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "displayName",
+        "bio",
+        "supportAreas",
+        "languages",
+        "yearsOfExperience",
+        "timezone"
+      ],
+      "properties": {
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "bio": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "supportAreas": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 2,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/consultation_SupportArea"
+          }
+        },
+        "languages": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/consultation_LanguageTag"
+          }
+        },
+        "yearsOfExperience": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 80
+        },
+        "timezone": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "IANA timezone validated by the provider."
+        }
+      }
+    },
+    "consultation_SupportArea": {
+      "type": "string",
+      "enum": ["DEPRESSIVE_SYMPTOMS", "ANXIETY_SYMPTOMS"]
+    },
+    "consultation_LanguageTag": {
+      "type": "string",
+      "enum": ["vi", "en", "zh", "fr"]
+    },
+    "consultation_SpecialistRejectionReasonCode": {
+      "type": "string",
+      "enum": [
+        "PROFILE_INFORMATION_INCOMPLETE",
+        "PROFILE_CONTENT_NOT_APPROVED",
+        "OUTSIDE_SUPPORTED_SCOPE"
+      ]
+    },
+    "consultation_ProfileAmendmentDetail": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["approvedProfile", "amendment"],
+      "properties": {
+        "approvedProfile": {
+          "$ref": "#/$defs/consultation_SpecialistProfile"
+        },
+        "amendment": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/consultation_ProfileAmendment"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "consultation_SpecialistProfile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "accountId",
+        "displayName",
+        "bio",
+        "supportAreas",
+        "languages",
+        "yearsOfExperience",
+        "timezone",
+        "approvalStatus",
+        "submittedAt",
+        "reviewedAt",
+        "reviewedBy",
+        "decisionReasonCode",
+        "createdAt",
+        "updatedAt",
+        "version"
+      ],
+      "properties": {
+        "accountId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "publishedVersion": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 0,
+          "description": "Monotonic approved-content version; unaffected by draft edits and suspension/restoration."
+        },
+        "bio": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "supportAreas": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 2,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/consultation_SupportArea"
+          }
+        },
+        "languages": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/consultation_LanguageTag"
+          }
+        },
+        "yearsOfExperience": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 80
+        },
+        "timezone": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "approvalStatus": {
+          "$ref": "#/$defs/consultation_SpecialistApprovalStatus"
+        },
+        "submittedAt": {
+          "type": ["string", "null"],
+          "format": "date-time"
+        },
+        "reviewedAt": {
+          "type": ["string", "null"],
+          "format": "date-time"
+        },
+        "reviewedBy": {
+          "type": ["string", "null"],
+          "format": "uuid"
+        },
+        "decisionReasonCode": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/consultation_SpecialistDecisionReasonCode"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "version": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 0
+        }
+      }
+    },
+    "consultation_SpecialistApprovalStatus": {
+      "type": "string",
+      "enum": ["PENDING", "APPROVED", "REJECTED", "SUSPENDED"]
+    },
+    "consultation_SpecialistDecisionReasonCode": {
+      "type": "string",
+      "enum": [
+        "PROFILE_INFORMATION_INCOMPLETE",
+        "PROFILE_CONTENT_NOT_APPROVED",
+        "OUTSIDE_SUPPORTED_SCOPE",
+        "POLICY_VIOLATION",
+        "QUALITY_REVIEW_REQUIRED",
+        "ACCOUNT_REVIEW_REQUIRED"
+      ]
+    },
+    "care_AiContextProcessingDisclosure": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "consentType",
+        "version",
+        "locale",
+        "title",
+        "content",
+        "capstoneOnly"
+      ],
+      "properties": {
+        "consentType": {
+          "type": "string",
+          "const": "AI_CONTEXT_PROCESSING"
+        },
+        "version": {
+          "type": "string",
+          "const": "ai-context-processing-capstone-v1"
+        },
+        "locale": {
+          "type": "string",
+          "const": "vi-VN"
+        },
+        "title": {
+          "type": "string",
+          "const": "AI dùng bối cảnh"
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        },
+        "capstoneOnly": {
+          "type": "boolean",
+          "const": true
+        }
+      }
+    },
+    "care_AiContextConsentDecisionRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["consentType", "policyVersion", "granted"],
+      "properties": {
+        "consentType": {
+          "type": "string",
+          "const": "AI_CONTEXT_PROCESSING"
+        },
+        "policyVersion": {
+          "type": "string",
+          "const": "ai-context-processing-capstone-v1"
+        },
+        "granted": {
+          "type": "boolean"
+        }
+      }
+    },
+    "care_ConsentCollection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["decisions"],
+      "properties": {
+        "decisions": {
+          "type": "array",
+          "maxItems": 3,
+          "items": {
+            "$ref": "#/$defs/care_ConsentDecision"
+          }
+        }
+      }
+    },
+    "care_ConsentDecision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "decisionId",
+        "consentType",
+        "policyVersion",
+        "granted",
+        "decidedAt"
+      ],
+      "properties": {
+        "decisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "consentType": {
+          "$ref": "#/$defs/care_ConsentType"
+        },
+        "policyVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "granted": {
+          "type": "boolean"
+        },
+        "decidedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "care_ConsentType": {
+      "type": "string",
+      "enum": ["PRIVACY_POLICY", "AI_PROCESSING", "AI_CONTEXT_PROCESSING"]
+    },
+    "care_VoiceDisclosure": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "consentType",
+        "consentVersion",
+        "language",
+        "disclosureText",
+        "publishedAt"
+      ],
+      "properties": {
+        "consentType": {
+          "const": "AI_VOICE_PROCESSING"
+        },
+        "consentVersion": {
+          "const": "ai-voice-processing-capstone-v2"
+        },
+        "language": {
+          "const": "vi-VN"
+        },
+        "disclosureText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 12000
+        },
+        "publishedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "care_VoiceConsent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["consentType", "consentVersion", "current", "granted"],
+      "properties": {
+        "consentType": {
+          "const": "AI_VOICE_PROCESSING"
+        },
+        "consentVersion": {
+          "type": "string",
+          "enum": [
+            "ai-voice-processing-capstone-v1",
+            "ai-voice-processing-capstone-v2"
+          ],
+          "description": "v2 for current reads/new decisions; v1 only for an exact immutable historical POST replay, always current=false."
+        },
+        "current": {
+          "type": "boolean"
+        },
+        "granted": {
+          "type": "boolean"
+        },
+        "acceptedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "revokedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "granted": {
+                "const": true
+              }
+            },
+            "required": ["granted"]
+          },
+          "then": {
+            "properties": {
+              "acceptedAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": ["acceptedAt"]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "current": {
+                "const": true
+              },
+              "granted": {
+                "const": false
+              }
+            },
+            "required": ["current", "granted"]
+          },
+          "then": {
+            "properties": {
+              "revokedAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": ["revokedAt"]
+          }
+        }
+      ]
+    },
+    "care_VoiceConsentCommand": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["consentVersion", "granted"],
+      "properties": {
+        "consentVersion": {
+          "type": "string",
+          "enum": [
+            "ai-voice-processing-capstone-v1",
+            "ai-voice-processing-capstone-v2"
+          ],
+          "description": "New decisions require v2. v1 is accepted only when the owner-scoped idempotency key and exact historical intent already exist; it never appends/restores a grant."
+        },
+        "granted": {
+          "type": "boolean"
+        }
+      }
+    },
+    "care_ReplaceSupportPlanOccurrenceEngagementRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "state",
+        "hidden",
+        "helpfulness",
+        "barrierCode",
+        "reflection",
+        "summaryReuseApproved"
+      ],
+      "properties": {
+        "state": {
+          "type": "string",
+          "enum": ["SCHEDULED", "COMPLETED", "SKIPPED"]
+        },
+        "hidden": {
+          "type": "boolean",
+          "description": "Reversible owner display preference; it does not change engagement state."
+        },
+        "helpfulness": {
+          "type": ["string", "null"],
+          "enum": [
+            "NOT_HELPFUL",
+            "A_LITTLE_HELPFUL",
+            "HELPFUL",
+            "VERY_HELPFUL",
+            null
+          ],
+          "description": "Optional self-reported helpfulness, valid only with COMPLETED."
+        },
+        "barrierCode": {
+          "type": ["string", "null"],
+          "enum": [
+            "LOW_ENERGY",
+            "NOT_ENOUGH_TIME",
+            "DIFFICULT_TO_START",
+            "NOT_A_GOOD_FIT",
+            "OTHER",
+            null
+          ],
+          "description": "Optional structured barrier, valid only with SKIPPED."
+        },
+        "reflection": {
+          "type": ["string", "null"],
+          "minLength": 1,
+          "maxLength": 500,
+          "description": "Optional bounded owner reflection; excluded from minimized integration facts."
+        },
+        "summaryReuseApproved": {
+          "type": "boolean",
+          "description": "Explicit approval for later bounded-summary reuse; never grants live checklist access."
+        }
+      }
+    },
+    "care_AssessmentHistoryPage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["items", "hasMore"],
+      "properties": {
+        "items": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "$ref": "#/$defs/care_AssessmentSummary"
+          }
+        },
+        "nextCursor": {
+          "type": ["string", "null"],
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "hasMore": {
+          "type": "boolean"
+        }
+      }
+    },
+    "care_AssessmentSummary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "assessmentId",
+        "questionnaireDefinitionId",
+        "instrument",
+        "questionnaireVersion",
+        "privacyPolicyVersion",
+        "submittedAt",
+        "result"
+      ],
+      "properties": {
+        "assessmentId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "questionnaireDefinitionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "instrument": {
+          "$ref": "#/$defs/care_Instrument"
+        },
+        "questionnaireVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "privacyPolicyVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "submittedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "result": {
+          "$ref": "#/$defs/care_AssessmentResult"
+        }
+      }
+    },
+    "care_Instrument": {
+      "type": "string",
+      "enum": ["PHQ9", "GAD7"]
+    },
+    "care_AssessmentResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "totalScore",
+        "screeningLevel",
+        "scoringVersion",
+        "safetyStatus",
+        "safetyPolicyVersion",
+        "disclaimerCode"
+      ],
+      "properties": {
+        "totalScore": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 27,
+          "description": "Server-computed sum of the validated answer values"
+        },
+        "screeningLevel": {
+          "$ref": "#/$defs/care_ScreeningLevel"
+        },
+        "scoringVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "safetyStatus": {
+          "$ref": "#/$defs/care_SafetyStatus"
+        },
+        "safetyPolicyVersion": {
+          "type": ["string", "null"],
+          "maxLength": 64,
+          "description": "Exact approved PHQ-9 item-9 policy, or null when safetyStatus is NOT_APPLICABLE"
+        },
+        "disclaimerCode": {
+          "type": "string",
+          "const": "SCREENING_NOT_DIAGNOSIS"
+        }
+      }
+    },
+    "care_ScreeningLevel": {
+      "type": "string",
+      "enum": ["MINIMAL", "MILD", "MODERATE", "MODERATELY_SEVERE", "SEVERE"]
+    },
+    "care_SafetyStatus": {
+      "type": "string",
+      "description": "Questionnaire-specific safety result; NOT_APPLICABLE means no safety screen was performed",
+      "enum": [
+        "NEGATIVE_SAFETY_SCREEN",
+        "POSITIVE_SAFETY_SCREEN",
+        "NOT_APPLICABLE"
+      ]
+    },
+    "care_AssessmentProgress": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "Additive descriptive comparison; consumers ignore unknown fields and fail safely on unknown enum values",
+      "required": [
+        "instrument",
+        "scoringVersion",
+        "previous",
+        "current",
+        "rawDelta",
+        "scoreDirection",
+        "bandTransition",
+        "elapsedDuration"
+      ],
+      "properties": {
+        "instrument": {
+          "$ref": "#/$defs/care_Instrument"
+        },
+        "scoringVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "previous": {
+          "$ref": "#/$defs/care_AssessmentProgressPoint"
+        },
+        "current": {
+          "$ref": "#/$defs/care_AssessmentProgressPoint"
+        },
+        "rawDelta": {
+          "type": "integer",
+          "minimum": -27,
+          "maximum": 27,
+          "description": "Current totalScore minus previous totalScore; no clinical interpretation is implied"
+        },
+        "scoreDirection": {
+          "$ref": "#/$defs/care_ScoreDirection"
+        },
+        "bandTransition": {
+          "$ref": "#/$defs/care_BandTransition"
+        },
+        "elapsedDuration": {
+          "type": "string",
+          "format": "duration",
+          "description": "Non-negative ISO 8601 duration from previous submittedAt to current submittedAt"
+        }
+      }
+    },
+    "care_AssessmentProgressPoint": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "assessmentId",
+        "questionnaireVersion",
+        "submittedAt",
+        "totalScore",
+        "screeningLevel"
+      ],
+      "properties": {
+        "assessmentId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "questionnaireVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "submittedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "totalScore": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 27
+        },
+        "screeningLevel": {
+          "$ref": "#/$defs/care_ScreeningLevel"
+        }
+      }
+    },
+    "care_ScoreDirection": {
+      "type": "string",
+      "description": "Descriptive arithmetic direction only; consumers must use an unavailable fallback for unknown values and must not infer clinical meaning",
+      "enum": ["INCREASED", "DECREASED", "UNCHANGED"]
+    },
+    "care_BandTransition": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["previous", "current"],
+      "properties": {
+        "previous": {
+          "$ref": "#/$defs/care_ScreeningLevel"
+        },
+        "current": {
+          "$ref": "#/$defs/care_ScreeningLevel"
+        }
+      }
+    },
+    "care_ReassessmentSummaryHistoryPage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["items", "nextCursor", "hasMore"],
+      "properties": {
+        "items": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "$ref": "#/$defs/care_ReassessmentSummary"
+          }
+        },
+        "nextCursor": {
+          "type": ["string", "null"],
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "hasMore": {
+          "type": "boolean"
+        }
+      }
+    },
+    "care_ReassessmentSummary": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "summaryId",
+        "summaryVersion",
+        "composedAt",
+        "previousPeriod",
+        "currentPeriod",
+        "screening",
+        "journalContext",
+        "supportPlanEngagement",
+        "disclaimerCode"
+      ],
+      "description": "v1 snapshots expose userReflection; v2 snapshots expose selfReportedExperience and activityReflection as distinct sources.",
+      "properties": {
+        "summaryId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "summaryVersion": {
+          "type": "string",
+          "enum": ["reassessment-summary-v1", "reassessment-summary-v2"]
+        },
+        "composedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "previousPeriod": {
+          "$ref": "#/$defs/care_ReassessmentPeriod"
+        },
+        "currentPeriod": {
+          "$ref": "#/$defs/care_ReassessmentPeriod"
+        },
+        "screening": {
+          "$ref": "#/$defs/care_ReassessmentScreeningDimension"
+        },
+        "journalContext": {
+          "$ref": "#/$defs/care_ReassessmentJournalDimension"
+        },
+        "supportPlanEngagement": {
+          "$ref": "#/$defs/care_ReassessmentEngagementDimension"
+        },
+        "selfReportedExperience": {
+          "$ref": "#/$defs/care_ReassessmentSelfReportedExperienceDimension"
+        },
+        "activityReflection": {
+          "$ref": "#/$defs/care_ReassessmentReflectionDimension"
+        },
+        "userReflection": {
+          "description": "Deprecated MB-386 v1 activity-reflection field retained only on historical snapshots.",
+          "allOf": [
+            {
+              "$ref": "#/$defs/care_ReassessmentReflectionDimension"
+            }
+          ]
+        },
+        "disclaimerCode": {
+          "type": "string",
+          "const": "FOUR_DIMENSIONS_NOT_COMBINED"
+        }
+      }
+    },
+    "care_ReassessmentPeriod": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["startAt", "endAt"],
+      "properties": {
+        "startAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "endAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "description": "Half-open UTC period. Canonical v2 periods are issued by the Care reassessment context policy."
+    },
+    "care_ReassessmentScreeningDimension": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["state", "trends"],
+      "properties": {
+        "state": {
+          "$ref": "#/$defs/care_ReassessmentDimensionState"
+        },
+        "trends": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "$ref": "#/$defs/care_ReassessmentScreeningTrend"
+          }
+        }
+      }
+    },
+    "care_ReassessmentDimensionState": {
+      "type": "string",
+      "enum": ["AVAILABLE", "INSUFFICIENT_DATA", "UNAVAILABLE"]
+    },
+    "care_ReassessmentScreeningTrend": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "instrument",
+        "state",
+        "scoringVersion",
+        "previous",
+        "current",
+        "rawDelta",
+        "direction"
+      ],
+      "properties": {
+        "instrument": {
+          "$ref": "#/$defs/care_Instrument"
+        },
+        "state": {
+          "$ref": "#/$defs/care_ReassessmentDimensionState"
+        },
+        "scoringVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "previous": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/care_ReassessmentScreeningPoint"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "current": {
+          "$ref": "#/$defs/care_ReassessmentScreeningPoint"
+        },
+        "rawDelta": {
+          "type": ["integer", "null"],
+          "minimum": -27,
+          "maximum": 27
+        },
+        "direction": {
+          "type": "string",
+          "enum": ["INCREASED", "DECREASED", "UNCHANGED", "INSUFFICIENT_DATA"]
+        }
+      }
+    },
+    "care_ReassessmentScreeningPoint": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "assessmentId",
+        "questionnaireVersion",
+        "submittedAt",
+        "totalScore",
+        "screeningLevel"
+      ],
+      "properties": {
+        "assessmentId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "questionnaireVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "submittedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "totalScore": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 27
+        },
+        "screeningLevel": {
+          "$ref": "#/$defs/care_ScreeningLevel"
+        }
+      }
+    },
+    "care_ReassessmentJournalDimension": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "state",
+        "unavailableReason",
+        "sourceJournalRevisions",
+        "contextSignals",
+        "emotionIndicators",
+        "recurringThemes",
+        "changesComparedWithPreviousPeriod",
+        "preferences",
+        "barriers",
+        "helpfulPatterns",
+        "dataCoverage",
+        "provenance"
+      ],
+      "properties": {
+        "state": {
+          "$ref": "#/$defs/care_ReassessmentDimensionState"
+        },
+        "unavailableReason": {
+          "type": ["string", "null"],
+          "enum": [
+            "SOURCE_NOT_FOUND",
+            "CONSENT_REQUIRED",
+            "CONSENT_REVOKED",
+            "CONSENT_UNAVAILABLE",
+            "ENTITLEMENT_UNAVAILABLE",
+            "ENTITLEMENT_CHANGED",
+            "AUTHORIZATION_CONTEXT_LOST",
+            "SOURCE_REVISION_CHANGED",
+            "SOURCE_DELETED",
+            "PROVIDER_TIMEOUT",
+            "PROVIDER_UNAVAILABLE",
+            "INVALID_PROVIDER_RESULT",
+            "INTERNAL_ERROR",
+            "DEPENDENCY_UNAVAILABLE",
+            "INVALID_PROJECTION",
+            null
+          ]
+        },
+        "jobId": {
+          "type": ["string", "null"],
+          "format": "uuid",
+          "description": "Present for canonical v2 snapshots, including failed jobs; absent when the snapshot was composed without a journal reference because L2 consent was missing."
+        },
+        "analysisId": {
+          "type": ["string", "null"],
+          "format": "uuid",
+          "description": "Present only when Journal produced an analysis (or for a legacy v1 snapshot)."
+        },
+        "sourceJournalRevisions": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "$ref": "#/$defs/care_ReassessmentJournalSourceRevision"
+          }
+        },
+        "contextSignals": {
+          "type": "array",
+          "maxItems": 12,
+          "items": {
+            "type": "string",
+            "maxLength": 64
+          }
+        },
+        "emotionIndicators": {
+          "type": "array",
+          "maxItems": 12,
+          "items": {
+            "type": "string",
+            "maxLength": 64
+          }
+        },
+        "recurringThemes": {
+          "type": "array",
+          "maxItems": 12,
+          "items": {
+            "type": "string",
+            "maxLength": 64
+          }
+        },
+        "changesComparedWithPreviousPeriod": {
+          "type": "array",
+          "maxItems": 24,
+          "items": {
+            "$ref": "#/$defs/care_ReassessmentJournalChange"
+          }
+        },
+        "preferences": {
+          "type": "array",
+          "maxItems": 12,
+          "items": {
+            "type": "string",
+            "maxLength": 64
+          }
+        },
+        "barriers": {
+          "type": "array",
+          "maxItems": 12,
+          "items": {
+            "type": "string",
+            "maxLength": 64
+          }
+        },
+        "helpfulPatterns": {
+          "type": "array",
+          "maxItems": 12,
+          "items": {
+            "type": "string",
+            "maxLength": 64
+          }
+        },
+        "dataCoverage": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/care_ReassessmentJournalCoverage"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "provenance": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/care_ReassessmentJournalProvenance"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "care_ReassessmentJournalSourceRevision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["journalId", "journalRevision", "period"],
+      "properties": {
+        "journalId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "journalRevision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200
+        },
+        "period": {
+          "type": "string",
+          "enum": ["PREVIOUS", "CURRENT"]
+        }
+      }
+    },
+    "care_ReassessmentJournalChange": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["signal", "direction"],
+      "properties": {
+        "signal": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "direction": {
+          "type": "string",
+          "enum": [
+            "MORE_FREQUENT",
+            "LESS_FREQUENT",
+            "SIMILAR",
+            "INSUFFICIENT_DATA"
+          ]
+        }
+      }
+    },
+    "care_ReassessmentJournalCoverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "previousPeriodJournalEntryCount",
+        "currentPeriodJournalEntryCount",
+        "sufficientForComparison"
+      ],
+      "properties": {
+        "previousPeriodJournalEntryCount": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "currentPeriodJournalEntryCount": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "sufficientForComparison": {
+          "type": "boolean"
+        }
+      }
+    },
+    "care_ReassessmentJournalProvenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "provider",
+        "model",
+        "promptVersion",
+        "schemaVersion",
+        "createdAt"
+      ],
+      "properties": {
+        "provider": {
+          "type": "string",
+          "enum": ["DETERMINISTIC_FAKE", "GEMINI", "OPENAI", "BEDROCK"]
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "promptVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96
+        },
+        "schemaVersion": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "care_ReassessmentEngagementDimension": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["state", "previousPeriod", "currentPeriod", "sources"],
+      "properties": {
+        "state": {
+          "$ref": "#/$defs/care_ReassessmentDimensionState"
+        },
+        "previousPeriod": {
+          "$ref": "#/$defs/care_ReassessmentEngagementPeriod"
+        },
+        "currentPeriod": {
+          "$ref": "#/$defs/care_ReassessmentEngagementPeriod"
+        },
+        "sources": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "$ref": "#/$defs/care_ReassessmentEngagementSource"
+          }
+        }
+      }
+    },
+    "care_ReassessmentEngagementPeriod": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["completedCount", "skippedCount"],
+      "properties": {
+        "completedCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "skippedCount": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "care_ReassessmentEngagementSource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "occurrenceId",
+        "supportPlanId",
+        "sourcePlanVersion",
+        "sourceSlotId",
+        "sourceResourceId",
+        "sourceContentVersion",
+        "scheduledAt",
+        "period",
+        "state",
+        "barrierCode"
+      ],
+      "properties": {
+        "occurrenceId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "supportPlanId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "sourcePlanVersion": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 0
+        },
+        "sourceSlotId": {
+          "type": ["string", "null"],
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "sourceResourceId": {
+          "type": ["string", "null"],
+          "format": "uuid"
+        },
+        "sourceContentVersion": {
+          "type": ["integer", "null"],
+          "format": "int64",
+          "minimum": 0
+        },
+        "scheduledAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "period": {
+          "type": "string",
+          "enum": ["PREVIOUS", "CURRENT"]
+        },
+        "state": {
+          "type": "string",
+          "enum": ["COMPLETED", "SKIPPED"]
+        },
+        "barrierCode": {
+          "type": ["string", "null"],
+          "enum": [
+            "LOW_ENERGY",
+            "NOT_ENOUGH_TIME",
+            "DIFFICULT_TO_START",
+            "NOT_A_GOOD_FIT",
+            "OTHER",
+            null
+          ]
+        }
+      }
+    },
+    "care_ReassessmentSelfReportedExperienceDimension": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state", "unavailableReason", "source"],
+      "properties": {
+        "state": {
+          "$ref": "#/$defs/care_ReassessmentDimensionState"
+        },
+        "unavailableReason": {
+          "type": ["string", "null"],
+          "enum": ["NOT_PROVIDED", "SOURCE_DELETED", null]
+        },
+        "source": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/care_ReassessmentExplicitSelfReport"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "care_ReassessmentExplicitSelfReport": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "selfReportId",
+        "sourceVersion",
+        "sourceRevision",
+        "currentPeriod",
+        "currentExperience",
+        "helpfulContext",
+        "difficultContext",
+        "authoredAt",
+        "updatedAt"
+      ],
+      "properties": {
+        "selfReportId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "sourceVersion": {
+          "type": "string",
+          "const": "reassessment-self-report-v1"
+        },
+        "sourceRevision": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 0
+        },
+        "currentPeriod": {
+          "$ref": "#/$defs/care_ReassessmentPeriod"
+        },
+        "currentExperience": {
+          "$ref": "#/$defs/care_ReassessmentCurrentExperience"
+        },
+        "symptomChecklist": {
+          "$ref": "#/$defs/care_ReassessmentSymptomChecklist"
+        },
+        "symptomSelectionReasons": {
+          "type": "array",
+          "maxItems": 8,
+          "description": "Frozen alongside the exact report revision and period; no current catalog, source or Content hydration on historical reads. Omitted with symptomChecklist for old snapshots.",
+          "items": {
+            "$ref": "#/$defs/care_ReassessmentSymptomSelectionReason"
+          }
+        },
+        "helpfulContext": {
+          "type": ["string", "null"],
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "difficultContext": {
+          "type": ["string", "null"],
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "authoredAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "care_ReassessmentCurrentExperience": {
+      "type": "string",
+      "enum": ["BETTER", "ABOUT_THE_SAME", "MORE_DIFFICULT", "UNSURE"],
+      "description": "Non-diagnostic comparison of how the current period has felt to the user."
+    },
+    "care_ReassessmentSymptomChecklist": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Explicit optional self-report evidence. Empty selections never imply absence of symptoms. The released reassessment-symptoms-v1 bundle pins reassessment-symptom-resource-map-v1; unsupported submitted revisions return 409 rather than schema rejection. Codes are exact and case sensitive; duplicates, unknown or null elements and more than eight selections fail validation before sorting.",
+      "required": ["catalogRevision", "selectedCodes"],
+      "properties": {
+        "catalogRevision": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "\\S"
+        },
+        "mappingRevision": {
+          "type": "string",
+          "readOnly": true,
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Care-authored pinned mapping revision, retained even for explicit empty selections. Clients submit only catalogRevision and selectedCodes."
+        },
+        "selectedCodes": {
+          "type": "array",
+          "minItems": 0,
+          "maxItems": 8,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/care_ReassessmentSymptomCode"
+          }
+        }
+      }
+    },
+    "care_ReassessmentSymptomCode": {
+      "type": "string",
+      "enum": [
+        "SLEEP_DIFFICULTY",
+        "LOW_ENERGY",
+        "PERSISTENT_WORRY",
+        "LOW_MOOD",
+        "CONCENTRATION_DIFFICULTY",
+        "APPETITE_CHANGE",
+        "SOCIAL_WITHDRAWAL",
+        "STRESS_OVERLOAD"
+      ]
+    },
+    "care_ReassessmentSymptomSelectionReason": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "One frozen candidate reason per selected code, never an eligible-resource offer. A code without an approved mapping has empty resourceIds.",
+      "required": ["code", "resourceIds", "reasonCode", "mappingRevision"],
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/care_ReassessmentSymptomCode"
+        },
+        "resourceIds": {
+          "type": "array",
+          "minItems": 0,
+          "maxItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "reasonCode": {
+          "type": "string",
+          "enum": [
+            "SELF_REPORTED_SYMPTOM_MATCH",
+            "NO_APPROVED_RESOURCE_MAPPING"
+          ]
+        },
+        "mappingRevision": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      }
+    },
+    "care_ReassessmentReflectionDimension": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["state", "sources"],
+      "properties": {
+        "state": {
+          "$ref": "#/$defs/care_ReassessmentDimensionState"
+        },
+        "sources": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "$ref": "#/$defs/care_ReassessmentReflectionSource"
+          }
+        }
+      }
+    },
+    "care_ReassessmentReflectionSource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "occurrenceId",
+        "period",
+        "helpfulness",
+        "reflection",
+        "engagementUpdatedAt"
+      ],
+      "properties": {
+        "occurrenceId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "period": {
+          "type": "string",
+          "enum": ["PREVIOUS", "CURRENT"]
+        },
+        "helpfulness": {
+          "type": ["string", "null"],
+          "enum": [
+            "NOT_HELPFUL",
+            "A_LITTLE_HELPFUL",
+            "HELPFUL",
+            "VERY_HELPFUL",
+            null
+          ]
+        },
+        "reflection": {
+          "type": ["string", "null"],
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "engagementUpdatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "care_SupportPlanV3": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Canonical v3 representation. V2_RESOURCE_ADAPTER retains the bounded\nsystem-copy display encoding erratum described by SupportPlan without\nrewriting the v2 snapshot. Native v3 authored copy is not decoded.\n",
+      "required": [
+        "supportPlanId",
+        "modelVersion",
+        "planPolicyVersion",
+        "representationMode",
+        "status",
+        "version",
+        "safety",
+        "focuses",
+        "createdAt",
+        "updatedAt",
+        "activatedAt",
+        "completedAt",
+        "completionReason",
+        "supersededAt",
+        "discardedAt",
+        "disclaimerCode",
+        "disclaimer"
+      ],
+      "properties": {
+        "supportPlanId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "symptomMapping": {
+          "$ref": "#/$defs/care_ReassessmentSymptomMapping"
+        },
+        "modelVersion": {
+          "type": "integer",
+          "const": 3
+        },
+        "planPolicyVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Native v3 policy version (support-plan-proposal-v1 for new proposals) or the exact v2 selection policy exposed by the adapter."
+        },
+        "representationMode": {
+          "type": "string",
+          "enum": ["V2_RESOURCE_ADAPTER", "NATIVE_V3"],
+          "description": "Identifies a non-destructive v2 read projection or canonical v3 storage."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "DRAFT",
+            "ACTIVE",
+            "PAUSED",
+            "COMPLETED",
+            "SUPERSEDED",
+            "DISCARDED"
+          ]
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "safety": {
+          "$ref": "#/$defs/care_SupportPlanSafety"
+        },
+        "cycle": {
+          "description": "Additive optional bounded review cycle, present only on support-plan-proposal-v1 plans and omitted otherwise so existing strict clients keep reading earlier plans unchanged. Clients also accept null.",
+          "oneOf": [
+            {
+              "$ref": "#/$defs/care_SupportPlanCycle"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "focuses": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": {
+            "$ref": "#/$defs/care_PlanFocus"
+          }
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "activatedAt": {
+          "type": ["string", "null"],
+          "format": "date-time"
+        },
+        "completedAt": {
+          "type": ["string", "null"],
+          "format": "date-time"
+        },
+        "completionReason": {
+          "type": ["string", "null"],
+          "enum": ["USER_DECISION", "PLAN_NO_LONGER_FITS", "OTHER", null],
+          "description": "Optional user-selected plan reason; never evidence of recovery."
+        },
+        "supersededAt": {
+          "type": ["string", "null"],
+          "format": "date-time"
+        },
+        "discardedAt": {
+          "type": ["string", "null"],
+          "format": "date-time"
+        },
+        "disclaimerCode": {
+          "type": "string",
+          "const": "WELLBEING_SUPPORT_NOT_TREATMENT"
+        },
+        "disclaimer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        }
+      }
+    },
+    "care_ReassessmentSymptomMapping": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Owner-only native-v3 mapping provenance. Complete sorted selections and exact admitted reasons bind the review fingerprint and confirmed draft; historical values are never hydrated from mutable sources. Omitted for historical plans, v2 adapters and options without an accepted checklist mapping.",
+      "required": [
+        "reassessmentSummaryId",
+        "selfReportId",
+        "selfReportRevision",
+        "currentPeriod",
+        "catalogRevision",
+        "mappingRevision",
+        "selectedCodes",
+        "resourceReasons"
+      ],
+      "properties": {
+        "reassessmentSummaryId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "selfReportId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "selfReportRevision": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 0
+        },
+        "currentPeriod": {
+          "$ref": "#/$defs/care_ReassessmentPeriod"
+        },
+        "catalogRevision": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "mappingRevision": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "selectedCodes": {
+          "type": "array",
+          "minItems": 0,
+          "maxItems": 8,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/care_ReassessmentSymptomCode"
+          }
+        },
+        "resourceReasons": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": {
+            "$ref": "#/$defs/care_ReassessmentSymptomResourceReason"
+          }
+        }
+      }
+    },
+    "care_ReassessmentSymptomResourceReason": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "An actually admitted selected resource with the exact Content tuple and Care slot context. Several selected codes may explain one deduplicated resource.",
+      "required": [
+        "code",
+        "slotId",
+        "resourceId",
+        "contentVersion",
+        "publicationId",
+        "role",
+        "eligibilityPolicyVersion",
+        "reasonCode"
+      ],
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/care_ReassessmentSymptomCode"
+        },
+        "slotId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "resourceId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "contentVersion": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,18})$",
+          "maxLength": 19
+        },
+        "publicationId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["PRIMARY", "ADJUNCT"]
+        },
+        "eligibilityPolicyVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "reasonCode": {
+          "type": "string",
+          "const": "SELF_REPORTED_SYMPTOM_MATCH"
+        }
+      }
+    },
+    "care_SupportPlanSafety": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "reasonCode",
+        "policyVersion",
+        "guidanceCode",
+        "guidance"
+      ],
+      "properties": {
+        "status": {
+          "$ref": "#/$defs/care_SafetyStatus"
+        },
+        "reasonCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "policyVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "guidanceCode": {
+          "type": "string",
+          "enum": ["REVIEW_SAFETY_GUIDANCE", "STANDARD_SAFETY_REMINDER"]
+        },
+        "guidance": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        }
+      }
+    },
+    "care_SupportPlanCycle": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "support-plan-cycle-v1 applies only to support-plan-proposal-v1 plans.\nDay 1 is the activation or explicit continuation local date. Paused days\nare calendar days from the pause date up to but excluding the resume\ndate, in the cycle timezone; an ongoing pause uses today's local date\nas the exclusive end. These days do not advance the cycle. A pause\nbeginning on or after the review date does not move it or add paused days.\nreviewDueOn is startedOn + 13 days + pausedDays. REVIEW_DUE pauses\nordinary activity occurrences and reminders but keeps the plan ACTIVE.\nIt remains until a current-cycle reassessment is completed and the user\nexplicitly chooses the next rhythm; it never changes lifecycle state.\nNOT_STARTED is a DRAFT; CLOSED is COMPLETED, SUPERSEDED or DISCARDED.\n",
+      "required": [
+        "policyVersion",
+        "lengthDays",
+        "timezone",
+        "cycleNumber",
+        "startedOn",
+        "reviewDueOn",
+        "currentDay",
+        "pausedDays",
+        "state"
+      ],
+      "properties": {
+        "policyVersion": {
+          "type": "string",
+          "const": "support-plan-cycle-v1"
+        },
+        "lengthDays": {
+          "type": "integer",
+          "const": 14
+        },
+        "timezone": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "cycleNumber": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "startedOn": {
+          "type": ["string", "null"],
+          "format": "date"
+        },
+        "reviewDueOn": {
+          "type": ["string", "null"],
+          "format": "date"
+        },
+        "currentDay": {
+          "type": ["integer", "null"],
+          "minimum": 1
+        },
+        "pausedDays": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "NOT_STARTED",
+            "IN_PROGRESS",
+            "PAUSED",
+            "REVIEW_DUE",
+            "CLOSED"
+          ]
+        }
+      }
+    },
+    "care_PlanFocus": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "focusId",
+        "title",
+        "rationale",
+        "personalizationProvenance",
+        "ordinal",
+        "actions"
+      ],
+      "properties": {
+        "focusId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Native identity or stable virtual identity when adapted from v2."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "rationale": {
+          "type": ["string", "null"],
+          "minLength": 1,
+          "maxLength": 2048
+        },
+        "personalizationProvenance": {
+          "description": "Exact preference revision that shaped this focus; null for deterministic fallback focuses.",
+          "oneOf": [
+            {
+              "$ref": "#/$defs/care_FocusPersonalizationProvenance"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ordinal": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        },
+        "actions": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": {
+            "$ref": "#/$defs/care_PlanAction"
+          }
+        }
+      }
+    },
+    "care_FocusPersonalizationProvenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "personalizationId",
+        "revision",
+        "schemaVersion",
+        "reasonCode"
+      ],
+      "properties": {
+        "personalizationId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "schemaVersion": {
+          "type": "string",
+          "const": "support-plan-personalization-v1"
+        },
+        "reasonCode": {
+          "type": "string",
+          "const": "USER_PREFERENCE_AND_CARE_POLICY"
+        }
+      }
+    },
+    "care_PlanAction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "actionId",
+        "actionType",
+        "actionVersion",
+        "representationMode",
+        "status",
+        "pathRole",
+        "purposeCode",
+        "rationale",
+        "ordinal",
+        "source",
+        "provenance",
+        "presentation",
+        "schedules",
+        "createdAt",
+        "updatedAt",
+        "activatedAt",
+        "endedAt"
+      ],
+      "properties": {
+        "actionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Native identity, existing v2 slot identity, or a stable deterministic virtual identity produced by the read adapter."
+        },
+        "actionType": {
+          "type": "string",
+          "enum": [
+            "RESOURCE",
+            "JOURNAL",
+            "EMOTION_CHECK_IN",
+            "ROUTINE_SELF_MANAGEMENT",
+            "PROFESSIONAL_SUPPORT",
+            "REASSESSMENT_SCREENING",
+            "SELF_REPORT_REVIEW"
+          ]
+        },
+        "actionVersion": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "representationMode": {
+          "type": "string",
+          "enum": ["V2_RESOURCE_ADAPTER", "NATIVE_V3"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["DRAFT", "ACTIVE", "ENDED"]
+        },
+        "pathRole": {
+          "type": "string",
+          "enum": ["PRIMARY", "ADJUNCT"],
+          "description": "PRIMARY is the recommended path; ADJUNCT complements it and never replaces professional support. In a native focus, a non-ended PROFESSIONAL_SUPPORT action is primary and its sibling actions are adjunct; without that context actions are primary. purposeCode is never used to classify this role."
+        },
+        "purposeCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "rationale": {
+          "type": ["string", "null"],
+          "minLength": 1,
+          "maxLength": 2048
+        },
+        "ordinal": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        },
+        "source": {
+          "description": "Null only when the Care-owned action has no source-domain object.",
+          "oneOf": [
+            {
+              "$ref": "#/$defs/care_ActionSourceReference"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "provenance": {
+          "$ref": "#/$defs/care_ActionProvenance"
+        },
+        "presentation": {
+          "$ref": "#/$defs/care_ActionPresentationMetadata"
+        },
+        "schedules": {
+          "type": "array",
+          "maxItems": 50,
+          "description": "Versioned current and ended rules; occurrence history is read separately.",
+          "items": {
+            "$ref": "#/$defs/care_ActionSchedule"
+          }
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "activatedAt": {
+          "type": ["string", "null"],
+          "format": "date-time"
+        },
+        "endedAt": {
+          "type": ["string", "null"],
+          "format": "date-time"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "actionType": {
+                "const": "RESOURCE"
+              }
+            },
+            "required": ["actionType"]
+          },
+          "then": {
+            "properties": {
+              "source": {
+                "allOf": [
+                  {
+                    "$ref": "#/$defs/care_ActionSourceReference"
+                  },
+                  {
+                    "properties": {
+                      "ownerDomain": {
+                        "const": "CONTENT"
+                      },
+                      "sourceKind": {
+                        "const": "RESOURCE_VERSION"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "actionType": {
+                "const": "JOURNAL"
+              }
+            },
+            "required": ["actionType"]
+          },
+          "then": {
+            "properties": {
+              "source": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/$defs/care_ActionSourceReference"
+                      },
+                      {
+                        "properties": {
+                          "ownerDomain": {
+                            "const": "JOURNAL_AI"
+                          },
+                          "sourceKind": {
+                            "const": "JOURNAL_TEMPLATE"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "actionType": {
+                "const": "EMOTION_CHECK_IN"
+              }
+            },
+            "required": ["actionType"]
+          },
+          "then": {
+            "properties": {
+              "source": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/$defs/care_ActionSourceReference"
+                      },
+                      {
+                        "properties": {
+                          "ownerDomain": {
+                            "const": "JOURNAL_AI"
+                          },
+                          "sourceKind": {
+                            "const": "EMOTION_CHECK_IN_CAPABILITY"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "actionType": {
+                "enum": ["ROUTINE_SELF_MANAGEMENT", "SELF_REPORT_REVIEW"]
+              }
+            },
+            "required": ["actionType"]
+          },
+          "then": {
+            "properties": {
+              "source": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "actionType": {
+                "const": "PROFESSIONAL_SUPPORT"
+              }
+            },
+            "required": ["actionType"]
+          },
+          "then": {
+            "properties": {
+              "source": {
+                "allOf": [
+                  {
+                    "$ref": "#/$defs/care_ActionSourceReference"
+                  },
+                  {
+                    "properties": {
+                      "ownerDomain": {
+                        "const": "CONSULTATION"
+                      },
+                      "sourceKind": {
+                        "enum": ["PROFESSIONAL_SUPPORT_PATHWAY", "APPOINTMENT"]
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "actionType": {
+                "const": "REASSESSMENT_SCREENING"
+              }
+            },
+            "required": ["actionType"]
+          },
+          "then": {
+            "properties": {
+              "source": {
+                "allOf": [
+                  {
+                    "$ref": "#/$defs/care_ActionSourceReference"
+                  },
+                  {
+                    "properties": {
+                      "ownerDomain": {
+                        "const": "CARE"
+                      },
+                      "sourceKind": {
+                        "const": "QUESTIONNAIRE_DEFINITION"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    "care_ActionSourceReference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ownerDomain",
+        "sourceKind",
+        "sourceId",
+        "sourceRevision",
+        "sourcePolicyVersion",
+        "publicationId",
+        "eligibilityPolicyVersion",
+        "verifiedAt"
+      ],
+      "properties": {
+        "ownerDomain": {
+          "type": "string",
+          "enum": ["CONTENT", "JOURNAL_AI", "CONSULTATION", "CARE"]
+        },
+        "sourceKind": {
+          "type": "string",
+          "enum": [
+            "RESOURCE_VERSION",
+            "JOURNAL_TEMPLATE",
+            "EMOTION_CHECK_IN_CAPABILITY",
+            "PROFESSIONAL_SUPPORT_PATHWAY",
+            "APPOINTMENT",
+            "QUESTIONNAIRE_DEFINITION"
+          ]
+        },
+        "sourceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "description": "Opaque owner-domain identifier; it does not contain source payload data."
+        },
+        "sourceRevision": {
+          "type": ["string", "null"],
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "sourcePolicyVersion": {
+          "type": ["string", "null"],
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "publicationId": {
+          "type": ["string", "null"],
+          "format": "uuid"
+        },
+        "eligibilityPolicyVersion": {
+          "type": ["string", "null"],
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "verifiedAt": {
+          "type": ["string", "null"],
+          "format": "date-time"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "sourceKind": {
+                "const": "RESOURCE_VERSION"
+              }
+            },
+            "required": ["sourceKind"]
+          },
+          "then": {
+            "properties": {
+              "ownerDomain": {
+                "const": "CONTENT"
+              },
+              "sourceRevision": {
+                "type": "string",
+                "pattern": "^[0-9]+$"
+              },
+              "publicationId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "eligibilityPolicyVersion": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "verifiedAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "sourceKind": {
+                "const": "JOURNAL_TEMPLATE"
+              }
+            },
+            "required": ["sourceKind"]
+          },
+          "then": {
+            "properties": {
+              "ownerDomain": {
+                "const": "JOURNAL_AI"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "sourceKind": {
+                "const": "EMOTION_CHECK_IN_CAPABILITY"
+              }
+            },
+            "required": ["sourceKind"]
+          },
+          "then": {
+            "properties": {
+              "ownerDomain": {
+                "const": "JOURNAL_AI"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "sourceKind": {
+                "enum": ["PROFESSIONAL_SUPPORT_PATHWAY", "APPOINTMENT"]
+              }
+            },
+            "required": ["sourceKind"]
+          },
+          "then": {
+            "properties": {
+              "ownerDomain": {
+                "const": "CONSULTATION"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "sourceKind": {
+                "const": "QUESTIONNAIRE_DEFINITION"
+              }
+            },
+            "required": ["sourceKind"]
+          },
+          "then": {
+            "properties": {
+              "ownerDomain": {
+                "const": "CARE"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "care_ActionProvenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["category", "referenceId", "referenceVersion", "acceptedAt"],
+      "properties": {
+        "category": {
+          "type": "string",
+          "enum": [
+            "USER_SELECTED",
+            "SUPPORT_GUIDE",
+            "SPECIALIST",
+            "SYSTEM_POLICY"
+          ]
+        },
+        "referenceId": {
+          "type": ["string", "null"],
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "referenceVersion": {
+          "type": ["string", "null"],
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "acceptedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "referenceId": {
+              "type": "null"
+            },
+            "referenceVersion": {
+              "type": "null"
+            }
+          }
+        },
+        {
+          "properties": {
+            "referenceId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            },
+            "referenceVersion": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        }
+      ]
+    },
+    "care_ActionPresentationMetadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "summary", "instructions", "externalUrl"],
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "summary": {
+          "type": ["string", "null"],
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "instructions": {
+          "type": ["string", "null"],
+          "minLength": 1,
+          "maxLength": 2048
+        },
+        "externalUrl": {
+          "type": ["string", "null"],
+          "format": "uri",
+          "maxLength": 2048,
+          "description": "Optional reviewed navigation target; visiting it never proves completion."
+        }
+      }
+    },
+    "care_ActionSchedule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scheduleId",
+        "version",
+        "schedulePolicyVersion",
+        "recurrenceType",
+        "recurrenceDayOfWeek",
+        "daysOfWeek",
+        "preferredDaypart",
+        "estimatedDurationMinutes",
+        "localTime",
+        "timezone",
+        "effectiveFrom",
+        "effectiveUntil",
+        "reminderEnabled",
+        "status"
+      ],
+      "properties": {
+        "scheduleId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "schedulePolicyVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "recurrenceType": {
+          "type": "string",
+          "enum": ["ONCE", "DAILY", "WEEKLY"]
+        },
+        "recurrenceDayOfWeek": {
+          "type": ["integer", "null"],
+          "minimum": 1,
+          "maximum": 7
+        },
+        "daysOfWeek": {
+          "type": "array",
+          "maxItems": 7,
+          "uniqueItems": true,
+          "items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 7
+          }
+        },
+        "preferredDaypart": {
+          "type": ["string", "null"],
+          "enum": ["MORNING", "AFTERNOON", "EVENING", "FLEXIBLE", null]
+        },
+        "estimatedDurationMinutes": {
+          "type": ["integer", "null"],
+          "minimum": 5,
+          "maximum": 180,
+          "multipleOf": 5
+        },
+        "localTime": {
+          "type": "string",
+          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9](\\.[0-9]{1,9})?)?$",
+          "description": "Local wall time without an offset; timezone supplies the IANA zone."
+        },
+        "timezone": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "effectiveFrom": {
+          "type": "string",
+          "format": "date"
+        },
+        "effectiveUntil": {
+          "type": ["string", "null"],
+          "format": "date"
+        },
+        "reminderEnabled": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["DRAFT", "ACTIVE", "PAUSED", "ENDED"]
+        }
+      }
+    },
+    "guide_SupportGuideHistory": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["items", "hasMore"],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/guide_SupportGuide"
+          }
+        },
+        "nextCursor": {
+          "type": "string",
+          "nullable": true
+        },
+        "hasMore": {
+          "type": "boolean"
+        }
+      }
+    },
+    "guide_SupportGuide": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "supportGuideId",
+        "guideVersion",
+        "guidePolicyVersion",
+        "supportEvaluationId",
+        "generatedAt",
+        "guideType",
+        "explanation",
+        "safety",
+        "resourceResolution",
+        "resources",
+        "provenance",
+        "phrasing"
+      ],
+      "properties": {
+        "supportGuideId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "guideVersion": {
+          "type": "integer",
+          "const": 1
+        },
+        "guidePolicyVersion": {
+          "type": "string",
+          "const": "mb-support-guide-capstone-v1"
+        },
+        "supportEvaluationId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "generatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "guideType": {
+          "type": "string",
+          "const": "ONE_TIME_SUPPORT_GUIDE"
+        },
+        "explanation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["code", "text"],
+          "properties": {
+            "code": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            }
+          }
+        },
+        "safety": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status",
+            "reasonCode",
+            "policyVersion",
+            "guidanceCode",
+            "guidance"
+          ],
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": ["NEGATIVE_SAFETY_SCREEN", "POSITIVE_SAFETY_SCREEN"]
+            },
+            "reasonCode": {
+              "type": "string",
+              "enum": ["PHQ9_ITEM9_NEGATIVE", "PHQ9_ITEM9_POSITIVE"]
+            },
+            "policyVersion": {
+              "type": "string"
+            },
+            "guidanceCode": {
+              "type": "string"
+            },
+            "guidance": {
+              "type": "string"
+            }
+          }
+        },
+        "resourceResolution": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["status", "policyVersion", "resolvedAt"],
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": ["AVAILABLE", "PARTIAL", "EMPTY", "STALE", "UNAVAILABLE"]
+            },
+            "policyVersion": {
+              "type": "string"
+            },
+            "resolvedAt": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        },
+        "resources": {
+          "type": "array",
+          "maxItems": 4,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "resourceId",
+              "contentVersion",
+              "publicationId",
+              "domain",
+              "role",
+              "category",
+              "title",
+              "summary"
+            ],
+            "properties": {
+              "resourceId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "contentVersion": {
+                "type": "string"
+              },
+              "publicationId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "domain": {
+                "type": "string",
+                "enum": ["DEPRESSIVE_SYMPTOMS", "ANXIETY_SYMPTOMS"]
+              },
+              "role": {
+                "type": "string",
+                "enum": ["PRIMARY", "ADJUNCT"]
+              },
+              "category": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 255
+              },
+              "summary": {
+                "type": "string",
+                "minLength": 1
+              },
+              "externalUrl": {
+                "type": "string",
+                "format": "uri",
+                "maxLength": 2048,
+                "pattern": "^https?://",
+                "nullable": true
+              }
+            }
+          }
+        },
+        "provenance": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["supportEvaluationPolicyVersion", "assessmentResults"],
+          "properties": {
+            "supportEvaluationPolicyVersion": {
+              "type": "string"
+            },
+            "assessmentResults": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "assessmentId",
+                  "instrument",
+                  "questionnaireVersion",
+                  "scoringVersion",
+                  "screeningLevel"
+                ],
+                "properties": {
+                  "assessmentId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "instrument": {
+                    "type": "string",
+                    "enum": ["PHQ9", "GAD7"]
+                  },
+                  "questionnaireVersion": {
+                    "type": "string"
+                  },
+                  "scoringVersion": {
+                    "type": "string"
+                  },
+                  "screeningLevel": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "phrasing": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["source", "status"],
+          "properties": {
+            "source": {
+              "type": "string",
+              "const": "CARE_APPROVED_STANDARD"
+            },
+            "status": {
+              "type": "string",
+              "enum": ["STANDARD", "AI_UNAVAILABLE_FALLBACK"]
+            }
+          }
+        }
+      }
+    },
+    "journal_AiConversation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "conversationId",
+        "title",
+        "context",
+        "messages",
+        "createdAt",
+        "updatedAt",
+        "expiresAt"
+      ],
+      "properties": {
+        "conversationId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "titleVersion": {
+          "$ref": "#/$defs/journal_AiConversationTitleVersion"
+        },
+        "context": {
+          "$ref": "#/$defs/journal_AiConversationContext"
+        },
+        "messages": {
+          "type": "array",
+          "maxItems": 400,
+          "items": {
+            "$ref": "#/$defs/journal_AiMessage"
+          }
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "journal_AiConversationTitleVersion": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{43}$",
+      "description": "Opaque HMAC token for title state only, stable across message/context changes. Its absence on an older response requires a refetch before rename."
+    },
+    "journal_AiConversationContext": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sources", "updatedAt"],
+      "properties": {
+        "sources": {
+          "$ref": "#/$defs/journal_AiContextSources"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "journal_AiContextSources": {
+      "description": "Personal-source preferences only; default all false and empty resourceIds. Use requires current effective L2 and fresh source ownership checks.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["plan", "diary", "screening", "resourceIds"],
+      "properties": {
+        "plan": {
+          "type": "boolean"
+        },
+        "diary": {
+          "type": "boolean"
+        },
+        "screening": {
+          "type": "boolean"
+        },
+        "resourceIds": {
+          "type": "array",
+          "maxItems": 20,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      }
+    },
+    "journal_AiMessage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "messageId",
+        "role",
+        "content",
+        "createdAt",
+        "contextKinds",
+        "suggestion"
+      ],
+      "properties": {
+        "messageId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["USER", "ASSISTANT"]
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "contextKinds": {
+          "type": "array",
+          "maxItems": 4,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/journal_AiContextKind"
+          }
+        },
+        "suggestion": {
+          "$ref": "#/$defs/journal_AiCompanionSuggestion"
+        },
+        "channel": {
+          "type": "string",
+          "enum": ["VOICE"],
+          "description": "Present only on a message spoken in a Voice call that continued this conversation through a Text handoff and was written back when the call ended. Absent means a Text message."
+        }
+      }
+    },
+    "journal_AiContextKind": {
+      "description": "All four kinds are personal; bounded ordinary conversation memory has no kinds. New labels include fetched sources and retained-memory kinds; historical labels are immutable.",
+      "type": "string",
+      "enum": ["JOURNAL", "SUPPORT_PLAN", "REASSESSMENT", "RESOURCE"]
+    },
+    "journal_AiCompanionSuggestion": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["destination", "resourceId", "resourceTitle"],
+      "properties": {
+        "destination": {
+          "type": "string",
+          "enum": [
+            "RESOURCE",
+            "RESOURCE_LIBRARY",
+            "JOURNAL",
+            "EMOTION_CHECK_IN",
+            "SUPPORT_PLAN",
+            "SPECIALIST_DISCOVERY"
+          ]
+        },
+        "resourceId": {
+          "type": ["string", "null"],
+          "format": "uuid"
+        },
+        "resourceTitle": {
+          "type": ["string", "null"],
+          "minLength": 1,
+          "maxLength": 200
+        }
+      },
+      "description": "Optional navigation the server resolved from the TEXT companion reply (ADR 0049). The model chooses only the destination and a catalogue ref; the server maps the ref to a published reviewed Resource. RESOURCE carries resourceId and resourceTitle; every other destination carries null for both. No href or label is sent: clients own routes and copy. Null when guidance v2 is off, the reply offered nothing, or the suggestion was invalid. The destination page performs its own access and package checks."
+    },
+    "journal_AiConversationTitle": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["conversationId", "title", "titleVersion"],
+      "properties": {
+        "conversationId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "titleVersion": {
+          "$ref": "#/$defs/journal_AiConversationTitleVersion"
+        }
+      }
+    },
+    "journal_AiConversationContextInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sources"],
+      "properties": {
+        "sources": {
+          "$ref": "#/$defs/journal_AiContextSources"
+        }
+      }
+    },
+    "journal_RenameAiConversationTitleRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title"],
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^\\s*(?:\\S|\\S[\\s\\S]{0,78}\\S)\\s*$",
+          "description": "Outer whitespace is allowed; title bounded to 1..80 Unicode code points after outer trim (expressed by the pattern, not a raw maxLength). Compile the pattern with the Unicode flag. Raw outer whitespace is bounded only by the HTTP request body limit. Manual titles have no six-word limit."
+        }
+      }
+    },
+    "journal_VoiceEligibility": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "policyVersion",
+        "state",
+        "eligible",
+        "packageCode",
+        "quota",
+        "checkedAt",
+        "voiceConsentVersion",
+        "maxSessionSeconds",
+        "availableSessionSeconds"
+      ],
+      "properties": {
+        "policyVersion": {
+          "const": "companion-voice-policy-v1"
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "ELIGIBLE",
+            "FREE_LOCKED",
+            "CONSENT_REQUIRED",
+            "VOICE_CONSENT_REQUIRED",
+            "ENTITLEMENT_UNAVAILABLE",
+            "CONSENT_UNAVAILABLE",
+            "SESSION_LIMIT",
+            "GLOBAL_CAPACITY_FULL",
+            "QUOTA_EXHAUSTED",
+            "RATE_LIMITED",
+            "PROVIDER_UNAVAILABLE"
+          ]
+        },
+        "eligible": {
+          "type": "boolean"
+        },
+        "packageCode": {
+          "type": "string",
+          "enum": ["FREE", "PLUS", "PREMIUM"]
+        },
+        "quota": {
+          "$ref": "#/$defs/journal_VoiceQuota"
+        },
+        "checkedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "voiceConsentVersion": {
+          "const": "ai-voice-processing-capstone-v2"
+        },
+        "textContextHandoffEnabled": {
+          "type": "boolean",
+          "description": "Optional capability hint; absent or false means handoff is disabled, not an authorization grant."
+        },
+        "maxSessionSeconds": {
+          "type": "integer",
+          "enum": [0, 600, 1800],
+          "description": "Current package policy ceiling in seconds. Not an admission or reservation."
+        },
+        "availableSessionSeconds": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1800,
+          "description": "Display-only server-derived duration when ELIGIBLE, positive and at most min(maxSessionSeconds, unreserved daily remainingSeconds); additional operational caps or a remaining operational window may reduce it further. Zero otherwise. Reauthorize and admit atomically on POST; never derive a deadline from this snapshot."
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "ELIGIBLE"
+              }
+            },
+            "required": ["state"]
+          },
+          "then": {
+            "properties": {
+              "eligible": {
+                "const": true
+              },
+              "packageCode": {
+                "type": "string",
+                "enum": ["PLUS", "PREMIUM"]
+              },
+              "availableSessionSeconds": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "eligible": {
+                "const": false
+              },
+              "availableSessionSeconds": {
+                "const": 0
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "packageCode": {
+                "const": "FREE"
+              }
+            },
+            "required": ["packageCode"]
+          },
+          "then": {
+            "properties": {
+              "maxSessionSeconds": {
+                "const": 0
+              },
+              "availableSessionSeconds": {
+                "type": "integer",
+                "maximum": 0
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "packageCode": {
+                "const": "PLUS"
+              }
+            },
+            "required": ["packageCode"]
+          },
+          "then": {
+            "properties": {
+              "maxSessionSeconds": {
+                "const": 600
+              },
+              "availableSessionSeconds": {
+                "type": "integer",
+                "maximum": 600
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "packageCode": {
+                "const": "PREMIUM"
+              }
+            },
+            "required": ["packageCode"]
+          },
+          "then": {
+            "properties": {
+              "maxSessionSeconds": {
+                "const": 1800
+              },
+              "availableSessionSeconds": {
+                "type": "integer",
+                "maximum": 1800
+              }
+            }
+          }
+        }
+      ]
+    },
+    "journal_VoiceQuota": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "policyVersion",
+        "quotaDay",
+        "timeZone",
+        "resetAt",
+        "remainingSessions",
+        "remainingSeconds",
+        "reservedSessions",
+        "reservedSeconds"
+      ],
+      "properties": {
+        "policyVersion": {
+          "const": "companion-voice-policy-v1"
+        },
+        "quotaDay": {
+          "type": "string",
+          "format": "date"
+        },
+        "timeZone": {
+          "const": "Asia/Ho_Chi_Minh"
+        },
+        "resetAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "remainingSessions": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "remainingSeconds": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1800
+        },
+        "reservedSessions": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "reservedSeconds": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1800
+        }
+      }
+    },
+    "journal_VoiceSession": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "voiceSessionId",
+        "policyVersion",
+        "state",
+        "createdAt",
+        "chargedSeconds",
+        "deliveredSession"
+      ],
+      "properties": {
+        "contextMode": {
+          "const": "TEXT_HANDOFF",
+          "description": "Present only after server-bound selected Text context; absence means voice-only."
+        },
+        "voiceSessionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "policyVersion": {
+          "const": "companion-voice-policy-v1"
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "REQUESTED",
+            "AUTHORIZED",
+            "CONNECTING",
+            "ACTIVE",
+            "RECONNECTING",
+            "ENDING",
+            "ENDED",
+            "FAILED",
+            "EXPIRED"
+          ]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "authorizedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "hardStopAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "quotaDay": {
+          "type": "string",
+          "format": "date"
+        },
+        "admittedSeconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1800
+        },
+        "chargedSeconds": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1800
+        },
+        "deliveredSession": {
+          "type": "boolean"
+        },
+        "terminalReason": {
+          "type": "string",
+          "enum": [
+            "USER_ENDED",
+            "CONSENT_REVOKED",
+            "VOICE_CONSENT_REVOKED",
+            "ENTITLEMENT_LOST",
+            "OWNER_UNAVAILABLE",
+            "IDLE_TIMEOUT",
+            "HARD_DEADLINE",
+            "QUOTA_EXHAUSTED",
+            "RECONNECT_TIMEOUT",
+            "PROVIDER_FAILURE",
+            "AGENT_FAILURE",
+            "AUTHORIZATION_EXPIRED",
+            "ACCOUNT_DELETED"
+          ]
+        }
+      }
+    },
+    "journal_VoiceConnection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "voiceSessionId",
+        "transport",
+        "serverUrl",
+        "participantToken",
+        "tokenExpiresAt",
+        "hardStopAt",
+        "audioOnly",
+        "roomName",
+        "agentIdentity"
+      ],
+      "properties": {
+        "voiceSessionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "transport": {
+          "const": "LIVEKIT_CLOUD"
+        },
+        "serverUrl": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^wss://"
+        },
+        "participantToken": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 8192,
+          "readOnly": true,
+          "description": "Ephemeral owner-scoped media credential; never log, persist or place in metadata."
+        },
+        "tokenExpiresAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "hardStopAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "audioOnly": {
+          "const": true
+        },
+        "roomName": {
+          "type": "string",
+          "pattern": "^ai-voice-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "description": "Exact admitted room for this connection. Compare the connected SDK room name before reading Agent hints."
+        },
+        "agentIdentity": {
+          "type": "string",
+          "pattern": "^va-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "description": "Exact admitted Agent attempt identity. Require ParticipantKind.AGENT in roomName; never select a participant from its attributes."
+        }
+      }
+    },
+    "journal_VoiceContextHandoff": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "handoffToken",
+        "expiresAt",
+        "selectedPairs",
+        "policyVersion"
+      ],
+      "properties": {
+        "handoffToken": {
+          "type": "string",
+          "minLength": 40,
+          "maxLength": 4096,
+          "description": "Opaque one-session capability; no Text content; keep in RAM and never log or cache."
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "selectedPairs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2
+        },
+        "policyVersion": {
+          "const": "text-voice-handoff-v1"
+        }
+      }
+    },
+    "journal_VoiceContextHandoffCommand": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["conversationId"],
+      "properties": {
+        "conversationId": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    },
+    "journal_VoiceStartCommand": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "handoffToken": {
+          "type": "string",
+          "minLength": 40,
+          "maxLength": 4096
+        }
+      }
+    }
+  }
+}

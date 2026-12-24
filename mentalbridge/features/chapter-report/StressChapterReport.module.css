@@ -1,0 +1,209 @@
+/* Phiếu chặng: one calm column, sections separated by space, no cards inside the surface. Motion is the staggered
+   entrance only (transform and opacity); every animation has a reduced-motion fallback at the end of the file. */
+.page {
+  display: grid;
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: var(--space-4, 16px) 0 var(--space-8, 40px);
+  box-sizing: border-box;
+}
+.stage {
+  display: grid;
+  gap: var(--space-8, 40px);
+  padding: var(--space-6, 24px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-shell);
+  background: var(--surface);
+}
+.rise {
+  animation: rise var(--motion-medium) var(--ease-standard) both;
+  animation-delay: calc(var(--rise-i, 0) * 70ms);
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(var(--motion-distance-md));
+  }
+}
+
+.head {
+  display: grid;
+  gap: 4px;
+}
+.h1 {
+  margin: 0;
+  color: var(--ink);
+  font: 560 28px/1.25 var(--font-fraunces);
+  text-wrap: balance;
+}
+/* Programmatic focus target (tabindex -1) when the report loads; not a control. */
+.h1:focus {
+  outline: none;
+}
+.range {
+  color: var(--ink-soft);
+  font-size: 15px;
+}
+.section {
+  display: grid;
+  gap: 12px;
+}
+.h2 {
+  margin: 0;
+  color: var(--ink);
+  font: 600 18px/1.3 var(--font-fraunces);
+}
+.answer {
+  color: var(--ink);
+  font: 560 22px/1.35 var(--font-fraunces);
+  text-wrap: balance;
+}
+.line {
+  margin: 0;
+  max-width: 56ch;
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 1.55;
+}
+.quiet {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-left: 20px;
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+/* Self-rating chips. */
+.rating {
+  display: grid;
+  gap: 10px;
+}
+.ratingLabel {
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 600;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+  transition:
+    background var(--motion-instant) var(--ease-standard),
+    border-color var(--motion-instant) var(--ease-standard),
+    transform var(--motion-instant) var(--ease-standard);
+}
+.chip:hover {
+  border-color: var(--teal);
+}
+.chip[aria-pressed='true'] {
+  border-color: var(--teal-deep);
+  background: var(--teal-pale);
+  font-weight: 600;
+}
+.chip:active {
+  transform: scale(var(--motion-scale-enter));
+}
+.chip:focus-visible {
+  outline: 3px solid var(--teal);
+  outline-offset: 2px;
+}
+
+/* One primary per outcome, the rest quiet links. */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+}
+.primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 160px;
+  min-height: 48px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--teal-deep);
+  color: #ffffff;
+  font: inherit;
+  font-weight: 650;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background var(--motion-fast) ease,
+    transform var(--motion-instant) var(--ease-standard);
+}
+.primary:hover {
+  background: var(--teal);
+}
+.primary:active {
+  transform: scale(var(--motion-scale-enter));
+}
+.primary:focus-visible {
+  outline: 2px solid var(--teal-deep);
+  outline-offset: 3px;
+}
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 4px;
+  color: var(--teal-deep);
+  font-size: 15px;
+  font-weight: 500;
+  text-decoration: none;
+}
+.link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.link:focus-visible {
+  outline: 3px solid var(--teal);
+  outline-offset: 2px;
+}
+
+@media (max-width: 520px) {
+  .stage {
+    padding: var(--space-4, 16px);
+  }
+  .h1 {
+    font-size: 24px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rise {
+    animation: none;
+  }
+  .chip,
+  .primary {
+    transition: none;
+  }
+  .chip:active,
+  .primary:active {
+    transform: none;
+  }
+}

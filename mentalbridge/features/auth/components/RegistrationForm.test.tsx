@@ -13,6 +13,11 @@ vi.mock('@/features/auth/api/browser-auth', () => ({
   registrationErrorMessage: () => 'Không thể tạo tài khoản.',
 }))
 
+import {
+  hasPendingAnonymousClaim,
+  savePendingAnonymousClaim,
+} from '@/features/assessment/api/anonymous-claim'
+
 import RegistrationForm from './RegistrationForm'
 
 async function completeForm(user: ReturnType<typeof userEvent.setup>) {
@@ -42,6 +47,62 @@ describe('RegistrationForm', () => {
     expect(screen.getByRole('radio', { name: /chuyên gia/i })).toBeVisible()
     expect(screen.queryByText(/admin/i)).not.toBeInTheDocument()
     expect(screen.queryByLabelText(/họ.*tên/i)).not.toBeInTheDocument()
+  })
+
+  it('carries the same selected registration role into Google sign-in without submitting the password form', async () => {
+    const user = userEvent.setup()
+    render(<RegistrationForm />)
+    const google = screen.getByRole('link', { name: 'Tiếp tục với Google' })
+
+    expect(google).toHaveAttribute(
+      'href',
+      '/api/identity/google/start?actorType=USER',
+    )
+    await user.click(screen.getByRole('radio', { name: /chuyên gia/i }))
+    expect(google).toHaveAttribute(
+      'href',
+      '/api/identity/google/start?actorType=SPECIALIST',
+    )
+    await user.click(screen.getByRole('radio', { name: /người dùng/i }))
+    expect(google).toHaveAttribute(
+      'href',
+      '/api/identity/google/start?actorType=USER',
+    )
+    expect(mocks.register).not.toHaveBeenCalled()
+  })
+
+  it('binds a pending anonymous result to the registered e-mail, and only on success', async () => {
+    window.localStorage.clear()
+    savePendingAnonymousClaim()
+    mocks.register.mockRejectedValueOnce(new Error('taken'))
+    const user = userEvent.setup()
+    render(<RegistrationForm />)
+    await completeForm(user)
+    await user.click(screen.getByRole('button', { name: 'Tạo tài khoản' }))
+    expect(hasPendingAnonymousClaim()).toBe(false)
+
+    await user.click(screen.getByRole('button', { name: 'Tạo tài khoản' }))
+    expect(hasPendingAnonymousClaim()).toBe(true)
+    expect(
+      JSON.parse(window.localStorage.getItem('mentalbridge.anonymous-claim')!),
+    ).toMatchObject({ email: 'member@example.com' })
+    window.localStorage.clear()
+  })
+
+  it('keeps a pending anonymous result unbound when the user continues with Google', async () => {
+    window.localStorage.clear()
+    savePendingAnonymousClaim()
+    const user = userEvent.setup()
+    render(<RegistrationForm />)
+    const google = screen.getByRole('link', { name: 'Tiếp tục với Google' })
+    google.addEventListener('click', (event) => event.preventDefault())
+    await user.click(google)
+    const marker = JSON.parse(
+      window.localStorage.getItem('mentalbridge.anonymous-claim') ?? 'null',
+    )
+    expect(marker).toMatchObject({ expiresAt: expect.any(Number) })
+    expect(marker.email).toBeUndefined()
+    window.localStorage.clear()
   })
 
   it('enforces the password character and UTF-8 byte limits before submission', async () => {
