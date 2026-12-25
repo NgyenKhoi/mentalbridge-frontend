@@ -197,6 +197,46 @@ describe('decideMamDaily', () => {
       decideMamDaily(input({ state: 'NO_DATA', hasScreening: false })),
     ).toBe(null)
   })
+
+  it('invites the user back into the stress flow from Mầm', () => {
+    const yesterday = {
+      id: '10000000-0000-4000-8000-000000000101',
+      localDate: '2026-11-26',
+      before: 8,
+      after: 5,
+      factors: [],
+      tool: 'BREATHE' as const,
+      createdAt: '2026-11-26T08:00:00.000Z',
+      updatedAt: '2026-11-26T08:01:00.000Z',
+    }
+    expect(
+      decideMamDaily(
+        input({
+          companion: { focus: null, commitments: [], sessions: [yesterday] },
+        }),
+      ),
+    ).toMatchObject({
+      row: '2b',
+      action: { href: '/go-stress' },
+    })
+    expect(
+      decideMamDaily(
+        input({
+          companion: {
+            focus: null,
+            commitments: [],
+            chapters: [
+              {
+                startedOn: '2026-11-21',
+                kind: 'STRESS',
+                updatedAt: '2026-11-21T08:00:00.000Z',
+              },
+            ],
+          },
+        }),
+      ),
+    ).toMatchObject({ row: '2c', action: { href: '/go-stress' } })
+  })
 })
 
 describe('daily bubble cap', () => {
