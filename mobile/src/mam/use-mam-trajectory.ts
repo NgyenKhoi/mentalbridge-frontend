@@ -39,6 +39,7 @@ import {
   lineKeyOfState,
   pickMamLine,
 } from './core/mam-lines'
+import { mamDaypart, mamDaypartLine } from './core/mam-daypart'
 import type { MamGrade, MamIntent } from './core/mam-orchestrator'
 import { mamSpeaks, type MamRouteMode } from './core/mam-routes'
 import { mamToday } from './core/mam-time'
@@ -102,7 +103,21 @@ function stateReaction(
   state: MamTrajectoryState,
   view: MamTrajectoryView,
   accountId: string,
+  today: string,
 ): Omit<MamReaction, 'key'> | null {
+  const timed = mamDaypartLine(state, mamDaypart(), mamCheerable(view))
+  if (timed) {
+    const key = mamDailyKey('daypart', accountId, today)
+    const used = (readMamDaily(key) ?? '').split(',').filter(Boolean)
+    if (!used.includes(timed.key)) {
+      writeMamDaily(key, [...used, timed.key].join(','))
+      return {
+        ...MAM_STATE_REACTION[timed.voice]!,
+        text: timed.line.text,
+        ...(timed.line.action ? { actions: [timed.line.action] } : {}),
+      }
+    }
+  }
   const reaction = MAM_STATE_REACTION[state]
   const line = lineKeyOfState(state)
   if (!reaction || !line) return null
@@ -325,7 +340,7 @@ export function useMamTrajectory({
         cheering.current = mamCheerable(view)
         const state = mamTrajectory(days, event.localDate)
         steady.current = state === 'STEADY_GOOD'
-        const reaction = stateReaction(state, view, accountId)
+        const reaction = stateReaction(state, view, accountId, today)
         offer({
           direct: true,
           ...(reaction
@@ -465,7 +480,7 @@ export function useMamTrajectory({
       controller.abort()
       listeners.forEach((remove) => remove())
     }
-  }, [accountId, offer, readJournal, reads])
+  }, [accountId, offer, readJournal, reads, today])
 
   // The first FULL-route visit of the local day: read the series once. A request cut short by leaving the
   // route is tried again on the next FULL visit; a failed one waits for the next load, never loops.
@@ -508,7 +523,7 @@ export function useMamTrajectory({
       })
       if (!decision) return
       if (decision.kind === 'state') {
-        const reaction = stateReaction(state, view, accountId)
+        const reaction = stateReaction(state, view, accountId, today)
         // Coming back after days away is answered like a save: the greeting stays its few seconds beside a page
         // action instead of stepping aside (owner 2026-12-02); every other daily line still steps aside.
         return offer(
