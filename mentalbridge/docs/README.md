@@ -45,9 +45,11 @@ authoritative for implementation details. Story evidence records what a Jira
 story delivered, but it does not override the current product-experience or
 design-system contract.
 
-Các prompt, changelog và báo cáo animation/UI cũ đã được gỡ khỏi working tree để
-tránh tạo nguồn sự thật thứ hai. Khi cần điều tra lịch sử, dùng Git history;
-không khôi phục chúng như coding standard hiện hành.
+Các prompt, changelog và báo cáo animation/UI viết HOA trong thư mục này (ví dụ
+`ANIMATIONS_README.md`, `BUILD_SUCCESS.md`, `SUMMARY.md`, `*_FIX.md`) chỉ được giữ
+để tra cứu lịch sử. Chúng không phải coding standard hiện hành; không dùng làm căn
+cứ khi code hoặc review. Tài liệu viết HOA còn hiệu lực là `DESIGN_SYSTEM.md`,
+`PRODUCT_EXPERIENCE.md`, `UI_IMPLEMENTATION_PLAYBOOK.md` và các file `ADR_*.md`.
 
 Story-specific delivery evidence:
 
@@ -84,7 +86,7 @@ Story-specific delivery evidence:
 - [MB-653 SupportPlan Companion hardening evidence](evidence/mb-653-support-plan-companion-hardening.md)
 - [MB-652 adaptive SupportPlan review Companion evidence](evidence/mb-652-adaptive-review-companion.md)
 - [MB-549 appointment reminder consumer evidence](evidence/mb-549-appointment-reminder-consumer.md)
-- [Sprint 2 backend runbook and traceability](../../../mentalbridge-backend/docs/sprints/sprint-2-runbook-traceability.md)
+- [Sprint 2 backend closure status](https://github.com/NgyenKhoi/mentalbridge-backend/blob/dev/docs/sprints/sprint-2-status.md)
 
 Repository-wide Git, Jira, and pull-request rules are in
 [`../../CONTRIBUTING.md`](../../CONTRIBUTING.md). Shared UI foundations are
@@ -124,8 +126,8 @@ to select any additional task-specific material.
 | Community reports, blocks, and auditable moderation   | Implemented | MB-578         |
 | Supportive Community reactions and private bookmarks  | Implemented | MB-579         |
 | Governed active Community topic discovery             | Implemented | MB-582         |
-| SupportGuide / SupportPlan v3 boundary and taxonomy   | Proposed    | MB-637         |
-| Mầm Rive V1 character contract and interaction policy | Proposed    | MB-766         |
+| SupportGuide / SupportPlan v3 boundary and taxonomy   | Approved    | MB-637         |
+| Mầm Rive V1 character contract and interaction policy | Approved    | MB-766         |
 
 When implementation and a document disagree, do not silently choose one. Check
 the installed Next.js documentation and the backend OpenAPI contract, then

@@ -1,6 +1,6 @@
 # ADR: Mầm Rive V2 contract and the welcome airplane arrival
 
-- Status: **proposed for MB-894 review**
+- Status: **accepted** (PR #334 merged 2026-11-22)
 - Decision: `MB-MAM-RIVE-002`, contract version `mam-rive-contract-v2`
 - Date: 2026-11-22
 - Scope: Phase A of Mầm V2 (S1): the Rive v0.7 asset and one welcome scene on
@@ -144,7 +144,7 @@ Gate A is a visual decision, not a test count: it stays open while the art or th
 
 ## Route surface matrix V2
 
-- Status: **proposed for MB-895 review**. Date: 2026-11-22. This section replaces the V1 "Surface matrix" table and
+- Status: **accepted** (PR #335 merged 2026-11-22). Date: 2026-11-22. This section replaces the V1 "Surface matrix" table and
   its "static dock" rows. Everything else in V1 and in the sections above stands.
 - Scope (owner, 2026-11-22): Mầm is present on the important tabs of the user-support journey, as one character per
   tab. The community and the plans-and-payment pages are out.
