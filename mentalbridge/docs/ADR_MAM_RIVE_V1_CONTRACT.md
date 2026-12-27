@@ -1,6 +1,6 @@
 # ADR: Mầm Rive V1 character contract and interaction policy
 
-- Status: **proposed for MB-766 review**
+- Status: **accepted** (PR #233 merged 2026-10-26)
 - Decision gate: accepted when the MB-766 PR is approved and merged
 - Decision: `MB-MAM-RIVE-001`, contract version `mam-rive-contract-v1`
 - Date: 2026-10-27

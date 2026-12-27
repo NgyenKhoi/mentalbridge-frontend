@@ -64,14 +64,17 @@ The approved Identity integration is documented in
   to the smallest interactive boundary that needs it.
 - Keep route files thin. Put feature behavior in `features/<feature>` and
   reusable visual primitives in `components/ui`.
-- Mark modules that contain secrets or privileged server calls with
-  `server-only` once that dependency is introduced.
+- Import `server-only` in every module that contains secrets or privileged
+  server calls.
 - Route Handlers are public API surfaces. Validate input and authorization at
   the handler and again close to protected data operations.
 - Proxy checks are optimistic navigation checks, never the only authorization
   control.
 - Use strict TypeScript. Avoid `any`, unchecked type assertions, silent catches,
   and duplicated backend contract types.
+- Do not add comments that restate what the code does. A short comment is
+  allowed for a reason the code cannot show, or to mark an accepted limit as
+  `shortcut: <limit>, <when to upgrade>`.
 - Preserve the existing CSS-variable design system. Do not introduce a second
   styling framework without an approved architecture change.
 

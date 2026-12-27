@@ -12,9 +12,9 @@ mentalbridge/
 |   |-- (authenticated)/          # signed-in user/specialist pages
 |   |-- admin/                    # admin UI; backend-confirmed ADMIN access
 |   `-- api/identity/             # bounded same-origin Identity BFF
-|-- components/
+|-- components/                   # shared shells and landing sections
 |   |-- ui/                       # generic visual primitives
-|   `-- layout/                   # shared shells/navigation
+|   `-- motion/                   # shared motion primitives
 |-- features/
 |   `-- <feature>/
 |       |-- api/                  # feature requests/query options
@@ -78,8 +78,8 @@ grounds; choose a name that declares ownership.
 3. Story 212 introduces `lib/config`, `lib/auth`, and `app/api/identity`.
 4. Stories 213–214 extract mock auth UI into `features/auth` while route pages
    become thin composition files.
-5. Move reusable landing components into a feature or `components/ui/layout`
-   only when touched by a scoped story.
+5. Move reusable landing components into a feature only when touched by a
+   scoped story.
 
 Do not rename URLs merely to match the folder diagram. Route-group migrations
 must prove generated paths are unchanged.

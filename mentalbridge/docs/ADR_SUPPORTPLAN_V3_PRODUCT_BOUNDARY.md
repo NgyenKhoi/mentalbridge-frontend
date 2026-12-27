@@ -1,6 +1,6 @@
 # ADR: SupportGuide and SupportPlan v3 product boundary
 
-- Status: **proposed for MB-637 review**
+- Status: **accepted** (PR #129 merged 2026-10-10)
 - Decision gate: accepted only when PR #129 is approved and merged
 - Scope: SupportGuide, SupportPlan, and cross-domain action semantics
 - Date: 2026-10-11
