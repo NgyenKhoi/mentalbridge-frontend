@@ -171,7 +171,7 @@ test.describe('Identity session delivery', () => {
     await context.clearCookies({ name: 'mentalbridge_access' })
 
     await page.goto('/profile?tab=security')
-    await expect(page).toHaveURL(/\/profile\?tab=security$/)
+    await expect(page).toHaveURL(/\/profile\?tab=security&renewed=\d+$/)
     await expectProtectedSession(context, page)
 
     const state = await fixtureState(request)

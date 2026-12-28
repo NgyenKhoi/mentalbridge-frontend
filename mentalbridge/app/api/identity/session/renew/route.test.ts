@@ -34,6 +34,13 @@ function renew(next?: string, headers: Record<string, string> = {}) {
   )
 }
 
+function landing(response: Response) {
+  const url = new URL(response.headers.get('location') ?? '')
+  expect(Number(url.searchParams.get('renewed'))).toBeGreaterThan(0)
+  url.searchParams.delete('renewed')
+  return url.toString()
+}
+
 function cookies(response: Response) {
   return response.headers.get('set-cookie') ?? ''
 }
@@ -56,9 +63,7 @@ describe('GET /api/identity/session/renew', () => {
     const response = await renew('/journal?entry=1')
 
     expect(response.status).toBe(307)
-    expect(response.headers.get('location')).toBe(
-      'https://mentalbridge.test/journal?entry=1',
-    )
+    expect(landing(response)).toBe('https://mentalbridge.test/journal?entry=1')
     expect(cookies(response)).toContain('mentalbridge_access=new-access')
     expect(cookies(response)).toContain(
       `mentalbridge_refresh=${'n'.repeat(43)}`,
@@ -74,9 +79,7 @@ describe('GET /api/identity/session/renew', () => {
   ])('returns to the workspace instead of the unsafe path %s', async (next) => {
     const response = await renew(next)
 
-    expect(response.headers.get('location')).toBe(
-      'https://mentalbridge.test/dashboard',
-    )
+    expect(landing(response)).toBe('https://mentalbridge.test/dashboard')
   })
 
   it('refuses a cross-site renewal without touching the session', async () => {
@@ -94,11 +97,26 @@ describe('GET /api/identity/session/renew', () => {
     async (site) => {
       const response = await renew('/journal', { 'sec-fetch-site': site })
 
-      expect(response.headers.get('location')).toBe(
-        'https://mentalbridge.test/journal',
-      )
+      expect(landing(response)).toBe('https://mentalbridge.test/journal')
     },
   )
+
+  it('ends a renewal loop at login with the session cleared', async () => {
+    const response = await renew(`/journal?renewed=${Date.now() - 1_000}`)
+
+    expect(response.headers.get('location')).toBe(
+      'https://mentalbridge.test/login?next=%2Fjournal',
+    )
+    expect(cookies(response).match(/Max-Age=0/g)).toHaveLength(2)
+    expect(session.resolveSession).not.toHaveBeenCalled()
+  })
+
+  it('renews again when an old marker comes from a bookmark', async () => {
+    const response = await renew(`/journal?renewed=${Date.now() - 60_000}`)
+
+    expect(landing(response)).toBe('https://mentalbridge.test/journal')
+    expect(session.resolveSession).toHaveBeenCalledTimes(1)
+  })
 
   it('sends a rejected session to login and clears it', async () => {
     session.resolveSession.mockRejectedValueOnce(
