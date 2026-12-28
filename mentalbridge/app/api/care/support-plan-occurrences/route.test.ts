@@ -56,4 +56,11 @@ describe('GET /api/care/support-plan-occurrences', () => {
     expect(response.status).toBe(400)
     expect(careMocks.supportPlanOccurrences).not.toHaveBeenCalled()
   })
+
+  it('rejects an impossible month with a problem response', async () => {
+    const response = await GET(request('?from=2026-13-01&through=2026-13-05'))
+
+    expect(response.status).toBe(400)
+    expect(careMocks.supportPlanOccurrences).not.toHaveBeenCalled()
+  })
 })

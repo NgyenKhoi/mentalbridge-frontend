@@ -27,6 +27,7 @@ import {
   localProblem,
 } from '@/lib/care/bff-response'
 import { careClient } from '@/lib/care/care-client'
+import { isSupportPlanLocalDate } from '@/lib/care/support-plan-action-validation'
 import { supportPlanActionClient } from '@/lib/care/support-plan-action-client'
 import { companionClient } from '@/lib/companion/companion-client'
 import { consultationClient } from '@/lib/consultation/consultation-client'
@@ -37,10 +38,6 @@ const quietlyHidden = (error: unknown) =>
 
 const MAX_WINDOW_SPAN_DAYS = 31
 const DAY_MS = 86_400_000
-const isLocalDate = (value: string | null): value is string =>
-  !!value &&
-  /^\d{4}-\d{2}-\d{2}$/.test(value) &&
-  new Date(`${value}T00:00:00.000Z`).toISOString().startsWith(value)
 
 /** A chặng's own days: both ends or neither, in order, at most 31 days (a legacy chặng is 7-31). */
 function parseWindow(params: URLSearchParams) {
@@ -50,8 +47,8 @@ function parseWindow(params: URLSearchParams) {
   if (
     params.getAll('from').length !== 1 ||
     params.getAll('to').length !== 1 ||
-    !isLocalDate(from) ||
-    !isLocalDate(to) ||
+    !isSupportPlanLocalDate(from) ||
+    !isSupportPlanLocalDate(to) ||
     from > to ||
     (Date.parse(to) - Date.parse(from)) / DAY_MS + 1 > MAX_WINDOW_SPAN_DAYS
   )
