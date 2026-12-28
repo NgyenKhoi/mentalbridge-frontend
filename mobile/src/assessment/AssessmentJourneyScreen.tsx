@@ -1,3 +1,4 @@
+import { VIETNAM_TIME_ZONE } from '@/config/timezone'
 import { randomUUID } from 'expo-crypto'
 import { router } from 'expo-router'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
@@ -190,6 +191,7 @@ function formatDate(value: string) {
   return new Intl.DateTimeFormat('vi-VN', {
     dateStyle: 'medium',
     timeStyle: 'short',
+    timeZone: VIETNAM_TIME_ZONE,
   }).format(new Date(value))
 }
 

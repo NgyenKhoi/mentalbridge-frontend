@@ -1,3 +1,4 @@
+import { VIETNAM_TIME_ZONE } from '@/config/timezone'
 import {
   useInfiniteQuery,
   useQuery,
@@ -1528,6 +1529,7 @@ export function NativeSupportPlanScreen({
                 <Text style={styles.body}>
                   {new Intl.DateTimeFormat('vi-VN', {
                     dateStyle: 'medium',
+                    timeZone: VIETNAM_TIME_ZONE,
                   }).format(new Date(item.updatedAt))}
                 </Text>
                 {item.focuses

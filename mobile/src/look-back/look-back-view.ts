@@ -1,5 +1,6 @@
 // Native port of the web look-back view layer: mentalbridge/features/look-back/view/{look-back-view-model,
 // lookBackLogic,look-back-view-adapter,day-detail,journey-map-layout}.ts and look-back-{copy,insight}.ts. Keep in sync.
+import { VIETNAM_TIME_ZONE } from '@/config/timezone'
 import type { Emotion, EmotionCheckIn } from '@/emotion/emotion-contract'
 import {
   emotionPresentation,
@@ -799,11 +800,14 @@ const factorLabel = Object.fromEntries(
 export const factorsOf = (checkIn: EmotionCheckIn) =>
   checkIn.factors.map((factor) => factorLabel[factor] ?? factor)
 
-/** Local wall clock (24 h) of an instant in the viewer's zone. */
-export const clockOf = (iso: string) => {
-  const date = new Date(iso)
-  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
-}
+const clock = new Intl.DateTimeFormat('en-GB', {
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+  timeZone: VIETNAM_TIME_ZONE,
+})
+/** Vietnam wall clock (24 h) of an instant (ADR 0054). */
+export const clockOf = (iso: string) => clock.format(new Date(iso))
 
 /** The plan's activities of one day the user can see: hidden and cancelled ones stay out. */
 export function activitiesOf(

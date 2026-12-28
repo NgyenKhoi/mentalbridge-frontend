@@ -1,3 +1,4 @@
+import { VIETNAM_TIME_ZONE } from '@/config/timezone'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { randomUUID } from 'expo-crypto'
 import { router, useFocusEffect } from 'expo-router'
@@ -129,6 +130,7 @@ function dateWindow() {
       year: 'numeric',
       month: '2-digit',
       day: '2-digit',
+      timeZone: VIETNAM_TIME_ZONE,
     }).format(value)
   return { from: format(from), through: format(through) }
 }
@@ -137,6 +139,7 @@ function formatDate(value: string) {
   return new Intl.DateTimeFormat('vi-VN', {
     dateStyle: 'medium',
     timeStyle: 'short',
+    timeZone: VIETNAM_TIME_ZONE,
   }).format(new Date(value))
 }
 

@@ -1,3 +1,4 @@
+import { VIETNAM_TIME_ZONE } from '@/config/timezone'
 import {
   type InfiniteData,
   useInfiniteQuery,
@@ -329,6 +330,7 @@ function AccountInbox({
                   {new Intl.DateTimeFormat('vi-VN', {
                     dateStyle: 'medium',
                     timeStyle: 'short',
+                    timeZone: VIETNAM_TIME_ZONE,
                   }).format(new Date(item.createdAt))}
                 </Text>
                 {item.action &&

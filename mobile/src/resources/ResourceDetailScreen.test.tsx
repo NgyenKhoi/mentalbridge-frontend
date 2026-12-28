@@ -478,6 +478,39 @@ describe('mobile reviewed resource detail and progress', () => {
     }
   })
 
+  it('saves progress on the Vietnam date when the device zone is UTC', async () => {
+    const resolved = Intl.DateTimeFormat.prototype.resolvedOptions
+    const zone = jest
+      .spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions')
+      .mockImplementation(function (this: Intl.DateTimeFormat) {
+        return { ...resolved.call(this), timeZone: 'UTC' }
+      })
+    try {
+      const resource = detail()
+      const resourceApi = api(resource)
+      await renderDetail(
+        <ResourceDetailScreen
+          api={resourceApi}
+          now={() => new Date('2026-10-06T23:30:00.000Z')}
+          onBack={jest.fn()}
+          resourceId={resource.id}
+        />,
+      )
+      await fireEvent.press(
+        await screen.findByRole('button', { name: 'Đánh dấu hoàn thành' }),
+      )
+      await waitFor(() =>
+        expect(resourceApi.saveProgress).toHaveBeenCalledWith(
+          resource.id,
+          '2026-10-07',
+          { status: 'COMPLETED', completedActionIds: [] },
+        ),
+      )
+    } finally {
+      zone.mockRestore()
+    }
+  })
+
   it('renders reviewed article fields, completes it, and reloads persisted server progress', async () => {
     const resource = detail()
     const resourceApi = api(resource, {

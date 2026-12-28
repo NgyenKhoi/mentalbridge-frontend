@@ -1,3 +1,4 @@
+import { VIETNAM_TIME_ZONE } from '@/config/timezone'
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons'
 import {
   skipToken,
@@ -139,10 +140,7 @@ export function ResourcesScreen({
   const client = useQueryClient()
   useResourceAssist()
   useMamPageTarget({ kind: 'resources.page' })
-  const timezone =
-    timezoneOverride ??
-    Intl.DateTimeFormat().resolvedOptions().timeZone ??
-    'Asia/Ho_Chi_Minh'
+  const timezone = timezoneOverride ?? VIETNAM_TIME_ZONE
   const today = localDateInTimeZone(now(), timezone)
   const dates = useMemo(() => recentLocalDates(today), [today])
   const date = initialDate && dates.includes(initialDate) ? initialDate : today

@@ -1,3 +1,4 @@
+import { VIETNAM_TIME_ZONE } from '@/config/timezone'
 import { useState, type ReactNode } from 'react'
 import { Image, StyleSheet, View, type ViewStyle } from 'react-native'
 
@@ -185,6 +186,7 @@ const dateFormat = new Intl.DateTimeFormat('vi-VN', {
   day: 'numeric',
   month: 'numeric',
   year: 'numeric',
+  timeZone: VIETNAM_TIME_ZONE,
 })
 export function relativeTime(iso: string, now = Date.now()) {
   const at = Date.parse(iso)

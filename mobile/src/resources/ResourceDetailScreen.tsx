@@ -1,3 +1,4 @@
+import { VIETNAM_TIME_ZONE } from '@/config/timezone'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, Linking, StyleSheet, View } from 'react-native'
@@ -104,10 +105,7 @@ export function ResourceDetailScreen({
   const subject = session?.subject
   const isUser = session?.role === 'USER'
   const timezone = useMemo(
-    () =>
-      timezoneOverride ??
-      Intl.DateTimeFormat().resolvedOptions().timeZone ??
-      'UTC',
+    () => timezoneOverride ?? VIETNAM_TIME_ZONE,
     [timezoneOverride],
   )
   const today = useMemo(
