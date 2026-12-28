@@ -508,6 +508,38 @@ describe('Identity BFF route handlers', () => {
     expect(body).not.toContain('upstreamSecret')
   })
 
+  it('rejects a wrong admin password without retrying or opening a session', async () => {
+    const upstream = vi
+      .fn()
+      .mockResolvedValueOnce(
+        jsonResponse(
+          {
+            type: '/problems/invalid-credentials',
+            title: 'Invalid credentials',
+            status: 401,
+            code: 'INVALID_CREDENTIALS',
+            correlationId,
+          },
+          401,
+          'application/problem+json',
+        ),
+      )
+      .mockResolvedValue(jsonResponse(tokenPair()))
+    vi.stubGlobal('fetch', upstream)
+
+    const response = await login(
+      request('/api/identity/login', {
+        method: 'POST',
+        body: { email: 'admin@mentalbridge.online', password: 'wrong' },
+      }),
+    )
+
+    expect(response.status).toBe(401)
+    expect(await response.text()).toContain('INVALID_CREDENTIALS')
+    expect(setCookieHeader(response)).not.toContain('HttpOnly')
+    expect(upstream).toHaveBeenCalledTimes(1)
+  })
+
   it('maps malformed successful responses to a safe gateway error', async () => {
     vi.stubGlobal(
       'fetch',
