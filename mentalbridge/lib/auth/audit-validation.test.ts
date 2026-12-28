@@ -30,7 +30,9 @@ describe('administrationAuditSearch validation', () => {
   it('validates sourceService and domain against platform allowed values', () => {
     for (const service of [
       'IDENTITY',
+      'CARE',
       'CONSULTATION',
+      'JOURNAL_AI',
       'CONTENT',
       'COMMUNITY',
     ]) {
@@ -45,6 +47,7 @@ describe('administrationAuditSearch validation', () => {
       'SPECIALIST_REVIEW',
       'RESOURCE_MANAGEMENT',
       'COMMUNITY_MODERATION',
+      'DATA_RETENTION',
     ]) {
       const params = new URLSearchParams({ domain })
       expect(administrationAuditSearch(params, true)).toEqual({ domain })

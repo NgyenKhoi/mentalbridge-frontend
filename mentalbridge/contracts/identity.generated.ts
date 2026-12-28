@@ -932,10 +932,16 @@ export interface components {
              */
             reasonCode: "SAFETY_CONCERN" | "POLICY_VIOLATION" | "ACCOUNT_REVIEW_REQUIRED" | "REVIEW_COMPLETED";
         };
-        /** @enum {string} */
-        AuditSourceService: "IDENTITY" | "CONSULTATION" | "CONTENT" | "COMMUNITY";
-        /** @enum {string} */
-        AuditDomain: "ACCOUNT_ADMINISTRATION" | "SPECIALIST_REVIEW" | "RESOURCE_MANAGEMENT" | "COMMUNITY_MODERATION";
+        /**
+         * @description Service that owns the audited fact. Consumers must tolerate values added later.
+         * @enum {string}
+         */
+        AuditSourceService: "IDENTITY" | "CARE" | "CONSULTATION" | "JOURNAL_AI" | "CONTENT" | "COMMUNITY";
+        /**
+         * @description Administrative domain. DATA_RETENTION covers retention sweeps, deletion retries and deletion holds. Consumers must tolerate values added later.
+         * @enum {string}
+         */
+        AuditDomain: "ACCOUNT_ADMINISTRATION" | "SPECIALIST_REVIEW" | "RESOURCE_MANAGEMENT" | "COMMUNITY_MODERATION" | "DATA_RETENTION";
         /** @enum {string} */
         AuditActorType: "ADMIN" | "SYSTEM";
         /** @enum {string} */

@@ -58,7 +58,9 @@ const SAFE_ACTOR_PATTERN =
 const SAFE_TARGET_PATTERN = /^(account:[0-9a-f-]{36}|tombstone:[0-9a-f]{64})$/i
 const VALID_AUDIT_SERVICES = new Set([
   'IDENTITY',
+  'CARE',
   'CONSULTATION',
+  'JOURNAL_AI',
   'CONTENT',
   'COMMUNITY',
 ])
@@ -67,6 +69,7 @@ const VALID_AUDIT_DOMAINS = new Set([
   'SPECIALIST_REVIEW',
   'RESOURCE_MANAGEMENT',
   'COMMUNITY_MODERATION',
+  'DATA_RETENTION',
 ])
 const PLATFORM_REPORT_STATUSES = new Set([
   'QUEUED',
