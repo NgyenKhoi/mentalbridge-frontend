@@ -18,6 +18,7 @@ import type {
 import type { GoogleSignInRequest } from './identity-contract'
 import type { AppSession } from './session'
 import { resetCompanionSessionPreferences } from '@/support-plan-companion/companion-session'
+import { clearCompanionState } from '@/mam/companion-state'
 
 export type SessionStatus =
   'restoring' | 'authenticated' | 'unauthenticated' | 'unavailable'
@@ -98,6 +99,7 @@ export function SessionProvider({
   const applyUnauthenticated = useCallback(() => {
     setAccessExpiresAt(null)
     resetCompanionSessionPreferences()
+    clearCompanionState()
     queryClient.clear()
     setSession(null)
     setStatus('unauthenticated')

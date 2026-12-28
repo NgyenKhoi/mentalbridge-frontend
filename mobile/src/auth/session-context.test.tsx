@@ -13,6 +13,7 @@ import { createQueryClient } from '@/query/query-client'
 import type { SessionService } from './identity-session-service'
 import { SessionProvider, useSession } from './session-context'
 import { useCompanionSessionPreferences } from '@/support-plan-companion/companion-session'
+import { guideSynced } from '@/mam/companion-state'
 
 function createSessionService(): jest.Mocked<SessionService> {
   return {
@@ -148,6 +149,31 @@ describe('automatic session renewal', () => {
 })
 
 describe('mobile session context', () => {
+  it('sign-out clears the companion cache', async () => {
+    const service = createSessionService()
+    service.logout.mockResolvedValue()
+    guideSynced.add('account-1')
+
+    await render(
+      <QueryClientProvider client={createQueryClient()}>
+        <SessionProvider
+          initialSession={{ role: 'USER', subject: 'account-1' }}
+          service={service}
+        >
+          <SignOutHarness />
+        </SessionProvider>
+      </QueryClientProvider>,
+    )
+    await fireEvent.press(screen.getByRole('button', { name: 'authenticated' }))
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('button', { name: 'unauthenticated' }),
+      ).toBeOnTheScreen()
+    })
+    expect(guideSynced.size).toBe(0)
+  })
+
   it('clears account-scoped server state after logout succeeds', async () => {
     const queryClient = createQueryClient()
     const service = createSessionService()
