@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type { TokenPair } from '@/features/auth/api/identity-contract'
 import { ApiError } from '@/lib/api/api-error'
 import { RotatedSessionError } from '@/lib/auth/bff-response'
 import { REFRESH_COOKIE_NAME } from '@/lib/auth/session-cookies'
@@ -14,7 +15,7 @@ vi.mock('@/lib/auth/session-service', async (importOriginal) => ({
 
 import { GET } from './route'
 
-const rotatedTokens = {
+const rotatedTokens: TokenPair = {
   accessToken: 'new-access',
   tokenType: 'Bearer',
   expiresIn: 900,
