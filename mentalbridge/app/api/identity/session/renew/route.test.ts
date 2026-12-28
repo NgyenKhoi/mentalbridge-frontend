@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiError } from '@/lib/api/api-error'
+import { RotatedSessionError } from '@/lib/auth/bff-response'
 import { REFRESH_COOKIE_NAME } from '@/lib/auth/session-cookies'
 import { RefreshFailedError } from '@/lib/auth/session-service'
 
@@ -116,6 +117,28 @@ describe('GET /api/identity/session/renew', () => {
 
     expect(landing(response)).toBe('https://mentalbridge.test/journal')
     expect(session.resolveSession).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the rotated session when Identity fails after rotating it', async () => {
+    session.resolveSession.mockRejectedValueOnce(
+      new RotatedSessionError(
+        new ApiError({
+          message: 'x',
+          code: 'IDENTITY_UNAVAILABLE',
+          status: 503,
+        }),
+        rotatedTokens,
+      ),
+    )
+
+    const response = await renew('/journal')
+
+    expect(response.headers.get('location')).toBe(
+      'https://mentalbridge.test/login?next=%2Fjournal',
+    )
+    expect(cookies(response)).toContain(
+      `mentalbridge_refresh=${'n'.repeat(43)}`,
+    )
   })
 
   it('sends a rejected session to login and clears it', async () => {

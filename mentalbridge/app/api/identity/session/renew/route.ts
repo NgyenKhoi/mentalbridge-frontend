@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server'
 
 import { primaryWorkspacePath } from '@/features/auth/model/workspace'
 import { ApiError } from '@/lib/api/api-error'
-import { correlationIdFrom } from '@/lib/auth/bff-response'
+import { correlationIdFrom, RotatedSessionError } from '@/lib/auth/bff-response'
 import {
   applySessionCookies,
   clearSessionCookies,
@@ -54,6 +54,9 @@ export async function GET(request: NextRequest) {
       (error instanceof ApiError && error.status === 401)
     ) {
       clearSessionCookies(response)
+    }
+    if (error instanceof RotatedSessionError) {
+      applySessionCookies(response, error.rotatedTokens)
     }
     return response
   }
