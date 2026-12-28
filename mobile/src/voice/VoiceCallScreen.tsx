@@ -190,7 +190,9 @@ export default function VoiceCallScreen() {
   }, [api, sessionId, hardStopAt, terminal, end, refreshEligibility])
   async function grant(granted: boolean) {
     if (running.current || !disclosure.data) return
-    consentKey.current ??= { key: randomUUID(), granted }
+    // Reuse the key only to replay the same decision; a different decision is a new command.
+    if (consentKey.current?.granted !== granted)
+      consentKey.current = { key: randomUUID(), granted }
     running.current = true
     setBusy(true)
     try {
@@ -337,7 +339,7 @@ export default function VoiceCallScreen() {
               label="Xem gói dịch vụ"
               onPress={() => router.push('/(user)/subscription')}
             />
-          )}{' '}
+          )}
           {eligibility.data.state === 'CONSENT_REQUIRED' && (
             <Action
               label="Xem đồng ý xử lý AI"
@@ -442,7 +444,7 @@ export default function VoiceCallScreen() {
                 quiet
                 onPress={() => setMuted(!muted)}
               />
-            )}{' '}
+            )}
             {!terminal && !connected && (
               <Action
                 label="Kiểm tra và kết nối lại"
@@ -450,7 +452,7 @@ export default function VoiceCallScreen() {
                 disabled={busy || seconds === 0}
                 onPress={() => void reconnect()}
               />
-            )}{' '}
+            )}
             {!terminal && (
               <Action
                 label="Kết thúc cuộc gọi"
