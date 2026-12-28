@@ -5,6 +5,7 @@ import {
   localProblem,
   successResponse,
 } from '@/lib/auth/bff-response'
+import { MAX_JSON_BODY_BYTES, readBoundedJson } from '@/lib/auth/request-body'
 import {
   adminAuthenticationFailure,
   authenticatedAdminActor,
@@ -31,7 +32,7 @@ export async function POST(
 
   let bodyJson: unknown
   try {
-    bodyJson = await request.json()
+    bodyJson = await readBoundedJson(request, MAX_JSON_BODY_BYTES)
   } catch {
     return localProblem(
       400,

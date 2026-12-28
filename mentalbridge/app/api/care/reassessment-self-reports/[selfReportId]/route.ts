@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server'
 
 import type { ReassessmentSelfReportReplaceRequest } from '@/features/assessment/api/care-contract'
 import { correlationIdFrom } from '@/lib/auth/bff-response'
+import { MAX_JSON_BODY_BYTES, readBoundedJson } from '@/lib/auth/request-body'
 import {
   authenticatedCareUser,
   careAuthenticationFailure,
@@ -75,7 +76,7 @@ export async function PUT(
   const expectedVersion = version(request.headers.get('if-match'))
   let body: unknown
   try {
-    body = await request.json()
+    body = await readBoundedJson(request, MAX_JSON_BODY_BYTES)
   } catch {
     body = null
   }

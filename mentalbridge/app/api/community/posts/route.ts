@@ -1,6 +1,7 @@
 import type { NextRequest } from 'next/server'
 
 import { correlationIdFrom } from '@/lib/auth/bff-response'
+import { MAX_JSON_BODY_BYTES, readBoundedJson } from '@/lib/auth/request-body'
 import {
   authenticatedCommunityUser,
   carryCommunitySession,
@@ -25,7 +26,7 @@ export async function POST(request: NextRequest) {
   const idempotencyKey = request.headers.get('Idempotency-Key')
   let raw: unknown
   try {
-    raw = await request.json()
+    raw = await readBoundedJson(request, MAX_JSON_BODY_BYTES)
   } catch {
     raw = null
   }

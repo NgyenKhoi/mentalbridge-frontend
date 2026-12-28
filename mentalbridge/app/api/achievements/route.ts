@@ -1,6 +1,7 @@
 import type { NextRequest } from 'next/server'
 
 import { correlationIdFrom } from '@/lib/auth/bff-response'
+import { MAX_JSON_BODY_BYTES, readBoundedJson } from '@/lib/auth/request-body'
 import {
   authenticatedContentUser,
   carryContentSession,
@@ -80,7 +81,7 @@ export async function PUT(request: NextRequest) {
   }
   let body: unknown
   try {
-    body = await request.json()
+    body = await readBoundedJson(request, MAX_JSON_BODY_BYTES)
   } catch {
     body = null
   }

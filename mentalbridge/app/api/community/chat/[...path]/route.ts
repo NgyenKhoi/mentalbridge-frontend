@@ -1,6 +1,7 @@
 import type { NextRequest } from 'next/server'
 
 import { correlationIdFrom } from '@/lib/auth/bff-response'
+import { MAX_JSON_BODY_BYTES, readBoundedJson } from '@/lib/auth/request-body'
 import {
   authenticatedCommunityUser,
   carryCommunitySession,
@@ -84,7 +85,7 @@ function upstreamQuery(request: NextRequest) {
 
 async function body(request: NextRequest) {
   try {
-    return await request.json()
+    return await readBoundedJson(request, MAX_JSON_BODY_BYTES)
   } catch {
     return null
   }

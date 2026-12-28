@@ -2,6 +2,7 @@ import type { NextRequest } from 'next/server'
 
 import type { ReassessmentSummaryCreateRequest } from '@/features/assessment/api/care-contract'
 import { correlationIdFrom } from '@/lib/auth/bff-response'
+import { MAX_JSON_BODY_BYTES, readBoundedJson } from '@/lib/auth/request-body'
 import {
   authenticatedCareUser,
   careAuthenticationFailure,
@@ -95,7 +96,7 @@ export async function POST(request: NextRequest) {
   const key = request.headers.get('idempotency-key')
   let body: unknown
   try {
-    body = await request.json()
+    body = await readBoundedJson(request, MAX_JSON_BODY_BYTES)
   } catch {
     body = null
   }

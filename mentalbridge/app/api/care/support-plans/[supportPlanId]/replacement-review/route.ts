@@ -2,6 +2,7 @@ import type { NextRequest } from 'next/server'
 
 import type { ReplaceCurrentSupportPlanRequest } from '@/features/support-plan/api/support-plan-contract'
 import { correlationIdFrom } from '@/lib/auth/bff-response'
+import { MAX_JSON_BODY_BYTES, readBoundedJson } from '@/lib/auth/request-body'
 import {
   authenticatedCareUser,
   careAuthenticationFailure,
@@ -49,7 +50,7 @@ export async function POST(
   const version = match ? Number(match[1]) : Number.NaN
   let body: unknown
   try {
-    body = await request.json()
+    body = await readBoundedJson(request, MAX_JSON_BODY_BYTES)
   } catch {
     body = null
   }

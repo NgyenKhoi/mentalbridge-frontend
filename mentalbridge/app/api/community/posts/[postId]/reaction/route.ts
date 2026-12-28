@@ -1,6 +1,7 @@
 import type { NextRequest } from 'next/server'
 
 import { correlationIdFrom } from '@/lib/auth/bff-response'
+import { MAX_JSON_BODY_BYTES, readBoundedJson } from '@/lib/auth/request-body'
 import {
   authenticatedCommunityUser,
   carryCommunitySession,
@@ -31,7 +32,9 @@ export async function PUT(request: NextRequest, context: Context) {
   const { postId } = await context.params
   let input = null
   try {
-    input = parsePutReactionRequest(await request.json())
+    input = parsePutReactionRequest(
+      await readBoundedJson(request, MAX_JSON_BODY_BYTES),
+    )
   } catch {
     input = null
   }

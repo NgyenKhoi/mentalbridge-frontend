@@ -2,7 +2,11 @@ import 'server-only'
 
 import type { NextRequest } from 'next/server'
 import { correlationIdFrom } from '@/lib/auth/bff-response'
-import { readBoundedJson, RequestBodyError } from '@/lib/auth/request-body'
+import {
+  readBoundedBody,
+  readBoundedJson,
+  RequestBodyError,
+} from '@/lib/auth/request-body'
 import {
   authenticatedConsultationActor,
   carryConsultationSession,
@@ -163,21 +167,9 @@ export async function uploadDisputeEvidenceImage(
   const length = Number(request.headers.get('content-length'))
   if (Number.isFinite(length) && length > maxBytes) return tooLarge()
   try {
-    // Content-Length may be absent or false: count the bytes actually read.
-    const chunks: Uint8Array[] = []
-    let total = 0
-    const reader = request.body?.getReader()
-    for (;;) {
-      const next = await reader?.read()
-      if (!next || next.done) break
-      total += next.value.byteLength
-      if (total > maxBytes) {
-        await reader?.cancel().catch(() => undefined)
-        return tooLarge()
-      }
-      chunks.push(next.value)
-    }
-    const form = await new Response(new Blob(chunks as BlobPart[]), {
+    const bytes = await readBoundedBody(request, maxBytes)
+    if (!bytes) return tooLarge()
+    const form = await new Response(bytes, {
       headers: {
         'content-type': request.headers.get('content-type') ?? '',
       },

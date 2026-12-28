@@ -1,6 +1,7 @@
 import type { NextRequest } from 'next/server'
 
 import { correlationIdFrom } from '@/lib/auth/bff-response'
+import { MAX_JSON_BODY_BYTES, readBoundedJson } from '@/lib/auth/request-body'
 import {
   authenticatedCommunityUser,
   carryCommunitySession,
@@ -45,7 +46,9 @@ async function mutate(
   let input = null
   if (method === 'PATCH') {
     try {
-      input = parseUpdateCommentRequest(await request.json())
+      input = parseUpdateCommentRequest(
+        await readBoundedJson(request, MAX_JSON_BODY_BYTES),
+      )
     } catch {
       input = null
     }

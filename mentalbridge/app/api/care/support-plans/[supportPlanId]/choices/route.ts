@@ -2,6 +2,7 @@ import type { NextRequest } from 'next/server'
 
 import type { ReplaceSupportPlanChoicesRequest } from '@/features/support-plan/api/support-plan-contract'
 import { correlationIdFrom } from '@/lib/auth/bff-response'
+import { MAX_JSON_BODY_BYTES, readBoundedJson } from '@/lib/auth/request-body'
 import {
   authenticatedCareUser,
   careAuthenticationFailure,
@@ -79,7 +80,7 @@ export async function PUT(
   const version = expectedVersion(request)
   let body: ReplaceSupportPlanChoicesRequest | null = null
   try {
-    body = choices(await request.json())
+    body = choices(await readBoundedJson(request, MAX_JSON_BODY_BYTES))
   } catch {
     // The stable validation response below covers malformed JSON as well.
   }
