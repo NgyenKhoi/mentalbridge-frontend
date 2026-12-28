@@ -73,6 +73,14 @@ describe('PUT /api/care/support-plans/[supportPlanId]/choices', () => {
     )
   })
 
+  it('answers an oversized body with 413 instead of a validation failure', async () => {
+    const response = await PUT(request({ note: 'x'.repeat(70_000) }), context)
+
+    expect(response.status).toBe(413)
+    expect(await response.json()).toMatchObject({ code: 'PAYLOAD_TOO_LARGE' })
+    expect(careMocks.replaceSupportPlanChoices).not.toHaveBeenCalled()
+  })
+
   it('rejects duplicate slot intent before calling Care', async () => {
     const response = await PUT(
       request({

@@ -1,7 +1,11 @@
 import type { NextRequest } from 'next/server'
 
-import { correlationIdFrom } from '@/lib/auth/bff-response'
-import { MAX_JSON_BODY_BYTES, readBoundedJson } from '@/lib/auth/request-body'
+import { correlationIdFrom, requestBodyProblem } from '@/lib/auth/bff-response'
+import {
+  MAX_JSON_BODY_BYTES,
+  readBoundedJson,
+  RequestBodyError,
+} from '@/lib/auth/request-body'
 import {
   authenticatedCommunityUser,
   carryCommunitySession,
@@ -32,7 +36,12 @@ export async function POST(request: NextRequest) {
     input = parseCreateMediaUploadIntent(
       await readBoundedJson(request, MAX_JSON_BODY_BYTES),
     )
-  } catch {
+  } catch (error) {
+    if (error instanceof RequestBodyError)
+      return carryCommunitySession(
+        requestBodyProblem(error, correlationId),
+        user,
+      )
     input = null
   }
   if (

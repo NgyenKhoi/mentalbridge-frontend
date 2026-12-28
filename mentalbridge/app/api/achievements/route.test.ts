@@ -95,6 +95,15 @@ describe('/api/achievements BFF', () => {
     expect(contentMocks.get).not.toHaveBeenCalled()
   })
 
+  it('answers an oversized body with 413 instead of a validation failure', async () => {
+    const response = await PUT(
+      request('PUT', { note: 'x'.repeat(70_000) }, '"3"'),
+    )
+
+    expect(response.status).toBe(413)
+    expect(await response.json()).toMatchObject({ code: 'PAYLOAD_TOO_LARGE' })
+  })
+
   it('forwards an exact privacy replacement and strong version', async () => {
     contentMocks.setVisibility.mockResolvedValue({
       collection: { visibilityState: 'HIDDEN' },

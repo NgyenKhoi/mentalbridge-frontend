@@ -3,9 +3,14 @@ import {
   correlationIdFrom,
   identityErrorResponse,
   localProblem,
+  requestBodyProblem,
   successResponse,
 } from '@/lib/auth/bff-response'
-import { MAX_JSON_BODY_BYTES, readBoundedJson } from '@/lib/auth/request-body'
+import {
+  MAX_JSON_BODY_BYTES,
+  readBoundedJson,
+  RequestBodyError,
+} from '@/lib/auth/request-body'
 import {
   adminAuthenticationFailure,
   authenticatedAdminActor,
@@ -33,7 +38,9 @@ export async function POST(
   let bodyJson: unknown
   try {
     bodyJson = await readBoundedJson(request, MAX_JSON_BODY_BYTES)
-  } catch {
+  } catch (error) {
+    if (error instanceof RequestBodyError)
+      return requestBodyProblem(error, correlationId)
     return localProblem(
       400,
       'VALIDATION_FAILED',

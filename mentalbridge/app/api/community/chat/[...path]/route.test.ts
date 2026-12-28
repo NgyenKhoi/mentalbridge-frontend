@@ -187,6 +187,26 @@ describe('/api/community/chat BFF', () => {
     expect(upstream).not.toHaveBeenCalled()
   })
 
+  it('answers a non-JSON report body with 415 before upstream', async () => {
+    const response = await POST(
+      new NextRequest('http://localhost/api/community/chat/reports', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'text/plain',
+          'Idempotency-Key': reportKey,
+        },
+        body: 'SPAM',
+      }),
+      { params: Promise.resolve({ path: ['reports'] }) },
+    )
+
+    expect(response.status).toBe(415)
+    expect(await response.json()).toMatchObject({
+      code: 'UNSUPPORTED_MEDIA_TYPE',
+    })
+    expect(upstream).not.toHaveBeenCalled()
+  })
+
   it('preserves an upstream report authorization denial', async () => {
     upstream.mockRejectedValue(
       new CommunityServiceError({

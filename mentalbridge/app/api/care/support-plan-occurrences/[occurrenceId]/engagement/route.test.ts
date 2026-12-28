@@ -78,6 +78,16 @@ describe('support-plan occurrence engagement BFF', () => {
     )
   })
 
+  it('answers an oversized body with 413 instead of a validation failure', async () => {
+    const response = await PUT(
+      request('PUT', { note: 'x'.repeat(70_000) }),
+      context,
+    )
+
+    expect(response.status).toBe(413)
+    expect(await response.json()).toMatchObject({ code: 'PAYLOAD_TOO_LARGE' })
+  })
+
   it('rejects details that do not match the chosen state', async () => {
     const response = await PUT(
       request('PUT', {

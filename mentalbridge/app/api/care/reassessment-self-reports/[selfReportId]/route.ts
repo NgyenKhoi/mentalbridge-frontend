@@ -2,8 +2,12 @@ import type { NextRequest } from 'next/server'
 import { NextResponse } from 'next/server'
 
 import type { ReassessmentSelfReportReplaceRequest } from '@/features/assessment/api/care-contract'
-import { correlationIdFrom } from '@/lib/auth/bff-response'
-import { MAX_JSON_BODY_BYTES, readBoundedJson } from '@/lib/auth/request-body'
+import { correlationIdFrom, requestBodyProblem } from '@/lib/auth/bff-response'
+import {
+  MAX_JSON_BODY_BYTES,
+  readBoundedJson,
+  RequestBodyError,
+} from '@/lib/auth/request-body'
 import {
   authenticatedCareUser,
   careAuthenticationFailure,
@@ -77,7 +81,9 @@ export async function PUT(
   let body: unknown
   try {
     body = await readBoundedJson(request, MAX_JSON_BODY_BYTES)
-  } catch {
+  } catch (error) {
+    if (error instanceof RequestBodyError)
+      return carryCareSession(requestBodyProblem(error, correlationId), user)
     body = null
   }
   const parsed = replaceRequest(body)

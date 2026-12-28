@@ -1,7 +1,11 @@
 import type { NextRequest } from 'next/server'
 
-import { correlationIdFrom } from '@/lib/auth/bff-response'
-import { MAX_JSON_BODY_BYTES, readBoundedJson } from '@/lib/auth/request-body'
+import { correlationIdFrom, requestBodyProblem } from '@/lib/auth/bff-response'
+import {
+  MAX_JSON_BODY_BYTES,
+  readBoundedJson,
+  RequestBodyError,
+} from '@/lib/auth/request-body'
 import {
   authenticatedCareUser,
   careAuthenticationFailure,
@@ -28,9 +32,14 @@ export async function PUT(
     return careAuthenticationFailure(error, correlationId)
   }
   const { appointmentId } = await context.params
-  const body = parseConsultationBriefDraftRequest(
-    await readBoundedJson(request, MAX_JSON_BODY_BYTES).catch(() => null),
-  )
+  let raw: unknown = null
+  try {
+    raw = await readBoundedJson(request, MAX_JSON_BODY_BYTES)
+  } catch (error) {
+    if (error instanceof RequestBodyError)
+      return carryCareSession(requestBodyProblem(error, correlationId), user)
+  }
+  const body = parseConsultationBriefDraftRequest(raw)
   const rawVersion = request.headers.get('if-match')
   const version =
     rawVersion && /^"\d+"$/.test(rawVersion)
