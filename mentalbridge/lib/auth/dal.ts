@@ -46,7 +46,10 @@ export async function requireCurrentAccount(
   try {
     account = await getCurrentAccount()
   } catch (error) {
-    if (error instanceof ApiError && error.status === 401) redirect('/login')
+    if (error instanceof ApiError && error.status === 401) {
+      const { refreshToken } = readSessionCredentials(await cookies())
+      redirect(refreshToken ? '/api/identity/session/renew' : '/login')
+    }
     throw error
   }
 

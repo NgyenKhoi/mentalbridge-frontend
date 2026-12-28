@@ -134,7 +134,13 @@ refresh credential across a bounded transient retry. Identity remains the
 authoritative replay and rotation coordinator across application instances.
 
 The root `proxy.ts` checks only access/refresh cookie presence for fast protected
-route redirects. Server-only data access calls Identity `/api/v1/account` for
+route redirects. When only the refresh cookie is left, it sends the page load to
+`GET /api/identity/session/renew?next=<path>`, which rotates the session, sets
+the cookies and returns to that same-origin path (or to login when the session
+is rejected). Server Components cannot set cookies, so `requireCurrentAccount`
+also redirects there when Identity rejects the access token and a refresh cookie
+exists. An Identity outage keeps both cookies. Server-only data access calls
+Identity `/api/v1/account` for
 the secure account and role decision. Layout and proxy checks improve navigation
 but never authorize a Route Handler or future protected data operation.
 

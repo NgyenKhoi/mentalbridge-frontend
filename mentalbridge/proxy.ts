@@ -7,18 +7,19 @@ import {
 } from '@/lib/auth/session-cookies'
 
 export function proxy(request: NextRequest) {
-  const hasSessionHint =
-    request.cookies.has(ACCESS_COOKIE_NAME) ||
+  if (request.cookies.has(ACCESS_COOKIE_NAME)) return NextResponse.next()
+
+  const target = new URL(
     request.cookies.has(REFRESH_COOKIE_NAME)
-
-  if (hasSessionHint) return NextResponse.next()
-
-  const loginUrl = new URL('/login', request.url)
-  loginUrl.searchParams.set(
+      ? '/api/identity/session/renew'
+      : '/login',
+    request.url,
+  )
+  target.searchParams.set(
     'next',
     `${request.nextUrl.pathname}${request.nextUrl.search}`,
   )
-  return NextResponse.redirect(loginUrl)
+  return NextResponse.redirect(target)
 }
 
 export const config = {

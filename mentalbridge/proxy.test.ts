@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { NextRequest } from 'next/server'
 
-import { ACCESS_COOKIE_NAME } from '@/lib/auth/session-cookies'
+import {
+  ACCESS_COOKIE_NAME,
+  REFRESH_COOKIE_NAME,
+} from '@/lib/auth/session-cookies'
 
 import { proxy } from './proxy'
 
@@ -60,6 +63,19 @@ describe('proxy', () => {
     expect(response.status).toBe(307)
     expect(response.headers.get('location')).toBe(
       'https://mentalbridge.test/login?next=%2Fcall%2Fappointment-1%3Fjoin%3D1',
+    )
+  })
+
+  it('renews a session that has only its refresh cookie left', () => {
+    const response = proxy(
+      new NextRequest('https://mentalbridge.test/journal?entry=1', {
+        headers: { Cookie: `${REFRESH_COOKIE_NAME}=opaque` },
+      }),
+    )
+
+    expect(response.status).toBe(307)
+    expect(response.headers.get('location')).toBe(
+      'https://mentalbridge.test/api/identity/session/renew?next=%2Fjournal%3Fentry%3D1',
     )
   })
 
