@@ -283,11 +283,6 @@ export function parseProfile(value: unknown): CareProfile | null {
   return value as CareProfile
 }
 
-export function parseProfileUpdate(value: unknown): CareProfileUpdate | null {
-  const result = validateProfileUpdate(value)
-  return result.success ? result.value : null
-}
-
 export function validateProfileUpdate(
   value: unknown,
   today = new Date(),
@@ -740,27 +735,6 @@ function parseAssessmentBase(value: unknown) {
 
 export function parseAssessment(value: unknown): Assessment | null {
   return parseAssessmentBase(value)
-}
-
-export function parseSupportEvaluationRequest(
-  value: unknown,
-): SupportEvaluationRequest | null {
-  if (
-    !isRecord(value) ||
-    Object.keys(value).some(
-      (key) => !['phq9AssessmentId', 'gad7AssessmentId'].includes(key),
-    ) ||
-    !isUuid(value.phq9AssessmentId) ||
-    !isUuid(value.gad7AssessmentId) ||
-    value.phq9AssessmentId.toLowerCase() ===
-      value.gad7AssessmentId.toLowerCase()
-  ) {
-    return null
-  }
-  return {
-    phq9AssessmentId: value.phq9AssessmentId,
-    gad7AssessmentId: value.gad7AssessmentId,
-  }
 }
 
 function isBoundedText(value: unknown, maximum: number): value is string {

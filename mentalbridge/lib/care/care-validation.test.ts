@@ -11,7 +11,6 @@ import {
   parseSafetyDirectory,
   parseSubmission,
   parseSupportEvaluation,
-  parseSupportEvaluationRequest,
   validateProfileUpdate,
   parseAnonymousSessionClaim,
 } from './care-validation'
@@ -516,23 +515,6 @@ describe('Care runtime validation', () => {
         { ...progress, elapsedDuration: 'PT59M' },
         assessmentId,
       ),
-    ).toBeNull()
-  })
-
-  it('accepts only an explicit PHQ-9 and GAD-7 support selection', () => {
-    const gad7AssessmentId = '10000000-0000-4000-8000-000000000006'
-    expect(
-      parseSupportEvaluationRequest({
-        phq9AssessmentId: assessmentId,
-        gad7AssessmentId,
-      }),
-    ).toEqual({ phq9AssessmentId: assessmentId, gad7AssessmentId })
-    expect(
-      parseSupportEvaluationRequest({
-        phq9AssessmentId: assessmentId,
-        gad7AssessmentId,
-        totalScore: 9,
-      }),
     ).toBeNull()
   })
 

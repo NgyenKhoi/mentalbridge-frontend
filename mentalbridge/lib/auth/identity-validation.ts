@@ -1082,13 +1082,6 @@ export const APPROVED_DELETION_FAILURE_CODES = new Set<string>([
 export const APPROVED_DELETION_FAILURE_REASONS = new Set<string>([
   'ACCOUNT_NOT_FOUND',
 ])
-export const APPROVED_FAILURE_CODES = new Set<string>([
-  ...APPROVED_RETENTION_FAILURE_CODES,
-  ...APPROVED_DELETION_FAILURE_CODES,
-])
-export const APPROVED_FAILURE_REASONS = APPROVED_DELETION_FAILURE_REASONS
-export const SAFE_FAILURE_CODE_PATTERN = /^[A-Z0-9_]{1,64}$/
-export const SAFE_FAILURE_REASON_PATTERN = /^[A-Z0-9_]{1,64}$/
 export const APPROVED_IDENTITY_EVIDENCE_PATTERN =
   /^audit:identity:account-deleted:[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
