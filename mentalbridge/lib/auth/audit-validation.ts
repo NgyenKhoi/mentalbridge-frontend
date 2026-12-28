@@ -6,7 +6,9 @@ const TARGET_PATTERN = new RegExp(`^(account:${UUID}|tombstone:[0-9a-f]{64})$`)
 
 const VALID_SOURCE_SERVICES = new Set([
   'IDENTITY',
+  'CARE',
   'CONSULTATION',
+  'JOURNAL_AI',
   'CONTENT',
   'COMMUNITY',
 ])
@@ -16,6 +18,7 @@ const VALID_DOMAINS = new Set([
   'SPECIALIST_REVIEW',
   'RESOURCE_MANAGEMENT',
   'COMMUNITY_MODERATION',
+  'DATA_RETENTION',
 ])
 
 export function administrationAuditSearch(

@@ -128,6 +128,29 @@ describe('admin account validation', () => {
     expect(parseAdministrationAuditEventPage(page)).toEqual(page)
   })
 
+  it('parses retention events from Care and Journal/AI', () => {
+    const page = {
+      items: ['CARE', 'JOURNAL_AI', 'IDENTITY'].map((sourceService) => ({
+        eventId: '94464b2b-a7fd-46fd-9310-64ef4eac7de7',
+        occurredAt: '2026-10-01T00:00:00Z',
+        actorType: 'SYSTEM',
+        actorIdentifier: 'system',
+        action: 'RETENTION_SWEEP_COMPLETED',
+        result: 'SUCCEEDED',
+        reasonCode: 'PURGE_COMPLETED',
+        correlationId: '94464b2b-a7fd-46fd-9310-64ef4eac7de7',
+        sourceService,
+        domain: 'DATA_RETENTION',
+        targetIdentifier: null,
+      })),
+      nextCursor: null,
+      effectiveFrom: '2026-09-01T00:00:00Z',
+      effectiveTo: '2026-10-01T00:00:00Z',
+      retentionCutoff: '2025-10-01T00:00:00Z',
+    }
+    expect(parseAdministrationAuditEventPage(page)).toEqual(page)
+  })
+
   it('rejects invalid actor, target, or correlationId in audit events', () => {
     const baseEvent = {
       eventId: '94464b2b-a7fd-46fd-9310-64ef4eac7de7',

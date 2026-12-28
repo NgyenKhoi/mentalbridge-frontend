@@ -29,7 +29,9 @@ const actionLabels: Record<string, string> = {
 
 const serviceLabels: Record<string, string> = {
   IDENTITY: 'Định danh & tài khoản',
+  CARE: 'Chăm sóc & đánh giá',
   CONSULTATION: 'Tư vấn chuyên gia',
+  JOURNAL_AI: 'Nhật ký & AI',
   COMMUNITY: 'Cộng đồng',
   CONTENT: 'Nội dung & tài nguyên',
 }
@@ -39,6 +41,7 @@ const domainLabels: Record<string, string> = {
   SPECIALIST_REVIEW: 'Kiểm duyệt chuyên gia',
   COMMUNITY_MODERATION: 'Kiểm duyệt cộng đồng',
   RESOURCE_MANAGEMENT: 'Quản lý tài nguyên',
+  DATA_RETENTION: 'Lưu giữ & xoá dữ liệu',
 }
 
 const resultLabels = {
@@ -279,7 +282,9 @@ export default function AdminAuditLog() {
           >
             <option value="">Tất cả</option>
             <option value="IDENTITY">Định danh &amp; tài khoản</option>
+            <option value="CARE">Chăm sóc &amp; đánh giá</option>
             <option value="CONSULTATION">Tư vấn chuyên gia</option>
+            <option value="JOURNAL_AI">Nhật ký &amp; AI</option>
             <option value="COMMUNITY">Cộng đồng</option>
             <option value="CONTENT">Nội dung &amp; tài nguyên</option>
           </select>
@@ -295,6 +300,7 @@ export default function AdminAuditLog() {
             <option value="SPECIALIST_REVIEW">Kiểm duyệt chuyên gia</option>
             <option value="COMMUNITY_MODERATION">Kiểm duyệt cộng đồng</option>
             <option value="RESOURCE_MANAGEMENT">Quản lý tài nguyên</option>
+            <option value="DATA_RETENTION">Lưu giữ &amp; xoá dữ liệu</option>
           </select>
         </label>
         <label>
