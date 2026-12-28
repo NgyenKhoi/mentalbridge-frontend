@@ -1,6 +1,11 @@
 import Link from 'next/link'
 
-export default function Footer() {
+import { landingCopyVi, type LandingCopy } from '@/components/landing-copy/vi'
+
+export default function Footer({
+  copy = landingCopyVi.footer,
+  storyHref = '/#journey',
+}: Readonly<{ copy?: LandingCopy['footer']; storyHref?: string }>) {
   return (
     <footer className="marketing-footer">
       <div className="wrap">
@@ -30,58 +35,55 @@ export default function Footer() {
               </svg>
               MentalBridge
             </div>
-            <p>
-              Cây cầu giúp bạn tiếp cận công cụ sàng lọc và tài nguyên hỗ trợ
-              một cách nhẹ nhàng, kín đáo.
-            </p>
+            <p>{copy.tagline}</p>
           </div>
           <div className="footer-col">
-            <h4>Sản phẩm</h4>
+            <h4>{copy.product}</h4>
             <ul>
               <li>
-                <Link href="/assessments">Sàng lọc PHQ-9</Link>
+                <Link href="/assessments">{copy.screening}</Link>
               </li>
               <li>
-                <Link href="/journal">Nhật ký cảm xúc</Link>
+                <Link href="/journal">{copy.journal}</Link>
               </li>
               <li>
-                <Link href="/specialists">Kết nối chuyên gia</Link>
+                <Link href="/specialists">{copy.specialists}</Link>
               </li>
               <li>
-                <Link href="/resources">Tài nguyên tự chăm sóc</Link>
+                <Link href="/resources">{copy.selfCare}</Link>
               </li>
             </ul>
           </div>
           <div className="footer-col">
-            <h4>Về chúng tôi</h4>
+            <h4>{copy.about}</h4>
             <ul>
               <li>
-                <Link href="/#journey">Câu chuyện</Link>
+                <Link href={storyHref}>{copy.story}</Link>
               </li>
               <li>
-                <Link href="/specialists">Đội ngũ chuyên gia</Link>
+                <Link href="/specialists">{copy.team}</Link>
               </li>
               <li>
-                <Link href="/privacy">Bảo mật & riêng tư</Link>
+                <Link href="/privacy">{copy.security}</Link>
               </li>
               <li>
-                <Link href="/resources">Tài nguyên hỗ trợ</Link>
+                <Link href="/resources">{copy.supportResources}</Link>
               </li>
             </ul>
           </div>
           <div className="footer-col">
-            <h4>Thông tin quan trọng</h4>
+            <h4>{copy.important}</h4>
             <ul>
               <li>
-                <Link href="/terms">Phạm vi dịch vụ</Link>
+                <Link href="/terms">{copy.scope}</Link>
               </li>
               <li>
-                <Link href="/privacy">Quyền riêng tư</Link>
+                <Link href="/privacy">{copy.privacy}</Link>
               </li>
             </ul>
           </div>
           <div className="footer-col">
-            <h4>Liên hệ</h4>
+            <h4>{copy.contact}</h4>
             <ul>
               <li>
                 <a href="mailto:hello@mentalbridge.online">
@@ -92,11 +94,8 @@ export default function Footer() {
           </div>
         </div>
         <div className="footer-bottom">
-          <span>
-            © 2026 MentalBridge. Đây là công cụ sàng lọc, không thay thế chẩn
-            đoán y khoa.
-          </span>
-          <span>Dự án đang phát triển, do Vũ Hữu Nguyên Khôi thực hiện.</span>
+          <span>{copy.disclaimer}</span>
+          <span>{copy.status}</span>
         </div>
       </div>
     </footer>

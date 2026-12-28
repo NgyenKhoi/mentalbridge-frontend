@@ -3,61 +3,19 @@
 import { useEffect, useRef, useState } from 'react'
 import Image from 'next/image'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
+import { landingCopyVi, type LandingCopy } from '@/components/landing-copy/vi'
 import ScreeningIllustration from '@/components/ScreeningIllustration'
 
-const services = [
-  {
-    number: '01',
-    title: 'Nhật ký cảm xúc',
-    description:
-      'Viết ra điều bạn đang trải qua mỗi ngày, riêng tư và không cần chỉnh sửa cho hoàn hảo.',
-    note: 'Một khoảng riêng để lắng nghe chính mình',
-  },
-  {
-    number: '02',
-    title: 'Bài sàng lọc',
-    description:
-      'PHQ-9 và GAD-7 giúp bạn nhìn lại các dấu hiệu trầm cảm và lo âu trong 14 ngày gần đây.',
-    note: 'Hiểu kết quả trước khi chọn bước tiếp theo',
-  },
-  {
-    number: '03',
-    title: 'Xem chuyên gia',
-    description:
-      'Tìm hiểu chuyên gia theo lĩnh vực bạn quan tâm và chủ động chọn người bạn muốn trao đổi.',
-    note: 'Chọn dựa trên nhu cầu của chính bạn',
-  },
-  {
-    number: '04',
-    title: 'Trò chuyện trực tuyến',
-    description:
-      'Trao đổi trực tiếp với chuyên gia trong một không gian trò chuyện riêng tư.',
-    note: 'Giữ cuộc trò chuyện tập trung và kín đáo',
-  },
-  {
-    number: '05',
-    title: 'Tài nguyên tự chăm sóc',
-    description:
-      'Bài tập thở, thiền và nội dung hướng dẫn nhẹ nhàng cho những ngày cần chậm lại.',
-    note: 'Những thực hành nhỏ có thể dùng mỗi ngày',
-  },
-  {
-    number: '06',
-    title: 'Theo dõi tiến triển',
-    description:
-      'Biểu đồ cảm xúc và điểm số theo thời gian, để bạn thấy rõ hành trình của chính mình.',
-    note: 'Nhìn thấy thay đổi theo cách không phán xét',
-  },
-] as const
-
-export default function Features() {
+export default function Features({
+  copy = landingCopyVi.features,
+}: Readonly<{ copy?: LandingCopy['features'] }>) {
   const [hovered, setHovered] = useState<number | null>(null)
   const previewRef = useRef<HTMLDivElement>(null)
   const reduceMotion = useReducedMotion()
   // Hover is the only desktop selection state; leaving a row returns to the
   // first item instead of keeping a previously clicked item selected.
   const selectedIndex = hovered ?? 0
-  const selected = services[selectedIndex]
+  const selected = copy.services[selectedIndex]
 
   // Do not keep a decorative preview video decoding while it is off-screen.
   useEffect(() => {
@@ -95,17 +53,17 @@ export default function Features() {
     <section className="section services-interactive" id="features">
       <div className="wrap">
         <div className="section-head reveal">
-          <div className="eyebrow">Bên trong MentalBridge</div>
-          <h2>Mọi công cụ bạn cần, ở một nơi yên tĩnh.</h2>
+          <div className="eyebrow">{copy.eyebrow}</div>
+          <h2>{copy.title}</h2>
         </div>
 
         <div className="services-stage">
           <div
             className="services-list"
-            aria-label="Các công cụ MentalBridge"
+            aria-label={copy.listLabel}
             onPointerLeave={() => setHovered(null)}
           >
-            {services.map((service, index) => (
+            {copy.services.map((service, index) => (
               <button
                 className={`service-row${selectedIndex === index ? ' is-active' : ''}${hovered === index ? ' is-hovered' : ''}`}
                 key={service.number}
@@ -149,13 +107,16 @@ export default function Features() {
                   <Image
                     className="service-preview-image"
                     src={selectedImage}
-                    alt="Minh họa viết nhật ký cảm xúc"
+                    alt={copy.journalImageAlt}
                     fill
                     sizes="(max-width: 900px) 100vw, 42vw"
                     priority={selectedIndex === 0}
                   />
                 ) : selectedIllustration ? (
-                  <ScreeningIllustration className="service-preview-illustration" />
+                  <ScreeningIllustration
+                    className="service-preview-illustration"
+                    copy={copy.screening}
+                  />
                 ) : (
                   <video
                     className="service-preview-video"

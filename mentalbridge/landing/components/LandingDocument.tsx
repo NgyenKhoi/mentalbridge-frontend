@@ -1,12 +1,17 @@
-import type { Metadata } from 'next'
-import { Be_Vietnam_Pro, Fraunces, Lora, Playfair_Display } from 'next/font/google'
+import {
+  Be_Vietnam_Pro,
+  Fraunces,
+  Lora,
+  Playfair_Display,
+} from 'next/font/google'
 import localFont from 'next/font/local'
 import CrisisSupportWidget from '@/components/crisis-support/CrisisSupportWidget'
+import type { LandingCopy } from '@/components/landing-copy/vi'
 import MotionPreferences from '@/components/motion/MotionPreferences'
 import SmoothScroll from '@/components/SmoothScroll'
 import '@/app/globals.css'
 import '@/app/theme-sync.css'
-import './landing.css'
+import '../app/landing.css'
 
 const fraunces = Fraunces({
   subsets: ['latin', 'vietnamese'],
@@ -42,14 +47,17 @@ const playfairDisplay = Playfair_Display({
   display: 'swap',
 })
 
-export const metadata: Metadata = {
-  title: 'MentalBridge — Cây cầu đến sự an yên',
-  description: 'Nền tảng sàng lọc sức khỏe tâm thần, đồng hành riêng tư và thấu cảm.',
-}
-
-export default function LandingLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default function LandingDocument({
+  lang,
+  crisisCopy,
+  children,
+}: Readonly<{
+  lang: 'en' | 'vi'
+  crisisCopy?: LandingCopy['crisis']
+  children: React.ReactNode
+}>) {
   return (
-    <html lang="vi">
+    <html lang={lang}>
       <body
         className={`${fraunces.variable} ${beVietnamPro.variable} ${lora.variable} ${plusJakartaSans.variable} ${playfairDisplay.variable}`}
       >
@@ -59,7 +67,7 @@ export default function LandingLayout({ children }: Readonly<{ children: React.R
           <div className="ambient-blob b3"></div>
         </div>
         <MotionPreferences>{children}</MotionPreferences>
-        <CrisisSupportWidget />
+        <CrisisSupportWidget copy={crisisCopy} />
         <SmoothScroll />
       </body>
     </html>

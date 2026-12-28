@@ -4,6 +4,7 @@ import type { NextConfig } from 'next'
 // Static landing for mentalbridge.online: reuses the app's landing components, no server.
 const nextConfig: NextConfig = {
   output: 'export',
+  trailingSlash: true,
   devIndicators: false,
   images: { unoptimized: true },
   turbopack: {

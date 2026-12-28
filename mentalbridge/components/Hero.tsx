@@ -3,52 +3,9 @@
 import Link from 'next/link'
 import { useEffect, useRef, useState, useMemo } from 'react'
 import { useReducedMotion } from 'framer-motion'
+import { landingCopyVi, type LandingCopy } from '@/components/landing-copy/vi'
 import StarfieldBackground from '@/components/StarfieldBackground'
 import MagneticButton from '@/components/motion/MagneticButton'
-
-const heroTopics = [
-  {
-    label: 'Lo âu',
-    eyebrow: 'Lắng nghe điều đang diễn ra',
-    title: 'Bạn có đang\nổn không?',
-    description: 'Nhận diện cảm xúc và tìm đúng sự hỗ trợ khi bạn cần.',
-  },
-  {
-    label: 'Giá trị bản thân',
-    eyebrow: 'Bạn vẫn luôn đủ đầy',
-    title: 'Nhẹ nhàng hơn với chính mình.',
-    description:
-      'Ghi lại cảm xúc, nhìn thấy tiến triển và xây dựng lòng trắc ẩn với bản thân mỗi ngày.',
-  },
-  {
-    label: 'Các mối quan hệ',
-    eyebrow: 'Kết nối bằng sự thấu hiểu',
-    title: 'Hiểu mình để gần nhau hơn.',
-    description:
-      'Nhận diện điều khó nói và xem chuyên gia theo lĩnh vực bạn quan tâm khi cần một người đồng hành.',
-  },
-  {
-    label: 'Căng thẳng',
-    eyebrow: 'Chậm lại một nhịp',
-    title: 'Tìm lại khoảng thở bình yên.',
-    description:
-      'Những bài tập ngắn và tài nguyên tự chăm sóc giúp bạn trở về với hiện tại.',
-  },
-  {
-    label: 'Sang chấn',
-    eyebrow: 'Một không gian riêng tư',
-    title: 'Bạn không cần đi qua một mình.',
-    description:
-      'MentalBridge giúp bạn nhìn lại điều đang trải qua và xem các lựa chọn hỗ trợ tiếp theo.',
-  },
-  {
-    label: 'Kiệt sức',
-    eyebrow: 'Lắng nghe cơ thể và tâm trí',
-    title: 'Nghỉ ngơi cũng là một bước tiến.',
-    description:
-      'Theo dõi những thay đổi nhỏ để nhận ra khi nào bạn cần chậm lại và tìm sự hỗ trợ.',
-  },
-] as const
 
 // Calculate orbit positions using trigonometry
 const calculateOrbitPositions = (count: number, radius: number = 42) => {
@@ -61,7 +18,9 @@ const calculateOrbitPositions = (count: number, radius: number = 42) => {
   })
 }
 
-export default function Hero() {
+export default function Hero({
+  copy = landingCopyVi.hero,
+}: Readonly<{ copy?: LandingCopy['hero'] }>) {
   const [activeTopic, setActiveTopic] = useState(0)
   const sceneRef = useRef<HTMLDivElement>(null)
   const orbitTopicsRef = useRef<HTMLDivElement>(null)
@@ -74,8 +33,8 @@ export default function Hero() {
 
   // Memoize orbit positions
   const orbitPositions = useMemo(
-    () => calculateOrbitPositions(heroTopics.length),
-    [],
+    () => calculateOrbitPositions(copy.topics.length),
+    [copy.topics.length],
   )
 
   useEffect(() => {
@@ -198,7 +157,7 @@ export default function Hero() {
     }
   }, [])
 
-  const topic = heroTopics[activeTopic]
+  const topic = copy.topics[activeTopic]
 
   const pauseOrbit = () => {
     orbitTopicsRef.current?.classList.add('is-paused')
@@ -363,9 +322,9 @@ export default function Hero() {
         <div
           ref={orbitTopicsRef}
           className="orbit-topics"
-          aria-label="Chọn chủ đề bạn đang quan tâm"
+          aria-label={copy.topicsLabel}
         >
-          {heroTopics.map((item, index) => {
+          {copy.topics.map((item, index) => {
             const position = orbitPositions[index]
             return (
               <button
@@ -426,30 +385,22 @@ export default function Hero() {
                 className="btn btn-primary"
                 data-cursor="action"
               >
-                Bắt đầu sàng lọc miễn phí
+                {copy.start}
               </Link>
             </MagneticButton>
             <a href="#journey" className="hero-text-link">
-              Xem 14 ngày cùng Mầm <span aria-hidden="true">→</span>
+              {copy.journeyLink} <span aria-hidden="true">→</span>
             </a>
           </div>
         </div>
 
-        <div className="hero-trust" aria-label="Thông tin nền tảng">
-          <div className="trust-item">
-            <span className="trust-num">PHQ-9</span>
-            <span className="trust-label">
-              sàng lọc trải nghiệm 14 ngày gần đây
-            </span>
-          </div>
-          <div className="trust-item">
-            <span className="trust-num">Tự chủ</span>
-            <span className="trust-label">truy cập theo nhu cầu</span>
-          </div>
-          <div className="trust-item">
-            <span className="trust-num">Ẩn danh</span>
-            <span className="trust-label">khi bạn cần riêng tư</span>
-          </div>
+        <div className="hero-trust" aria-label={copy.trustLabel}>
+          {copy.trust.map((item) => (
+            <div className="trust-item" key={item.value}>
+              <span className="trust-num">{item.value}</span>
+              <span className="trust-label">{item.label}</span>
+            </div>
+          ))}
         </div>
       </div>
     </section>

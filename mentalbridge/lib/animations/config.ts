@@ -2,6 +2,7 @@ import type { LenisOptions } from 'lenis'
 
 export const PUBLIC_SMOOTH_ROUTES: ReadonlySet<string> = new Set([
   '/',
+  '/vi/',
   '/privacy',
   '/terms',
 ])

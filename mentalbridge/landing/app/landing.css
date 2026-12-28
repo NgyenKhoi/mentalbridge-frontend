@@ -1,8 +1,10 @@
 /* shortcut: the app has no public host yet, so links into it are hidden here; drop this file when the app is back. */
-a[href^='/']:not([href^='/#']),
-span:has(> a[href^='/']:not([href^='/#'])),
-li:has(> a[href^='/']:not([href^='/#'])),
-.footer-col:not(:has(a[href^='/#'], a[href^='#'], a[href^='http'], a[href^='mailto:'])) {
+a[href^='/']:not([href^='/#'], [hreflang]),
+span:has(> a[href^='/']:not([href^='/#'], [hreflang])),
+li:has(> a[href^='/']:not([href^='/#'], [hreflang])),
+.footer-col:not(
+  :has(a[href^='/#'], a[href^='#'], a[href^='http'], a[href^='mailto:'])
+) {
   display: none !important;
 }
 

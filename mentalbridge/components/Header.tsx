@@ -2,19 +2,29 @@
 
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
+import { landingCopyVi, type LandingCopy } from '@/components/landing-copy/vi'
 import MagneticButton from '@/components/motion/MagneticButton'
 import { resolveCurrentWorkspace } from '@/features/auth/api/browser-auth'
 import type { Workspace } from '@/features/auth/model/workspace'
 
-function workspaceActionLabel(workspace: Workspace) {
-  if (workspace.role === 'ADMIN') return 'Vào trang quản trị'
-  if (workspace.role === 'SPECIALIST') return 'Vào trang chuyên gia'
-  return 'Vào không gian của bạn'
+function workspaceActionLabel(
+  workspace: Workspace,
+  copy: LandingCopy['header'],
+) {
+  if (workspace.role === 'ADMIN') return copy.adminWorkspace
+  if (workspace.role === 'SPECIALIST') return copy.specialistWorkspace
+  return copy.userWorkspace
 }
 
 export default function Header({
   hasSessionHint = false,
-}: Readonly<{ hasSessionHint?: boolean }>) {
+  copy = landingCopyVi.header,
+  languageSwitch,
+}: Readonly<{
+  hasSessionHint?: boolean
+  copy?: LandingCopy['header']
+  languageSwitch?: { label: string; href: string; hrefLang: string }
+}>) {
   const headerRef = useRef<HTMLElement>(null)
   const [menuOpen, setMenuOpen] = useState(false)
   const [workspace, setWorkspace] = useState<Workspace | null>(null)
@@ -63,7 +73,7 @@ export default function Header({
   return (
     <header id="site-header" className="marketing-header" ref={headerRef}>
       <div className="wrap">
-        <nav aria-label="Điều hướng chính">
+        <nav aria-label={copy.navLabel}>
           <a href="#top" className="logo">
             <svg
               className="mark"
@@ -84,21 +94,32 @@ export default function Header({
           </a>
           <ul className="nav-links">
             <li>
-              <Link href="/community">Cộng đồng</Link>
+              <Link href="/community">{copy.community}</Link>
             </li>
             <li>
-              <a href="#journey">Hành trình</a>
+              <a href="#journey">{copy.journey}</a>
             </li>
             <li>
-              <a href="#features">Tính năng</a>
+              <a href="#features">{copy.features}</a>
             </li>
             <li>
-              <a href="#risk">Cách đọc kết quả</a>
+              <a href="#risk">{copy.risk}</a>
             </li>
+            {languageSwitch && (
+              <li>
+                <a
+                  href={languageSwitch.href}
+                  hrefLang={languageSwitch.hrefLang}
+                  lang={languageSwitch.hrefLang}
+                >
+                  {languageSwitch.label}
+                </a>
+              </li>
+            )}
           </ul>
           <div className="nav-cta">
             <Link href="/safety-directory" className="btn-ghost">
-              Tôi cần hỗ trợ ngay
+              {copy.help}
             </Link>
             {workspace ? (
               <MagneticButton>
@@ -107,13 +128,13 @@ export default function Header({
                   className="btn btn-primary"
                   data-cursor="action"
                 >
-                  {workspaceActionLabel(workspace)}
+                  {workspaceActionLabel(workspace, copy)}
                 </Link>
               </MagneticButton>
             ) : sessionChecked ? (
               <>
                 <Link href="/login" className="btn-ghost">
-                  Đăng nhập
+                  {copy.login}
                 </Link>
                 <MagneticButton>
                   <Link
@@ -121,20 +142,20 @@ export default function Header({
                     className="btn btn-primary"
                     data-cursor="action"
                   >
-                    Bắt đầu miễn phí
+                    {copy.register}
                   </Link>
                 </MagneticButton>
               </>
             ) : (
               <span className="btn btn-primary" aria-live="polite">
-                Đang mở không gian…
+                {copy.opening}
               </span>
             )}
           </div>
           <button
             className="nav-menu-btn"
             type="button"
-            aria-label={menuOpen ? 'Đóng menu' : 'Mở menu'}
+            aria-label={menuOpen ? copy.closeMenu : copy.openMenu}
             aria-expanded={menuOpen}
             aria-controls="mobile-navigation"
             onClick={() => setMenuOpen((value) => !value)}
@@ -149,24 +170,33 @@ export default function Header({
           className={`mobile-navigation ${menuOpen ? 'open' : ''}`}
         >
           <Link href="/community" onClick={() => setMenuOpen(false)}>
-            Cộng đồng
+            {copy.community}
           </Link>
           <a href="#journey" onClick={() => setMenuOpen(false)}>
-            Hành trình
+            {copy.journey}
           </a>
           <a href="#features" onClick={() => setMenuOpen(false)}>
-            Tính năng
+            {copy.features}
           </a>
           <a href="#risk" onClick={() => setMenuOpen(false)}>
-            Cách đọc kết quả
+            {copy.risk}
           </a>
+          {languageSwitch && (
+            <a
+              href={languageSwitch.href}
+              hrefLang={languageSwitch.hrefLang}
+              lang={languageSwitch.hrefLang}
+            >
+              {languageSwitch.label}
+            </a>
+          )}
           <div className="mobile-nav-actions">
             <Link
               href="/safety-directory"
               className="btn btn-outline"
               onClick={() => setMenuOpen(false)}
             >
-              Tôi cần hỗ trợ ngay
+              {copy.help}
             </Link>
             {workspace ? (
               <Link
@@ -174,7 +204,7 @@ export default function Header({
                 className="btn btn-primary"
                 onClick={() => setMenuOpen(false)}
               >
-                {workspaceActionLabel(workspace)}
+                {workspaceActionLabel(workspace, copy)}
               </Link>
             ) : sessionChecked ? (
               <>
@@ -183,19 +213,19 @@ export default function Header({
                   className="btn btn-outline"
                   onClick={() => setMenuOpen(false)}
                 >
-                  Đăng nhập
+                  {copy.login}
                 </Link>
                 <Link
                   href="/register"
                   className="btn btn-primary"
                   onClick={() => setMenuOpen(false)}
                 >
-                  Bắt đầu miễn phí
+                  {copy.register}
                 </Link>
               </>
             ) : (
               <span className="btn btn-primary" aria-live="polite">
-                Đang mở không gian…
+                {copy.opening}
               </span>
             )}
           </div>
