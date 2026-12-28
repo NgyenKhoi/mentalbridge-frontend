@@ -80,13 +80,23 @@ export default function Footer() {
               </li>
             </ul>
           </div>
+          <div className="footer-col">
+            <h4>Liên hệ</h4>
+            <ul>
+              <li>
+                <a href="mailto:hello@mentalbridge.online">
+                  hello@mentalbridge.online
+                </a>
+              </li>
+            </ul>
+          </div>
         </div>
         <div className="footer-bottom">
           <span>
             © 2026 MentalBridge. Đây là công cụ sàng lọc, không thay thế chẩn
             đoán y khoa.
           </span>
-          <span>Thiết kế với sự thấu cảm.</span>
+          <span>Dự án đang phát triển, do Vũ Hữu Nguyên Khôi thực hiện.</span>
         </div>
       </div>
     </footer>
