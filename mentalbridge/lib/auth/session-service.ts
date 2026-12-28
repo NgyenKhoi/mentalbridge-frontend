@@ -109,6 +109,39 @@ export async function resolveSession(
   }
 }
 
+// Routes that act upstream need a live access token, and its cookie expires long before the refresh cookie.
+export async function renewAccess(
+  credentials: SessionCredentials,
+  correlationId: string,
+): Promise<{
+  accessToken: string
+  refreshToken?: string
+  rotatedTokens?: TokenPair
+}> {
+  if (credentials.accessToken) {
+    return {
+      accessToken: credentials.accessToken,
+      refreshToken: credentials.refreshToken,
+    }
+  }
+  if (!credentials.refreshToken) throw sessionRequired()
+
+  try {
+    const rotatedTokens = await refreshCoordinator.refresh(
+      credentials.refreshToken,
+      correlationId,
+    )
+    return {
+      accessToken: rotatedTokens.accessToken,
+      refreshToken: rotatedTokens.refreshToken,
+      rotatedTokens,
+    }
+  } catch (error) {
+    if (isDependencyFailure(error)) throw error
+    throw new RefreshFailedError(error)
+  }
+}
+
 export function ensureRole(
   account: CurrentAccount,
   allowedRoles: readonly IdentityRole[],

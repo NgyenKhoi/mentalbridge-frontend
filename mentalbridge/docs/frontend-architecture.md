@@ -117,7 +117,9 @@ Story 212 implements the following design:
 - Refresh rotation is coordinated server-side so concurrent requests do not
   replay a rotated refresh token. Cookie expiry follows backend expiry.
 - Logout clears frontend cookies even when the dependency is unavailable, while
-  surfacing whether backend revocation could not be confirmed.
+  surfacing whether backend revocation could not be confirmed. Logout,
+  logout-all and password change first renew an expired access cookie from the
+  refresh cookie, so revocation and the password check still reach Identity.
 - Optimistic route redirection may inspect cookie presence in Next.js Proxy, but
   secure checks call Identity/current-account close to protected operations.
 - Client-visible account state is a minimal DTO derived from the backend current
