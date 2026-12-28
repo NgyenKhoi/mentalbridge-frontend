@@ -122,10 +122,12 @@ export function createSessionService({
 
     try {
       if (pendingRotation?.token !== stored.refreshToken) {
-        pendingRotation = {
-          token: stored.refreshToken,
-          key: createIdempotencyKey(),
-        }
+        // A key stored before an app restart replays the same rotation instead of tripping replay detection.
+        const key =
+          (await credentials.getRotationKey(stored.refreshToken)) ??
+          createIdempotencyKey()
+        await credentials.setRotationKey(stored.refreshToken, key)
+        pendingRotation = { token: stored.refreshToken, key }
       }
       const pair = await api.refresh(stored.refreshToken, pendingRotation.key)
       const rotated = await persistTokenPair(pair)
