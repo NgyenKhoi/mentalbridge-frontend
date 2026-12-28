@@ -90,6 +90,8 @@ export const commandEnvelopeV1Schema = {
       },
     },
     heartbeat: {
+      description:
+        'A heartbeat sent before the appointment evidence window opens is accepted but records no attendance evidence.',
       allOf: [
         {
           $ref: '#/$defs/base',
@@ -422,6 +424,8 @@ export const serverEventV1Schema = {
       ],
     },
     messageCreated: {
+      description:
+        'May repeat for the same messageId with a new eventId when a send is retried; receivers deduplicate by messageId.',
       allOf: [
         {
           $ref: '#/$defs/base',
