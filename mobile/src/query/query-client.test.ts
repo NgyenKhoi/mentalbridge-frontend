@@ -35,7 +35,7 @@ describe('mobile query client', () => {
       const mutationFn = jest.fn().mockRejectedValue(new Error('offline'))
       const queryFn = jest.fn().mockRejectedValue(new Error('offline'))
       void new MutationObserver(client, { mutationFn })
-        .mutate()
+        .mutate(undefined)
         .catch(() => undefined)
       void client
         .fetchQuery({ queryKey: ['offline'], queryFn, retry: false })
