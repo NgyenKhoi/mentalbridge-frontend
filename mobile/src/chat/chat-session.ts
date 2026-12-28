@@ -143,7 +143,13 @@ export class ChatSession {
         : {}),
     })
     this.interval = setInterval(() => {
-      void this.refresh()
+      // A poll read would supersede the in-flight command or connect read.
+      if (
+        !this.commandBusy &&
+        this.state.phase !== 'connecting' &&
+        this.state.phase !== 'reconnecting'
+      )
+        void this.refresh()
     }, 10_000)
     void this.establish(generation)
   }
@@ -234,6 +240,9 @@ export class ChatSession {
         this.patch({ phase: 'ready' })
       }
     } catch (error) {
+      // A superseded read is not a failure: the newer read decides.
+      if (error instanceof ApiError && error.code === 'CHAT_AUTHORITY_STALE')
+        return
       if (this.alive(generation)) this.failure(error)
     } finally {
       if (this.alive(generation)) this.refreshing = undefined
