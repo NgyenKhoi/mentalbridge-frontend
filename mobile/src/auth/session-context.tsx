@@ -167,6 +167,9 @@ export function SessionProvider({
         if (disposed || version !== operationVersion.current) return
         if (restored) applyAuthenticated(restored)
         else applyUnauthenticated()
+        // Same expiry (the clock moved back) does not re-run this effect, so schedule again here.
+        if (restored?.accessExpiresAt === accessExpiresAt)
+          schedule(Math.max(1_000, expiresAt - Date.now() - REFRESH_EARLY_MS))
       } catch {
         if (disposed || version !== operationVersion.current) return
         if (Date.now() >= expiresAt) {
