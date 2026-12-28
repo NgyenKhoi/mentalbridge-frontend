@@ -27,28 +27,6 @@ export type CommunityReel = {
 }
 const reelViewability = { itemVisiblePercentThreshold: 75 }
 
-export function CommunityReelPreview({
-  media,
-}: Readonly<{ media: CommunityMedia }>) {
-  const player = useVideoPlayer(
-    { uri: media.url, useCaching: false },
-    (video) => {
-      video.muted = true
-      video.staysActiveInBackground = false
-    },
-  )
-  return (
-    <VideoView
-      player={player}
-      nativeControls={false}
-      contentFit="cover"
-      surfaceType="textureView"
-      pointerEvents="none"
-      style={StyleSheet.absoluteFill}
-    />
-  )
-}
-
 function ReelPage({
   item,
   active,

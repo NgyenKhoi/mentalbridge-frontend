@@ -1,5 +1,4 @@
 import { useNavigation } from 'expo-router'
-import { useSyncExternalStore } from 'react'
 
 type ScreenNavigation = ReturnType<typeof useNavigationOrNull>
 
@@ -42,24 +41,3 @@ export const screenFocusListeners = {
   focus: focusChanged,
   blur: focusChanged,
 } as const
-
-/**
- * A screen stays mounted under the one pushed over it: its offer must leave the dock while it is not the screen the
- * user is on (the web unmounts the page). Outside a navigator the screen counts as focused. Re-renders its caller on a
- * focus change: use it only in a small leaf, never at the top of a screen.
- */
-export function useScreenFocused() {
-  const navigation = useNavigationOrNull()
-  return useSyncExternalStore(
-    (listener) => {
-      if (!navigation) return () => undefined
-      const stops = [
-        navigation.addListener('focus', listener),
-        navigation.addListener('blur', listener),
-      ]
-      return () => stops.forEach((stop) => stop())
-    },
-    () => navigation?.isFocused() ?? true,
-    () => true,
-  )
-}

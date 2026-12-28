@@ -66,7 +66,6 @@ function createCredentialStore(): jest.Mocked<CredentialStore> {
     clear: jest.fn(),
     getAccessToken: jest.fn(),
     getCredentials: jest.fn(),
-    getRefreshToken: jest.fn(),
     setCredentials: jest.fn(),
     getRotationKey: jest.fn(),
     setRotationKey: jest.fn(),
@@ -420,7 +419,6 @@ describe('Identity mobile session lifecycle', () => {
         rotation = null
       },
       getAccessToken: async () => stored?.accessToken ?? null,
-      getRefreshToken: async () => stored?.refreshToken ?? null,
       getCredentials: async () => stored,
       setCredentials: async (value) => {
         stored = value

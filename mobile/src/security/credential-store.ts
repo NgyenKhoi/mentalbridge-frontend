@@ -15,7 +15,6 @@ export type StoredCredentials = Readonly<{
 
 export interface CredentialStore {
   getAccessToken(): Promise<string | null>
-  getRefreshToken(): Promise<string | null>
   getCredentials(): Promise<StoredCredentials | null>
   setCredentials(value: StoredCredentials): Promise<void>
   getRotationKey(refreshToken: string): Promise<string | null>
@@ -40,9 +39,6 @@ async function clearCredentialSlots() {
 export const secureCredentialStore: CredentialStore = {
   getAccessToken() {
     return SecureStore.getItemAsync(ACCESS_TOKEN_KEY, secureStoreOptions)
-  },
-  getRefreshToken() {
-    return SecureStore.getItemAsync(REFRESH_TOKEN_KEY, secureStoreOptions)
   },
   async getCredentials() {
     const [accessToken, accessExpiresAt, refreshToken, refreshExpiresAt] =
