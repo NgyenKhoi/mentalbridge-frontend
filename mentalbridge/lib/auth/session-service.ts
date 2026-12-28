@@ -62,6 +62,12 @@ function isUnauthorized(error: unknown) {
   return error instanceof ApiError && error.status === 401
 }
 
+// An outage says nothing about the refresh token, so callers must keep the session cookies.
+export function isDependencyFailure(error: unknown) {
+  const status = error instanceof ApiError ? error.status : undefined
+  return status === undefined || status === 429 || status >= 500
+}
+
 export async function resolveSession(
   credentials: SessionCredentials,
   correlationId: string,
@@ -95,6 +101,7 @@ export async function resolveSession(
       rotatedTokens,
     }
   } catch (error) {
+    if (isDependencyFailure(error)) throw error
     throw new RefreshFailedError(error)
   }
 }

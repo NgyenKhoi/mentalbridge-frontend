@@ -714,6 +714,33 @@ describe('Identity BFF route handlers', () => {
     expect(setCookieHeader(response).match(/Max-Age=0/g)).toHaveLength(2)
   })
 
+  it('keeps both session cookies when Identity is unavailable during refresh', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')))
+
+    const response = await refresh(
+      request('/api/identity/refresh', {
+        method: 'POST',
+        cookies: { [REFRESH_COOKIE_NAME]: 'u'.repeat(43) },
+      }),
+    )
+
+    expect(response.status).toBe(503)
+    expect(setCookieHeader(response)).toBe('')
+  })
+
+  it('keeps both session cookies when Identity is unavailable during session refresh', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')))
+
+    const response = await session(
+      request('/api/identity/session', {
+        cookies: { [REFRESH_COOKIE_NAME]: 'v'.repeat(43) },
+      }),
+    )
+
+    expect(response.status).toBe(503)
+    expect(setCookieHeader(response)).toBe('')
+  })
+
   it('clears local cookies when logout revocation cannot be confirmed', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')))
 

@@ -1,12 +1,23 @@
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiError } from '@/lib/api/api-error'
 
+import { identityClient } from './identity-client'
+import { refreshCoordinator } from './refresh-coordinator'
 import {
   ensureRole,
   ensureUsableAccount,
+  RefreshFailedError,
+  resolveSession,
   type CurrentAccount,
 } from './session-service'
+
+vi.mock('./identity-client', () => ({
+  identityClient: { getOwnAccount: vi.fn() },
+}))
+vi.mock('./refresh-coordinator', () => ({
+  refreshCoordinator: { refresh: vi.fn() },
+}))
 
 const account: CurrentAccount = {
   accountId: '94464b2b-a7fd-46fd-9310-64ef4eac7de7',
@@ -45,5 +56,65 @@ describe('ensureUsableAccount', () => {
         expect.objectContaining({ code: 'SESSION_REQUIRED', status: 401 }),
       )
     }
+  })
+})
+
+describe('resolveSession', () => {
+  const expiredAccess = new ApiError({
+    message: 'expired',
+    code: 'INVALID_TOKEN',
+    status: 401,
+  })
+  const unavailable = new ApiError({
+    message: 'down',
+    code: 'IDENTITY_UNAVAILABLE',
+    status: 503,
+  })
+  const tokens = {
+    accessToken: 'new-access',
+    tokenType: 'Bearer',
+    expiresIn: 900,
+    refreshToken: 'n'.repeat(43),
+    refreshExpiresAt: '2099-09-01T00:00:00Z',
+  } as const
+  const credentials = {
+    accessToken: 'old-access',
+    refreshToken: 'r'.repeat(43),
+  }
+
+  beforeEach(() => {
+    vi.mocked(identityClient.getOwnAccount).mockReset()
+    vi.mocked(refreshCoordinator.refresh).mockReset()
+  })
+
+  it('keeps an Identity outage during refresh as a dependency failure', async () => {
+    vi.mocked(identityClient.getOwnAccount).mockRejectedValueOnce(expiredAccess)
+    vi.mocked(refreshCoordinator.refresh).mockRejectedValueOnce(unavailable)
+
+    await expect(resolveSession(credentials, 'cid')).rejects.toBe(unavailable)
+  })
+
+  it('keeps an Identity outage on the account read after refresh as a dependency failure', async () => {
+    vi.mocked(identityClient.getOwnAccount)
+      .mockRejectedValueOnce(expiredAccess)
+      .mockRejectedValueOnce(unavailable)
+    vi.mocked(refreshCoordinator.refresh).mockResolvedValueOnce(tokens)
+
+    await expect(resolveSession(credentials, 'cid')).rejects.toBe(unavailable)
+  })
+
+  it('reports a rejected refresh token as a failed refresh', async () => {
+    vi.mocked(identityClient.getOwnAccount).mockRejectedValueOnce(expiredAccess)
+    vi.mocked(refreshCoordinator.refresh).mockRejectedValueOnce(
+      new ApiError({
+        message: 'invalid',
+        code: 'INVALID_SESSION',
+        status: 401,
+      }),
+    )
+
+    await expect(resolveSession(credentials, 'cid')).rejects.toBeInstanceOf(
+      RefreshFailedError,
+    )
   })
 })
