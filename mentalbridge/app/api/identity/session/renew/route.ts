@@ -15,6 +15,13 @@ import { RefreshFailedError, resolveSession } from '@/lib/auth/session-service'
 export async function GET(request: NextRequest) {
   const correlationId = correlationIdFrom(request)
   const next = samePagePath(request)
+  const toLogin = () => {
+    const login = new URL('/login', request.url)
+    if (next) login.searchParams.set('next', next)
+    return NextResponse.redirect(login)
+  }
+  // A GET that rotates the session must not be triggerable from another site.
+  if (request.headers.get('sec-fetch-site') === 'cross-site') return toLogin()
 
   try {
     const session = await resolveSession(
@@ -32,9 +39,7 @@ export async function GET(request: NextRequest) {
     }
     return response
   } catch (error) {
-    const login = new URL('/login', request.url)
-    if (next) login.searchParams.set('next', next)
-    const response = NextResponse.redirect(login)
+    const response = toLogin()
     if (
       error instanceof RefreshFailedError ||
       (error instanceof ApiError && error.status === 401)

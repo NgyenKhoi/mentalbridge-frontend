@@ -21,12 +21,15 @@ const rotatedTokens = {
   refreshExpiresAt: '2099-09-01T00:00:00Z',
 }
 
-function renew(next?: string) {
+function renew(next?: string, headers: Record<string, string> = {}) {
   const url = new URL('https://mentalbridge.test/api/identity/session/renew')
   if (next !== undefined) url.searchParams.set('next', next)
   return GET(
     new NextRequest(url, {
-      headers: { Cookie: `${REFRESH_COOKIE_NAME}=${'r'.repeat(43)}` },
+      headers: {
+        Cookie: `${REFRESH_COOKIE_NAME}=${'r'.repeat(43)}`,
+        ...headers,
+      },
     }),
   )
 }
@@ -75,6 +78,27 @@ describe('GET /api/identity/session/renew', () => {
       'https://mentalbridge.test/dashboard',
     )
   })
+
+  it('refuses a cross-site renewal without touching the session', async () => {
+    const response = await renew('/journal', { 'sec-fetch-site': 'cross-site' })
+
+    expect(response.headers.get('location')).toBe(
+      'https://mentalbridge.test/login?next=%2Fjournal',
+    )
+    expect(cookies(response)).toBe('')
+    expect(session.resolveSession).not.toHaveBeenCalled()
+  })
+
+  it.each(['same-origin', 'same-site', 'none'])(
+    'renews a %s navigation',
+    async (site) => {
+      const response = await renew('/journal', { 'sec-fetch-site': site })
+
+      expect(response.headers.get('location')).toBe(
+        'https://mentalbridge.test/journal',
+      )
+    },
+  )
 
   it('sends a rejected session to login and clears it', async () => {
     session.resolveSession.mockRejectedValueOnce(
