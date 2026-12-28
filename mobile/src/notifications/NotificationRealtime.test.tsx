@@ -94,7 +94,7 @@ beforeEach(() => {
 })
 
 it('background and foreground during the credential request leaves one socket, closed on unmount', async () => {
-  const pending: Array<() => void> = []
+  const pending: (() => void)[] = []
   mockPost.mockImplementation(
     () =>
       new Promise((resolve) => {

@@ -277,7 +277,7 @@ it.each(['send first', 'poll first'])(
   async (order) => {
     const value = setup()
     await ready(value)
-    const reads: Array<() => void> = []
+    const reads: (() => void)[] = []
     jest.mocked(value.api.eligibility).mockImplementation(
       () =>
         new Promise((resolve) => {
