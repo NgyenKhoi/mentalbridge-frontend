@@ -50,9 +50,12 @@ export function NotificationRealtime({
     let socket: ChatSocket | undefined
     let timer: ReturnType<typeof setTimeout> | undefined
     let attempt = 0
+    // Raised by every close(), so an open whose credential arrives after a newer open or a background is dropped.
+    let generation = 0
     const refresh = () =>
       void queryClient.invalidateQueries({ queryKey: ['notifications'] })
     const close = () => {
+      generation += 1
       clearTimeout(timer)
       socket?.removeAllListeners()
       socket?.disconnect()
@@ -92,11 +95,12 @@ export function NotificationRealtime({
     const open = async () => {
       close()
       if (stopped || AppState.currentState === 'background') return
+      const current = generation
       try {
         const credential = credentialSchema.parse(
           (await binding.client.post('/api/v1/socket-credentials')).data,
         )
-        if (stopped) return
+        if (stopped || current !== generation) return
         const next = binding.factory(credential.accessToken, randomUUID())
         socket = next
         next.on('notification.created', (value) => void created(value))

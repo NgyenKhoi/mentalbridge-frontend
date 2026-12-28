@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import { router } from 'expo-router'
+import { AppState, type AppStateStatus } from 'react-native'
 
 import { NotificationRealtime } from './NotificationRealtime'
 import {
@@ -11,8 +12,18 @@ import {
 } from './notification-fixtures'
 
 type Listener = (value?: unknown) => void
-const sockets: { listeners: Record<string, Listener>; connect: jest.Mock }[] =
-  []
+const sockets: {
+  listeners: Record<string, Listener>
+  connect: jest.Mock
+  disconnect: jest.Mock
+}[] = []
+const credentialResponse = {
+  data: {
+    accessToken: 'a'.repeat(40),
+    expiresAt: '2999-01-01T00:00:00.000Z',
+  },
+}
+const mockPost = jest.fn(async () => credentialResponse)
 const mockList = jest.fn()
 const mockMarkRead = jest.fn()
 jest.mock('expo-router', () => ({ router: { push: jest.fn() } }))
@@ -26,14 +37,7 @@ jest.mock('@/security/credential-store', () => ({
   secureCredentialStore: { getAccessToken: jest.fn() },
 }))
 jest.mock('@/api/api-client', () => ({
-  createApiClient: () => ({
-    post: jest.fn(async () => ({
-      data: {
-        accessToken: 'a'.repeat(40),
-        expiresAt: '2999-01-01T00:00:00.000Z',
-      },
-    })),
-  }),
+  createApiClient: () => ({ post: () => mockPost() }),
 }))
 jest.mock('./notification-api', () => ({
   createNotificationApi: () => ({
@@ -86,6 +90,38 @@ beforeEach(() => {
   sockets.length = 0
   jest.clearAllMocks()
   mockMarkRead.mockResolvedValue(achievement)
+  mockPost.mockImplementation(async () => credentialResponse)
+})
+
+it('background and foreground during the credential request leaves one socket, closed on unmount', async () => {
+  const pending: Array<() => void> = []
+  mockPost.mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        pending.push(() => resolve(credentialResponse))
+      }),
+  )
+  const change = jest.spyOn(AppState, 'addEventListener')
+  const client = new QueryClient()
+  const view = await render(
+    <QueryClientProvider client={client}>
+      <NotificationRealtime subject={subject} />
+    </QueryClientProvider>,
+  )
+  const onChange = change.mock.calls.at(-1)![1] as (
+    state: AppStateStatus,
+  ) => void
+  await act(async () => {
+    onChange('background')
+    onChange('active')
+  })
+  await act(async () => {
+    pending.splice(0).forEach((resolve) => resolve())
+  })
+  const connected = sockets.filter((item) => item.connect.mock.calls.length)
+  expect(connected).toHaveLength(1)
+  await view.unmount()
+  expect(connected[0]!.disconnect).toHaveBeenCalled()
 })
 
 it('connects once and refetches the notification queries on each pointer, without a dialog for other kinds', async () => {
