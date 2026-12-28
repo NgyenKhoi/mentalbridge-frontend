@@ -3,6 +3,7 @@ import { act, render, waitFor } from '@testing-library/react-native'
 import * as Notifications from 'expo-notifications'
 import { router } from 'expo-router'
 import type { ReactNode } from 'react'
+import * as SecureStore from 'expo-secure-store'
 import { AppState } from 'react-native'
 
 import { RuntimeConfigProvider } from '@/config/runtime-config-context'
@@ -19,6 +20,9 @@ jest.mock('@/auth/session-context', () => ({
   useSession: () => mockSession,
 }))
 jest.mock('expo-router', () => ({ router: { navigate: jest.fn() } }))
+jest.mock('expo-secure-store', () => ({
+  deleteItemAsync: jest.fn(async () => undefined),
+}))
 const mockMarkRead = jest.fn()
 jest.mock('@/notifications/notification-api', () => ({
   createNotificationApi: () => ({
@@ -232,5 +236,15 @@ describe('PushBridge', () => {
     mockSession.status = 'unauthenticated'
     await render(<PushBridge />, { wrapper })
     expect(refreshPushOnStart).not.toHaveBeenCalled()
+  })
+
+  it('a second account is not registered after a rejected session', async () => {
+    mockSession.status = 'unauthenticated'
+    await render(<PushBridge />, { wrapper })
+    await waitFor(() =>
+      expect(SecureStore.deleteItemAsync).toHaveBeenCalledWith(
+        'mb.push.enabled',
+      ),
+    )
   })
 })

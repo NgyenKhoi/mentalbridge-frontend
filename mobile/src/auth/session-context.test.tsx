@@ -218,11 +218,46 @@ describe('mobile session context', () => {
       expect(service.changePassword).toHaveBeenCalledWith(
         'correct-password',
         'new-correct-password',
+        expect.any(Function),
       )
       expect(queryClient.getQueryCache().getAll()).toHaveLength(0)
       expect(
         screen.getByRole('button', { name: 'unauthenticated' }),
       ).toBeOnTheScreen()
     })
+  })
+
+  it('password change runs the push hook before the credentials are cleared', async () => {
+    const service = createSessionService()
+    const order: string[] = []
+    service.changePassword.mockImplementation(async (_current, _next, hook) => {
+      order.push('changed')
+      await hook?.()
+      order.push('cleared')
+    })
+    const beforeSignOut = jest.fn(async () => {
+      order.push('hook')
+    })
+
+    await render(
+      <QueryClientProvider client={createQueryClient()}>
+        <SessionProvider
+          beforeSignOut={beforeSignOut}
+          initialSession={{ role: 'USER', subject: 'account-1' }}
+          service={service}
+        >
+          <PasswordChangeHarness />
+        </SessionProvider>
+      </QueryClientProvider>,
+    )
+
+    await fireEvent.press(screen.getByRole('button', { name: 'authenticated' }))
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('button', { name: 'unauthenticated' }),
+      ).toBeOnTheScreen()
+    })
+    expect(order).toEqual(['changed', 'hook', 'cleared'])
   })
 })

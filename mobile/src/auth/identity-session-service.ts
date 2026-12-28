@@ -34,7 +34,12 @@ export interface SessionService {
   requestEmailVerification(email: string): Promise<void>
   requestPasswordRecovery(email: string): Promise<void>
   resetPassword(challenge: string, newPassword: string): Promise<void>
-  changePassword(currentPassword: string, newPassword: string): Promise<void>
+  // beforeClear runs while the old access token is still stored, e.g. to revoke push.
+  changePassword(
+    currentPassword: string,
+    newPassword: string,
+    beforeClear?: () => Promise<void>,
+  ): Promise<void>
 }
 
 type SessionServiceOptions = Readonly<{
@@ -230,9 +235,10 @@ export function createSessionService({
     resetPassword(challenge, newPassword) {
       return api.resetPassword({ challenge, newPassword })
     },
-    async changePassword(currentPassword, newPassword) {
+    async changePassword(currentPassword, newPassword, beforeClear) {
       pendingRotation = undefined
       await api.changePassword({ currentPassword, newPassword })
+      await beforeClear?.()
       await credentials.clear()
     },
   }
@@ -245,7 +251,7 @@ export function createSessionService({
     restore: () => serialize(operations.restore),
     refresh: () => serialize(operations.refresh),
     logout: () => serialize(operations.logout),
-    changePassword: (current, next) =>
-      serialize(() => operations.changePassword(current, next)),
+    changePassword: (current, next, beforeClear) =>
+      serialize(() => operations.changePassword(current, next, beforeClear)),
   }
 }

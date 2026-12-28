@@ -251,7 +251,9 @@ export function SessionProvider({
       resetPassword: (challenge, newPassword) =>
         service.resetPassword(challenge, newPassword),
       async changePassword(currentPassword, newPassword) {
-        await service.changePassword(currentPassword, newPassword)
+        await service.changePassword(currentPassword, newPassword, () =>
+          runBeforeSignOut(beforeSignOut),
+        )
         operationVersion.current += 1
         setNotice(null)
         applyUnauthenticated()

@@ -390,6 +390,27 @@ describe('Identity mobile session lifecycle', () => {
     expect(credentials.clear).not.toHaveBeenCalled()
   })
 
+  it('runs the before-clear hook after the password change and before clearing credentials', async () => {
+    const { api, credentials, service } = setup()
+    const order: string[] = []
+    api.changePassword.mockImplementation(async () => {
+      order.push('changed')
+    })
+    credentials.clear.mockImplementation(async () => {
+      order.push('cleared')
+    })
+
+    await service.changePassword(
+      'correct-password',
+      'new-password',
+      async () => {
+        order.push('hook')
+      },
+    )
+
+    expect(order).toEqual(['changed', 'hook', 'cleared'])
+  })
+
   it('a new service instance reuses the stored key for the same refresh token', async () => {
     let stored: StoredCredentials | null = activeCredentials
     let rotation: { token: string; key: string } | null = null
