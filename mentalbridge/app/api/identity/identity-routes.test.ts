@@ -714,6 +714,26 @@ describe('Identity BFF route handlers', () => {
     expect(setCookieHeader(response).match(/Max-Age=0/g)).toHaveLength(2)
   })
 
+  it.each([401, 403])(
+    'clears the session when Identity rejects the refresh with a bare %s',
+    async (status) => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue(new Response('denied', { status })),
+      )
+
+      const response = await refresh(
+        request('/api/identity/refresh', {
+          method: 'POST',
+          cookies: { [REFRESH_COOKIE_NAME]: `${status}`.padEnd(43, 'b') },
+        }),
+      )
+
+      expect(response.status).toBe(status)
+      expect(setCookieHeader(response).match(/Max-Age=0/g)).toHaveLength(2)
+    },
+  )
+
   it('keeps both session cookies when Identity is unavailable during refresh', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')))
 

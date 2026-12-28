@@ -90,6 +90,32 @@ function upstreamUrl(baseUrl: string, path: string) {
   return new URL(path.replace(/^\//, ''), baseUrl)
 }
 
+async function identityResponseError(response: Response) {
+  const body = await readJson(response).catch(() => null)
+  if (isProblemDetails(body)) {
+    return new ApiError({
+      message: body.title,
+      code: body.code,
+      status: response.status,
+      correlationId: body.correlationId,
+      problem: body,
+    })
+  }
+  // A bare 401/403 is still a rejection, not an outage: callers must clear the session.
+  if (response.status === 401 || response.status === 403) {
+    return new ApiError({
+      message: 'Identity rejected the credential.',
+      code: response.status === 401 ? 'SESSION_REQUIRED' : 'FORBIDDEN',
+      status: response.status,
+    })
+  }
+  return new ApiError({
+    message: 'Identity returned an invalid error response.',
+    code: 'IDENTITY_MALFORMED_RESPONSE',
+    status: 502,
+  })
+}
+
 async function readJson(response: Response): Promise<unknown> {
   const contentType = response.headers.get('content-type') ?? ''
   const contentLength = Number(response.headers.get('content-length'))
@@ -172,23 +198,7 @@ async function identityRequest<T>(options: RequestOptions<T>): Promise<T> {
     })
 
     if (!response.ok) {
-      const body = await readJson(response)
-
-      if (isProblemDetails(body)) {
-        throw new ApiError({
-          message: body.title,
-          code: body.code,
-          status: response.status,
-          correlationId: body.correlationId,
-          problem: body,
-        })
-      }
-
-      throw new ApiError({
-        message: 'Identity returned an invalid error response.',
-        code: 'IDENTITY_MALFORMED_RESPONSE',
-        status: 502,
-      })
+      throw await identityResponseError(response)
     }
 
     if (response.status !== options.expectedStatus) {
@@ -271,21 +281,7 @@ async function identityCsvRequest(
       },
     )
     if (!response.ok) {
-      const body = await readJson(response)
-      if (isProblemDetails(body)) {
-        throw new ApiError({
-          message: body.title,
-          code: body.code,
-          status: response.status,
-          correlationId: body.correlationId,
-          problem: body,
-        })
-      }
-      throw new ApiError({
-        message: 'Identity returned an invalid error response.',
-        code: 'IDENTITY_MALFORMED_RESPONSE',
-        status: 502,
-      })
+      throw await identityResponseError(response)
     }
     const contentType = response.headers.get('content-type') ?? ''
     const contentLength = Number(response.headers.get('content-length'))
@@ -354,21 +350,7 @@ async function identityArtifactRequest(
       },
     )
     if (!response.ok) {
-      const body = await readJson(response)
-      if (isProblemDetails(body)) {
-        throw new ApiError({
-          message: body.title,
-          code: body.code,
-          status: response.status,
-          correlationId: body.correlationId,
-          problem: body,
-        })
-      }
-      throw new ApiError({
-        message: 'Identity returned an invalid error response.',
-        code: 'IDENTITY_MALFORMED_RESPONSE',
-        status: 502,
-      })
+      throw await identityResponseError(response)
     }
     const contentLength = Number(response.headers.get('content-length'))
     if (
