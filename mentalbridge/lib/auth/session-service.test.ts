@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiError } from '@/lib/api/api-error'
+import { RotatedSessionError } from '@/lib/auth/bff-response'
 
 import { identityClient } from './identity-client'
 import { refreshCoordinator } from './refresh-coordinator'
@@ -94,13 +95,19 @@ describe('resolveSession', () => {
     await expect(resolveSession(credentials, 'cid')).rejects.toBe(unavailable)
   })
 
-  it('keeps an Identity outage on the account read after refresh as a dependency failure', async () => {
+  it('keeps the rotated pair on an Identity outage during the account read after refresh', async () => {
     vi.mocked(identityClient.getOwnAccount)
       .mockRejectedValueOnce(expiredAccess)
       .mockRejectedValueOnce(unavailable)
     vi.mocked(refreshCoordinator.refresh).mockResolvedValueOnce(tokens)
 
-    await expect(resolveSession(credentials, 'cid')).rejects.toBe(unavailable)
+    const error = await resolveSession(credentials, 'cid').catch((e) => e)
+    expect(error).toBeInstanceOf(RotatedSessionError)
+    expect(error).toMatchObject({
+      status: 503,
+      code: 'IDENTITY_UNAVAILABLE',
+      rotatedTokens: tokens,
+    })
   })
 
   it('reports a rejected refresh token as a failed refresh', async () => {

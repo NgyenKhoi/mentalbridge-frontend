@@ -741,6 +741,28 @@ describe('Identity BFF route handlers', () => {
     expect(setCookieHeader(response)).toBe('')
   })
 
+  it('returns the rotated session when the account read fails after refresh', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string | URL | Request) =>
+        String(input).endsWith('/api/v1/auth/refresh')
+          ? jsonResponse(tokenPair('k'.repeat(43)))
+          : Promise.reject(new Error('offline')),
+      ),
+    )
+
+    const response = await session(
+      request('/api/identity/session', {
+        cookies: { [REFRESH_COOKIE_NAME]: 'j'.repeat(43) },
+      }),
+    )
+
+    expect(response.status).toBe(503)
+    expect(setCookieHeader(response)).toContain(
+      `mentalbridge_refresh=${'k'.repeat(43)}`,
+    )
+  })
+
   it('clears local cookies when logout revocation cannot be confirmed', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')))
 

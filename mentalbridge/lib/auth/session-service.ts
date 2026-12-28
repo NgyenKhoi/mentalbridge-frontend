@@ -11,6 +11,7 @@ import {
   type CurrentAccount,
 } from '@/features/auth/model/workspace'
 
+import { RotatedSessionError } from './bff-response'
 import { identityClient } from './identity-client'
 import { refreshCoordinator } from './refresh-coordinator'
 import type { SessionCredentials } from './session-cookies'
@@ -86,8 +87,9 @@ export async function resolveSession(
 
   if (!credentials.refreshToken) throw sessionRequired()
 
+  let rotatedTokens: TokenPair | undefined
   try {
-    const rotatedTokens = await refreshCoordinator.refresh(
+    rotatedTokens = await refreshCoordinator.refresh(
       credentials.refreshToken,
       correlationId,
     )
@@ -101,8 +103,9 @@ export async function resolveSession(
       rotatedTokens,
     }
   } catch (error) {
-    if (isDependencyFailure(error)) throw error
-    throw new RefreshFailedError(error)
+    if (!isDependencyFailure(error)) throw new RefreshFailedError(error)
+    if (rotatedTokens) throw new RotatedSessionError(error, rotatedTokens)
+    throw error
   }
 }
 
