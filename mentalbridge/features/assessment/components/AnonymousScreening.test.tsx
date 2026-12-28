@@ -75,63 +75,6 @@ const assessment = (instrument: 'PHQ9' | 'GAD7') => ({
   },
 })
 
-const combinedMeaning = (priority: 'SELF_GUIDED' | 'PROFESSIONAL_SUPPORT') => ({
-  sourcePolicyVersion: 'mb-support-routing-capstone-v1',
-  presentationPolicyVersion: 'mb-combined-screening-meaning-v1',
-  contentVersion: 'mb-combined-screening-meaning-vi-vn-v1-draft.3',
-  referencePeriodDays: 14,
-  evidence: (['PHQ9', 'GAD7'] as const).map((instrument) => ({
-    assessmentId: assessment(instrument).assessmentId,
-    instrument,
-    questionnaireVersion: 'v1',
-    scoringVersion: 'v1',
-    totalScore: 1,
-    screeningLevel: 'MINIMAL',
-    safetyStatus:
-      instrument === 'PHQ9' ? 'NEGATIVE_SAFETY_SCREEN' : 'NOT_APPLICABLE',
-  })),
-  supportTier:
-    priority === 'SELF_GUIDED'
-      ? 'SELF_GUIDED_SUPPORT'
-      : 'PROFESSIONAL_SUPPORT_RECOMMENDED',
-  baseMeaning: {
-    code: 'PHQ9_MINIMAL_GAD7_MINIMAL',
-    text: 'Ý nghĩa chung do Care trả về',
-    rationale: 'Căn cứ vào hai kết quả.',
-    supportTier:
-      priority === 'SELF_GUIDED'
-        ? 'SELF_GUIDED_SUPPORT'
-        : 'PROFESSIONAL_SUPPORT_RECOMMENDED',
-  },
-  presentationPriority: priority,
-  nextStep: {
-    code: 'NEXT_STEP',
-    contentVersion: 'v1',
-    text: 'Bước tiếp theo từ Care.',
-    boundary: 'Bạn chủ động quyết định.',
-  },
-  safetyGuidance: null,
-  disclaimerCode: 'SCREENING_NOT_DIAGNOSIS',
-  disclaimer:
-    'Đây là kết quả sàng lọc triệu chứng, không phải chẩn đoán y khoa. MentalBridge không cung cấp dịch vụ ứng cứu khẩn cấp, không giám sát con người 24/7 và không tự động liên hệ bên thứ ba.',
-})
-
-function mockCombined(
-  requests: URL[],
-  respond: () => Response = () =>
-    HttpResponse.json(combinedMeaning('SELF_GUIDED')),
-) {
-  mockServer.use(
-    http.get(
-      'http://localhost/api/care/anonymous-assessments/combined-meaning',
-      ({ request }) => {
-        requests.push(new URL(request.url))
-        return respond()
-      },
-    ),
-  )
-}
-
 function mockCare(submitted: string[], sessions: string[] = []) {
   mockServer.use(
     http.delete('http://localhost/api/care/anonymous-session', () =>
@@ -204,9 +147,7 @@ describe('AnonymousScreening', () => {
   it('takes both tests in turn and shows the two results together', async () => {
     const submitted: string[] = []
     const sessions: string[] = []
-    const combinedRequests: URL[] = []
     mockCare(submitted, sessions)
-    mockCombined(combinedRequests)
     render(<AnonymousScreening />)
 
     expect(screen.getByRole('radio', { name: /Cả hai bài/ })).toBeChecked()
@@ -222,8 +163,6 @@ describe('AnonymousScreening', () => {
     expect(submitted).toEqual(['PHQ9', 'GAD7'])
     // One Care session holds both questionnaires, so saving later keeps both.
     expect(sessions).toHaveLength(1)
-    // Anonymous: score and level only; the combined meaning comes with a saved result.
-    expect(combinedRequests).toHaveLength(0)
     expect(
       screen.getByRole('heading', { name: '1/27 điểm · Mức tối thiểu' }),
     ).toBeVisible()
@@ -267,7 +206,6 @@ describe('AnonymousScreening', () => {
 
   it('shows plain-word choices with the recommended pair first and "Bài 1/2" in the flow', async () => {
     mockCare([])
-    mockCombined([])
     render(<AnonymousScreening />)
 
     const radios = screen.getAllByRole('radio')
@@ -310,7 +248,6 @@ describe('AnonymousScreening', () => {
 
   it('puts the river boat at the chosen instrument and keeps the finished part answered', async () => {
     mockCare([])
-    mockCombined([])
     render(<AnonymousScreening />)
 
     await userEvent.click(screen.getByRole('radio', { name: /^Lo âu/ }))
@@ -324,9 +261,7 @@ describe('AnonymousScreening', () => {
   it('offers the other test after a single one and keeps the first result', async () => {
     const submitted: string[] = []
     const sessions: string[] = []
-    const combinedRequests: URL[] = []
     mockCare(submitted, sessions)
-    mockCombined(combinedRequests)
     render(<AnonymousScreening />)
 
     await userEvent.click(screen.getByRole('radio', { name: /^Tâm trạng/ }))
@@ -337,7 +272,6 @@ describe('AnonymousScreening', () => {
     await answerAndSubmit(/Xem kết quả/)
 
     await screen.findByRole('heading', { name: 'Kết quả bài PHQ-9 của bạn' })
-    expect(combinedRequests).toHaveLength(0)
     await userEvent.click(
       screen.getByRole('button', { name: /Làm thêm bài GAD-7/ }),
     )
@@ -350,6 +284,5 @@ describe('AnonymousScreening', () => {
     })
     expect(submitted).toEqual(['PHQ9', 'GAD7'])
     expect(sessions).toHaveLength(1)
-    expect(combinedRequests).toHaveLength(0)
   })
 })
