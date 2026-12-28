@@ -141,7 +141,10 @@ route redirects. When only the refresh cookie is left, it sends the page load to
 the cookies and returns to that same-origin path (or to login when the session
 is rejected). Server Components cannot set cookies, so `requireCurrentAccount`
 also redirects there when Identity rejects the access token and a refresh cookie
-exists. An Identity outage keeps both cookies. Server-only data access calls
+exists, keeping the page path that the proxy passes in `x-mentalbridge-path`.
+The renew route refuses `Sec-Fetch-Site: cross-site`, and a second renewal of
+the same navigation within 30 seconds ends at login. An Identity outage keeps
+both cookies. Server-only data access calls
 Identity `/api/v1/account` for
 the secure account and role decision. Layout and proxy checks improve navigation
 but never authorize a Route Handler or future protected data operation.

@@ -6,6 +6,8 @@ import type { TokenPair } from '@/features/auth/api/identity-contract'
 
 export const ACCESS_COOKIE_NAME = 'mentalbridge_access'
 export const REFRESH_COOKIE_NAME = 'mentalbridge_refresh'
+// Set by proxy.ts on protected pages; a forged value only reaches the renew route, which accepts same-origin paths.
+export const REQUEST_PATH_HEADER = 'x-mentalbridge-path'
 
 const COOKIE_PATH = '/'
 const MAX_REFRESH_COOKIE_AGE_MS = 30 * 24 * 60 * 60 * 1_000

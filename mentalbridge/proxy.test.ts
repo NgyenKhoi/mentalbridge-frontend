@@ -4,6 +4,7 @@ import { NextRequest } from 'next/server'
 import {
   ACCESS_COOKIE_NAME,
   REFRESH_COOKIE_NAME,
+  REQUEST_PATH_HEADER,
 } from '@/lib/auth/session-cookies'
 
 import { proxy } from './proxy'
@@ -88,5 +89,20 @@ describe('proxy', () => {
 
     expect(response.status).toBe(200)
     expect(response.headers.get('x-middleware-next')).toBe('1')
+  })
+
+  it('passes the requested page on to server-side session checks', () => {
+    const response = proxy(
+      new NextRequest('https://mentalbridge.test/journal?entry=1', {
+        headers: {
+          Cookie: `${ACCESS_COOKIE_NAME}=opaque`,
+          [REQUEST_PATH_HEADER]: '/forged',
+        },
+      }),
+    )
+
+    expect(
+      response.headers.get(`x-middleware-request-${REQUEST_PATH_HEADER}`),
+    ).toBe('/journal?entry=1')
   })
 })
