@@ -81,29 +81,3 @@ export async function PUT(request: NextRequest, context: Context) {
     return carryCareSession(careErrorResponse(error, correlationId), user)
   }
 }
-
-export async function DELETE(request: NextRequest, context: Context) {
-  const correlationId = correlationIdFrom(request)
-  const auth = await authenticated(request, correlationId)
-  if (auth.failure) return auth.failure
-  const user = auth.user!
-  const { occurrenceId } = await context.params
-  const version = versionFrom(request)
-  if (!isUuid(occurrenceId) || !Number.isSafeInteger(version)) {
-    return carryCareSession(invalid(correlationId), user)
-  }
-
-  try {
-    const occurrence = await careClient.deleteSupportPlanOccurrenceEngagement(
-      user.accessToken,
-      occurrenceId,
-      version,
-      correlationId,
-    )
-    const response = careSuccessResponse(occurrence, correlationId)
-    response.headers.set('ETag', `"${occurrence.version}"`)
-    return carryCareSession(response, user)
-  } catch (error) {
-    return carryCareSession(careErrorResponse(error, correlationId), user)
-  }
-}

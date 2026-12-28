@@ -404,23 +404,6 @@ export const supportPlanActionClient = {
       },
     })
   },
-  continueCycle(
-    authorization: string,
-    id: string,
-    ifMatch: number,
-    idempotencyKey: string,
-    correlationId: string,
-  ) {
-    return careRequest({
-      method: 'POST',
-      path: `${planPath(id)}/cycle-continuation`,
-      ifMatch,
-      idempotencyKey,
-      authorization,
-      correlationId,
-      parseSuccess: identity(parseCanonicalSupportPlan, id),
-    })
-  },
   occurrenceEngagement(
     authorization: string,
     id: string,

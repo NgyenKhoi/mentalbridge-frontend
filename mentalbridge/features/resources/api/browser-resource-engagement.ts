@@ -52,16 +52,6 @@ export async function deleteResourceBookmark(resourceId: string) {
   )
 }
 
-export async function getResourceBingo(weekStart: string) {
-  const session = mamAwardSession()
-  const response = await browserApiClient.get<ResourceBingoBoard>(
-    `/resources/bingo/${encodeURIComponent(weekStart)}`,
-  )
-  const etag = requiredEtag(response.headers.etag)
-  reportBingoRead(response.data, session)
-  return { board: response.data, etag }
-}
-
 export async function syncResourceBingoWithPlan(
   weekStart: string,
   timeZone: string,

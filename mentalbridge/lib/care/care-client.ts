@@ -44,20 +44,14 @@ import type {
   SupportGuideHistory,
 } from '@/features/support-guide/api/support-guide-contract'
 import type {
-  ProposeSupportPlanDraftRequest,
   ReplaceSupportPlanChoicesRequest,
-  SupportEvaluationV2,
-  SupportEvaluationV2Request,
   SupportPlan,
   SupportPlanDraft,
-  SupportPlanHistoryPage,
   SupportPlanOccurrence,
   SupportPlanOccurrenceList,
   ChangeSupportPlanOccurrenceStateRequest,
   ReplaceSupportPlanOccurrenceEngagementRequest,
   ChangeSupportPlanStatusRequest,
-  ReplaceCurrentSupportPlanRequest,
-  SupportPlanReplacementReview,
   SupportPlanV3,
   SupportPlanPersonalization,
   ReplaceSupportPlanPersonalizationRequest,
@@ -73,10 +67,8 @@ import {
 import { parseGuidedJourney } from './guided-journey-validation'
 import { parseHomeNextStep } from './home-next-step-validation'
 import {
-  parseAnonymousCombinedScreeningMeaning,
   parseCombinedScreeningMeaning,
   parseScreeningEpisodeHistory,
-  type AnonymousCombinedScreeningMeaning,
   type CombinedScreeningMeaning,
 } from './combined-meaning-validation'
 
@@ -104,13 +96,10 @@ import {
   parseScreeningEpisodeEvaluationOutcome,
 } from './care-validation'
 import {
-  parseSupportEvaluationV2,
   parseSupportPlan,
   parseSupportPlanDraft,
-  parseSupportPlanHistoryPage,
   parseSupportPlanOccurrence,
   parseSupportPlanOccurrenceList,
-  parseSupportPlanReplacementReview,
   parseSupportPlanV3,
   parseSupportPlanPersonalization,
 } from './support-plan-validation'
@@ -612,26 +601,6 @@ export const careClient = {
     })
   },
 
-  getAnonymousCombinedMeaning(
-    sessionId: string,
-    sessionToken: string,
-    assessmentIds: readonly [string, string],
-    correlationId: string,
-  ): Promise<AnonymousCombinedScreeningMeaning> {
-    const query = new URLSearchParams({
-      phq9AssessmentId: assessmentIds[0],
-      gad7AssessmentId: assessmentIds[1],
-    })
-    return careRequest({
-      method: 'GET',
-      path: `/api/v1/anonymous-assessment-sessions/${sessionId}/combined-meaning?${query}`,
-      correlationId,
-      anonymousSessionToken: sessionToken,
-      parseSuccess: (value) =>
-        parseAnonymousCombinedScreeningMeaning(value, assessmentIds),
-    })
-  },
-
   claimAnonymousSession(
     accessToken: string,
     sessionId: string,
@@ -1018,40 +987,6 @@ export const careClient = {
     })
   },
 
-  evaluateSupportV2(
-    accessToken: string,
-    request: SupportEvaluationV2Request,
-    idempotencyKey: string,
-    correlationId: string,
-  ): Promise<SupportEvaluationV2> {
-    return careRequest({
-      method: 'POST',
-      path: '/api/v2/support-evaluations',
-      correlationId,
-      authorization: accessToken,
-      idempotencyKey,
-      body: request,
-      parseSuccess: parseSupportEvaluationV2,
-    })
-  },
-
-  proposeSupportPlanDraft(
-    accessToken: string,
-    request: ProposeSupportPlanDraftRequest,
-    idempotencyKey: string,
-    correlationId: string,
-  ): Promise<SupportPlanDraft> {
-    return careRequest({
-      method: 'POST',
-      path: '/api/v1/support-plans',
-      correlationId,
-      authorization: accessToken,
-      idempotencyKey,
-      body: request,
-      parseSuccess: parseSupportPlanDraft,
-    })
-  },
-
   createPlanChangeRequest(
     accessToken: string,
     request: CreatePlanChangeRequest,
@@ -1160,20 +1095,6 @@ export const careClient = {
     })
   },
 
-  supportPlan(
-    accessToken: string,
-    supportPlanId: string,
-    correlationId: string,
-  ): Promise<SupportPlan> {
-    return careRequest({
-      method: 'GET',
-      path: `/api/v1/support-plans/${encodeURIComponent(supportPlanId)}`,
-      correlationId,
-      authorization: accessToken,
-      parseSuccess: parseSupportPlan,
-    })
-  },
-
   supportPlanActions(
     accessToken: string,
     supportPlanId: string,
@@ -1182,19 +1103,6 @@ export const careClient = {
     return careRequest({
       method: 'GET',
       path: `/api/v2/support-plans/${encodeURIComponent(supportPlanId)}`,
-      correlationId,
-      authorization: accessToken,
-      parseSuccess: parseSupportPlanV3,
-    })
-  },
-
-  currentSupportPlanDraftActions(
-    accessToken: string,
-    correlationId: string,
-  ): Promise<SupportPlanV3> {
-    return careRequest({
-      method: 'GET',
-      path: '/api/v2/support-plans/current-draft',
       correlationId,
       authorization: accessToken,
       parseSuccess: parseSupportPlanV3,
@@ -1219,23 +1127,6 @@ export const careClient = {
       idempotencyKey,
       body: request,
       parseSuccess: parseSupportPlanV3,
-    })
-  },
-
-  supportPlanHistory(
-    accessToken: string,
-    limit: number,
-    cursor: string | undefined,
-    correlationId: string,
-  ): Promise<SupportPlanHistoryPage> {
-    const query = new URLSearchParams({ limit: String(limit) })
-    if (cursor) query.set('cursor', cursor)
-    return careRequest({
-      method: 'GET',
-      path: `/api/v1/support-plans/history?${query}`,
-      correlationId,
-      authorization: accessToken,
-      parseSuccess: parseSupportPlanHistoryPage,
     })
   },
 
@@ -1275,44 +1166,6 @@ export const careClient = {
     })
   },
 
-  reviewSupportPlanReplacement(
-    accessToken: string,
-    supportPlanId: string,
-    version: number,
-    request: ReplaceCurrentSupportPlanRequest,
-    correlationId: string,
-  ): Promise<SupportPlanReplacementReview> {
-    return careRequest({
-      method: 'POST',
-      path: `/api/v1/support-plans/${encodeURIComponent(supportPlanId)}/replacement-review`,
-      correlationId,
-      authorization: accessToken,
-      ifMatch: version,
-      body: request,
-      parseSuccess: parseSupportPlanReplacementReview,
-    })
-  },
-
-  replaceSupportPlan(
-    accessToken: string,
-    supportPlanId: string,
-    version: number,
-    request: ReplaceCurrentSupportPlanRequest,
-    idempotencyKey: string,
-    correlationId: string,
-  ): Promise<SupportPlan> {
-    return careRequest({
-      method: 'POST',
-      path: `/api/v1/support-plans/${encodeURIComponent(supportPlanId)}/replace`,
-      correlationId,
-      authorization: accessToken,
-      ifMatch: version,
-      idempotencyKey,
-      body: request,
-      parseSuccess: parseSupportPlan,
-    })
-  },
-
   supportPlanOccurrences(
     accessToken: string,
     from: string,
@@ -1326,20 +1179,6 @@ export const careClient = {
       correlationId,
       authorization: accessToken,
       parseSuccess: parseSupportPlanOccurrenceList,
-    })
-  },
-
-  supportPlanOccurrence(
-    accessToken: string,
-    occurrenceId: string,
-    correlationId: string,
-  ): Promise<SupportPlanOccurrence> {
-    return careRequest({
-      method: 'GET',
-      path: `/api/v1/support-plan-occurrences/${encodeURIComponent(occurrenceId)}`,
-      correlationId,
-      authorization: accessToken,
-      parseSuccess: parseSupportPlanOccurrence,
     })
   },
 
@@ -1375,22 +1214,6 @@ export const careClient = {
       authorization: accessToken,
       ifMatch: version,
       body: request,
-      parseSuccess: parseSupportPlanOccurrence,
-    })
-  },
-
-  deleteSupportPlanOccurrenceEngagement(
-    accessToken: string,
-    occurrenceId: string,
-    version: number,
-    correlationId: string,
-  ): Promise<SupportPlanOccurrence> {
-    return careRequest({
-      method: 'DELETE',
-      path: `/api/v1/support-plan-occurrences/${encodeURIComponent(occurrenceId)}/engagement`,
-      correlationId,
-      authorization: accessToken,
-      ifMatch: version,
       parseSuccess: parseSupportPlanOccurrence,
     })
   },

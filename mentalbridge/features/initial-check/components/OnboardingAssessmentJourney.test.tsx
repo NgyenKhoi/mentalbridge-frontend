@@ -13,10 +13,7 @@ import {
   ensureCurrentSupportGuide,
   getGuidedJourney,
 } from '@/features/support-guide/api/browser-support-guide'
-import {
-  activateSupportPlan,
-  proposeSupportPlanDraft,
-} from '@/features/support-plan/api/browser-support-plan'
+import { activateSupportPlan } from '@/features/support-plan/api/browser-support-plan'
 import { getHomeNextStep } from '@/features/home/browser-home-next-step'
 import {
   createInitialCheckEvaluation,
@@ -153,10 +150,6 @@ vi.mock('@/features/home/browser-home-next-step', () => ({
 }))
 
 vi.mock('@/features/support-plan/api/browser-support-plan', () => ({
-  proposeSupportPlanDraft: vi.fn().mockResolvedValue({
-    supportPlanId: 'plan-123',
-    version: 1,
-  }),
   activateSupportPlan: vi.fn().mockResolvedValue({}),
   getCurrentSupportPlanDraft: vi.fn().mockResolvedValue(null),
 }))
@@ -557,7 +550,6 @@ describe('OnboardingAssessmentJourney', () => {
       expect(mockPush).toHaveBeenCalledWith('/support-guides/guide-123'),
     )
     expect(ensureCurrentSupportGuide).toHaveBeenCalledTimes(1)
-    expect(proposeSupportPlanDraft).not.toHaveBeenCalled()
     expect(activateSupportPlan).not.toHaveBeenCalled()
     expect(screen.queryByText(/đã được kích hoạt/)).not.toBeInTheDocument()
   })
@@ -632,7 +624,6 @@ describe('OnboardingAssessmentJourney', () => {
     expect(await screen.findByText('Nhìn lại 14 ngày qua')).toBeInTheDocument()
     expect(screen.getByText('4. Nhìn lại')).toBeInTheDocument()
     expect(screen.queryByText(/bài sàng lọc đầu tiên/i)).not.toBeInTheDocument()
-    expect(proposeSupportPlanDraft).not.toHaveBeenCalled()
     expect(activateSupportPlan).not.toHaveBeenCalled()
     // No plan in use: the next step is the Guide made for this retake, and there is no chặng to open.
     expect(
@@ -774,7 +765,6 @@ describe('OnboardingAssessmentJourney', () => {
       expect(mockPush).toHaveBeenCalledWith('/support-guides/guide-123'),
     )
     expect(ensureCurrentSupportGuide).toHaveBeenCalledTimes(2)
-    expect(proposeSupportPlanDraft).not.toHaveBeenCalled()
   })
 })
 

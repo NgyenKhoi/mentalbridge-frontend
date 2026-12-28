@@ -29,7 +29,6 @@ const client = vi.hoisted(() => ({
   reconcile: vi.fn(),
   companionExplanation: vi.fn(),
   reconcileJournal: vi.fn(),
-  continueCycle: vi.fn(),
   occurrenceEngagement: vi.fn(),
   adaptiveReview: vi.fn(),
   adaptiveConfirm: vi.fn(),
@@ -582,41 +581,6 @@ describe('Native SupportPlan bounded BFF', () => {
         )
       ).status,
     ).toBe(200)
-  })
-  it('continues a review-due cycle only with strong If-Match, a retry key and no body', async () => {
-    const headers = { 'if-match': '"3"', 'idempotency-key': key }
-    expect(
-      (
-        await supportPlanActionHandler(
-          request('POST', undefined, headers),
-          'continueCycle',
-          id,
-        )
-      ).status,
-    ).toBe(200)
-    expect(client.continueCycle).toHaveBeenCalledWith(
-      'server-token-only',
-      id,
-      3,
-      key,
-      expect.any(String),
-    )
-    for (const [body, extra] of [
-      [undefined, { 'if-match': '"3"' }],
-      [undefined, { 'idempotency-key': key }],
-      [{ cycleNumber: 9 }, headers],
-    ] as const) {
-      expect(
-        (
-          await supportPlanActionHandler(
-            request('POST', body, extra),
-            'continueCycle',
-            id,
-          )
-        ).status,
-      ).toBe(400)
-    }
-    expect(client.continueCycle).toHaveBeenCalledTimes(1)
   })
   it('reviews and applies saved preferences only with If-Match, the exact revision body and (to apply) a key', async () => {
     const body = { personalizationRevision: 4 }
