@@ -14,7 +14,7 @@
 [![React Native](https://img.shields.io/badge/React_Native-0.86-2F5A53?style=flat-square&logo=react&logoColor=white)](https://reactnative.dev/)
 [![TypeScript strict](https://img.shields.io/badge/TypeScript-strict-D9A35B?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Playwright](https://img.shields.io/badge/Tested_with-Vitest_·_Playwright-D9A35B?style=flat-square&logo=playwright&logoColor=white)](https://playwright.dev/)
-[![SEP490 Fall 2026](https://img.shields.io/badge/Capstone-SEP490_Fall_2026-5B7C99?style=flat-square)](#-capstone-project)
+[![Website](https://img.shields.io/badge/Website-mentalbridge.online-5B7C99?style=flat-square)](https://mentalbridge.online)
 
 **[Apps](#-apps)** · **[What users can do](#-what-users-can-do)** · **[Getting started](#-getting-started)** · **[Documentation](#-documentation)** · **[Backend repo](https://github.com/NgyenKhoi/mentalbridge-backend)**
 
@@ -125,19 +125,20 @@ mentalbridge-frontend/
 
 The HTML context-diagram files at the repository root and the design artifacts inside the application are references. The executable Next.js application is the source of truth for implemented UI behavior.
 
-## 🎓 Capstone project
+## 🌱 Project status
+
+MentalBridge is in active development and is maintained by Vũ Hữu Nguyên Khôi.
 
 | | |
 | --- | --- |
-| Course | SEP490 Capstone Project, Software Engineering, Fall 2026 |
-| Supervisor | Lê Thị Bích Tra |
-| Team | Vũ Hữu Nguyên Khôi (leader) · Trần Hồ Thảo Nguyên · Phan Thị Ngọc Quyên · Nguyễn Hữu Hoàng Vũ · Nguyễn Phương Thảo |
-| Project tracking | Jira project `MB` |
+| Website | [mentalbridge.online](https://mentalbridge.online) |
+| Contact | [hello@mentalbridge.online](mailto:hello@mentalbridge.online) |
+| Earlier contributions | Credited in the Git history |
 
 ## 📄 License
 
 See [LICENSE](LICENSE).
 
 <div align="center">
-<sub>Made with care by the MentalBridge team 🌱</sub>
+<sub>Made with care for MentalBridge 🌱</sub>
 </div>
