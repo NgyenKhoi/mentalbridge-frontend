@@ -3,6 +3,7 @@ import type { NextRequest } from 'next/server'
 import {
   correlationIdFrom,
   identityErrorResponse,
+  RotatedSessionError,
   localProblem,
   noContentResponse,
 } from '@/lib/auth/bff-response'
@@ -11,7 +12,12 @@ import {
   clearSessionCookies,
   readSessionCredentials,
 } from '@/lib/auth/session-cookies'
-import { RefreshFailedError, renewAccess } from '@/lib/auth/session-service'
+import {
+  isDependencyFailure,
+  RefreshFailedError,
+  renewAccess,
+} from '@/lib/auth/session-service'
+import type { TokenPair } from '@/features/auth/api/identity-contract'
 
 export async function POST(request: NextRequest) {
   const correlationId = correlationIdFrom(request)
@@ -29,11 +35,11 @@ export async function POST(request: NextRequest) {
   if (!credentials.accessToken && !credentials.refreshToken) {
     response = noContentResponse(correlationId)
   } else {
+    let rotatedTokens: TokenPair | undefined
     try {
-      const { accessToken, refreshToken } = await renewAccess(
-        credentials,
-        correlationId,
-      )
+      const session = await renewAccess(credentials, correlationId)
+      rotatedTokens = session.rotatedTokens
+      const { accessToken, refreshToken } = session
       if (refreshToken) {
         await identityClient.logout(accessToken, refreshToken, correlationId)
         response = noContentResponse(correlationId)
@@ -41,6 +47,13 @@ export async function POST(request: NextRequest) {
         response = unconfirmed()
       }
     } catch (error) {
+      // After rotation the browser must keep the new pair, or nothing can revoke that family later.
+      if (rotatedTokens && isDependencyFailure(error)) {
+        return identityErrorResponse(
+          new RotatedSessionError(error, rotatedTokens),
+          correlationId,
+        )
+      }
       response =
         error instanceof RefreshFailedError
           ? unconfirmed()

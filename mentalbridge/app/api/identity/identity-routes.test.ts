@@ -917,6 +917,45 @@ describe('Identity BFF route handlers', () => {
       expect(actionCall(upstream).authorization).toBe('Bearer rotated-access')
     })
 
+    it.each([
+      ['logout', logout, '/api/identity/logout'],
+      ['logout-all', logoutAll, '/api/identity/logout-all'],
+    ] as const)(
+      'keeps the rotated session for a retry when %s revocation hits an outage',
+      async (_name, handler, path) => {
+        vi.stubGlobal(
+          'fetch',
+          renewingUpstream(
+            'g'.repeat(43),
+            jsonResponse(
+              {
+                type: '/problems/identity-unavailable',
+                title: 'Unavailable',
+                status: 503,
+                code: 'IDENTITY_UNAVAILABLE',
+                correlationId,
+              },
+              503,
+              'application/problem+json',
+            ),
+          ),
+        )
+
+        const response = await handler(
+          request(path, {
+            method: 'POST',
+            cookies: { [REFRESH_COOKIE_NAME]: `${path}`.padEnd(43, 'h') },
+          }),
+        )
+
+        expect(response.status).toBe(503)
+        expect(setCookieHeader(response)).toContain(
+          `mentalbridge_refresh=${'g'.repeat(43)}`,
+        )
+        expect(setCookieHeader(response)).not.toContain('Max-Age=0')
+      },
+    )
+
     it('keeps LOGOUT_REVOCATION_UNCONFIRMED when the refresh is rejected', async () => {
       vi.stubGlobal(
         'fetch',
