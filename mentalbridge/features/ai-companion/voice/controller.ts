@@ -43,6 +43,15 @@ const codeOf = (error: unknown) =>
       ? 'MIC_DENIED'
       : 'VOICE_UNAVAILABLE'
 
+// companion-voice-policy-v1: a temporary network loss may keep a call reconnecting for 30 seconds.
+const POLL_OUTAGE_MS = 30_000
+const transient = (error: unknown) =>
+  error instanceof VoiceError &&
+  error.code !== 'INVALID_RESPONSE' &&
+  (error.status === undefined
+    ? error.code === 'VOICE_UNAVAILABLE'
+    : error.status === 429 || error.status >= 500)
+
 export class VoiceController {
   private view: VoiceView = {
     phase: 'loading',
@@ -65,6 +74,7 @@ export class VoiceController {
   private preview: AbortController | undefined
   private polling: ReturnType<typeof setInterval> | undefined
   private reading = false
+  private failingSince: number | undefined
   constructor(
     private readonly api: Api = voiceClient,
     private readonly makeMedia: () => Media = () => new LiveKitVoiceMedia(),
@@ -316,6 +326,7 @@ export class VoiceController {
   }
   private poll() {
     clearInterval(this.polling)
+    this.failingSince = undefined
     this.polling = setInterval(() => {
       void this.readSession()
     }, 2000)
@@ -335,6 +346,7 @@ export class VoiceController {
           (previous.contextMode ?? 'VOICE_ONLY')
       )
         throw new VoiceError('INVALID_RESPONSE')
+      this.failingSince = undefined
       this.update({ session })
       if (terminal(session)) {
         this.media?.close()
@@ -351,6 +363,10 @@ export class VoiceController {
         await this.end()
     } catch (error) {
       if (this.current(epoch)) {
+        if (this.view.phase !== 'ending' && transient(error)) {
+          this.failingSince ??= Date.now()
+          if (Date.now() - this.failingSince < POLL_OUTAGE_MS) return
+        }
         this.media?.close()
         if (this.view.phase === 'ending')
           this.update({ error: 'OUTCOME_UNKNOWN' })

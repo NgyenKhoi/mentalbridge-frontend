@@ -40,7 +40,13 @@ async function read<K extends keyof Responses>(
   try {
     value = await response.json()
   } catch {
-    throw new VoiceError('INVALID_RESPONSE')
+    // A gateway's own error page on a read is an outage, not a broken contract.
+    throw new VoiceError(
+      !command && response.status >= 500
+        ? 'VOICE_UNAVAILABLE'
+        : 'INVALID_RESPONSE',
+      response.status,
+    )
   }
   if (!response.ok)
     throw new VoiceError(
@@ -50,6 +56,7 @@ async function read<K extends keyof Responses>(
         typeof value.code === 'string'
         ? value.code
         : 'VOICE_UNAVAILABLE',
+      response.status,
     )
   return decode(kind, value)
 }
