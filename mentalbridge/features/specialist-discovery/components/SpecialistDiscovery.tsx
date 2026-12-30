@@ -208,8 +208,11 @@ export default function SpecialistDiscovery({
     [modality, supportArea, timezone],
   )
 
+  // Only the newest list read may write; an older filter or page must not land on it.
+  const listRequest = useRef(0)
   const load = useCallback(
     async (cursor?: string) => {
+      const request = ++listRequest.current
       if (cursor) setLoadingMore(true)
       else setLoading(true)
       setError('')
@@ -218,6 +221,7 @@ export default function SpecialistDiscovery({
           ...filters,
           ...(cursor ? { cursor } : {}),
         })
+        if (request !== listRequest.current) return
         setPage(result)
         setItems((current) =>
           cursor ? [...current, ...result.items] : result.items,
@@ -235,14 +239,17 @@ export default function SpecialistDiscovery({
             )
             .catch(() => undefined)
       } catch (caught) {
+        if (request !== listRequest.current) return
         setError(discoveryError(caught))
         if (!cursor) {
           setPage(null)
           setItems([])
         }
       } finally {
-        setLoading(false)
-        setLoadingMore(false)
+        if (request === listRequest.current) {
+          setLoading(false)
+          setLoadingMore(false)
+        }
       }
     },
     [filters],

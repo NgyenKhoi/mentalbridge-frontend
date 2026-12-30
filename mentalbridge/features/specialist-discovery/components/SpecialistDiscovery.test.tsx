@@ -985,4 +985,37 @@ describe('SpecialistDiscovery', () => {
       expect(mamAssist.askBook).toHaveBeenCalledTimes(1)
     })
   })
+
+  it('does not append an older page to a list refreshed in the meantime', async () => {
+    const user = userEvent.setup()
+    let arrive: (value: unknown) => void = () => {}
+    discoveryClient.list
+      .mockResolvedValueOnce({ ...page('FREE'), nextCursor: 'c2' })
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            arrive = resolve
+          }),
+      )
+      .mockResolvedValue({ ...page('FREE'), nextCursor: 'c2' })
+    renderDiscovery()
+    await screen.findByRole('heading', { name: 'Chuyên gia An' })
+
+    await user.click(screen.getByRole('button', { name: /Xem thêm/ }))
+    act(() => {
+      window.dispatchEvent(new Event('focus'))
+    })
+    await waitFor(() => expect(discoveryClient.list).toHaveBeenCalledTimes(3))
+    await act(async () =>
+      arrive({
+        ...page('FREE'),
+        items: [{ ...item, specialistAccountId: 'x', displayName: 'Cũ' }],
+      }),
+    )
+
+    expect(
+      screen.queryByRole('heading', { name: 'Cũ' }),
+    ).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Xem thêm/ })).toBeEnabled()
+  })
 })
