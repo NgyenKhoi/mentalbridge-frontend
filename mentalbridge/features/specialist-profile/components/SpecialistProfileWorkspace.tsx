@@ -121,15 +121,29 @@ export default function SpecialistProfileWorkspace() {
       .own()
       .then(async (result) => {
         if (!active) return
+        // An unread amendment must block editing: saving over it would replace the pending draft.
+        let current: Awaited<
+          ReturnType<typeof browserConsultation.ownAmendment>
+        > | null = null
+        if (result.data.approvalStatus === 'APPROVED') {
+          try {
+            current = await browserConsultation.ownAmendment()
+          } catch {
+            if (active)
+              setError(
+                'Chưa thể tải bản chỉnh sửa đang chờ. Hãy thử lại trước khi sửa hồ sơ.',
+              )
+            return
+          }
+          if (!active) return
+        }
         setProfile(result.data)
         setDocumentsLoading(true)
         setEtag(result.etag)
         setForm(result.data)
         setSavedForm(result.data)
         let editable: SpecialistProfileInput = result.data
-        if (result.data.approvalStatus === 'APPROVED') {
-          const current = await browserConsultation.ownAmendment()
-          if (!active) return
+        if (current) {
           const pending = current.data.amendment
           if (pending && !['APPROVED', 'CANCELLED'].includes(pending.status)) {
             setAmendment(pending)
@@ -529,7 +543,9 @@ export default function SpecialistProfileWorkspace() {
                         Bản chỉnh sửa (
                         {amendment.status === 'DRAFT'
                           ? 'Chưa gửi duyệt'
-                          : 'Chờ xét duyệt'}
+                          : amendment.status === 'REJECTED'
+                            ? 'Cần điều chỉnh'
+                            : 'Chờ xét duyệt'}
                         )
                       </span>
                     )}
