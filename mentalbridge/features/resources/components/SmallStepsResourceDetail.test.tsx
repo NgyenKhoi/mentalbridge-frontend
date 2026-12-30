@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from '@testing-library/react'
+import { act, render, screen, fireEvent } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import { SmallStepsResourceDetail } from './SmallStepsResourceDetail'
@@ -108,6 +108,25 @@ describe('SmallStepsResourceDetail', () => {
     fireEvent.click(completeBtn)
 
     expect(handleConfirm).toHaveBeenCalled()
+  })
+
+  it('MB-1681 does not show completed when the save failed, and says why', async () => {
+    render(
+      <SmallStepsResourceDetail
+        resource={mockResource}
+        message="Chưa thể lưu tiến độ."
+        onRecord={vi.fn().mockResolvedValue(false)}
+        onConfirmCompletion={vi.fn().mockResolvedValue(false)}
+      />,
+    )
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Hoàn thành ngay/i }))
+    })
+    expect(screen.queryByText(/Hoàn thành xuất sắc/)).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: /Hoàn thành ngay/i }),
+    ).toBeEnabled()
+    expect(screen.getByRole('alert')).toHaveTextContent('Chưa thể lưu tiến độ.')
   })
 
   it('moves the audio timeline with the keyboard', () => {

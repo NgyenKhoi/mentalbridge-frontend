@@ -161,4 +161,31 @@ describe('SleepRoutineResourceDetail', () => {
       fireEvent.click(step2Btn)
     })
   })
+
+  it('MB-1681 does not show completed when the save failed, and says why', async () => {
+    const onConfirmCompletion = vi.fn().mockResolvedValue(false)
+    render(
+      <SleepRoutineResourceDetail
+        resource={mockResource}
+        backHref="/support-plan"
+        backLabel="Quay lại kế hoạch hỗ trợ"
+        status="IN_PROGRESS"
+        progressLoadState="ready"
+        saving={false}
+        message="Chưa thể lưu tiến độ."
+        onConfirmCompletion={onConfirmCompletion}
+      />,
+    )
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Đánh dấu hoàn thành' }),
+      )
+    })
+    expect(screen.queryByText('Đã hoàn thành')).not.toBeInTheDocument()
+    expect(screen.getByText('0/3 hoàn thành')).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Đánh dấu hoàn thành' }),
+    ).toBeEnabled()
+    expect(screen.getByRole('alert')).toHaveTextContent('Chưa thể lưu tiến độ.')
+  })
 })

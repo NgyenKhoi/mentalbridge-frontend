@@ -172,6 +172,12 @@
   color: #7b8f85;
 }
 
+.saveError {
+  color: #923a2e;
+  font-size: 13px;
+  font-weight: 600;
+}
+
 .completeBtn {
   display: inline-flex;
   align-items: center;
