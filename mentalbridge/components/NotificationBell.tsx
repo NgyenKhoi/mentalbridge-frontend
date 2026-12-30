@@ -15,6 +15,7 @@ import {
   ACHIEVEMENT_RECHECK_EVENT,
   noteAchievementNoticeShown,
 } from '@/features/achievements/achievement-celebration'
+import { useAccountId } from '@/features/auth/components/AccountScope'
 import { NOTIFICATIONS_RELOAD_EVENT } from '@/lib/api/achievement-evaluation'
 import { useFeedback } from '@/components/ui/FeedbackProvider'
 import {
@@ -62,6 +63,7 @@ export default function NotificationBell({
   children: ReactNode
 }) {
   const { showNotificationToast, showActionToast } = useFeedback()
+  const accountId = useAccountId()
   const [items, setItems] = useState<Notification[]>([])
   const [unread, setUnread] = useState(0)
   const [loaded, setLoaded] = useState(false)
@@ -116,7 +118,7 @@ export default function NotificationBell({
             if (window.location.pathname.startsWith('/achievements'))
               window.dispatchEvent(new Event(ACHIEVEMENT_RECHECK_EVENT))
             // The toast replaces the gallery's own first celebration of it.
-            else noteAchievementNoticeShown()
+            else noteAchievementNoticeShown(accountId)
           }
           if (before !== null && page.unreadCount > before) {
             const newest =
@@ -154,7 +156,7 @@ export default function NotificationBell({
       inflight.current = false
       setLoaded(true)
     },
-    [showNotificationToast],
+    [showNotificationToast, accountId],
   )
 
   // Push, not polling: the socket pointer refetches at once. A pointer sent

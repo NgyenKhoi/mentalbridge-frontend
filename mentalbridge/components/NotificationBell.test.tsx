@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ACHIEVEMENT_RECHECK_EVENT } from '@/features/achievements/achievement-celebration'
 import { NOTIFICATIONS_RELOAD_EVENT } from '@/lib/api/achievement-evaluation'
+import { AccountScope } from '@/features/auth/components/AccountScope'
 import NotificationBell, {
   NOTIFICATIONS_UPDATED_EVENT,
 } from './NotificationBell'
@@ -72,6 +73,11 @@ function renderBell() {
     <NotificationBell viewAllHref="/specialist/notifications" className="btn">
       <svg />
     </NotificationBell>,
+    {
+      wrapper: ({ children }) => (
+        <AccountScope accountId="user-1">{children}</AccountScope>
+      ),
+    },
   )
 }
 
@@ -293,7 +299,7 @@ describe('NotificationBell', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
       // The gallery will not celebrate this unlock a second time.
       expect(
-        localStorage.getItem('mentalbridge_achievement_notice_shown'),
+        localStorage.getItem('mentalbridge_achievement_notice_shown:user-1'),
       ).toBe('1')
     })
 

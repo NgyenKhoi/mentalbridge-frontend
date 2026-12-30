@@ -10,8 +10,9 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   ACHIEVEMENT_RECHECK_EVENT,
-  SEEN_ACHIEVEMENTS_KEY,
+  seenAchievementsKey,
 } from '../achievement-celebration'
+import { AccountScope } from '@/features/auth/components/AccountScope'
 import { gardenFixture } from '../testing/garden-fixture'
 import AchievementGallery from './AchievementGallery'
 
@@ -28,6 +29,10 @@ vi.mock('next/dynamic', () => ({
       return <div role="img" aria-label="Khu vườn 3D tương tác" />
     },
 }))
+
+const wrapper = ({ children }: { children: React.ReactNode }) => (
+  <AccountScope accountId="user-1">{children}</AccountScope>
+)
 
 function sample() {
   const collection = gardenFixture(false)
@@ -66,7 +71,7 @@ describe('AchievementGallery', () => {
   })
 
   it('renders factual earned, unavailable and deferred states without clinical claims', async () => {
-    render(<AchievementGallery />)
+    render(<AchievementGallery />, { wrapper })
     await screen.findByRole('heading', { name: 'Dấu mốc của bạn' })
     await screen.findByRole('heading', { name: 'Trang viết đầu tiên' })
     expect(screen.getByLabelText('4 dấu mốc đã ghi nhận')).toBeVisible()
@@ -83,7 +88,7 @@ describe('AchievementGallery', () => {
 
   it('retries unavailable sources without showing stale progress', async () => {
     const user = userEvent.setup()
-    render(<AchievementGallery />)
+    render(<AchievementGallery />, { wrapper })
     const title = await screen.findByRole('heading', {
       name: 'Lắng nghe cảm xúc đầu tiên',
     })
@@ -103,7 +108,7 @@ describe('AchievementGallery', () => {
         collection: { ...sample(), visibilityState },
         etag: '"0"',
       })
-      render(<AchievementGallery />)
+      render(<AchievementGallery />, { wrapper })
       await screen.findByRole('heading', { name: 'Trang viết đầu tiên' })
       expect(screen.queryByRole('switch')).not.toBeInTheDocument()
       expect(
@@ -116,7 +121,7 @@ describe('AchievementGallery', () => {
   it('recovers after a failed collection read', async () => {
     api.getAchievements.mockRejectedValueOnce(new Error('unavailable'))
     const user = userEvent.setup()
-    render(<AchievementGallery />)
+    render(<AchievementGallery />, { wrapper })
     await screen.findByRole('heading', { name: 'Chưa thể mở bộ sưu tập' })
     await user.click(screen.getByRole('button', { name: 'Thử lại' }))
     expect(
@@ -125,7 +130,7 @@ describe('AchievementGallery', () => {
   })
 
   it('mounts the garden and counts only objects actually unlocked', async () => {
-    render(<AchievementGallery />)
+    render(<AchievementGallery />, { wrapper })
     expect(
       await screen.findByRole('img', { name: 'Khu vườn 3D tương tác' }),
     ).toBeVisible()
@@ -136,7 +141,7 @@ describe('AchievementGallery', () => {
 
   it('filters by factual state and supports arrow-key tab navigation', async () => {
     const user = userEvent.setup()
-    render(<AchievementGallery />)
+    render(<AchievementGallery />, { wrapper })
     const earned = await screen.findByRole('tab', { name: /Đã có/ })
     await user.click(earned)
     expect(screen.getByText('Hiển thị 4/21 dấu mốc')).toBeVisible()
@@ -154,7 +159,7 @@ describe('AchievementGallery', () => {
         vi.fn(() => ({ matches: reducedMotion })),
       )
       const user = userEvent.setup()
-      render(<AchievementGallery />)
+      render(<AchievementGallery />, { wrapper })
       const replay = await screen.findByRole('button', {
         name: 'Phát lại nảy mầm: Trang viết đầu tiên',
       })
@@ -176,10 +181,10 @@ describe('AchievementGallery', () => {
   )
 
   it('baselines old achievements on the first read, then celebrates a later new owner fact', async () => {
-    render(<AchievementGallery />)
+    render(<AchievementGallery />, { wrapper })
     await screen.findByRole('heading', { name: 'Trang viết đầu tiên' })
     expect(
-      JSON.parse(localStorage.getItem(SEEN_ACHIEVEMENTS_KEY)!),
+      JSON.parse(localStorage.getItem(seenAchievementsKey('user-1'))!),
     ).toHaveLength(4)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     const next = sample()
@@ -201,14 +206,14 @@ describe('AchievementGallery', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
     )
     expect(
-      JSON.parse(localStorage.getItem(SEEN_ACHIEVEMENTS_KEY)!),
+      JSON.parse(localStorage.getItem(seenAchievementsKey('user-1'))!),
     ).toHaveLength(5)
   })
 
   it('accepts the whole celebration queue at once', async () => {
     vi.useFakeTimers()
-    localStorage.setItem(SEEN_ACHIEVEMENTS_KEY, '[]')
-    render(<AchievementGallery />)
+    localStorage.setItem(seenAchievementsKey('user-1'), '[]')
+    render(<AchievementGallery />, { wrapper })
     await act(async () => {
       await Promise.resolve()
     })
@@ -221,26 +226,28 @@ describe('AchievementGallery', () => {
     })
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(
-      JSON.parse(localStorage.getItem(SEEN_ACHIEVEMENTS_KEY)!),
+      JSON.parse(localStorage.getItem(seenAchievementsKey('user-1'))!),
     ).toHaveLength(4)
     vi.useRealTimers()
   })
 
   it('does not celebrate a hidden collection even if its facts are new', async () => {
-    localStorage.setItem(SEEN_ACHIEVEMENTS_KEY, '[]')
+    localStorage.setItem(seenAchievementsKey('user-1'), '[]')
     api.getAchievements.mockResolvedValue({
       collection: { ...sample(), visibilityState: 'HIDDEN' },
       etag: '"1"',
     })
-    render(<AchievementGallery />)
+    render(<AchievementGallery />, { wrapper })
     await screen.findByRole('heading', { name: 'Trang viết đầu tiên' })
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(JSON.parse(localStorage.getItem(SEEN_ACHIEVEMENTS_KEY)!)).toEqual([])
+    expect(
+      JSON.parse(localStorage.getItem(seenAchievementsKey('user-1'))!),
+    ).toEqual([])
   })
 
   it('honors a shell highlight deep link', async () => {
     nav.query = 'highlight=resource.variety-3'
-    render(<AchievementGallery />)
+    render(<AchievementGallery />, { wrapper })
     const story = await screen.findByRole('region', {
       name: 'Chi tiết dấu mốc',
     })
@@ -256,7 +263,7 @@ describe('AchievementGallery', () => {
 
   it('focuses and marks the highlighted flower, scrolled into view', async () => {
     nav.query = 'highlight=resource.variety-3'
-    render(<AchievementGallery />)
+    render(<AchievementGallery />, { wrapper })
     const card = await waitFor(() => {
       const element = document.getElementById(
         'achievement-card-resource.variety-3',
@@ -287,7 +294,7 @@ describe('AchievementGallery', () => {
 
   it('handles the same highlight link again after the param was dropped', async () => {
     nav.query = 'highlight=resource.variety-3'
-    const { rerender } = render(<AchievementGallery />)
+    const { rerender } = render(<AchievementGallery />, { wrapper })
     const id = 'achievement-card-resource.variety-3'
     await waitFor(() =>
       expect(document.getElementById(id)).toHaveAttribute(
@@ -318,7 +325,7 @@ describe('AchievementGallery', () => {
 
   it('ignores a highlight for an unknown flower', async () => {
     nav.query = 'highlight=nope.unknown'
-    render(<AchievementGallery />)
+    render(<AchievementGallery />, { wrapper })
     await screen.findByRole('heading', { name: 'Trang viết đầu tiên' })
     expect(
       screen.queryByRole('region', { name: 'Chi tiết dấu mốc' }),
@@ -333,7 +340,7 @@ describe('AchievementGallery', () => {
       collection: gardenFixture(false),
       etag: '"0"',
     })
-    render(<AchievementGallery />)
+    render(<AchievementGallery />, { wrapper })
     expect(
       await screen.findByRole('button', { name: 'Xem đóa hoa vừa nở' }),
     ).toBeDisabled()
