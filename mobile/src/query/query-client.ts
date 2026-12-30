@@ -19,9 +19,14 @@ export function createQueryClient(): QueryClient {
       queries: {
         staleTime: 30_000,
         retry: shouldRetryQuery,
+        // Offline requests fail as NETWORK_ERROR instead of pausing; 'always' turns reconnect refetch off unless set.
+        networkMode: 'always',
+        refetchOnReconnect: true,
       },
       mutations: {
         retry: false,
+        // A paused write would lock the screen and replay later without a user action.
+        networkMode: 'always',
       },
     },
   })

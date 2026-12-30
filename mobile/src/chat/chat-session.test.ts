@@ -272,6 +272,48 @@ it('a delayed send decision cannot override a newer authoritative closed state',
   expect(value.session.snapshot().eligibility?.sendAllowed).not.toBe(true)
   value.session.stop()
 })
+it.each(['send first', 'poll first'])(
+  'poll overlapping a send neither drops the message nor closes the socket (%s)',
+  async (order) => {
+    const value = setup()
+    await ready(value)
+    const reads: (() => void)[] = []
+    jest.mocked(value.api.eligibility).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          reads.push(() => resolve({ ...eligibility }))
+        }),
+    )
+    let send: Promise<boolean>
+    if (order === 'send first') {
+      send = value.session.send('overlapping send')
+      await flush()
+      jest.advanceTimersByTime(10_000)
+    } else {
+      jest.advanceTimersByTime(10_000)
+      await flush()
+      send = value.session.send('overlapping send')
+    }
+    await flush()
+    // Resolve in issue order so the earlier read is the superseded one.
+    while (reads.length) {
+      reads.shift()!()
+      await flush()
+    }
+    expect(await send).toBe(true)
+    expect(
+      value.sockets[0]!.commands.some(
+        (item) => item.commandType === 'message.send',
+      ),
+    ).toBe(true)
+    expect(value.sockets[0]!.disconnect).not.toHaveBeenCalled()
+    expect(value.session.snapshot()).toMatchObject({
+      phase: 'ready',
+      issue: null,
+    })
+    value.session.stop()
+  },
+)
 it('missing authoritative ready frame triggers bounded reconnect rather than enabling sends', async () => {
   const value = setup()
   value.session.start()

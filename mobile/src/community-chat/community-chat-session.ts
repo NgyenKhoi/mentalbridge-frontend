@@ -47,6 +47,7 @@ export class CommunityChatSession {
   private active = false
   private socket: CommunitySocket | undefined
   private heartbeat: ReturnType<typeof setInterval> | undefined
+  private retry: ReturnType<typeof setTimeout> | undefined
   private listeners = new Set<() => void>()
   private waits = new Set<() => void>()
   private pending: PendingSend | undefined
@@ -86,6 +87,7 @@ export class CommunityChatSession {
     this.waits.clear()
   }
   stop() {
+    clearTimeout(this.retry)
     this.active = false
     this.generation++
     this.close()
@@ -104,6 +106,10 @@ export class CommunityChatSession {
       [401, 403, 404].includes(error.status ?? 0)
     )
       this.pending = undefined
+    const denied =
+      error instanceof ApiError &&
+      ([401, 403, 404].includes(error.status ?? 0) ||
+        ['TARGET_UNAVAILABLE', 'UNAUTHENTICATED', 'FORBIDDEN'].includes(code))
     this.active = false
     this.generation++
     this.close()
@@ -113,8 +119,12 @@ export class CommunityChatSession {
       issue: code,
       unconfirmed: !!this.pending,
     })
+    // The server cuts the socket when its token expires or the network changes; the screen stops this session in the background.
+    clearTimeout(this.retry)
+    if (!denied) this.retry = setTimeout(() => void this.start(), 5000)
   }
   async start(): Promise<void> {
+    clearTimeout(this.retry)
     if (this.active) return
     this.active = true
     const generation = ++this.generation

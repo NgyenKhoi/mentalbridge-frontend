@@ -361,3 +361,39 @@ it('reauthorizes before continuing cursor pages and never turns ACK or malformed
   expect(session.snapshot().phase).toBe('unavailable')
   expect(session.snapshot().messages).toEqual([])
 })
+it('restarts with a fresh credential after a server disconnect, not after TARGET_UNAVAILABLE, and not after stop()', async () => {
+  jest.useFakeTimers()
+  try {
+    const { api, session, socket } = fixture()
+    await session.start()
+    socket().fire('disconnect')
+    expect(session.snapshot().phase).toBe('unavailable')
+    await jest.advanceTimersByTimeAsync(5000)
+    expect(api.credential).toHaveBeenCalledTimes(2)
+    expect(session.snapshot().phase).toBe('ready')
+
+    socket().fire('disconnect')
+    session.stop()
+    await jest.advanceTimersByTimeAsync(5000)
+    expect(api.credential).toHaveBeenCalledTimes(2)
+
+    await session.start()
+    api.conversation.mockRejectedValueOnce(
+      new ApiError({
+        code: 'TARGET_UNAVAILABLE',
+        status: 404,
+        message: 'Unavailable',
+      }),
+    )
+    socket().fire(
+      'community.event',
+      event('community.conversation.invalidated', { conversationId: id }),
+    )
+    await flush()
+    expect(session.snapshot().phase).toBe('unavailable')
+    await jest.advanceTimersByTimeAsync(5000)
+    expect(api.credential).toHaveBeenCalledTimes(3)
+  } finally {
+    jest.useRealTimers()
+  }
+})

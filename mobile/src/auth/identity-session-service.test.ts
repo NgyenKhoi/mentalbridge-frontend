@@ -68,6 +68,8 @@ function createCredentialStore(): jest.Mocked<CredentialStore> {
     getCredentials: jest.fn(),
     getRefreshToken: jest.fn(),
     setCredentials: jest.fn(),
+    getRotationKey: jest.fn(),
+    setRotationKey: jest.fn(),
   }
 }
 
@@ -386,5 +388,83 @@ describe('Identity mobile session lifecycle', () => {
       service.changePassword('wrong-password', 'another-correct-password'),
     ).rejects.toMatchObject({ code: 'INVALID_CREDENTIALS' })
     expect(credentials.clear).not.toHaveBeenCalled()
+  })
+
+  it('runs the before-clear hook after the password change and before clearing credentials', async () => {
+    const { api, credentials, service } = setup()
+    const order: string[] = []
+    api.changePassword.mockImplementation(async () => {
+      order.push('changed')
+    })
+    credentials.clear.mockImplementation(async () => {
+      order.push('cleared')
+    })
+
+    await service.changePassword(
+      'correct-password',
+      'new-password',
+      async () => {
+        order.push('hook')
+      },
+    )
+
+    expect(order).toEqual(['changed', 'hook', 'cleared'])
+  })
+
+  it('a new service instance reuses the stored key for the same refresh token', async () => {
+    let stored: StoredCredentials | null = activeCredentials
+    let rotation: { token: string; key: string } | null = null
+    const credentials: CredentialStore = {
+      clear: async () => {
+        stored = null
+        rotation = null
+      },
+      getAccessToken: async () => stored?.accessToken ?? null,
+      getRefreshToken: async () => stored?.refreshToken ?? null,
+      getCredentials: async () => stored,
+      setCredentials: async (value) => {
+        stored = value
+        rotation = null
+      },
+      getRotationKey: async (token) =>
+        rotation?.token === token ? rotation.key : null,
+      setRotationKey: async (token, key) => {
+        rotation = { token, key }
+      },
+    }
+    const api = createApi()
+    api.refresh
+      .mockRejectedValueOnce(
+        new ApiError({ code: 'REQUEST_TIMEOUT', message: 'Timed out' }),
+      )
+      .mockResolvedValueOnce(rotatedTokenPair)
+    api.getCurrentAccount.mockResolvedValue(userAccount)
+    const killed = createSessionService({
+      api,
+      credentials,
+      createIdempotencyKey: () => 'k1',
+      now: () => now,
+    })
+    await expect(killed.refresh()).rejects.toMatchObject({
+      code: 'REQUEST_TIMEOUT',
+    })
+
+    const restarted = createSessionService({
+      api,
+      credentials,
+      createIdempotencyKey: () => 'k2',
+      now: () => now,
+    })
+    await expect(restarted.refresh()).resolves.toMatchObject({
+      session: { role: 'USER' },
+    })
+    expect(api.refresh.mock.calls).toEqual([
+      [refreshToken, 'k1'],
+      [refreshToken, 'k1'],
+    ])
+    expect(stored).toMatchObject({ refreshToken: rotatedRefreshToken })
+    await expect(
+      credentials.getRotationKey(rotatedRefreshToken),
+    ).resolves.toBeNull()
   })
 })
