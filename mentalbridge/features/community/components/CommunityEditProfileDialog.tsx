@@ -29,8 +29,6 @@ export type CustomProfileMetadata = {
   bio?: string
   handle?: string
   energyStatus?: string
-  allowEncouragement?: boolean
-  hideFromSearch?: boolean
   coverTheme?: string
   coverImage?: string
 }
@@ -111,13 +109,6 @@ function CommunityEditProfileForm({
   // Start from what the member saved: an untouched dialog must not save words they never chose.
   const [bio, setBio] = useState(metadata.bio ?? '')
   const [energyStatus, setEnergyStatus] = useState(metadata.energyStatus ?? '')
-  const [allowEncouragement, setAllowEncouragement] = useState(
-    metadata.allowEncouragement ?? true,
-  )
-  const [hideFromSearch, setHideFromSearch] = useState(
-    metadata.hideFromSearch ?? false,
-  )
-
   const [avatarPreset, setAvatarPreset] =
     useState<CommunityAvatarPreset | null>(profile.member.avatarPreset)
   const [avatarImage, setAvatarImage] = useState<string | null>(
@@ -224,8 +215,6 @@ function CommunityEditProfileForm({
         bio: bio.trim(),
         handle: handle.trim(),
         energyStatus: energyStatus || undefined,
-        allowEncouragement,
-        hideFromSearch,
         coverTheme,
         coverImage: coverImage || undefined,
       }
@@ -586,47 +575,6 @@ function CommunityEditProfileForm({
             </div>
           </div>
         )}
-      </div>
-
-      {/* Boundaries & Privacy */}
-      <div className={styles.privacyTogglesList}>
-        <div className={styles.privacyToggleRow}>
-          <div className={styles.privacyToggleText}>
-            <strong>Cho phép bạn đồng hành gửi lời động viên</strong>
-            <small>
-              Các thành viên có thể gửi tin nhắn tích cực mà không cần kết bạn
-            </small>
-          </div>
-          <button
-            type="button"
-            className={`${styles.switchToggle} ${
-              allowEncouragement ? styles.switchToggleActive : ''
-            }`}
-            onClick={() => setAllowEncouragement((v) => !v)}
-            aria-label="Bật tắt gửi lời động viên"
-          >
-            <span className={styles.switchHandle} />
-          </button>
-        </div>
-
-        <div className={styles.privacyToggleRow}>
-          <div className={styles.privacyToggleText}>
-            <strong>Ẩn khỏi danh sách tìm kiếm công khai</strong>
-            <small>
-              Chỉ người có liên kết hoặc bạn bè mới thấy hồ sơ của bạn
-            </small>
-          </div>
-          <button
-            type="button"
-            className={`${styles.switchToggle} ${
-              hideFromSearch ? styles.switchToggleActive : ''
-            }`}
-            onClick={() => setHideFromSearch((v) => !v)}
-            aria-label="Bật tắt ẩn khỏi tìm kiếm"
-          >
-            <span className={styles.switchHandle} />
-          </button>
-        </div>
       </div>
 
       {/* Modal Footer */}
