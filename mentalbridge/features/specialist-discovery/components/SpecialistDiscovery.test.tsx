@@ -1018,4 +1018,35 @@ describe('SpecialistDiscovery', () => {
     ).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Xem thêm/ })).toBeEnabled()
   })
+
+  it('sends the same Idempotency-Key when booking is retried, even after reopening', async () => {
+    const user = userEvent.setup()
+    discoveryClient.list.mockResolvedValue(page('PREMIUM'))
+    appointmentClient.request.mockRejectedValue(new Error('network'))
+    renderDiscovery()
+
+    const book = async () => {
+      await user.click(
+        await screen.findByRole('button', { name: 'Lịch trống' }),
+      )
+      const dialog = await screen.findByRole('dialog')
+      await user.click(await within(dialog).findByRole('radio'))
+      await user.click(within(dialog).getByRole('button', { name: 'Tiếp tục' }))
+      await user.click(
+        within(dialog).getByRole('button', { name: 'Xác nhận đặt lịch' }),
+      )
+      await within(dialog).findByText(
+        'Không thể gửi yêu cầu đặt lịch. Vui lòng thử lại.',
+      )
+      await user.click(within(dialog).getByRole('button', { name: /Đóng/ }))
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+      )
+    }
+    await book()
+    await book()
+
+    const [first, second] = appointmentClient.request.mock.calls
+    expect(second[2]).toBe(first[2])
+  })
 })

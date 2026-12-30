@@ -155,6 +155,7 @@ export default function SpecialistDiscovery({
   // Each badges read gets a number; only the newest may write, so a late retry never lands on another profile.
   const badgeRequest = useRef(0)
   const detailRequest = useRef(0)
+  const bookingKeys = useRef(new Map<string, string>())
   const [detailLoading, setDetailLoading] = useState(false)
   const [detailError, setDetailError] = useState('')
   const [initialTab, setInitialTab] = useState<'profile' | 'slots'>('profile')
@@ -794,6 +795,7 @@ export default function SpecialistDiscovery({
 
       <SpecialistDetailDialog
         key={detailId ?? 'closed'}
+        bookingKeys={bookingKeys}
         avatar={detail ? avatarOf(detail) : null}
         open={detailId !== null}
         item={detail}

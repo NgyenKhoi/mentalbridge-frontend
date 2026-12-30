@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useId, useMemo, useState } from 'react'
+import { useId, useMemo, useState, type RefObject } from 'react'
 import {
   BadgeCheck,
   Check,
@@ -177,6 +177,8 @@ type Props = Readonly<{
   badgesRetrying?: boolean
   onBooked: (slot: DiscoverySlot, name: string) => void
   originatingPlanActionId: string | null
+  /** Unanswered booking keys; held by the page so closing the dialog keeps them. */
+  bookingKeys: RefObject<Map<string, string>>
 }>
 
 export default function SpecialistDetailDialog({
@@ -197,6 +199,7 @@ export default function SpecialistDetailDialog({
   badgesRetrying = false,
   onBooked,
   originatingPlanActionId,
+  bookingKeys,
 }: Props) {
   const { showActionToast } = useFeedback()
   const whyTitleId = useId()
@@ -297,7 +300,11 @@ export default function SpecialistDetailDialog({
     setSubmitting(true)
     setBookingMessage('')
     try {
-      const commandKey = `appointment-${crypto.randomUUID()}`
+      // A retry after a lost response must replay, not ask for the slot again.
+      const command = `${selectedSlot.id}:${selectedSlot.modality}:${originatingPlanActionId ?? ''}`
+      const commandKey =
+        bookingKeys.current.get(command) ?? `appointment-${crypto.randomUUID()}`
+      bookingKeys.current.set(command, commandKey)
       if (originatingPlanActionId) {
         await appointmentBrowserClient.request(
           selectedSlot.id,
@@ -314,6 +321,7 @@ export default function SpecialistDetailDialog({
           commandKey,
         )
       }
+      bookingKeys.current.delete(command)
       showActionToast({
         title: `Đã gửi yêu cầu tới ${item.displayName}`,
         description:
