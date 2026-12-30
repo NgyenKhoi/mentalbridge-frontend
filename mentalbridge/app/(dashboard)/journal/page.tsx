@@ -370,6 +370,8 @@ export default function JournalPage() {
     setModalError('')
     setFieldErrors({})
     setWorking(false)
+    // The abandoned read no longer clears its own spinner.
+    setDetailLoading(false)
     setEditorBaseline(null)
     navigationAllowedRef.current = false
     window.setTimeout(() => triggerRef.current?.focus(), 0)
@@ -667,6 +669,7 @@ export default function JournalPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [planContext, mode])
   async function openDetail(entry: JournalSummary, target: HTMLElement) {
+    const epoch = ++detailEpochRef.current
     setWritingOrigin(null)
     setSavedOrigin(null)
     triggerRef.current = target
@@ -675,18 +678,20 @@ export default function JournalPage() {
     setModalError('')
     try {
       const parsed = await fetchJournalEntry(entry.id)
+      if (detailEpochRef.current !== epoch) return
       setSelected(parsed)
       setText(parsed.content.text)
       setTagText(parsed.tags.join(', '))
       updateMood(parsed.mood)
     } catch (error) {
+      if (detailEpochRef.current !== epoch) return
       setModalError(
         error instanceof Error
           ? error.message
           : 'Không thể tải chi tiết nhật ký.',
       )
     } finally {
-      setDetailLoading(false)
+      if (detailEpochRef.current === epoch) setDetailLoading(false)
     }
   }
   function startEdit() {
