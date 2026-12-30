@@ -297,6 +297,22 @@ describe('appointment video authority and intent', () => {
     expect(screen.queryByText('SDK connected')).not.toBeInTheDocument()
     expect(document.body.innerHTML).not.toContain('private detail')
   })
+  it.each([
+    ['IDENTITY_UNAVAILABLE', 503],
+    ['HTTP_502', 502],
+  ])('MB-1674 keeps the connected call on %s', async (code, status) => {
+    const user = userEvent.setup()
+    view()
+    await user.click(
+      await screen.findByRole('button', { name: 'Tham gia phiên tư vấn' }),
+    )
+    await screen.findByText('SDK connected')
+    api.session.mockRejectedValueOnce(
+      new ApiError({ code, status, message: 'private detail' }),
+    )
+    await user.click(screen.getByRole('button', { name: 'Tải lại phiên' }))
+    expect(screen.getByText('SDK connected')).toBeInTheDocument()
+  })
   it('stops media on a real page departure, never sends a completion command', async () => {
     const user = userEvent.setup()
     view()

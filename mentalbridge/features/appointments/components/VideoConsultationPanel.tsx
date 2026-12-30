@@ -139,14 +139,13 @@ export function VideoSessionPanel({
     try {
       next = await videoBrowserClient.session(appointmentId)
     } catch (caught) {
+      // No reply, throttling or any 5xx (gateway, Identity, Consultation) says nothing about access.
       const temporary =
         caught instanceof ApiError &&
-        [
-          'CONSULTATION_UNAVAILABLE',
-          'CONSULTATION_TIMEOUT',
-          'NETWORK_ERROR',
-          'REQUEST_TIMEOUT',
-        ].includes(caught.code)
+        caught.code !== 'CONSULTATION_MALFORMED_RESPONSE' &&
+        (caught.status === undefined ||
+          caught.status === 429 ||
+          caught.status >= 500)
       if (alive.current && !temporary) {
         latest.current = null
         setSession(null)
