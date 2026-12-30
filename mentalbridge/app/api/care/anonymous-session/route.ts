@@ -1,12 +1,9 @@
 import type { NextRequest } from 'next/server'
 
-import { correlationIdFrom, noContentResponse } from '@/lib/auth/bff-response'
+import { correlationIdFrom } from '@/lib/auth/bff-response'
 import { careErrorResponse, careSuccessResponse } from '@/lib/care/bff-response'
 import { careClient } from '@/lib/care/care-client'
-import {
-  applyAnonymousSessionCookies,
-  clearAnonymousSessionCookies,
-} from '@/lib/care/assessment-cookies'
+import { applyAnonymousSessionCookies } from '@/lib/care/assessment-cookies'
 
 export async function POST(request: NextRequest) {
   const correlationId = correlationIdFrom(request)
@@ -23,11 +20,4 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     return careErrorResponse(error, correlationId)
   }
-}
-
-export async function DELETE(request: NextRequest) {
-  const correlationId = correlationIdFrom(request)
-  const response = noContentResponse(correlationId)
-  clearAnonymousSessionCookies(response)
-  return response
 }

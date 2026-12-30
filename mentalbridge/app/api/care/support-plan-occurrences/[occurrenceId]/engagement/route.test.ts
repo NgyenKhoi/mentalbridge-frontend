@@ -7,7 +7,6 @@ import { ACCESS_COOKIE_NAME } from '@/lib/auth/session-cookies'
 const occurrenceId = '91000000-0000-4000-8000-000000000513'
 const careMocks = vi.hoisted(() => ({
   replaceSupportPlanOccurrenceEngagement: vi.fn(),
-  deleteSupportPlanOccurrenceEngagement: vi.fn(),
 }))
 const sessionMocks = vi.hoisted(() => ({
   resolveSession: vi.fn(),
@@ -21,13 +20,13 @@ vi.mock('@/lib/auth/session-service', () => ({
   ensureRole: sessionMocks.ensureRole,
 }))
 
-import { DELETE, PUT } from './route'
+import { PUT } from './route'
 
 const context = {
   params: Promise.resolve({ occurrenceId }),
 } as RouteContext<'/api/care/support-plan-occurrences/[occurrenceId]/engagement'>
 
-function request(method: 'PUT' | 'DELETE', body?: unknown, ifMatch = '"2"') {
+function request(method: 'PUT', body?: unknown, ifMatch = '"2"') {
   return new NextRequest(
     `http://localhost/api/care/support-plan-occurrences/${occurrenceId}/engagement`,
     {
@@ -124,23 +123,5 @@ describe('support-plan occurrence engagement BFF', () => {
     expect(
       careMocks.replaceSupportPlanOccurrenceEngagement,
     ).not.toHaveBeenCalled()
-  })
-
-  it('forwards deletion with optimistic concurrency', async () => {
-    careMocks.deleteSupportPlanOccurrenceEngagement.mockResolvedValue(
-      supportPlanOccurrenceFixture({ version: 3 }),
-    )
-
-    const response = await DELETE(request('DELETE'), context)
-
-    expect(response.status).toBe(200)
-    expect(
-      careMocks.deleteSupportPlanOccurrenceEngagement,
-    ).toHaveBeenCalledWith(
-      'identity-access-secret',
-      occurrenceId,
-      2,
-      expect.any(String),
-    )
   })
 })

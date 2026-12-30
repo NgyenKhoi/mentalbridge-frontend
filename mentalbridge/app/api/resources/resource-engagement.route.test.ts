@@ -7,7 +7,6 @@ const contentMocks = vi.hoisted(() => ({
   listBookmarks: vi.fn(),
   saveBookmark: vi.fn(),
   deleteBookmark: vi.fn(),
-  getBingo: vi.fn(),
   setBingoSelfConfirmation: vi.fn(),
 }))
 const sessionMocks = vi.hoisted(() => ({
@@ -27,7 +26,6 @@ vi.mock('@/lib/auth/session-service', () => ({
 
 import { GET as getBookmarks } from './bookmarks/route'
 import { PUT as setBingo } from './bingo/[weekStart]/items/[position]/route'
-import { GET as getBingo } from './bingo/[weekStart]/route'
 
 const weekStart = '2026-09-28'
 const board = {
@@ -66,27 +64,15 @@ describe('/api/resources bookmark and Bingo BFF', () => {
     })
   })
 
-  it('loads owner bookmarks and Bingo while preserving the strong ETag', async () => {
+  it('loads owner bookmarks', async () => {
     contentMocks.listBookmarks.mockResolvedValue({ items: [] })
-    contentMocks.getBingo.mockResolvedValue({ board, etag: '"0"' })
 
     const bookmarks = await getBookmarks(
       request('/api/resources/bookmarks', 'GET'),
     )
-    const bingo = await getBingo(
-      request(`/api/resources/bingo/${weekStart}`, 'GET'),
-      { params: Promise.resolve({ weekStart }) },
-    )
 
     expect(bookmarks.status).toBe(200)
     expect(await bookmarks.json()).toEqual({ items: [] })
-    expect(bingo.status).toBe(200)
-    expect(bingo.headers.get('etag')).toBe('"0"')
-    expect(contentMocks.getBingo).toHaveBeenCalledWith(
-      'identity-access-secret',
-      weekStart,
-      expect.any(String),
-    )
   })
 
   it('forwards an exact self-confirmation replacement and version', async () => {

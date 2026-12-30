@@ -24,7 +24,6 @@ import {
   parseResourceBingoBoard,
   parseResourceBingoPlanSync,
   parseAchievementCollection,
-  parseResourceRewardReadModel,
   type AdminResourceDetail,
   type ResourceReviewDecision,
   type ContentProblem,
@@ -51,8 +50,6 @@ import {
   type ResourceBingoSelfConfirmationUpdate,
   type AchievementCollection,
   type AchievementPreferenceUpdate,
-  type ResourceRewardReadModel,
-  type ResourceRewardVisibilityUpdate,
 } from './content-validation'
 
 const MAX_CONTENT_RESPONSE_BYTES = 128 * 1024
@@ -413,28 +410,6 @@ export const contentResourceEngagementClient = {
       correlationId,
       mutation: true,
     })
-  },
-  async getBingo(
-    accessToken: string,
-    weekStart: string,
-    correlationId: string,
-  ) {
-    let etag: string | undefined
-    const board = await contentRequest<ResourceBingoBoard>({
-      method: 'GET',
-      path: `/api/v1/resource-bingo/${encodeURIComponent(weekStart)}`,
-      expectedStatus: 200,
-      accessToken,
-      correlationId,
-      parseSuccess: (value) => {
-        const parsed = parseResourceBingoBoard(value)
-        return parsed?.weekStart === weekStart ? parsed : null
-      },
-      onSuccessResponse: (response) => {
-        etag = response.headers.get('etag') ?? undefined
-      },
-    })
-    return bingoResult(board, etag)
   },
   async setBingoSelfConfirmation(
     accessToken: string,
@@ -896,35 +871,6 @@ export const safetyDirectoryAdminClient = {
       correlationId,
       body: {},
       parseSuccess: parseSafetyDirectoryAdminEntry,
-      mutation: true,
-    })
-  },
-}
-
-export const contentResourceRewardClient = {
-  read(accessToken: string, correlationId: string) {
-    return contentRequest<ResourceRewardReadModel>({
-      method: 'GET',
-      path: '/api/v1/resource-rewards',
-      expectedStatus: 200,
-      accessToken,
-      correlationId,
-      parseSuccess: parseResourceRewardReadModel,
-    })
-  },
-  setVisibility(
-    accessToken: string,
-    update: ResourceRewardVisibilityUpdate,
-    correlationId: string,
-  ) {
-    return contentRequest<ResourceRewardReadModel>({
-      method: 'PUT',
-      path: '/api/v1/resource-rewards',
-      expectedStatus: 200,
-      accessToken,
-      correlationId,
-      body: update,
-      parseSuccess: parseResourceRewardReadModel,
       mutation: true,
     })
   },

@@ -18,7 +18,6 @@ import type {
   SupportEvaluationHistoryPage,
   ScreeningEpisodeHistoryPage,
   CombinedScreeningMeaning,
-  AnonymousCombinedScreeningMeaning,
   ReassessmentSelfReport,
   ReassessmentSelfReportCreateRequest,
   ReassessmentSelfReportReplaceRequest,
@@ -143,19 +142,6 @@ export async function getCombinedScreeningMeaning(
   ).data
 }
 
-/** Care's combined meaning for the anonymous session's own pair; the BFF reads the session cookies. */
-export async function getAnonymousCombinedMeaning(
-  phq9AssessmentId: string,
-  gad7AssessmentId: string,
-) {
-  return (
-    await browserApiClient.get<AnonymousCombinedScreeningMeaning>(
-      '/care/anonymous-assessments/combined-meaning',
-      { params: { phq9AssessmentId, gad7AssessmentId } },
-    )
-  ).data
-}
-
 export async function getAssessmentProgress(assessmentId: string) {
   return (
     await browserApiClient.get<AssessmentProgress>(
@@ -264,10 +250,6 @@ export async function startAnonymousAssessmentSession() {
   return response.data
 }
 
-export async function clearAnonymousAssessmentSession() {
-  await browserApiClient.delete('/care/anonymous-session')
-}
-
 export async function submitAssessment(
   mode: AssessmentMode,
   submission: AssessmentSubmissionRequest,
@@ -315,16 +297,6 @@ export async function createInitialCheckEvaluation(
   return (
     await browserApiClient.post<SupportEvaluation>(
       `/care/initial-check/evaluation?purpose=${purpose}`,
-    )
-  ).data
-}
-
-export async function resetInitialCheck(
-  purpose: 'INITIAL_CHECK' | 'REASSESSMENT' = 'INITIAL_CHECK',
-) {
-  return (
-    await browserApiClient.delete<InitialCheckState>(
-      `/care/initial-check?purpose=${purpose}`,
     )
   ).data
 }

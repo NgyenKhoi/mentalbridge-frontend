@@ -38,7 +38,6 @@ type Operation =
   | 'companionExplanation'
   | 'reconcileJournal'
   | 'reconcileResource'
-  | 'continueCycle'
   | 'occurrenceEngagement'
   | 'adaptiveReview'
   | 'adaptiveConfirm'
@@ -127,7 +126,6 @@ export async function supportPlanActionHandler(
         'companionExplanation',
         'reconcileJournal',
         'reconcileResource',
-        'continueCycle',
         'occurrenceEngagement',
         'adaptiveReview',
         'adaptiveConfirm',
@@ -152,7 +150,6 @@ export async function supportPlanActionHandler(
         'preferenceRefresh',
         'occurrenceState',
         'reconcileResource',
-        'continueCycle',
         'occurrenceEngagement',
         'adaptiveConfirm',
       ].includes(operation)
@@ -168,17 +165,12 @@ export async function supportPlanActionHandler(
         'activate',
         'replace',
         'preferenceRefresh',
-        'continueCycle',
         'adaptiveConfirm',
       ].includes(operation) &&
       !KEY.test(key)
     )
       invalid()
-    if (
-      ['activate', 'reconcile', 'reconcileResource', 'continueCycle'].includes(
-        operation,
-      )
-    ) {
+    if (['activate', 'reconcile', 'reconcileResource'].includes(operation)) {
       await requireEmptyBody(request)
     }
     let result: unknown
@@ -429,15 +421,6 @@ export async function supportPlanActionHandler(
           token,
           ownerId,
           version,
-          correlationId,
-        )
-        break
-      case 'continueCycle':
-        result = await supportPlanActionClient.continueCycle(
-          token,
-          ownerId,
-          version,
-          key,
           correlationId,
         )
         break

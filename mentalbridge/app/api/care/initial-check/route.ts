@@ -212,29 +212,3 @@ export async function GET(request: NextRequest) {
     return carryCareSession(careErrorResponse(error, correlationId), user)
   }
 }
-
-export async function DELETE(request: NextRequest) {
-  const correlationId = correlationIdFrom(request)
-  const purpose =
-    request.nextUrl.searchParams.get('purpose') === 'REASSESSMENT'
-      ? ('REASSESSMENT' as const)
-      : ('INITIAL_CHECK' as const)
-  let user: Awaited<ReturnType<typeof authenticatedCareUser>>
-
-  try {
-    user = await authenticatedCareUser(request, correlationId)
-  } catch (error) {
-    return careAuthenticationFailure(error, correlationId)
-  }
-
-  try {
-    await careClient.startScreeningEpisode(
-      user.accessToken,
-      purpose,
-      correlationId,
-    )
-    return stateResponse({ phase: 'PHQ9' }, correlationId, user)
-  } catch (error) {
-    return carryCareSession(careErrorResponse(error, correlationId), user)
-  }
-}

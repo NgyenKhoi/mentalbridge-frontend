@@ -5,7 +5,6 @@ vi.mock('@/lib/api/browser-client', () => ({ browserApiClient: client }))
 import { endMamAwardSession } from '@/features/mam/mam-award-session'
 import { MAM_AWARD_READ_EVENT } from '@/features/mam/mam-celebrations'
 import {
-  getResourceBingo,
   syncResourceBingoWithPlan,
   setResourceBingoSelfConfirmation,
 } from './browser-resource-engagement'
@@ -80,7 +79,6 @@ describe('MB-774 Bingo reads feed the Mầm director', () => {
   })
 
   it.each([
-    ['get', () => getResourceBingo('2026-10-26')],
     ['put', () => syncResourceBingoWithPlan('2026-10-26', 'Asia/Ho_Chi_Minh')],
     [
       'put',
@@ -102,7 +100,6 @@ describe('MB-774 Bingo reads feed the Mầm director', () => {
   )
 
   it.each([
-    ['get', () => getResourceBingo('2026-10-26')],
     ['put', () => syncResourceBingoWithPlan('2026-10-26', 'Asia/Ho_Chi_Minh')],
     [
       'put',
@@ -127,10 +124,10 @@ describe('MB-774 Bingo reads feed the Mầm director', () => {
     await expect(
       setResourceBingoSelfConfirmation('2026-10-26', 1, true, '"1"'),
     ).rejects.toThrow('412')
-    client.get.mockResolvedValue({ data: board, headers: {} })
-    await expect(getResourceBingo('2026-10-26')).rejects.toMatchObject({
-      status: 502,
-    })
+    client.put.mockResolvedValue({ data: board, headers: {} })
+    await expect(
+      syncResourceBingoWithPlan('2026-10-26', 'Asia/Ho_Chi_Minh'),
+    ).rejects.toMatchObject({ status: 502 })
     expect(reads).toEqual([])
   })
 })

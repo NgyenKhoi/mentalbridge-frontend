@@ -246,24 +246,6 @@ export async function reconcileResourceOccurrence(id: string, version: number) {
   ).data
 }
 
-export async function continueSupportPlanCycle(
-  id: string,
-  version: number,
-  idempotencyKey: string,
-) {
-  return (
-    await browserApiClient.post<SupportPlanV3>(
-      `${planPath(id)}/cycle-continuation`,
-      undefined,
-      {
-        headers: {
-          'If-Match': `"${version}"`,
-          'Idempotency-Key': idempotencyKey,
-        },
-      },
-    )
-  ).data
-}
 export async function replaceNativeOccurrenceEngagement(
   id: string,
   version: number,

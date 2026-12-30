@@ -86,9 +86,12 @@ describe('content resource engagement identity binding', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(upstream(response, etag)))
 
     await expect(
-      contentResourceEngagementClient.getBingo(
+      contentResourceEngagementClient.setBingoSelfConfirmation(
         'owner-token',
         weekStart,
+        1,
+        { selfConfirmed: true },
+        '"0"',
         'correlation',
       ),
     ).rejects.toMatchObject({

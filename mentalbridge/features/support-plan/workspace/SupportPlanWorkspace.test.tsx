@@ -51,7 +51,6 @@ const api = vi.hoisted(() => ({
   activateNativeSupportPlan: vi.fn(),
   changeNativeSupportPlanStatus: vi.fn(),
   changeNativeActionOccurrenceState: vi.fn(),
-  continueSupportPlanCycle: vi.fn(),
   getAdaptiveSupportPlanReview: vi.fn(),
   confirmAdaptiveReviewOption: vi.fn(),
   reconcileEmotionCheckInOccurrence: vi.fn(),
@@ -952,7 +951,6 @@ describe('SupportPlan workspace', () => {
         expect.any(String),
       ),
     )
-    expect(api.continueSupportPlanCycle).not.toHaveBeenCalled()
   })
 
   it('retries a lost confirmation with the same key and a new choice with a new key', async () => {
