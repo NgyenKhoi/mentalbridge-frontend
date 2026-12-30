@@ -1,17 +1,20 @@
 import Link from 'next/link'
+import { landingCopyVi, type LandingCopy } from '@/components/landing-copy/vi'
 import MagneticButton from '@/components/motion/MagneticButton'
 
-export default function Cta() {
+export default function Cta({
+  copy = landingCopyVi.cta,
+}: Readonly<{ copy?: LandingCopy['cta'] }>) {
   return (
     <section className="section">
       <div className="wrap">
         <div className="cta reveal">
           <div className="cta-orb o1" aria-hidden="true"></div>
           <div className="cta-orb o2" aria-hidden="true"></div>
-          <h2>Bước đầu tiên không cần phải lớn.</h2>
-          <p>Chỉ cần vài phút cho một khảo sát ngắn. MentalBridge sẽ đồng hành cùng bạn từ đó.</p>
+          <h2>{copy.title}</h2>
+          <p>{copy.text}</p>
           <MagneticButton>
-            <Link href="/assessment/anonymous" className="btn btn-primary" data-cursor="action">Bắt đầu sàng lọc miễn phí</Link>
+            <Link href="/assessment/anonymous" className="btn btn-primary" data-cursor="action">{copy.start}</Link>
           </MagneticButton>
         </div>
       </div>

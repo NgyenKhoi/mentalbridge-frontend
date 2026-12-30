@@ -1,17 +1,21 @@
+import { landingCopyVi, type LandingCopy } from '@/components/landing-copy/vi'
+
 type ScreeningIllustrationProps = {
   className?: string
+  copy?: LandingCopy['features']['screening']
 }
 
 /** A small, dependency-free infographic for the PHQ-9 preview. */
 export default function ScreeningIllustration({
   className = '',
+  copy = landingCopyVi.features.screening,
 }: ScreeningIllustrationProps) {
   return (
     <svg
       className={className}
       viewBox="0 0 620 820"
       role="img"
-      aria-label="Minh họa hành trình từ trả lời PHQ-9 đến xem kết quả sàng lọc"
+      aria-label={copy.label}
       preserveAspectRatio="xMidYMid slice"
     >
       <defs>
@@ -39,7 +43,7 @@ export default function ScreeningIllustration({
         fontSize="24"
         fontWeight="700"
       >
-        Sàng lọc PHQ-9
+        {copy.title}
       </text>
       <text
         x="310"
@@ -50,7 +54,7 @@ export default function ScreeningIllustration({
         fontSize="11"
         letterSpacing="2"
       >
-        HIỂU TÍN HIỆU TRƯỚC KHI CHỌN BƯỚC TIẾP THEO
+        {copy.subtitle}
       </text>
 
       <g transform="rotate(-8 145 225)">
@@ -75,7 +79,7 @@ export default function ScreeningIllustration({
           fontSize="14"
           fontWeight="700"
         >
-          PHQ-9 · VI-VN
+          {copy.form}
         </text>
         <text
           x="52"
@@ -84,7 +88,7 @@ export default function ScreeningIllustration({
           fontFamily="Arial, sans-serif"
           fontSize="10"
         >
-          9 câu hỏi bằng tiếng Việt
+          {copy.formNote}
         </text>
         {[0, 1, 2, 3, 4, 5].map((row) => (
           <g
@@ -137,7 +141,7 @@ export default function ScreeningIllustration({
           fontSize="14"
           fontWeight="700"
         >
-          KẾT QUẢ
+          {copy.result}
         </text>
         <text
           x="232"
@@ -146,7 +150,7 @@ export default function ScreeningIllustration({
           fontFamily="Arial, sans-serif"
           fontSize="10"
         >
-          Điểm và mức sàng lọc
+          {copy.resultNote}
         </text>
         {[0, 1, 2, 3, 4, 5].map((row) => (
           <g
@@ -212,7 +216,7 @@ export default function ScreeningIllustration({
           letterSpacing="2"
           fontWeight="700"
         >
-          KẾT QUẢ RÕ RÀNG
+          {copy.clearResult}
         </text>
         <rect
           x="70"
@@ -236,7 +240,7 @@ export default function ScreeningIllustration({
           fontFamily="Arial, sans-serif"
           fontSize="12"
         >
-          Điểm số dễ hiểu
+          {copy.clearResultNote}
         </text>
       </g>
 
@@ -279,7 +283,7 @@ export default function ScreeningIllustration({
           fontSize="22"
           fontWeight="700"
         >
-          Hiểu tín hiệu
+          {copy.understand}
         </text>
         <text
           x="453"
@@ -289,7 +293,7 @@ export default function ScreeningIllustration({
           fontFamily="Arial, sans-serif"
           fontSize="12"
         >
-          để chọn bước tiếp theo
+          {copy.understandNote}
         </text>
       </g>
 
@@ -309,7 +313,7 @@ export default function ScreeningIllustration({
           fontSize="14"
           fontWeight="700"
         >
-          Sàng lọc
+          {copy.screening}
         </text>
       </g>
       <g transform="translate(264 720)">
@@ -326,7 +330,7 @@ export default function ScreeningIllustration({
           fontSize="14"
           fontWeight="700"
         >
-          Không chẩn đoán
+          {copy.notDiagnosis}
         </text>
       </g>
       <g transform="translate(438 720)">
@@ -345,7 +349,7 @@ export default function ScreeningIllustration({
           fontSize="14"
           fontWeight="700"
         >
-          Có thể xem lại
+          {copy.review}
         </text>
       </g>
     </svg>

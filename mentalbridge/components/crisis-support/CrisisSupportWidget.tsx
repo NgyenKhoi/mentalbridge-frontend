@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 
+import { landingCopyVi, type LandingCopy } from '@/components/landing-copy/vi'
 import { lockBodyScroll } from '@/lib/dom/body-scroll-lock'
 import { CRISIS_SUPPORT_CONTENT } from './crisis-support-content'
 import styles from './CrisisSupportWidget.module.css'
@@ -65,9 +66,11 @@ function ArrowIcon() {
 export function CrisisSupportModal({
   isOpen,
   onClose,
+  copy = landingCopyVi.crisis,
 }: Readonly<{
   isOpen: boolean
   onClose: () => void
+  copy?: LandingCopy['crisis']
 }>) {
   const panelRef = useRef<HTMLElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
@@ -119,7 +122,7 @@ export function CrisisSupportModal({
       <button
         type="button"
         className={styles.backdrop}
-        aria-label="Đóng khi chạm bên ngoài bảng hỗ trợ"
+        aria-label={copy.backdrop}
         tabIndex={-1}
         onClick={onClose}
       />
@@ -129,20 +132,20 @@ export function CrisisSupportModal({
         className={styles.panel}
         role="dialog"
         aria-modal="true"
-        aria-label="Bảng hỗ trợ khẩn cấp"
+        aria-label={copy.panel}
         data-content-version={CRISIS_SUPPORT_CONTENT.version}
       >
         <header className={styles.header}>
           <div>
-            <span>Hỗ trợ ngay</span>
-            <h2>Bạn không đơn độc</h2>
-            <p>Các số hỗ trợ dưới đây luôn hiện sẵn để bạn có thể gọi ngay.</p>
+            <span>{copy.eyebrow}</span>
+            <h2>{copy.title}</h2>
+            <p>{copy.intro}</p>
           </div>
           <button
             ref={closeRef}
             type="button"
             className={styles.close}
-            aria-label="Đóng bảng hỗ trợ khẩn cấp"
+            aria-label={copy.close}
             onClick={onClose}
           >
             <span aria-hidden="true">×</span>
@@ -150,52 +153,56 @@ export function CrisisSupportModal({
         </header>
 
         <div className={styles.body}>
-          <div className={styles.contacts} aria-label="Số điện thoại hỗ trợ">
-            {CRISIS_SUPPORT_CONTENT.contacts.map((contact) => (
-              <article className={styles.contact} key={contact.id}>
-                <div>
-                  <p>
-                    {contact.name}
-                    {contact.availability && (
-                      <span>{contact.availability}</span>
-                    )}
-                  </p>
-                  <strong>{contact.displayPhone}</strong>
-                </div>
-                <a
-                  className={styles.call}
-                  href={contact.href}
-                  aria-label={`Gọi ${contact.name} số ${contact.displayPhone}`}
-                >
-                  <PhoneIcon />
-                  Gọi
-                </a>
-              </article>
-            ))}
+          <div className={styles.contacts} aria-label={copy.contactsLabel}>
+            {CRISIS_SUPPORT_CONTENT.contacts.map((contact) => {
+              const name = copy.contactNames[contact.id]
+              return (
+                <article className={styles.contact} key={contact.id}>
+                  <div>
+                    <p>
+                      {name}
+                      {contact.availability && (
+                        <span>{contact.availability}</span>
+                      )}
+                    </p>
+                    <strong>{contact.displayPhone}</strong>
+                  </div>
+                  <a
+                    className={styles.call}
+                    href={contact.href}
+                    aria-label={copy.callLabel
+                      .replace('{name}', name)
+                      .replace('{phone}', contact.displayPhone)}
+                  >
+                    <PhoneIcon />
+                    {copy.call}
+                  </a>
+                </article>
+              )
+            })}
           </div>
 
-          <nav className={styles.links} aria-label="Các lựa chọn hỗ trợ khác">
+          <nav className={styles.links} aria-label={copy.linksLabel}>
             <Link href="/safety-directory" onClick={onClose}>
-              <span>Tìm cơ sở gần bạn</span>
+              <span>{copy.directory}</span>
               <ArrowIcon />
             </Link>
             <Link href="/resources" onClick={onClose}>
-              <span>Bài tập ổn định cảm xúc</span>
+              <span>{copy.exercises}</span>
               <ArrowIcon />
             </Link>
           </nav>
         </div>
 
-        <footer className={styles.footer}>
-          Không cần đăng nhập hay điền form để gọi hotline. Thông tin này luôn
-          sẵn sàng, mọi lúc.
-        </footer>
+        <footer className={styles.footer}>{copy.footer}</footer>
       </section>
     </>
   )
 }
 
-export default function CrisisSupportWidget() {
+export default function CrisisSupportWidget({
+  copy = landingCopyVi.crisis,
+}: Readonly<{ copy?: LandingCopy['crisis'] }>) {
   const [isOpen, setIsOpen] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
 
@@ -210,7 +217,7 @@ export default function CrisisSupportWidget() {
         ref={triggerRef}
         type="button"
         className={styles.fab}
-        aria-label="Mở hỗ trợ khẩn cấp"
+        aria-label={copy.open}
         aria-expanded={isOpen}
         aria-controls="crisis-support-panel"
         aria-haspopup="dialog"
@@ -219,10 +226,10 @@ export default function CrisisSupportWidget() {
         <span className={styles.fabIcon}>
           <SupportIcon />
         </span>
-        <span className={styles.fabLabel}>Cần hỗ trợ ngay</span>
+        <span className={styles.fabLabel}>{copy.trigger}</span>
       </button>
 
-      <CrisisSupportModal isOpen={isOpen} onClose={handleClose} />
+      <CrisisSupportModal isOpen={isOpen} onClose={handleClose} copy={copy} />
     </>
   )
 }

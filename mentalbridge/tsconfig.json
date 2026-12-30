@@ -32,5 +32,5 @@
     ".next-typography/types/**/*.ts",
     ".next-typography/dev/types/**/*.ts"
   ],
-  "exclude": ["node_modules"]
+  "exclude": ["node_modules", "landing/.next", "landing/out", "landing/public"]
 }

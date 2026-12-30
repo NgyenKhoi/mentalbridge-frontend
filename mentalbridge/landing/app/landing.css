@@ -1,0 +1,15 @@
+/* shortcut: the app has no public host yet, so links into it are hidden here; drop this file when the app is back. */
+a[href^='/']:not([href^='/#'], [hreflang]),
+span:has(> a[href^='/']:not([href^='/#'], [hreflang])),
+li:has(> a[href^='/']:not([href^='/#'], [hreflang])),
+.footer-col:not(
+  :has(a[href^='/#'], a[href^='#'], a[href^='http'], a[href^='mailto:'])
+) {
+  display: none !important;
+}
+
+@media (min-width: 981px) {
+  .footer-top {
+    grid-template-columns: 1.4fr repeat(2, 1fr);
+  }
+}

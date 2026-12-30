@@ -1,27 +1,11 @@
 import Link from 'next/link'
 
+import { landingCopyVi, type LandingCopy } from '@/components/landing-copy/vi'
 import { MamCharacter } from '@/features/mam/MamCharacter'
 
-const steps = [
-  {
-    title: 'Hiểu mình trong 5 phút',
-    text: 'Hai bài sàng lọc chuẩn PHQ-9 và GAD-7. Mầm giải thích kết quả bằng lời thường.',
-  },
-  {
-    title: 'Chọn điều bạn muốn nhẹ đi',
-    text: 'Giấc ngủ, áp lực học hay cô đơn. 14 ngày tới xoay quanh điều đó.',
-  },
-  {
-    title: 'Mỗi ngày một việc nhỏ cùng Mầm',
-    text: 'Mầm hỏi lại lời hẹn hôm qua, ở cạnh bạn ngày tệ, không trách khi bạn bỏ lỡ.',
-  },
-  {
-    title: 'Ngày 14, thấy thay đổi của chính bạn',
-    text: 'Nhìn lại cho thấy điều gì có vẻ giúp bạn. Cần thêm thì có chuyên gia thật.',
-  },
-]
-
-export default function Journey() {
+export default function Journey({
+  copy = landingCopyVi.journey,
+}: Readonly<{ copy?: LandingCopy['journey'] }>) {
   return (
     <section className="section" id="journey">
       <div className="wrap">
@@ -31,23 +15,17 @@ export default function Journey() {
             <div className="journey-intro">
               <figure className="journey-mam">
                 <MamCharacter size={160} />
-                <figcaption>Mầm, người bạn đồng hành</figcaption>
+                <figcaption>{copy.companion}</figcaption>
               </figure>
               <div className="section-head" style={{ marginBottom: '12px' }}>
-                <div className="eyebrow">
-                  Hành trình của bạn trên MentalBridge
-                </div>
-                <h2>14 ngày cùng Mầm.</h2>
-                <p>
-                  Khi bạn chưa biết mình đang bị sao và không còn sức tự tìm
-                  cách, Mầm đi cùng bạn từng bước: hiểu mình đang ở đâu, mỗi
-                  ngày một việc nhỏ, và gặp chuyên gia khi cần.
-                </p>
+                <div className="eyebrow">{copy.eyebrow}</div>
+                <h2>{copy.title}</h2>
+                <p>{copy.intro}</p>
                 <Link
                   href="/assessment/anonymous"
                   className="btn btn-primary journey-cta"
                 >
-                  Bắt đầu 5 phút hiểu mình
+                  {copy.start}
                 </Link>
               </div>
             </div>
@@ -71,7 +49,7 @@ export default function Journey() {
                 <span className="journey-traveler" id="journeyTraveler"></span>
               </div>
               <ol className="journey-steps" role="list">
-                {steps.map((step, index) => (
+                {copy.steps.map((step, index) => (
                   <li
                     className="journey-step"
                     data-step={index + 1}

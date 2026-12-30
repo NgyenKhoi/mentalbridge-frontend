@@ -57,3 +57,20 @@ describe('marketing Header session actions', () => {
     expect(screen.queryByRole('link', { name: 'Đăng nhập' })).toBeNull()
   })
 })
+
+describe('marketing Header language switch', () => {
+  it('links to the other language in the desktop and mobile navigation', () => {
+    const { container } = render(
+      <Header
+        languageSwitch={{ label: 'English', href: '/', hrefLang: 'en' }}
+      />,
+    )
+
+    const links = container.querySelectorAll('a[hreflang="en"]')
+    expect(links).toHaveLength(2)
+    for (const link of links) {
+      expect(link).toHaveAttribute('href', '/')
+      expect(link).toHaveAttribute('lang', 'en')
+    }
+  })
+})
