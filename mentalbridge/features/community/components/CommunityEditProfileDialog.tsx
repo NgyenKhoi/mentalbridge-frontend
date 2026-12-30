@@ -33,6 +33,9 @@ export type CustomProfileMetadata = {
   coverImage?: string
 }
 
+// The cover is kept as a data URL in localStorage, which holds only a few MB per site.
+const MAX_COVER_BYTES = 1.5 * 1024 * 1024
+
 const PRESET_OPTIONS: ReadonlyArray<{
   value: CommunityAvatarPreset
   label: string
@@ -155,6 +158,12 @@ function CommunityEditProfileForm({
   function handleCoverFileChange(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     if (!file) return
+    if (file.size > MAX_COVER_BYTES) {
+      setError('Ảnh bìa cần nhỏ hơn 1,5 MB. Hãy chọn ảnh khác.')
+      e.target.value = ''
+      return
+    }
+    setError('')
 
     const reader = new FileReader()
     reader.onload = (event) => {
@@ -219,15 +228,25 @@ function CommunityEditProfileForm({
         coverImage: coverImage || undefined,
       }
 
-      localStorage.setItem(
-        `mentalbridge:community-profile-custom:${profile.member.communityProfileId}`,
-        JSON.stringify(updatedMeta),
-      )
+      // The profile is already saved: a full or blocked storage must not report that save as failed.
+      let keptHere = true
+      try {
+        localStorage.setItem(
+          `mentalbridge:community-profile-custom:${profile.member.communityProfileId}`,
+          JSON.stringify(updatedMeta),
+        )
+      } catch {
+        keptHere = false
+      }
 
       window.dispatchEvent(new Event(COMMUNITY_PROFILE_CHANGED))
 
       onSaveSuccess?.()
-      onClose()
+      if (keptHere) onClose()
+      else
+        setError(
+          'Đã lưu bí danh và ảnh đại diện. Trình duyệt này chưa lưu được ảnh bìa và phần giới thiệu.',
+        )
     } catch {
       setError('Lưu thông tin chưa thành công. Vui lòng kiểm tra lại.')
     } finally {
@@ -265,6 +284,7 @@ function CommunityEditProfileForm({
 
       {error && (
         <div
+          role="alert"
           style={{
             padding: '8px 12px',
             borderRadius: 8,
