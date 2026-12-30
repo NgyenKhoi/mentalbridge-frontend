@@ -8,6 +8,11 @@
   padding: var(--space-6) var(--space-6) var(--space-4);
 }
 
+/* Only listens for the user's interaction; the check-in card keeps its own layout. */
+.card {
+  display: contents;
+}
+
 /* The close button sits in the corner, beside the card's own heading. */
 .head {
   position: absolute;

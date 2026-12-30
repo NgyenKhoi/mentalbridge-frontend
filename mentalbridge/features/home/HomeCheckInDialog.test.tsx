@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/lib/api/api-error'
@@ -93,5 +93,18 @@ describe('HomeCheckInDialog', () => {
       () => expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
       { timeout: 4000 },
     )
+  })
+
+  it('MB-1680 stays open when the user goes on editing after the save', async () => {
+    vi.useFakeTimers()
+    const onOpenChange = vi.fn()
+    render(<EmotionCheckInDialog open onOpenChange={onOpenChange} />)
+    await act(async () => {})
+    act(() => screen.getByRole('button', { name: 'Lưu ghi nhận' }).click())
+    // Stands in for "Chỉnh sửa ghi nhận": the mocked card has one button.
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Lưu ghi nhận' }))
+    act(() => vi.advanceTimersByTime(5000))
+    expect(onOpenChange).not.toHaveBeenCalled()
+    vi.useRealTimers()
   })
 })
