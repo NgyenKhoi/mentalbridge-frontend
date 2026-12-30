@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import AdminAppointmentDisputes from './AdminAppointmentDisputes'
@@ -119,5 +119,47 @@ describe('AdminAppointmentDisputes', () => {
     ).toBeInTheDocument()
     expect(screen.getByRole('img', { name: 'Ảnh minh chứng 1' })).toBeVisible()
     expect(screen.getByText('Ảnh tạm thời chưa xem được')).toBeVisible()
+  })
+
+  it('MB-1682 ignores the open list that answers after the resolved tab was picked', async () => {
+    let answerOpen: (value: unknown) => void = () => undefined
+    client.disputes.mockImplementation((status: string) =>
+      status === 'OPEN'
+        ? new Promise((resolve) => {
+            answerOpen = resolve
+          })
+        : Promise.resolve({ items: [], count: 0 }),
+    )
+    const onOpenCount = vi.fn()
+    const user = userEvent.setup()
+    render(<AdminAppointmentDisputes onOpenCount={onOpenCount} />)
+    await waitFor(() => expect(client.disputes).toHaveBeenCalledWith('OPEN'))
+    await user.click(screen.getByRole('button', { name: 'Đã xử lý' }))
+    await waitFor(() =>
+      expect(client.disputes).toHaveBeenCalledWith('RESOLVED'),
+    )
+    await act(async () => answerOpen({ items: [open], count: 1 }))
+    expect(screen.queryByText('Sự cố kỹ thuật')).not.toBeInTheDocument()
+    expect(onOpenCount).not.toHaveBeenCalled()
+  })
+
+  it('MB-1682 never reports the resolved total as the open count', async () => {
+    client.disputes.mockImplementation((status: string) =>
+      Promise.resolve(
+        status === 'OPEN'
+          ? { items: [], count: 0 }
+          : { items: [{ ...open, status: 'RESOLVED' }], count: 1 },
+      ),
+    )
+    const onOpenCount = vi.fn()
+    const user = userEvent.setup()
+    render(<AdminAppointmentDisputes onOpenCount={onOpenCount} />)
+    await user.click(screen.getByRole('button', { name: 'Đã xử lý' }))
+    await screen.findByText('Sự cố kỹ thuật')
+    await user.click(screen.getByRole('button', { name: 'Đang chờ xử lý' }))
+    await waitFor(() =>
+      expect(screen.queryByText('Sự cố kỹ thuật')).not.toBeInTheDocument(),
+    )
+    expect(onOpenCount).not.toHaveBeenCalledWith(1)
   })
 })
