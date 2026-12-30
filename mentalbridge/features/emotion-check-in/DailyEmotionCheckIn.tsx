@@ -76,6 +76,9 @@ function messageFor(error: unknown, mutation: boolean) {
     : 'Ghi nhận cảm xúc hôm nay tạm thời chưa tải được.'
 }
 
+const carriedMessage =
+  'Đã sang ngày mới. Lựa chọn của bạn vẫn còn và sẽ được ghi cho ngày mới khi bạn lưu.'
+
 function announceChange() {
   window.dispatchEvent(new CustomEvent('mb:emotion-check-in-updated'))
 }
@@ -111,6 +114,9 @@ export function DailyEmotionCheckIn({
   const [focusInForm, setFocusInForm] = useState(false)
   const activeDate = useRef(localDate)
   const mounted = useRef(true)
+  // An unsaved draft at a day change: kept through the new day's read, with what to say about it.
+  const unsaved = useRef(false)
+  const carried = useRef<string | null>(null)
   const mutation = useRef<{ fingerprint: string; key: string } | null>(null)
 
   useEffect(() => {
@@ -124,12 +130,18 @@ export function DailyEmotionCheckIn({
     const nextDate = localDateInTimeZone(new Date(), timezone)
     if (activeDate.current === nextDate) return false
     activeDate.current = nextDate
+    // A plan activity belongs to its own day, so there the new day takes no save.
+    carried.current = unsaved.current
+      ? planOrigin
+        ? ''
+        : carriedMessage
+      : null
     mutation.current = null
     setPhase('loading')
     setMessage('Đang tải ghi nhận hôm nay…')
     setLocalDate(nextDate)
     return true
-  }, [timezone])
+  }, [timezone, planOrigin])
 
   useEffect(() => {
     if (!planOrigin) return
@@ -144,18 +156,22 @@ export function DailyEmotionCheckIn({
     void getEmotionCheckIn(localDate)
       .then((checkIn) => {
         if (!active || activeDate.current !== localDate) return
+        const kept = carried.current
+        carried.current = null
         setPersisted(checkIn)
-        setDraft(savedDraft(checkIn))
+        if (kept === null) setDraft(savedDraft(checkIn))
         setPhase('ready')
-        setMessage('Đã tải ghi nhận tự báo cáo hôm nay.')
+        setMessage(kept ?? 'Đã tải ghi nhận tự báo cáo hôm nay.')
       })
       .catch((error: unknown) => {
         if (!active || activeDate.current !== localDate) return
+        const kept = carried.current
         setPersisted(null)
-        setDraft(emptyDraft)
+        if (kept === null) setDraft(emptyDraft)
         if (error instanceof ApiError && error.status === 404) {
+          carried.current = null
           setPhase('empty')
-          setMessage('')
+          setMessage(kept ?? '')
           return
         }
         setPhase('error')
@@ -183,6 +199,10 @@ export function DailyEmotionCheckIn({
     draft.intensity !== (persisted?.intensity ?? null) ||
     draft.note.trim() !== (persisted?.note ?? '') ||
     draft.factors.join(',') !== (persisted?.factors ?? []).join(',')
+  // A plan activity's choice already on its way to the server is not carried into a day it cannot be saved on.
+  useEffect(() => {
+    unsaved.current = draftChanged && !(planOrigin && phase === 'saving')
+  })
   useUnsavedChangesGuard(
     Boolean(planOrigin && draftChanged),
     'Lựa chọn cảm xúc chưa được xác nhận lưu. Nếu rời trang, hãy kiểm tra lại ghi nhận khi quay lại; kế hoạch không tự thay đổi.',
