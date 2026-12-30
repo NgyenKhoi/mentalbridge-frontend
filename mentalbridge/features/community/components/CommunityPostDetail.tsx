@@ -173,14 +173,21 @@ export default function CommunityPostDetail({
       showActionToast({ title: 'Đã lưu thay đổi', tone: 'success' })
     } catch (cause) {
       if (cause instanceof ApiError && cause.status === 412) {
+        // A comment or reaction also moves the version: take the new one, keep what was typed.
         try {
-          await loadPost()
-          setEditing(false)
+          const latest = await getCommunityPost(post.postId)
+          setPost(latest.post)
+          setVersion(latest.version)
           setMessage(
-            'Bài viết vừa được thay đổi ở nơi khác. Nội dung mới nhất đã được tải lại.',
+            'Bài viết vừa thay đổi ở nơi khác. Nội dung bạn đang sửa vẫn còn, hãy bấm lưu lại.',
           )
-        } catch {
-          setMessage('Bài viết này không còn khả dụng.')
+        } catch (reload) {
+          if (reload instanceof ApiError && reload.status === 404) {
+            setPost(undefined)
+            setMessage('Bài viết này không còn khả dụng.')
+          } else {
+            setMessage('Thay đổi chưa thể lưu lúc này. Bạn có thể thử lại.')
+          }
         }
       } else if (cause instanceof ApiError && cause.status === 404) {
         setPost(undefined)

@@ -191,24 +191,49 @@ describe('CommunityPostDetail', () => {
     expect(await screen.findByText('Thành viên ẩn danh')).toBeVisible()
   })
 
-  it('reloads authoritative content after a stale edit', async () => {
+  it('MB-1678 keeps the draft after a stale edit and saves it on the new version', async () => {
     const user = userEvent.setup()
     api.post.mockResolvedValueOnce({ post, version: 3 }).mockResolvedValueOnce({
       post: { ...post, content: 'Nội dung mới từ nơi khác.' },
       version: 4,
     })
-    api.update.mockRejectedValueOnce(
-      new ApiError({ message: 'stale', code: 'STALE', status: 412 }),
-    )
+    api.update
+      .mockRejectedValueOnce(
+        new ApiError({ message: 'stale', code: 'STALE', status: 412 }),
+      )
+      .mockResolvedValueOnce({
+        post: { ...post, content: 'Bản tôi đang viết.' },
+        version: 5,
+      })
     render(<CommunityPostDetail postId={post.postId} />)
 
     await user.click(await screen.findByRole('button', { name: 'Chỉnh sửa' }))
+    const textarea = screen.getByLabelText('Nội dung')
+    await user.clear(textarea)
+    await user.type(textarea, 'Bản tôi đang viết.')
     await user.click(screen.getByRole('button', { name: 'Lưu thay đổi' }))
 
-    expect(await screen.findByText('Nội dung mới từ nơi khác.')).toBeVisible()
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      'Nội dung mới nhất đã được tải lại.',
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Nội dung bạn đang sửa vẫn còn',
     )
+    expect(screen.getByLabelText('Nội dung')).toHaveValue('Bản tôi đang viết.')
+    await user.click(screen.getByRole('button', { name: 'Lưu thay đổi' }))
+    expect(api.update).toHaveBeenLastCalledWith(
+      post.postId,
+      expect.objectContaining({ content: 'Bản tôi đang viết.' }),
+      4,
+    )
+  })
+
+  it('MB-1685 still shows the post when the topic list fails', async () => {
+    api.topics.mockRejectedValue(new Error('down'))
+    render(<CommunityPostDetail postId={post.postId} />)
+
+    expect(await screen.findByText(post.content)).toBeVisible()
+    expect(screen.queryByText('MY_STORY')).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('region', { name: 'Bình luận' }),
+    ).toBeInTheDocument()
   })
 
   it('renders full content and keeps the unavailable-media state clear', async () => {
