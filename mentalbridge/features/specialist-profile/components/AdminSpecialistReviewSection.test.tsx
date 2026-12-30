@@ -233,6 +233,64 @@ describe('AdminSpecialistReviewSection', () => {
     ).toBeNull()
   })
 
+  it('MB-1676 never lists the previous specialist documents under the next one', async () => {
+    const other = {
+      ...profile,
+      accountId: 'a1111111-bbc9-4d51-8212-62778245335c',
+      displayName: 'Trần Bình',
+    }
+    api.profiles.mockResolvedValue({
+      data: { items: [profile, other], count: 2 },
+      etag: null,
+    })
+    api.detail.mockImplementation(async (id: string) => ({
+      data: id === other.accountId ? other : profile,
+      etag: '"1"',
+    }))
+    let fail: (cause: Error) => void = () => undefined
+    api.adminSpecialistCredentialDocuments
+      .mockResolvedValueOnce({
+        data: [
+          {
+            id: '10000000-0000-4000-8000-000000000001',
+            specialistAccountId: profile.accountId,
+            title: 'Giấy phép của người trước',
+            issuer: 'Đơn vị thử nghiệm',
+            issueYear: 2020,
+            fileName: 'a.pdf',
+            verificationStatus: 'PENDING',
+            createdAt: '2026-10-17T00:00:00Z',
+            version: 1,
+          },
+        ],
+      })
+      .mockReturnValueOnce(
+        new Promise((_, reject) => {
+          fail = reject
+        }),
+      )
+    const user = userEvent.setup()
+    render(<AdminSpecialistReviewSection />)
+    expect(
+      await screen.findByText('Giấy phép của người trước'),
+    ).toBeInTheDocument()
+
+    await user.click(
+      screen.getByRole('button', { name: new RegExp(other.displayName) }),
+    )
+    await waitFor(() =>
+      expect(api.adminSpecialistCredentialDocuments).toHaveBeenLastCalledWith(
+        other.accountId,
+      ),
+    )
+    expect(screen.queryByText('Giấy phép của người trước')).toBeNull()
+    fail(new Error('Không thể tải danh sách giấy tờ.'))
+    expect(
+      await screen.findByText('Không thể tải danh sách giấy tờ.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Giấy phép của người trước')).toBeNull()
+  })
+
   it('reviews a real amendment against the published profile and decides through the consultation API', async () => {
     const amendment = {
       id: '0b7c2f43-6a1e-4f7e-9d43-2a6f1d1f8c11',
