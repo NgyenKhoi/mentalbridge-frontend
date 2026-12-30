@@ -4,7 +4,7 @@ import { isAccessLost } from '@/api/api-error'
 import { runWithAccessLossClear } from '@/query/access-loss'
 
 import type { CommunityApi } from './community-api'
-import type { CommunityMedia, CommunitySummary } from './community-contract'
+import type { CommunitySummary } from './community-contract'
 import { uniqueItems } from './community-ui'
 
 // A reel (the Reels feed only lists REEL posts) with a video and no sensitive warning.
@@ -14,10 +14,6 @@ export const isMoment = (post: CommunitySummary) =>
 
 export const momentsOf = (posts: readonly CommunitySummary[]) =>
   posts.filter(isMoment)
-
-export const momentVideo = (
-  post: CommunitySummary,
-): CommunityMedia | undefined => post.media.find(({ type }) => type === 'VIDEO')
 
 /** The Reels feed (`GET /reels`), paged; the key sits under ['community', subject] so refresh() reloads it. */
 export function useReels(api: CommunityApi, subject: string, enabled: boolean) {

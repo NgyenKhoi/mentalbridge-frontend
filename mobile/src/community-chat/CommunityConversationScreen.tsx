@@ -1,3 +1,4 @@
+import { VIETNAM_TIME_ZONE } from '@/config/timezone'
 import { randomUUID } from 'expo-crypto'
 import {
   useEffect,
@@ -59,13 +60,15 @@ import {
 const time = new Intl.DateTimeFormat('vi-VN', {
   hour: '2-digit',
   minute: '2-digit',
+  timeZone: VIETNAM_TIME_ZONE,
 })
 const shortDay = new Intl.DateTimeFormat('vi-VN', {
   day: 'numeric',
   month: 'numeric',
+  timeZone: VIETNAM_TIME_ZONE,
 })
 const messageDay = (value: string) =>
-  new Date(value).toDateString() === new Date().toDateString()
+  shortDay.format(new Date(value)) === shortDay.format(new Date())
     ? 'Hôm nay'
     : shortDay.format(new Date(value))
 // Consecutive messages from one sender within three minutes read as one run.

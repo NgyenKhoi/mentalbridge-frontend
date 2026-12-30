@@ -116,9 +116,6 @@ export type AgreedNextStepType = z.infer<typeof agreedNextStepTypeSchema>
 export type PublishSessionSummaryRequest = z.infer<
   typeof publishSessionSummaryRequestSchema
 >
-export type SessionSummaryReuseConsentRequest = z.infer<
-  typeof sessionSummaryReuseConsentRequestSchema
->
 export type UpdateAgreedNextStepRequest = z.infer<
   typeof updateAgreedNextStepRequestSchema
 >

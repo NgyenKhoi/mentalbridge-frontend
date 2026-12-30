@@ -1,14 +1,10 @@
-import { useState, type ReactNode } from 'react'
+import { VIETNAM_TIME_ZONE } from '@/config/timezone'
+import { useState } from 'react'
 import { Image, StyleSheet, View, type ViewStyle } from 'react-native'
 
 import { Txt } from '@/theme/dashboard'
-import { spacing } from '@/theme/tokens'
 
-import {
-  CommunityIcon,
-  communityText,
-  type IconName,
-} from './community-primitives'
+import { CommunityIcon, type IconName } from './community-primitives'
 import { communityAvatarTints, communityColors } from './community-theme'
 
 export type AvatarAuthor = Readonly<{
@@ -138,53 +134,11 @@ const avatar = StyleSheet.create({
   },
 })
 
-/** Avatar + name, with a meta line (time, role) and a trailing slot. */
-export function AuthorRow({
-  author,
-  name,
-  meta,
-  size = 38,
-  trailing,
-}: Readonly<{
-  author?: AvatarAuthor | undefined
-  name: string
-  meta?: string | undefined
-  size?: number
-  trailing?: ReactNode
-}>) {
-  return (
-    <View style={authorRow.row}>
-      <Avatar author={author} size={size} />
-      <View style={authorRow.text}>
-        <Txt numberOfLines={1} style={communityText.author}>
-          {name}
-        </Txt>
-        {meta ? (
-          <Txt numberOfLines={1} style={authorRow.meta}>
-            {meta}
-          </Txt>
-        ) : null}
-      </View>
-      {trailing}
-    </View>
-  )
-}
-
-const authorRow = StyleSheet.create({
-  row: { alignItems: 'center', flexDirection: 'row', gap: spacing.md },
-  text: { flex: 1 },
-  meta: {
-    color: communityColors.inkSoft,
-    fontSize: 12.5,
-    lineHeight: 17,
-    marginTop: 1,
-  },
-})
-
 const dateFormat = new Intl.DateTimeFormat('vi-VN', {
   day: 'numeric',
   month: 'numeric',
   year: 'numeric',
+  timeZone: VIETNAM_TIME_ZONE,
 })
 export function relativeTime(iso: string, now = Date.now()) {
   const at = Date.parse(iso)

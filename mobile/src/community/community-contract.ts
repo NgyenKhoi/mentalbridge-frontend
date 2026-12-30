@@ -1,6 +1,5 @@
 import { z } from 'zod'
 
-export const communityContractVersion = '1.19.0'
 const id = z.uuid()
 const version = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER)
 const text = (minimum: number, maximum: number) =>

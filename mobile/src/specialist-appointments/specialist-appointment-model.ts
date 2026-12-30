@@ -1,18 +1,7 @@
-import type {
-  AppointmentStatus,
-  SpecialistAppointment,
-} from './specialist-appointment-contract'
+import type { SpecialistAppointment } from './specialist-appointment-contract'
 
 export type AppointmentCollection =
   'pending' | 'upcoming' | 'awaitingResult' | 'history'
-
-const HISTORY_STATUSES: readonly AppointmentStatus[] = [
-  'SESSION_ENDED',
-  'COMPLETED',
-  'REJECTED',
-  'EXPIRED',
-  'CANCELLED',
-]
 
 export function appointmentCollection(
   appointment: SpecialistAppointment,
@@ -89,8 +78,4 @@ export function canPublishSummary(appointment: SpecialistAppointment) {
   return (
     appointment.status === 'COMPLETED' && appointment.completionFactId !== null
   )
-}
-
-export function isHistoryStatus(status: AppointmentStatus) {
-  return HISTORY_STATUSES.includes(status)
 }

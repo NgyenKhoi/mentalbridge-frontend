@@ -13,6 +13,7 @@ import { createQueryClient } from '@/query/query-client'
 import type { SessionService } from './identity-session-service'
 import { SessionProvider, useSession } from './session-context'
 import { useCompanionSessionPreferences } from '@/support-plan-companion/companion-session'
+import { guideSynced } from '@/mam/companion-state'
 
 function createSessionService(): jest.Mocked<SessionService> {
   return {
@@ -58,7 +59,121 @@ function PasswordChangeHarness() {
   )
 }
 
+describe('automatic session renewal', () => {
+  const start = Date.parse('2026-10-05T00:00:00.000Z')
+  const expiresAt = new Date(start + 15 * 60_000).toISOString()
+  const authenticated = (accessExpiresAt = expiresAt) => ({
+    session: { role: 'USER' as const, subject: 'account-1' },
+    accessExpiresAt,
+  })
+  const unavailable = new Error('Identity unavailable')
+  const advance = (ms: number) =>
+    act(async () => {
+      await jest.advanceTimersByTimeAsync(ms)
+    })
+  async function mount(service: jest.Mocked<SessionService>) {
+    await render(
+      <QueryClientProvider client={createQueryClient()}>
+        <SessionProvider service={service}>
+          <PasswordChangeHarness />
+        </SessionProvider>
+      </QueryClientProvider>,
+    )
+    await advance(0)
+  }
+  beforeEach(() => {
+    jest.useFakeTimers()
+    jest.setSystemTime(start)
+  })
+  afterEach(() => jest.useRealTimers())
+
+  it('renews one minute before the access token expires', async () => {
+    const service = createSessionService()
+    service.restore
+      .mockResolvedValueOnce(authenticated())
+      .mockResolvedValue(
+        authenticated(new Date(start + 29 * 60_000).toISOString()),
+      )
+    await mount(service)
+    expect(service.restore).toHaveBeenCalledTimes(1)
+    await advance(14 * 60_000 - 1)
+    expect(service.restore).toHaveBeenCalledTimes(1)
+    await advance(1)
+    expect(service.restore).toHaveBeenCalledTimes(2)
+    expect(
+      screen.getByRole('button', { name: 'authenticated' }),
+    ).toBeOnTheScreen()
+  })
+
+  it('retries after a dependency failure, then turns unavailable at expiry and recovers', async () => {
+    const service = createSessionService()
+    service.restore
+      .mockResolvedValueOnce(authenticated())
+      .mockRejectedValueOnce(unavailable)
+      .mockRejectedValueOnce(unavailable)
+      .mockRejectedValueOnce(unavailable)
+      .mockRejectedValueOnce(unavailable)
+      .mockRejectedValueOnce(unavailable)
+      .mockResolvedValue(
+        authenticated(new Date(start + 45 * 60_000).toISOString()),
+      )
+    await mount(service)
+    await advance(14 * 60_000)
+    expect(service.restore).toHaveBeenCalledTimes(2)
+    await advance(15_000)
+    expect(service.restore).toHaveBeenCalledTimes(3)
+    await advance(45_000)
+    expect(
+      screen.getByRole('button', { name: 'unavailable' }),
+    ).toBeOnTheScreen()
+    await advance(15_000)
+    expect(
+      screen.getByRole('button', { name: 'authenticated' }),
+    ).toBeOnTheScreen()
+  })
+
+  it('reschedules when renewal returns the same expiry', async () => {
+    const service = createSessionService()
+    service.restore
+      .mockResolvedValueOnce(authenticated())
+      .mockResolvedValueOnce(authenticated())
+      .mockResolvedValue(
+        authenticated(new Date(start + 29 * 60_000).toISOString()),
+      )
+    await mount(service)
+    await advance(14 * 60_000)
+    expect(service.restore).toHaveBeenCalledTimes(2)
+    await advance(60_000)
+    expect(service.restore).toHaveBeenCalledTimes(3)
+  })
+})
+
 describe('mobile session context', () => {
+  it('sign-out clears the companion cache', async () => {
+    const service = createSessionService()
+    service.logout.mockResolvedValue()
+    guideSynced.add('account-1')
+
+    await render(
+      <QueryClientProvider client={createQueryClient()}>
+        <SessionProvider
+          initialSession={{ role: 'USER', subject: 'account-1' }}
+          service={service}
+        >
+          <SignOutHarness />
+        </SessionProvider>
+      </QueryClientProvider>,
+    )
+    await fireEvent.press(screen.getByRole('button', { name: 'authenticated' }))
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('button', { name: 'unauthenticated' }),
+      ).toBeOnTheScreen()
+    })
+    expect(guideSynced.size).toBe(0)
+  })
+
   it('clears account-scoped server state after logout succeeds', async () => {
     const queryClient = createQueryClient()
     const service = createSessionService()

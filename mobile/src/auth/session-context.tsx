@@ -18,6 +18,7 @@ import type {
 import type { GoogleSignInRequest } from './identity-contract'
 import type { AppSession } from './session'
 import { resetCompanionSessionPreferences } from '@/support-plan-companion/companion-session'
+import { clearCompanionState } from '@/mam/companion-state'
 
 export type SessionStatus =
   'restoring' | 'authenticated' | 'unauthenticated' | 'unavailable'
@@ -98,6 +99,7 @@ export function SessionProvider({
   const applyUnauthenticated = useCallback(() => {
     setAccessExpiresAt(null)
     resetCompanionSessionPreferences()
+    clearCompanionState()
     queryClient.clear()
     setSession(null)
     setStatus('unauthenticated')
@@ -167,6 +169,9 @@ export function SessionProvider({
         if (disposed || version !== operationVersion.current) return
         if (restored) applyAuthenticated(restored)
         else applyUnauthenticated()
+        // Same expiry (the clock moved back) does not re-run this effect, so schedule again here.
+        if (restored?.accessExpiresAt === accessExpiresAt)
+          schedule(Math.max(1_000, expiresAt - Date.now() - REFRESH_EARLY_MS))
       } catch {
         if (disposed || version !== operationVersion.current) return
         if (Date.now() >= expiresAt) {

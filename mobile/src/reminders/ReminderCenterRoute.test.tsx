@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen } from '@testing-library/react-native'
 import { ApiError } from '@/api/api-error'
 import { reminderUiFixtureResponse } from './reminder-test-fixtures'
-import { ReminderCenterEntry, ReminderCenterRoute } from './ReminderCenterRoute'
+import { ReminderCenterRoute } from './ReminderCenterRoute'
 
 const mockPush = jest.fn(),
   mockBack = jest.fn()
@@ -64,14 +64,6 @@ it('reads A2 and shows factual delivery history separately from activity complet
     screen.getByText(/Lịch nhắc chưa hỗ trợ: Kế hoạch hỗ trợ/),
   ).toBeOnTheScreen()
   expect(screen.queryByText('Chưa có hoạt động sắp tới.')).toBeNull()
-})
-
-it('opens the protected reminder route from the feature-local Home entry', async () => {
-  await render(<ReminderCenterEntry />)
-  await fireEvent.press(
-    screen.getByRole('button', { name: 'Hôm nay và lời nhắc' }),
-  )
-  expect(mockPush).toHaveBeenCalledWith('/(user)/reminders')
 })
 
 it('ships no demonstration rows and reuses existing inbox/preferences navigation', async () => {

@@ -1,3 +1,4 @@
+import { VIETNAM_TIME_ZONE } from '@/config/timezone'
 import { useState } from 'react'
 import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native'
 import { Text } from '@/components/Text'
@@ -203,6 +204,7 @@ export function NotificationPanelInbox({
             day: 'numeric',
             month: 'short',
             year: 'numeric',
+            timeZone: VIETNAM_TIME_ZONE,
           }).format(new Date())}
         </Text>
         <Pressable
@@ -299,6 +301,7 @@ export function NotificationPanelInbox({
                     year: 'numeric',
                     hour: '2-digit',
                     minute: '2-digit',
+                    timeZone: VIETNAM_TIME_ZONE,
                   }).format(new Date(item.createdAt))}
                 </Text>
               </View>

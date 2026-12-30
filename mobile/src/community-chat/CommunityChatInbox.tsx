@@ -1,3 +1,4 @@
+import { VIETNAM_TIME_ZONE } from '@/config/timezone'
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { BackHandler, ScrollView, StyleSheet, View } from 'react-native'
@@ -67,8 +68,9 @@ const expiry = (value: string) => {
   const time = date.toLocaleTimeString('vi-VN', {
     hour: '2-digit',
     minute: '2-digit',
+    timeZone: VIETNAM_TIME_ZONE,
   })
-  return `Hết hạn: ${time}, ${date.toLocaleDateString('vi-VN')}`
+  return `Hết hạn: ${time}, ${date.toLocaleDateString('vi-VN', { timeZone: VIETNAM_TIME_ZONE })}`
 }
 const roleLabel = {
   OWNER: 'Chủ nhóm',

@@ -10,12 +10,6 @@ export const supportAreaLabels = {
   DEPRESSIVE_SYMPTOMS: 'Khí sắc và trầm buồn',
   ANXIETY_SYMPTOMS: 'Lo âu',
 } as const
-export const languageLabels = {
-  vi: 'Tiếng Việt',
-  en: 'English',
-  zh: '中文',
-  fr: 'Français',
-} as const
 export const modalityLabels = {
   IN_APP_CHAT: 'Chat trong ứng dụng',
   IN_APP_VIDEO: 'Video trong ứng dụng',
