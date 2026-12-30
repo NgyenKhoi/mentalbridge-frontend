@@ -856,4 +856,191 @@ describe('Identity BFF route handlers', () => {
     expect(setCookieHeader(response).match(/Max-Age=0/g)).toHaveLength(2)
     expect(upstream).not.toHaveBeenCalled()
   })
+
+  describe('with only the refresh cookie left', () => {
+    function renewingUpstream(
+      rotatedRefreshToken: string,
+      action: Response = new Response(null, { status: 204 }),
+    ) {
+      return vi.fn<typeof fetch>(async (input) =>
+        String(input).endsWith('/api/v1/auth/refresh')
+          ? jsonResponse({
+              ...tokenPair(rotatedRefreshToken),
+              accessToken: 'rotated-access',
+            })
+          : action,
+      )
+    }
+
+    function actionCall(upstream: ReturnType<typeof renewingUpstream>) {
+      const call = upstream.mock.calls.find(
+        ([input]) => !String(input).endsWith('/api/v1/auth/refresh'),
+      )
+      return {
+        authorization: new Headers(call?.[1]?.headers).get('authorization'),
+        body: call?.[1]?.body,
+      }
+    }
+
+    it('renews the session before logging out with the new refresh token', async () => {
+      const upstream = renewingUpstream('w'.repeat(43))
+      vi.stubGlobal('fetch', upstream)
+
+      const response = await logout(
+        request('/api/identity/logout', {
+          method: 'POST',
+          cookies: { [REFRESH_COOKIE_NAME]: 'p'.repeat(43) },
+        }),
+      )
+
+      expect(response.status).toBe(204)
+      expect(setCookieHeader(response).match(/Max-Age=0/g)).toHaveLength(2)
+      expect(actionCall(upstream)).toEqual({
+        authorization: 'Bearer rotated-access',
+        body: JSON.stringify({ refreshToken: 'w'.repeat(43) }),
+      })
+    })
+
+    it('renews the session before revoking every device', async () => {
+      const upstream = renewingUpstream('x'.repeat(43))
+      vi.stubGlobal('fetch', upstream)
+
+      const response = await logoutAll(
+        request('/api/identity/logout-all', {
+          method: 'POST',
+          cookies: { [REFRESH_COOKIE_NAME]: 'q'.repeat(43) },
+        }),
+      )
+
+      expect(response.status).toBe(204)
+      expect(setCookieHeader(response).match(/Max-Age=0/g)).toHaveLength(2)
+      expect(actionCall(upstream).authorization).toBe('Bearer rotated-access')
+    })
+
+    it.each([
+      ['logout', logout, '/api/identity/logout'],
+      ['logout-all', logoutAll, '/api/identity/logout-all'],
+    ] as const)(
+      'keeps the rotated session for a retry when %s revocation hits an outage',
+      async (_name, handler, path) => {
+        vi.stubGlobal(
+          'fetch',
+          renewingUpstream(
+            'g'.repeat(43),
+            jsonResponse(
+              {
+                type: '/problems/identity-unavailable',
+                title: 'Unavailable',
+                status: 503,
+                code: 'IDENTITY_UNAVAILABLE',
+                correlationId,
+              },
+              503,
+              'application/problem+json',
+            ),
+          ),
+        )
+
+        const response = await handler(
+          request(path, {
+            method: 'POST',
+            cookies: { [REFRESH_COOKIE_NAME]: `${path}`.padEnd(43, 'h') },
+          }),
+        )
+
+        expect(response.status).toBe(503)
+        expect(setCookieHeader(response)).toContain(
+          `mentalbridge_refresh=${'g'.repeat(43)}`,
+        )
+        expect(setCookieHeader(response)).not.toContain('Max-Age=0')
+      },
+    )
+
+    it('keeps LOGOUT_REVOCATION_UNCONFIRMED when the refresh is rejected', async () => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue(
+          jsonResponse(
+            {
+              type: '/problems/invalid-session',
+              title: 'Session is invalid',
+              status: 401,
+              code: 'INVALID_SESSION',
+              correlationId,
+            },
+            401,
+            'application/problem+json',
+          ),
+        ),
+      )
+
+      const response = await logoutAll(
+        request('/api/identity/logout-all', {
+          method: 'POST',
+          cookies: { [REFRESH_COOKIE_NAME]: 's'.repeat(43) },
+        }),
+      )
+
+      expect(response.status).toBe(401)
+      expect(await response.json()).toMatchObject({
+        code: 'LOGOUT_REVOCATION_UNCONFIRMED',
+      })
+      expect(setCookieHeader(response).match(/Max-Age=0/g)).toHaveLength(2)
+    })
+
+    it('renews the session before changing the password', async () => {
+      const upstream = renewingUpstream('y'.repeat(43))
+      vi.stubGlobal('fetch', upstream)
+
+      const response = await changePassword(
+        request('/api/identity/password', {
+          method: 'PUT',
+          headers: { Origin: 'http://localhost' },
+          cookies: { [REFRESH_COOKIE_NAME]: 't'.repeat(43) },
+          body: {
+            currentPassword: 'old password',
+            newPassword: 'a sufficiently long password',
+          },
+        }),
+      )
+
+      expect(response.status).toBe(204)
+      expect(actionCall(upstream).authorization).toBe('Bearer rotated-access')
+    })
+
+    it('keeps the renewed session when the current password is wrong', async () => {
+      const upstream = renewingUpstream(
+        'z'.repeat(43),
+        jsonResponse(
+          {
+            type: '/problems/invalid-credentials',
+            title: 'Credentials are invalid',
+            status: 401,
+            code: 'INVALID_CREDENTIALS',
+            correlationId,
+          },
+          401,
+          'application/problem+json',
+        ),
+      )
+      vi.stubGlobal('fetch', upstream)
+
+      const response = await changePassword(
+        request('/api/identity/password', {
+          method: 'PUT',
+          headers: { Origin: 'http://localhost' },
+          cookies: { [REFRESH_COOKIE_NAME]: 'm'.repeat(43) },
+          body: {
+            currentPassword: 'wrong password',
+            newPassword: 'a sufficiently long password',
+          },
+        }),
+      )
+
+      expect(response.status).toBe(401)
+      expect(setCookieHeader(response)).toContain(
+        `mentalbridge_refresh=${'z'.repeat(43)}`,
+      )
+    })
+  })
 })

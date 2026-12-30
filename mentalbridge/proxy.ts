@@ -4,21 +4,31 @@ import { NextResponse } from 'next/server'
 import {
   ACCESS_COOKIE_NAME,
   REFRESH_COOKIE_NAME,
+  REQUEST_PATH_HEADER,
 } from '@/lib/auth/session-cookies'
 
 export function proxy(request: NextRequest) {
-  const hasSessionHint =
-    request.cookies.has(ACCESS_COOKIE_NAME) ||
+  if (request.cookies.has(ACCESS_COOKIE_NAME)) {
+    // Server Components cannot read the URL; requireCurrentAccount needs it to renew without losing the page.
+    const headers = new Headers(request.headers)
+    headers.set(
+      REQUEST_PATH_HEADER,
+      `${request.nextUrl.pathname}${request.nextUrl.search}`,
+    )
+    return NextResponse.next({ request: { headers } })
+  }
+
+  const target = new URL(
     request.cookies.has(REFRESH_COOKIE_NAME)
-
-  if (hasSessionHint) return NextResponse.next()
-
-  const loginUrl = new URL('/login', request.url)
-  loginUrl.searchParams.set(
+      ? '/api/identity/session/renew'
+      : '/login',
+    request.url,
+  )
+  target.searchParams.set(
     'next',
     `${request.nextUrl.pathname}${request.nextUrl.search}`,
   )
-  return NextResponse.redirect(loginUrl)
+  return NextResponse.redirect(target)
 }
 
 export const config = {

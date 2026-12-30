@@ -10,9 +10,12 @@ import { identityClient } from '@/lib/auth/identity-client'
 import { validatePasswordChangeRequest } from '@/lib/auth/identity-validation'
 import { readBoundedJson, RequestBodyError } from '@/lib/auth/request-body'
 import {
+  applySessionCookies,
   clearSessionCookies,
   readSessionCredentials,
 } from '@/lib/auth/session-cookies'
+import { RefreshFailedError, renewAccess } from '@/lib/auth/session-service'
+import type { TokenPair } from '@/features/auth/api/identity-contract'
 
 export async function PUT(request: NextRequest) {
   const correlationId = correlationIdFrom(request)
@@ -24,14 +27,17 @@ export async function PUT(request: NextRequest) {
       correlationId,
     )
   }
-  const { accessToken } = readSessionCredentials(request.cookies)
-  if (!accessToken)
-    return localProblem(
+  const credentials = readSessionCredentials(request.cookies)
+  const sessionRequired = () =>
+    localProblem(
       401,
       'SESSION_REQUIRED',
       'Authentication is required.',
       correlationId,
     )
+  if (!credentials.accessToken && !credentials.refreshToken)
+    return sessionRequired()
+  let rotatedTokens: TokenPair | undefined
   try {
     const validation = validatePasswordChangeRequest(
       await readBoundedJson(request),
@@ -44,8 +50,10 @@ export async function PUT(request: NextRequest) {
         correlationId,
         validation.violations,
       )
+    const session = await renewAccess(credentials, correlationId)
+    rotatedTokens = session.rotatedTokens
     await identityClient.changePassword(
-      accessToken,
+      session.accessToken,
       validation.value,
       correlationId,
     )
@@ -61,7 +69,14 @@ export async function PUT(request: NextRequest) {
         correlationId,
         error.violations,
       )
-    return identityErrorResponse(error, correlationId)
+    if (error instanceof RefreshFailedError) {
+      const response = sessionRequired()
+      clearSessionCookies(response)
+      return response
+    }
+    const response = identityErrorResponse(error, correlationId)
+    if (rotatedTokens) applySessionCookies(response, rotatedTokens)
+    return response
   }
 }
 

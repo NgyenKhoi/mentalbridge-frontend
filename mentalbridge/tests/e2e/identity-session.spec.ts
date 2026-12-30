@@ -162,6 +162,23 @@ test.describe('Identity session delivery', () => {
     expect(state.activeRefreshSessionCount).toBe(1)
   })
 
+  test('renews the session on a page load after the access cookie expired', async ({
+    context,
+    page,
+    request,
+  }) => {
+    await login(page, 'user@example.com', /\/dashboard$/)
+    await context.clearCookies({ name: 'mentalbridge_access' })
+
+    await page.goto('/profile?tab=security')
+    await expect(page).toHaveURL(/\/profile\?tab=security&renewed=\d+$/)
+    await expectProtectedSession(context, page)
+
+    const state = await fixtureState(request)
+    expect(state.refreshCount).toBe(1)
+    expect(state.activeRefreshSessionCount).toBe(1)
+  })
+
   test('routes a SPECIALIST from the confirmed backend role and logs out all sessions', async ({
     context,
     page,

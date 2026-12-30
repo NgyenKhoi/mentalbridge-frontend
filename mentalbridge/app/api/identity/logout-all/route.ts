@@ -3,6 +3,7 @@ import type { NextRequest } from 'next/server'
 import {
   correlationIdFrom,
   identityErrorResponse,
+  RotatedSessionError,
   localProblem,
   noContentResponse,
 } from '@/lib/auth/bff-response'
@@ -11,26 +12,47 @@ import {
   clearSessionCookies,
   readSessionCredentials,
 } from '@/lib/auth/session-cookies'
+import {
+  isDependencyFailure,
+  RefreshFailedError,
+  renewAccess,
+} from '@/lib/auth/session-service'
+import type { TokenPair } from '@/features/auth/api/identity-contract'
 
 export async function POST(request: NextRequest) {
   const correlationId = correlationIdFrom(request)
-  const { accessToken } = readSessionCredentials(request.cookies)
-
-  let response
-
-  if (!accessToken) {
-    response = localProblem(
+  const credentials = readSessionCredentials(request.cookies)
+  const unconfirmed = () =>
+    localProblem(
       401,
       'LOGOUT_REVOCATION_UNCONFIRMED',
       'The local session was cleared, but backend revocation was not confirmed.',
       correlationId,
     )
+
+  let response
+
+  if (!credentials.accessToken && !credentials.refreshToken) {
+    response = unconfirmed()
   } else {
+    let rotatedTokens: TokenPair | undefined
     try {
-      await identityClient.logoutAll(accessToken, correlationId)
+      const session = await renewAccess(credentials, correlationId)
+      rotatedTokens = session.rotatedTokens
+      await identityClient.logoutAll(session.accessToken, correlationId)
       response = noContentResponse(correlationId)
     } catch (error) {
-      response = identityErrorResponse(error, correlationId)
+      // After rotation the browser must keep the new pair, or nothing can revoke that family later.
+      if (rotatedTokens && isDependencyFailure(error)) {
+        return identityErrorResponse(
+          new RotatedSessionError(error, rotatedTokens),
+          correlationId,
+        )
+      }
+      response =
+        error instanceof RefreshFailedError
+          ? unconfirmed()
+          : identityErrorResponse(error, correlationId)
     }
   }
 

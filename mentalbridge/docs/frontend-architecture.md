@@ -117,7 +117,9 @@ Story 212 implements the following design:
 - Refresh rotation is coordinated server-side so concurrent requests do not
   replay a rotated refresh token. Cookie expiry follows backend expiry.
 - Logout clears frontend cookies even when the dependency is unavailable, while
-  surfacing whether backend revocation could not be confirmed.
+  surfacing whether backend revocation could not be confirmed. Logout,
+  logout-all and password change first renew an expired access cookie from the
+  refresh cookie, so revocation and the password check still reach Identity.
 - Optimistic route redirection may inspect cookie presence in Next.js Proxy, but
   secure checks call Identity/current-account close to protected operations.
 - Client-visible account state is a minimal DTO derived from the backend current
@@ -134,7 +136,16 @@ refresh credential across a bounded transient retry. Identity remains the
 authoritative replay and rotation coordinator across application instances.
 
 The root `proxy.ts` checks only access/refresh cookie presence for fast protected
-route redirects. Server-only data access calls Identity `/api/v1/account` for
+route redirects. When only the refresh cookie is left, it sends the page load to
+`GET /api/identity/session/renew?next=<path>`, which rotates the session, sets
+the cookies and returns to that same-origin path (or to login when the session
+is rejected). Server Components cannot set cookies, so `requireCurrentAccount`
+also redirects there when Identity rejects the access token and a refresh cookie
+exists, keeping the page path that the proxy passes in `x-mentalbridge-path`.
+The renew route refuses `Sec-Fetch-Site: cross-site`, and a second renewal of
+the same navigation within 30 seconds ends at login. An Identity outage keeps
+both cookies. Server-only data access calls
+Identity `/api/v1/account` for
 the secure account and role decision. Layout and proxy checks improve navigation
 but never authorize a Route Handler or future protected data operation.
 

@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { NextRequest } from 'next/server'
 
-import { ACCESS_COOKIE_NAME } from '@/lib/auth/session-cookies'
+import {
+  ACCESS_COOKIE_NAME,
+  REFRESH_COOKIE_NAME,
+  REQUEST_PATH_HEADER,
+} from '@/lib/auth/session-cookies'
 
 import { proxy } from './proxy'
 
@@ -63,6 +67,19 @@ describe('proxy', () => {
     )
   })
 
+  it('renews a session that has only its refresh cookie left', () => {
+    const response = proxy(
+      new NextRequest('https://mentalbridge.test/journal?entry=1', {
+        headers: { Cookie: `${REFRESH_COOKIE_NAME}=opaque` },
+      }),
+    )
+
+    expect(response.status).toBe(307)
+    expect(response.headers.get('location')).toBe(
+      'https://mentalbridge.test/api/identity/session/renew?next=%2Fjournal%3Fentry%3D1',
+    )
+  })
+
   it('allows a request with a session hint without treating it as authorization', () => {
     const response = proxy(
       new NextRequest('https://mentalbridge.test/dashboard', {
@@ -72,5 +89,20 @@ describe('proxy', () => {
 
     expect(response.status).toBe(200)
     expect(response.headers.get('x-middleware-next')).toBe('1')
+  })
+
+  it('passes the requested page on to server-side session checks', () => {
+    const response = proxy(
+      new NextRequest('https://mentalbridge.test/journal?entry=1', {
+        headers: {
+          Cookie: `${ACCESS_COOKIE_NAME}=opaque`,
+          [REQUEST_PATH_HEADER]: '/forged',
+        },
+      }),
+    )
+
+    expect(
+      response.headers.get(`x-middleware-request-${REQUEST_PATH_HEADER}`),
+    ).toBe('/journal?entry=1')
   })
 })

@@ -1,7 +1,7 @@
 import 'server-only'
 
 import { cache } from 'react'
-import { cookies } from 'next/headers'
+import { cookies, headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 
 import { ApiError } from '@/lib/api/api-error'
@@ -9,7 +9,7 @@ import type { IdentityRole } from '@/features/auth/api/identity-contract'
 import { primaryWorkspacePath } from '@/features/auth/model/workspace'
 
 import { identityClient } from './identity-client'
-import { readSessionCredentials } from './session-cookies'
+import { readSessionCredentials, REQUEST_PATH_HEADER } from './session-cookies'
 import { ensureRole, ensureUsableAccount } from './session-service'
 import type { CurrentAccount } from '@/features/auth/model/workspace'
 
@@ -46,7 +46,16 @@ export async function requireCurrentAccount(
   try {
     account = await getCurrentAccount()
   } catch (error) {
-    if (error instanceof ApiError && error.status === 401) redirect('/login')
+    if (error instanceof ApiError && error.status === 401) {
+      const { refreshToken } = readSessionCredentials(await cookies())
+      if (!refreshToken) redirect('/login')
+      const path = (await headers()).get(REQUEST_PATH_HEADER)
+      redirect(
+        path
+          ? `/api/identity/session/renew?next=${encodeURIComponent(path)}`
+          : '/api/identity/session/renew',
+      )
+    }
     throw error
   }
 
