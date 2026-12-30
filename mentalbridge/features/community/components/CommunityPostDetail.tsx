@@ -101,8 +101,8 @@ export default function CommunityPostDetail({
 
   useEffect(() => {
     let active = true
-    void Promise.all([getCommunityPost(postId), getCommunityTopics()])
-      .then(([result, topicValues]) => {
+    void getCommunityPost(postId)
+      .then((result) => {
         if (!active) return
         setPost(result.post)
         setVersion(result.version)
@@ -113,7 +113,6 @@ export default function CommunityPostDetail({
         setAuthorMode(
           result.post.author.state === 'ANONYMOUS' ? 'ANONYMOUS' : 'PROFILE',
         )
-        setTopics(topicValues)
       })
       .catch((cause) => {
         if (!active) return
@@ -126,6 +125,19 @@ export default function CommunityPostDetail({
       .finally(() => {
         if (active) setLoading(false)
       })
+    return () => {
+      active = false
+    }
+  }, [postId, retryAttempt])
+
+  // Topics only label the chips and fill the edit form: without them the post is still readable.
+  useEffect(() => {
+    let active = true
+    getCommunityTopics()
+      .then((value) => {
+        if (active) setTopics(value)
+      })
+      .catch(() => undefined)
     return () => {
       active = false
     }
@@ -339,7 +351,7 @@ export default function CommunityPostDetail({
               onChange={(event) => setContent(event.target.value)}
             />
             <span>{[...content].length}/5000 ký tự</span>
-            {post.kind !== 'REEL' && (
+            {post.kind !== 'REEL' && topics.length > 0 && (
               <fieldset>
                 <legend>Chủ đề (không bắt buộc, tối đa 3)</legend>
                 <div className="community-topic-choices">
@@ -446,12 +458,12 @@ export default function CommunityPostDetail({
           <>
             {post.topics.length > 0 && (
               <div className="community-card-topics">
-                {post.topics.map((topic) => (
-                  <span key={topic}>
-                    {topics.find((value) => value.code === topic)?.label ??
-                      topic}
-                  </span>
-                ))}
+                {post.topics.map((topic) => {
+                  const label = topics.find(
+                    (value) => value.code === topic,
+                  )?.label
+                  return label ? <span key={topic}>{label}</span> : null
+                })}
               </div>
             )}
             <CommunitySensitiveContent
