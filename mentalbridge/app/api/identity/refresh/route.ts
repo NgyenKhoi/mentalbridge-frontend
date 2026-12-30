@@ -12,6 +12,7 @@ import {
   clearSessionCookies,
   readSessionCredentials,
 } from '@/lib/auth/session-cookies'
+import { isDependencyFailure } from '@/lib/auth/session-service'
 
 export async function POST(request: NextRequest) {
   const correlationId = correlationIdFrom(request)
@@ -38,7 +39,7 @@ export async function POST(request: NextRequest) {
     return response
   } catch (error) {
     const response = identityErrorResponse(error, correlationId)
-    clearSessionCookies(response)
+    if (!isDependencyFailure(error)) clearSessionCookies(response)
     return response
   }
 }

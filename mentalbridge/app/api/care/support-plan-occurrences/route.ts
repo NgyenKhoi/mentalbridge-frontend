@@ -12,11 +12,7 @@ import {
   localProblem,
 } from '@/lib/care/bff-response'
 import { careClient } from '@/lib/care/care-client'
-
-function isDate(value: string | null): value is string {
-  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
-  return new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value
-}
+import { isSupportPlanLocalDate } from '@/lib/care/support-plan-action-validation'
 
 export async function GET(request: NextRequest) {
   const correlationId = correlationIdFrom(request)
@@ -29,7 +25,7 @@ export async function GET(request: NextRequest) {
 
   const from = request.nextUrl.searchParams.get('from')
   const through = request.nextUrl.searchParams.get('through')
-  if (!isDate(from) || !isDate(through)) {
+  if (!isSupportPlanLocalDate(from) || !isSupportPlanLocalDate(through)) {
     return carryCareSession(
       localProblem(
         400,

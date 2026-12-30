@@ -77,4 +77,16 @@ describe('safety directory BFF', () => {
       expect.any(String),
     )
   })
+
+  it('rejects invalid JSON as a bad request without calling Care', async () => {
+    const response = await POST(
+      new NextRequest('http://localhost/api/care/safety-directory', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: '{"trigger":',
+      }),
+    )
+    expect(response.status).toBe(400)
+    expect(care.lookupSafetyDirectory).not.toHaveBeenCalled()
+  })
 })

@@ -773,23 +773,6 @@ export const careClient = {
     })
   },
 
-  evaluateSupport(
-    accessToken: string,
-    request: SupportEvaluationRequest,
-    idempotencyKey: string,
-    correlationId: string,
-  ): Promise<SupportEvaluation> {
-    return careRequest({
-      method: 'POST',
-      path: '/api/v1/support-evaluations',
-      correlationId,
-      authorization: accessToken,
-      idempotencyKey,
-      body: request,
-      parseSuccess: (value) => parseSupportEvaluation(value, request),
-    })
-  },
-
   getSupportEvaluation(
     accessToken: string,
     supportEvaluationId: string,

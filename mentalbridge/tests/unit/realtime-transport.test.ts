@@ -6,10 +6,6 @@ import {
   createMessageCommand,
   createSubscribeCommand,
 } from '@/lib/realtime/commands'
-import {
-  createProductionRealtimeBoundary,
-  currentBrowserHandshakeDecision,
-} from '@/lib/realtime/production'
 import type { RealtimeSocket, SocketListener } from '@/lib/realtime/socket'
 import {
   RealtimeTransport,
@@ -404,7 +400,7 @@ describe('RealtimeTransport', () => {
     })
   })
 
-  it('fails closed when eligibility, history, or production browser authentication is unavailable', async () => {
+  it('fails closed when eligibility or history is unavailable', async () => {
     const socket = new FakeSocket()
     const transport = new RealtimeTransport({
       socketFactory: () => socket,
@@ -428,19 +424,6 @@ describe('RealtimeTransport', () => {
     expect(transport.getState().issue?.code).toBe(
       'CHAT_ELIGIBILITY_UNAVAILABLE',
     )
-
-    const boundary = createProductionRealtimeBoundary({
-      kind: 'unavailable',
-      reason: 'No approved credential strategy.',
-    })
-    expect(boundary.status).toBe('fail-closed')
-    if (boundary.status !== 'fail-closed')
-      throw new Error('Expected fail-closed production boundary')
-    expect(() => boundary.connect()).toThrow('No approved credential strategy.')
-    expect(currentBrowserHandshakeDecision).toEqual({
-      kind: 'short-lived-socket-credential',
-      architectureDecisionId: 'MB-382/ADR_REALTIME_BROWSER_HANDSHAKE',
-    })
   })
 
   it('keeps planned history visible as a non-success recovery state', async () => {

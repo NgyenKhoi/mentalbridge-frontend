@@ -92,7 +92,13 @@ export async function POST(request: NextRequest) {
     )
   } catch (error) {
     if (error instanceof RequestBodyError) {
-      return careErrorResponse(error, correlationId)
+      return localProblem(
+        error.status,
+        error.code,
+        error.message,
+        correlationId,
+        error.violations,
+      )
     }
     return careErrorResponse(error, correlationId)
   }

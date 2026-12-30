@@ -178,10 +178,6 @@ export function isResourceId(value: string): boolean {
   return UUID.test(value)
 }
 
-export function isLocale(value: string): boolean {
-  return LOCALE.test(value)
-}
-
 export function isContentVersion(value: string): boolean {
   return CONTENT_VERSION.test(value)
 }

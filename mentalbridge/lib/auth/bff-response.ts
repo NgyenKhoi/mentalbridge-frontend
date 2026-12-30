@@ -3,9 +3,30 @@ import 'server-only'
 import { randomUUID } from 'node:crypto'
 import { NextResponse } from 'next/server'
 
-import { ApiError } from '@/lib/api/api-error'
+import type { TokenPair } from '@/features/auth/api/identity-contract'
+import { ApiError, toApiError } from '@/lib/api/api-error'
 
 import { isUuid, type ValidationViolation } from './identity-validation'
+import { applySessionCookies } from './session-cookies'
+
+// Rotation consumed the old refresh token, so a later failure must still hand the browser the new pair.
+export class RotatedSessionError extends ApiError {
+  constructor(
+    error: unknown,
+    readonly rotatedTokens: TokenPair,
+  ) {
+    const failure = toApiError(error)
+    super({
+      message: failure.message,
+      code: failure.code,
+      status: failure.status,
+      correlationId: failure.correlationId,
+      problem: failure.problem,
+      cause: error,
+    })
+    this.name = 'RotatedSessionError'
+  }
+}
 
 export const CORRELATION_HEADER = 'X-Correlation-Id'
 
@@ -61,7 +82,7 @@ export function identityErrorResponse(error: unknown, correlationId: string) {
         ? error.correlationId
         : correlationId
 
-    return problemResponse({
+    const response = problemResponse({
       type: `/problems/${code.toLowerCase().replaceAll('_', '-')}`,
       title: safeTitle(code, status),
       status,
@@ -69,6 +90,10 @@ export function identityErrorResponse(error: unknown, correlationId: string) {
       correlationId: responseCorrelationId,
       ...(violations === undefined ? {} : { violations }),
     })
+    if (error instanceof RotatedSessionError) {
+      applySessionCookies(response, error.rotatedTokens)
+    }
+    return response
   }
 
   return localProblem(
