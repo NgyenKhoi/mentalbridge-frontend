@@ -133,6 +133,8 @@ export function AppointmentDisputePanel({
 }>) {
   const [dispute, setDispute] = useState<AppointmentDispute | null>(null)
   const [loading, setLoading] = useState(true)
+  const [readFailed, setReadFailed] = useState(false)
+  const [readAttempt, setReadAttempt] = useState(0)
   const [open, setOpen] = useState(false)
   const [reasonCode, setReasonCode] = useState<Reason | null>(null)
   const [evidenceType, setEvidenceType] = useState<EvidenceType | ''>('')
@@ -159,8 +161,9 @@ export function AppointmentDisputePanel({
         if (active) setDispute(value)
       })
       .catch((caught: unknown) => {
+        // Without the read we cannot know whether a report already exists.
         if (active && (!(caught instanceof ApiError) || caught.status !== 404))
-          setError('Chưa thể tải trạng thái xem xét. Vui lòng thử lại sau.')
+          setReadFailed(true)
       })
       .finally(() => {
         if (active) setLoading(false)
@@ -168,7 +171,7 @@ export function AppointmentDisputePanel({
     return () => {
       active = false
     }
-  }, [appointment.id, role])
+  }, [appointment.id, role, readAttempt])
 
   if (loading)
     return (
@@ -176,7 +179,7 @@ export function AppointmentDisputePanel({
         Đang kiểm tra yêu cầu xem xét…
       </p>
     )
-  if (!dispute && !withinWindow && !error) return null
+  if (!dispute && !withinWindow && !readFailed) return null
 
   const windowStart = Date.parse(appointment.scheduledStartAt)
   const windowEnd = Date.parse(appointment.scheduledEndAt)
@@ -267,6 +270,23 @@ export function AppointmentDisputePanel({
               <DisputeEvidenceGallery images={dispute.evidenceImages} />
             ))}
         </section>
+      ) : readFailed ? (
+        <div className={styles.entry}>
+          <p className={styles.error} role="alert">
+            Chưa thể tải trạng thái xem xét. Vui lòng thử lại.
+          </p>
+          <button
+            type="button"
+            className={styles.trigger}
+            onClick={() => {
+              setReadFailed(false)
+              setLoading(true)
+              setReadAttempt((value) => value + 1)
+            }}
+          >
+            Thử lại
+          </button>
+        </div>
       ) : (
         <div className={styles.entry}>
           <button
