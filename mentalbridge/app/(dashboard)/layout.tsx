@@ -1,4 +1,5 @@
 import AuthenticatedShell from '@/components/AuthenticatedShell'
+import { AccountScope } from '@/features/auth/components/AccountScope'
 import { resolveWorkspaces } from '@/features/auth/model/workspace'
 import { MamDockSlot } from '@/features/mam/MamDockSlot'
 import { requireCurrentAccount } from '@/lib/auth/dal'
@@ -13,13 +14,14 @@ export default async function DashboardLayout({
   const account = await requireCurrentAccount(['USER'])
 
   return (
-    <AuthenticatedShell
-      key={account.accountId}
-      accountId={account.accountId}
-      workspaces={resolveWorkspaces(account.roles) ?? []}
-    >
-      {children}
-      <MamDockSlot accountId={account.accountId} />
-    </AuthenticatedShell>
+    <AccountScope key={account.accountId} accountId={account.accountId}>
+      <AuthenticatedShell
+        accountId={account.accountId}
+        workspaces={resolveWorkspaces(account.roles) ?? []}
+      >
+        {children}
+        <MamDockSlot accountId={account.accountId} />
+      </AuthenticatedShell>
+    </AccountScope>
   )
 }

@@ -36,6 +36,7 @@ import {
   type ReactNode,
 } from 'react'
 
+import { useAccountId } from '@/features/auth/components/AccountScope'
 import type { PublicResourceDetail } from '../api/browser-resources'
 import { problemSolvingLessonConfig } from '../data/problem-solving-lesson'
 import styles from './problem-solving-resource-detail.module.css'
@@ -151,14 +152,15 @@ export function ProblemSolvingResourceDetail({
     }
   })
   const [shareToast, setShareToast] = useState('')
+  // A private note: without a known account it is neither read nor stored.
+  const accountId = useAccountId()
+  const noteKey = accountId
+    ? `mb:practice-draft:problem-solving:${accountId}:${resource.id}`
+    : null
   const [practiceNote, setPracticeNote] = useState(() => {
-    if (typeof window === 'undefined') return ''
+    if (typeof window === 'undefined' || !noteKey) return ''
     try {
-      return (
-        window.localStorage.getItem(
-          `mb:practice-draft:problem-solving:${resource.id}`,
-        ) ?? ''
-      )
+      return window.localStorage.getItem(noteKey) ?? ''
     } catch {
       return ''
     }
@@ -170,16 +172,18 @@ export function ProblemSolvingResourceDetail({
   // Save practice note draft on changes
   useEffect(() => {
     try {
-      if (practiceNote.trim()) {
-        window.localStorage.setItem(
-          `mb:practice-draft:problem-solving:${resource.id}`,
-          practiceNote,
-        )
-      }
+      // The pre-account key has no known owner, so nobody may read it again.
+      window.localStorage.removeItem(
+        `mb:practice-draft:problem-solving:${resource.id}`,
+      )
+      if (!noteKey) return
+      if (practiceNote.trim())
+        window.localStorage.setItem(noteKey, practiceNote)
+      else window.localStorage.removeItem(noteKey)
     } catch {
       // Ignored
     }
-  }, [practiceNote, resource.id])
+  }, [practiceNote, noteKey, resource.id])
 
   // Track Fullscreen state
   useEffect(() => {

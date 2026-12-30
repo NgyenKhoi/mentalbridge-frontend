@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 
+import { AccountScope } from '@/features/auth/components/AccountScope'
 import CommunityShell from '@/features/community/components/CommunityShell'
 import { CommunityPresenceProvider } from '@/features/community-chat/components/CommunityPresenceProvider'
 import { CommunityInboxProvider } from '@/features/community-chat/components/CommunityInboxProvider'
@@ -16,13 +17,15 @@ export const metadata: Metadata = {
 export default async function CommunityLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  await requireCurrentAccount(['USER'])
+  const account = await requireCurrentAccount(['USER'])
 
   return (
-    <CommunityInboxProvider>
-      <CommunityPresenceProvider>
-        <CommunityShell>{children}</CommunityShell>
-      </CommunityPresenceProvider>
-    </CommunityInboxProvider>
+    <AccountScope accountId={account.accountId}>
+      <CommunityInboxProvider>
+        <CommunityPresenceProvider>
+          <CommunityShell>{children}</CommunityShell>
+        </CommunityPresenceProvider>
+      </CommunityInboxProvider>
+    </AccountScope>
   )
 }

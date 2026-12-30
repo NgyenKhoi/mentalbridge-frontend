@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
+import { AccountScope } from '@/features/auth/components/AccountScope'
 import type { PublicResourceDetail } from '../api/browser-resources'
 import { ProblemSolvingResourceDetail } from './ProblemSolvingResourceDetail'
 import { ResourcePlanNotice } from './ResourcePlanNotice'
@@ -163,6 +164,55 @@ describe('ProblemSolvingResourceDetail', () => {
     expect(
       screen.getByText(/Xem thêm 90% video để ghi nhận/i),
     ).toBeInTheDocument()
+  })
+
+  it('keeps the private note to the account that wrote it, and erases it', () => {
+    localStorage.setItem(
+      `mb:practice-draft:problem-solving:${mockResource.id}`,
+      'ghi chú không rõ của ai',
+    )
+    const open = (accountId: string) =>
+      render(
+        <AccountScope accountId={accountId}>
+          <ProblemSolvingResourceDetail
+            resource={mockResource}
+            backHref="/resources"
+            backLabel="Quay lại Tài nguyên"
+            status="IN_PROGRESS"
+            progressLoadState="ready"
+            saving={false}
+            message=""
+            onRetryProgress={vi.fn()}
+            onRecord={vi.fn()}
+          />
+        </AccountScope>,
+      )
+    const note = () =>
+      screen.getByRole('textbox', {
+        name: /Nội dung thực hành giải quyết vấn đề/i,
+      })
+
+    let view = open('user-a')
+    expect(note()).toHaveValue('')
+    fireEvent.change(note(), { target: { value: 'chuyện riêng của A' } })
+    view.unmount()
+
+    view = open('user-b')
+    expect(note()).toHaveValue('')
+    view.unmount()
+
+    view = open('user-a')
+    expect(note()).toHaveValue('chuyện riêng của A')
+    fireEvent.change(note(), { target: { value: '' } })
+    view.unmount()
+
+    open('user-a')
+    expect(note()).toHaveValue('')
+    expect(
+      localStorage.getItem(
+        `mb:practice-draft:problem-solving:${mockResource.id}`,
+      ),
+    ).toBeNull()
   })
 
   it('enables recording button and calls onRecord when status is already COMPLETED', async () => {
