@@ -1,6 +1,11 @@
 import type { NextRequest } from 'next/server'
 
-import { correlationIdFrom } from '@/lib/auth/bff-response'
+import { correlationIdFrom, requestBodyProblem } from '@/lib/auth/bff-response'
+import {
+  MAX_JSON_BODY_BYTES,
+  readBoundedJson,
+  RequestBodyError,
+} from '@/lib/auth/request-body'
 import {
   authenticatedCommunityUser,
   carryCommunitySession,
@@ -71,8 +76,13 @@ export async function POST(request: NextRequest, context: Context) {
   const idempotencyKey = request.headers.get('Idempotency-Key')
   let raw: unknown
   try {
-    raw = await request.json()
-  } catch {
+    raw = await readBoundedJson(request, MAX_JSON_BODY_BYTES)
+  } catch (error) {
+    if (error instanceof RequestBodyError)
+      return carryCommunitySession(
+        requestBodyProblem(error, correlationId),
+        user,
+      )
     raw = null
   }
   const input = parseCreateCommentRequest(raw)

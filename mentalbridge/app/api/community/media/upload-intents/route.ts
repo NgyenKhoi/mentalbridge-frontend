@@ -1,6 +1,11 @@
 import type { NextRequest } from 'next/server'
 
-import { correlationIdFrom } from '@/lib/auth/bff-response'
+import { correlationIdFrom, requestBodyProblem } from '@/lib/auth/bff-response'
+import {
+  MAX_JSON_BODY_BYTES,
+  readBoundedJson,
+  RequestBodyError,
+} from '@/lib/auth/request-body'
 import {
   authenticatedCommunityUser,
   carryCommunitySession,
@@ -28,8 +33,15 @@ export async function POST(request: NextRequest) {
   const idempotencyKey = request.headers.get('Idempotency-Key')
   let input = null
   try {
-    input = parseCreateMediaUploadIntent(await request.json())
-  } catch {
+    input = parseCreateMediaUploadIntent(
+      await readBoundedJson(request, MAX_JSON_BODY_BYTES),
+    )
+  } catch (error) {
+    if (error instanceof RequestBodyError)
+      return carryCommunitySession(
+        requestBodyProblem(error, correlationId),
+        user,
+      )
     input = null
   }
   if (

@@ -1,7 +1,12 @@
 import type { NextRequest } from 'next/server'
 
 import type { ReplaceCurrentSupportPlanRequest } from '@/features/support-plan/api/support-plan-contract'
-import { correlationIdFrom } from '@/lib/auth/bff-response'
+import { correlationIdFrom, requestBodyProblem } from '@/lib/auth/bff-response'
+import {
+  MAX_JSON_BODY_BYTES,
+  readBoundedJson,
+  RequestBodyError,
+} from '@/lib/auth/request-body'
 import {
   authenticatedCareUser,
   careAuthenticationFailure,
@@ -50,8 +55,10 @@ export async function POST(
   const key = request.headers.get('idempotency-key')
   let body: unknown
   try {
-    body = await request.json()
-  } catch {
+    body = await readBoundedJson(request, MAX_JSON_BODY_BYTES)
+  } catch (error) {
+    if (error instanceof RequestBodyError)
+      return carryCareSession(requestBodyProblem(error, correlationId), user)
     body = null
   }
   const parsed = replacementRequest(body)

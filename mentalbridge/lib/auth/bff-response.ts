@@ -7,6 +7,7 @@ import type { TokenPair } from '@/features/auth/api/identity-contract'
 import { ApiError, toApiError } from '@/lib/api/api-error'
 
 import { isUuid, type ValidationViolation } from './identity-validation'
+import type { RequestBodyError } from './request-body'
 import { applySessionCookies } from './session-cookies'
 
 // Rotation consumed the old refresh token, so a later failure must still hand the browser the new pair.
@@ -67,6 +68,20 @@ export function localProblem(
     correlationId,
     ...(violations === undefined ? {} : { violations }),
   })
+}
+
+/** Keeps a body read failure's own status (400, 413 or 415) instead of a generic validation error. */
+export function requestBodyProblem(
+  error: RequestBodyError,
+  correlationId: string,
+) {
+  return localProblem(
+    error.status,
+    error.code,
+    error.message,
+    correlationId,
+    error.violations,
+  )
 }
 
 export function identityErrorResponse(error: unknown, correlationId: string) {

@@ -96,6 +96,19 @@ describe('POST /api/care/support-plans/[supportPlanId]/replace', () => {
     })
   })
 
+  it('answers a non-JSON body with 415 instead of a validation failure', async () => {
+    const response = await POST(
+      request({ 'content-type': 'text/plain' }),
+      context,
+    )
+
+    expect(response.status).toBe(415)
+    expect(await response.json()).toMatchObject({
+      code: 'UNSUPPORTED_MEDIA_TYPE',
+    })
+    expect(careMocks.replaceSupportPlan).not.toHaveBeenCalled()
+  })
+
   it('requires the idempotency key', async () => {
     const response = await POST(request({ 'idempotency-key': '' }), context)
 

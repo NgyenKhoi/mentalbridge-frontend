@@ -1,7 +1,12 @@
 import type { NextRequest } from 'next/server'
 
 import type { UpdateActionScheduleRequest } from '@/features/support-plan/api/support-plan-contract'
-import { correlationIdFrom } from '@/lib/auth/bff-response'
+import { correlationIdFrom, requestBodyProblem } from '@/lib/auth/bff-response'
+import {
+  MAX_JSON_BODY_BYTES,
+  readBoundedJson,
+  RequestBodyError,
+} from '@/lib/auth/request-body'
 import {
   authenticatedCareUser,
   careAuthenticationFailure,
@@ -97,8 +102,10 @@ export async function PUT(
   const key = request.headers.get('idempotency-key') ?? ''
   let body: UpdateActionScheduleRequest | null = null
   try {
-    body = scheduleRequest(await request.json())
-  } catch {
+    body = scheduleRequest(await readBoundedJson(request, MAX_JSON_BODY_BYTES))
+  } catch (error) {
+    if (error instanceof RequestBodyError)
+      return carryCareSession(requestBodyProblem(error, correlationId), user)
     // The stable validation response below covers malformed JSON.
   }
 

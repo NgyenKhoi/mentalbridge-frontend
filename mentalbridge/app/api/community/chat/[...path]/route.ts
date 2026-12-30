@@ -1,6 +1,11 @@
 import type { NextRequest } from 'next/server'
 
-import { correlationIdFrom } from '@/lib/auth/bff-response'
+import { correlationIdFrom, requestBodyProblem } from '@/lib/auth/bff-response'
+import {
+  MAX_JSON_BODY_BYTES,
+  readBoundedJson,
+  RequestBodyError,
+} from '@/lib/auth/request-body'
 import {
   authenticatedCommunityUser,
   carryCommunitySession,
@@ -84,8 +89,9 @@ function upstreamQuery(request: NextRequest) {
 
 async function body(request: NextRequest) {
   try {
-    return await request.json()
-  } catch {
+    return await readBoundedJson(request, MAX_JSON_BODY_BYTES)
+  } catch (error) {
+    if (error instanceof RequestBodyError) throw error
     return null
   }
 }
@@ -566,7 +572,9 @@ async function handle(request: NextRequest, context: Context) {
     return invalid(correlationId, user)
   } catch (error) {
     return carryCommunitySession(
-      communityErrorResponse(error, correlationId),
+      error instanceof RequestBodyError
+        ? requestBodyProblem(error, correlationId)
+        : communityErrorResponse(error, correlationId),
       user,
     )
   }

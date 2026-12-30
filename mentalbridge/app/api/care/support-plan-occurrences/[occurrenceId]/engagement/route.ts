@@ -1,6 +1,11 @@
 import type { NextRequest } from 'next/server'
 
-import { correlationIdFrom } from '@/lib/auth/bff-response'
+import { correlationIdFrom, requestBodyProblem } from '@/lib/auth/bff-response'
+import {
+  MAX_JSON_BODY_BYTES,
+  readBoundedJson,
+  RequestBodyError,
+} from '@/lib/auth/request-body'
 import {
   authenticatedCareUser,
   careAuthenticationFailure,
@@ -49,7 +54,14 @@ export async function PUT(request: NextRequest, context: Context) {
   const user = auth.user!
   const { occurrenceId } = await context.params
   const version = versionFrom(request)
-  const body = parseEngagementRequest(await request.json().catch(() => null))
+  let raw: unknown = null
+  try {
+    raw = await readBoundedJson(request, MAX_JSON_BODY_BYTES)
+  } catch (error) {
+    if (error instanceof RequestBodyError)
+      return carryCareSession(requestBodyProblem(error, correlationId), user)
+  }
+  const body = parseEngagementRequest(raw)
   if (!isUuid(occurrenceId) || !Number.isSafeInteger(version) || !body) {
     return carryCareSession(invalid(correlationId), user)
   }
