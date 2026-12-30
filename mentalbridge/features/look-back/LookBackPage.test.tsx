@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -140,6 +141,13 @@ beforeEach(() => {
   day.getEmotionCheckIn.mockRejectedValue(new Error('none'))
 })
 
+// The button waits for the saved answers to be read.
+const startClosingStep = async () => {
+  const start = await screen.findByRole('button', { name: 'Bắt đầu làm lại' })
+  await waitFor(() => expect(start).toBeEnabled())
+  fireEvent.click(start)
+}
+
 describe('LookBackPage', () => {
   it('opens on "Từ lúc bắt đầu" in one tab row with the chặng after it', async () => {
     api.getLookBack.mockResolvedValue(
@@ -235,9 +243,7 @@ describe('LookBackPage', () => {
   it('closes a due chặng with the feeling and changes, then goes to the screening', async () => {
     api.getLookBack.mockResolvedValue(lookBack([summary()], 'REVIEW_DUE'))
     render(<LookBackPage />)
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Bắt đầu làm lại' }),
-    )
+    await startClosingStep()
 
     const next = screen.getByRole('button', { name: /Tiếp: bài sàng lọc/ })
     expect(next).toBeDisabled()
@@ -274,9 +280,7 @@ describe('LookBackPage', () => {
     care.createReassessmentSelfReport.mockRejectedValue(new Error('down'))
     api.getLookBack.mockResolvedValue(lookBack([summary()], 'REVIEW_DUE'))
     render(<LookBackPage />)
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Bắt đầu làm lại' }),
-    )
+    await startClosingStep()
     fireEvent.click(screen.getByRole('radio', { name: /Dễ chịu hơn trước/ }))
     fireEvent.click(screen.getByRole('button', { name: /Tiếp: bài sàng lọc/ }))
     expect(
@@ -400,5 +404,26 @@ describe('LookBackPage', () => {
     expect(
       await screen.findByRole('heading', { name: 'Bản đồ chòm sao Chặng 1' }),
     ).toBeInTheDocument()
+  })
+
+  it('MB-1684 waits for the saved answers before the closing step can open', async () => {
+    let answer: (value: unknown) => void = () => undefined
+    care.getCurrentReassessmentSelfReport.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve
+      }),
+    )
+    api.getLookBack.mockResolvedValue(lookBack([summary()], 'REVIEW_DUE'))
+    render(<LookBackPage />)
+    const start = await screen.findByRole('button', {
+      name: 'Bắt đầu làm lại',
+    })
+    expect(start).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Khép chặng' })).toBeDisabled()
+    await act(async () =>
+      answer({ ...report, helpfulContext: 'Đi bộ buổi sáng' }),
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Sửa cảm nhận' }))
+    expect(screen.getByDisplayValue('Đi bộ buổi sáng')).toBeInTheDocument()
   })
 })
