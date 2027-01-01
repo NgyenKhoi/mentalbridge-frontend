@@ -4,6 +4,15 @@ import Link from 'next/link'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { useFeedback } from '@/components/ui/FeedbackProvider'
+import {
+  getAiDisclosure,
+  getConsents,
+  recordConsentDecision,
+} from '@/features/consent/api/browser-consent'
+import {
+  getAnalysisJob,
+  requestAnalysisJob,
+} from '@/features/journal/api/browser-journals'
 import type { AiProcessingDisclosure } from '@/features/assessment/api/care-contract'
 import type {
   AnalysisJob,
@@ -254,8 +263,8 @@ export function JournalReflection({ entry }: { entry: JournalEntry }) {
     setConsentError('')
     try {
       const [consentsResponse, disclosureResponse] = await Promise.all([
-        fetch('/api/care/consents', { cache: 'no-store' }),
-        fetch('/api/care/ai-processing-disclosure', { cache: 'no-store' }),
+        getConsents(),
+        getAiDisclosure('/api/care/ai-processing-disclosure'),
       ])
       const [consentsValue, disclosureValue] = await Promise.all([
         read(consentsResponse),
@@ -334,10 +343,7 @@ export function JournalReflection({ entry }: { entry: JournalEntry }) {
 
   const fetchJob = useCallback(
     async (jobId: string) => {
-      const response = await fetch(
-        `/api/journals/analysis-jobs/${encodeURIComponent(jobId)}`,
-        { cache: 'no-store' },
-      )
+      const response = await getAnalysisJob(jobId)
       const value = await read(response)
       if (!response.ok)
         throw new ReflectionError(
@@ -362,9 +368,10 @@ export function JournalReflection({ entry }: { entry: JournalEntry }) {
       setRequesting(true)
       setAnalysisError('')
       try {
-        const response = await fetch(
-          `/api/journals/${entry.id}/revisions/${entry.currentRevision}/analysis-jobs`,
-          { method: 'POST', headers: { 'Idempotency-Key': requestKey } },
+        const response = await requestAnalysisJob(
+          entry.id,
+          entry.currentRevision,
+          requestKey,
         )
         const value = await read(response)
         if (!response.ok) {
@@ -465,18 +472,12 @@ export function JournalReflection({ entry }: { entry: JournalEntry }) {
     setConsentWorking(true)
     setConsentError('')
     try {
-      const response = await fetch('/api/care/consent-decisions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Idempotency-Key': key,
-        },
-        body: JSON.stringify({
-          consentType: 'AI_PROCESSING',
-          policyVersion: disclosure.version,
-          granted,
-        }),
-      })
+      const response = await recordConsentDecision(
+        'AI_PROCESSING',
+        disclosure.version,
+        granted,
+        key,
+      )
       const value = await read(response)
       const parsed = response.ok
         ? parseConsentCollection({ decisions: [value] })

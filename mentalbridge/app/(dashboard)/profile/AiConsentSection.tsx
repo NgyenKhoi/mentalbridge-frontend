@@ -12,6 +12,10 @@ import {
   type AiConsent,
 } from '@/features/mam/MamGuideConsent'
 import {
+  getAiDisclosure,
+  type AiDisclosurePath,
+} from '@/features/consent/api/browser-consent'
+import {
   parseAiContextProcessingDisclosure,
   parseAiProcessingDisclosure,
 } from '@/lib/care/care-validation'
@@ -20,11 +24,11 @@ type Notices = Readonly<{ l1: string; l2: string }>
 type Level = 'l1' | 'l2'
 
 async function readNotice(
-  path: string,
+  path: AiDisclosurePath,
   parse: (value: unknown) => { content: string } | null,
 ) {
   try {
-    const response = await fetch(path, { cache: 'no-store' })
+    const response = await getAiDisclosure(path)
     return response.ok ? (parse(await response.json())?.content ?? '') : ''
   } catch {
     return ''
