@@ -27,6 +27,7 @@ import { VoiceError, type Disclosure } from './contract'
 import { clockLabel, durationLabel, voiceErrorText } from './copy'
 import styles from './Voice.module.css'
 import { VoiceMam, type VoiceMamBehavior } from './VoiceMam'
+import { hasCurrentConsent } from '@/lib/care/consent'
 
 type Props = {
   open: boolean
@@ -156,11 +157,10 @@ export default function VoiceDialog({
           ? parseConsentCollection({ decisions: [await response.json()] })
           : null
         if (
-          !parsed?.decisions.some(
-            (value) =>
-              value.consentType === 'AI_PROCESSING' &&
-              value.granted &&
-              value.policyVersion === disclosure.version,
+          !hasCurrentConsent(
+            parsed?.decisions ?? [],
+            'AI_PROCESSING',
+            disclosure.version,
           )
         )
           throw new VoiceError('CONSENT_REQUIRED')

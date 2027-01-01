@@ -26,6 +26,7 @@ import {
   type StoredAnalysisRequest,
 } from './reflection'
 import styles from './JournalReflection.module.css'
+import { hasCurrentConsent } from '@/lib/care/consent'
 
 function SystemLabel({ children = 'Thông tin từ hệ thống' }) {
   return (
@@ -273,12 +274,12 @@ export function JournalReflection({ entry }: { entry: JournalEntry }) {
           ),
         )
       setDisclosure(currentDisclosure)
-      const currentDecision = consents.decisions.find(
-        (decision) => decision.consentType === 'AI_PROCESSING',
-      )
       setConsentState(
-        currentDecision?.granted === true &&
-          currentDecision.policyVersion === currentDisclosure.version
+        hasCurrentConsent(
+          consents.decisions,
+          'AI_PROCESSING',
+          currentDisclosure.version,
+        )
           ? 'granted'
           : 'missing',
       )

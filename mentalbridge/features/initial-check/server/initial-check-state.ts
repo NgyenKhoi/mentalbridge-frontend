@@ -5,6 +5,7 @@ import type { InitialCheckState } from '@/features/initial-check/api/initial-che
 import { ApiError } from '@/lib/api/api-error'
 import { careClient } from '@/lib/care/care-client'
 import { isUuid } from '@/lib/care/care-validation'
+import { hasCurrentConsent } from '@/lib/care/consent'
 
 function isMissingOwnedResource(error: unknown) {
   return (
@@ -69,11 +70,10 @@ export async function readInitialCheckState(
     careClient.currentPrivacyDisclosure(correlationId),
     careClient.getConsents(accessToken, correlationId),
   ])
-  const hasCurrentConsent = consents.decisions.some(
-    (decision) =>
-      decision.policyVersion === disclosure.version && decision.granted,
+  if (
+    !hasCurrentConsent(consents.decisions, 'PRIVACY_POLICY', disclosure.version)
   )
-  if (!hasCurrentConsent) return { phase: 'CONSENT_REQUIRED' }
+    return { phase: 'CONSENT_REQUIRED' }
 
   let episode
   try {

@@ -28,6 +28,7 @@ import AccountStatusCard from './AccountStatusCard'
 import AiConsentSection from './AiConsentSection'
 
 import './profile.css'
+import { hasCurrentConsent } from '@/lib/care/consent'
 
 type FormState = {
   displayName: string
@@ -168,10 +169,10 @@ export default function ProfilePage() {
 
         if (consentResult.status === 'fulfilled') {
           setPrivacyGranted(
-            consentResult.value.decisions.some(
-              (decision) =>
-                decision.policyVersion === disclosureResult.value.version &&
-                decision.granted,
+            hasCurrentConsent(
+              consentResult.value.decisions,
+              'PRIVACY_POLICY',
+              disclosureResult.value.version,
             ),
           )
         } else if (!(
