@@ -8,12 +8,14 @@ interface MoodDistributionProps {
   month: number // 0-indexed
   moodCounts: Record<JournalMood, number>
   totalInMonth: number
+  partial: boolean
 }
 
 export function MoodDistribution({
   month,
   moodCounts,
   totalInMonth,
+  partial,
 }: MoodDistributionProps) {
   return (
     <div className="card dist" aria-label={`Cảm xúc trong tháng ${month + 1}`}>
@@ -21,7 +23,7 @@ export function MoodDistribution({
 
       {/* Segmented distribution bar */}
       <div className="seg" role="img" aria-label="Biểu đồ phân bố cảm xúc">
-        {totalInMonth === 0 ? (
+        {partial || totalInMonth === 0 ? (
           <i
             style={{ flex: 1, backgroundColor: 'var(--line)' }}
             aria-hidden="true"
@@ -56,7 +58,7 @@ export function MoodDistribution({
                 aria-hidden="true"
               />
               <span>{meta.label}</span>
-              <b>{count}</b>
+              <b>{partial ? '…' : count}</b>
             </div>
           )
         })}

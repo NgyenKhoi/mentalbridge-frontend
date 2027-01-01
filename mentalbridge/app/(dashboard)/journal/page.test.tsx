@@ -358,4 +358,58 @@ describe('Journal page', () => {
 
     expect(modal.getByLabelText('Nội dung')).toHaveValue('bản nháp mới')
   })
+
+  it('counts the whole month, not only the first page', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-09-11T05:00:00.000Z'))
+    const older = {
+      ...summary(entry('hôm qua')),
+      id: '40000000-0000-4000-8000-000000000002',
+      occurredAt: '2026-09-10T03:00:00.000Z',
+    }
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        json({
+          items: [summary(entry('hôm nay'))],
+          page: { limit: 20, hasMore: true, nextCursor: 'c2' },
+        }),
+      )
+      .mockResolvedValue(
+        json({ items: [older], page: { limit: 20, hasMore: false } }),
+      )
+    vi.stubGlobal('fetch', fetchMock)
+    render(<JournalPage />)
+    const stats = await screen.findByLabelText('Thống kê nhật ký')
+
+    await waitFor(() => expect(stats).toHaveTextContent('2nhật ký tháng này'))
+    expect(stats).toHaveTextContent('2 ngàyviết liên tiếp')
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      '/api/journals?cursor=c2',
+      expect.anything(),
+    )
+  })
+
+  it('shows no month totals while older entries cannot be read', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-09-11T05:00:00.000Z'))
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn<typeof fetch>()
+        .mockResolvedValueOnce(
+          json({
+            items: [summary(entry('hôm nay'))],
+            page: { limit: 20, hasMore: true, nextCursor: 'c2' },
+          }),
+        )
+        .mockResolvedValue(json({ code: 'JOURNAL_UNAVAILABLE' }, 503)),
+    )
+    render(<JournalPage />)
+
+    await screen.findByRole('alert')
+    expect(screen.getByLabelText('Thống kê nhật ký')).toHaveTextContent(
+      '…nhật ký tháng này',
+    )
+  })
 })

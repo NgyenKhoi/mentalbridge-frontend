@@ -224,6 +224,7 @@ export default function JournalPage() {
       selectedMood,
       selectedTag,
       selectedDay,
+      hasMore,
     })
 
   const shiftMonth = (offset: number) => {
@@ -361,6 +362,15 @@ export default function JournalPage() {
     const initialLoad = window.setTimeout(() => void load(), 0)
     return () => window.clearTimeout(initialLoad)
   }, [load])
+
+  // The totals need every entry they count; a failed page waits for the button.
+  const needsOlder =
+    hasMore && (stats.monthPartial || stats.streakPartial) && !loadMoreError
+  useEffect(() => {
+    if (!needsOlder || !cursor || loadingMore) return
+    const olderLoad = window.setTimeout(() => void load(cursor), 0)
+    return () => window.clearTimeout(olderLoad)
+  }, [needsOlder, cursor, loadingMore, load])
 
   const discardAndClose = useCallback(() => {
     detailEpochRef.current += 1
@@ -1027,6 +1037,7 @@ export default function JournalPage() {
                 month={yearMonth[1]}
                 moodCounts={stats.moodCounts}
                 totalInMonth={stats.totalInMonth}
+                partial={stats.monthPartial}
               />
             </aside>
           </div>

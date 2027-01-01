@@ -39,8 +39,10 @@ export function useJournalTimeline({
   selectedMood,
   selectedTag,
   selectedDay,
+  hasMore,
 }: {
   entries: JournalSummary[]
+  hasMore: boolean
   yearMonth: [number, number] // [year, 0-indexed month]
   searchQuery: string
   selectedMood: 'all' | JournalMood
@@ -123,14 +125,26 @@ export function useJournalTimeline({
     const mostFrequentMood =
       topMood && maxCount > 0 ? MOOD_DEFINITIONS[topMood].label : '—'
 
+    // Pages arrive newest first, so a figure is final only once the loaded
+    // entries reach past the start of what it counts.
+    const oldest = entries.at(-1)
+    const oldestKey =
+      hasMore && oldest ? toDateKey(new Date(oldest.occurredAt)) : ''
+    const monthPartial =
+      oldestKey !== '' && oldestKey >= toDateKey(new Date(year, month, 1))
+    const streakPartial =
+      oldestKey !== '' && oldestKey >= toDateKey(cursorDate)
+
     return {
+      monthPartial,
+      streakPartial,
       monthCount,
       streakDays,
       mostFrequentMood,
       moodCounts,
       totalInMonth: monthCount,
     }
-  }, [entries, monthEntries])
+  }, [entries, monthEntries, hasMore, year, month])
 
   // 3. Calendar grid data
   const calendarData = useMemo(() => {

@@ -190,6 +190,7 @@ function JournalTimelineHarness() {
       selectedMood,
       selectedTag,
       selectedDay,
+      hasMore: false,
     })
 
   const shiftMonth = (offset: number) => {
@@ -321,6 +322,7 @@ function JournalTimelineHarness() {
                       month={yearMonth[1]}
                       moodCounts={stats.moodCounts}
                       totalInMonth={stats.totalInMonth}
+                      partial={false}
                     />
                   </aside>
                 </div>
