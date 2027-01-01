@@ -30,6 +30,7 @@ import {
 
 import { useFeedback } from '@/components/ui/FeedbackProvider'
 import { ApiError } from '@/lib/api/api-error'
+import { NOTIFICATIONS_RELOAD_EVENT } from '@/lib/api/achievement-evaluation'
 import {
   getNotificationPreferences,
   getWellbeingDigestPreview,
@@ -47,6 +48,10 @@ import {
 } from '@/features/notifications/api/browser-notifications'
 
 import './notifications.css'
+
+// The header bell keeps its own count; tell it the inbox changed.
+const reloadBell = () =>
+  window.dispatchEvent(new Event(NOTIFICATIONS_RELOAD_EVENT))
 
 type View = 'inbox' | 'settings'
 
@@ -401,6 +406,7 @@ export default function NotificationsPage() {
     try {
       const current = item.read ? item : await markNotificationRead(item.id)
       if (!item.read) {
+        reloadBell()
         setItems((values) =>
           values.map((value) => (value.id === current.id ? current : value)),
         )
@@ -413,6 +419,7 @@ export default function NotificationsPage() {
         cause.status !== undefined &&
         [404, 410].includes(cause.status)
       ) {
+        reloadBell()
         setItems((values) => values.filter((value) => value.id !== item.id))
         if (!item.read) setUnreadCount((count) => Math.max(0, count - 1))
         setToast('Thông báo này không còn trong hộp thư.')
@@ -441,6 +448,7 @@ export default function NotificationsPage() {
     setInboxError('')
     try {
       await deleteNotification(item.id)
+      reloadBell()
       setItems((values) => values.filter((value) => value.id !== item.id))
       if (!item.read) setUnreadCount((count) => Math.max(0, count - 1))
       setToast('Đã xóa thông báo khỏi hộp thư.')
@@ -450,6 +458,7 @@ export default function NotificationsPage() {
         cause.status !== undefined &&
         [404, 410].includes(cause.status)
       ) {
+        reloadBell()
         setItems((values) => values.filter((value) => value.id !== item.id))
         if (!item.read) setUnreadCount((count) => Math.max(0, count - 1))
         setToast('Thông báo này không còn trong hộp thư.')
@@ -467,6 +476,7 @@ export default function NotificationsPage() {
     setInboxError('')
     try {
       await markAllNotificationsRead()
+      reloadBell()
       await loadInbox()
       setToast('Đã đánh dấu tất cả là đã đọc.')
     } catch {
