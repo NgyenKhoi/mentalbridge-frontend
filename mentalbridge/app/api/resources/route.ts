@@ -1,17 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 
 import type { components } from '@/contracts/content.generated'
-import { readContentServerConfig } from '@/lib/config/server'
+import { correlationIdFrom } from '@/lib/auth/bff-response'
+import {
+  ContentServiceError,
+  contentPublicClient,
+} from '@/lib/content/content-client'
 
 type ResourceSummary = components['schemas']['ResourceSummary']
 type ResourceCategory = ResourceSummary['category']
-type ResourceStatus = ResourceSummary['status']
-
-interface BackendResourcesResponse {
-  data: ResourceSummary[]
-  count: number
-  nextCursor?: string
-}
 
 export interface ResourcesResponse {
   items: ResourceSummary[]
@@ -36,11 +33,6 @@ const RESOURCE_CATEGORIES = new Set<ResourceCategory>([
   'VIDEO',
   'JOURNALING',
   'COMMUNITY',
-])
-const RESOURCE_STATUSES = new Set<ResourceStatus>([
-  'DRAFT',
-  'PUBLISHED',
-  'ARCHIVED',
 ])
 const RESOURCE_LOCALES = new Set(['vi-VN', 'en-US'])
 const UUID_PATTERN =
@@ -69,54 +61,6 @@ function malformedResponse(detail: string) {
     'CONTENT_INVALID_RESPONSE',
     'Malformed Response',
     detail,
-  )
-}
-
-function isDateTime(value: unknown): value is string {
-  return (
-    typeof value === 'string' &&
-    value.length > 0 &&
-    !Number.isNaN(Date.parse(value))
-  )
-}
-
-function isSafeExternalUrl(value: unknown): value is string | null {
-  if (value === null) return true
-  if (typeof value !== 'string' || value.length === 0) return false
-
-  try {
-    const url = new URL(value)
-    return (
-      (url.protocol === 'http:' || url.protocol === 'https:') &&
-      url.username === '' &&
-      url.password === ''
-    )
-  } catch {
-    return false
-  }
-}
-
-function isValidResourceSummary(
-  resource: unknown,
-): resource is ResourceSummary {
-  if (typeof resource !== 'object' || resource === null) return false
-
-  const value = resource as Record<string, unknown>
-  return (
-    typeof value.id === 'string' &&
-    UUID_PATTERN.test(value.id) &&
-    typeof value.title === 'string' &&
-    typeof value.summary === 'string' &&
-    typeof value.category === 'string' &&
-    RESOURCE_CATEGORIES.has(value.category as ResourceCategory) &&
-    typeof value.locale === 'string' &&
-    value.locale.length > 0 &&
-    isSafeExternalUrl(value.externalUrl) &&
-    typeof value.status === 'string' &&
-    RESOURCE_STATUSES.has(value.status as ResourceStatus) &&
-    (value.reviewedAt === null || isDateTime(value.reviewedAt)) &&
-    isDateTime(value.createdAt) &&
-    (value.updatedAt === undefined || isDateTime(value.updatedAt))
   )
 }
 
@@ -185,7 +129,6 @@ export async function GET(request: NextRequest) {
     })
   }
 
-  const contentConfig = readContentServerConfig()
   const category = searchParams.get('category')
   const limit = searchParams.get('limit')
   const cursor = searchParams.get('cursor')
@@ -196,55 +139,22 @@ export async function GET(request: NextRequest) {
       ? 'en-US'
       : 'vi-VN')
 
-  const upstreamUrl = new URL('api/v1/resources', contentConfig.baseUrl)
-  upstreamUrl.searchParams.set('locale', locale)
-  if (category) upstreamUrl.searchParams.set('category', category)
-  if (limit) upstreamUrl.searchParams.set('limit', limit)
-  if (cursor) upstreamUrl.searchParams.set('cursor', cursor)
-
-  const controller = new AbortController()
-  const timeoutId = setTimeout(
-    () => controller.abort(),
-    contentConfig.timeoutMs,
-  )
+  const query = new URLSearchParams({ locale })
+  if (category) query.set('category', category)
+  if (limit) query.set('limit', limit)
+  if (cursor) query.set('cursor', cursor)
 
   try {
-    const response = await fetch(upstreamUrl, {
-      method: 'GET',
-      headers: { Accept: 'application/json' },
-      signal: controller.signal,
-      cache: 'no-store',
-    })
+    const page = await contentPublicClient.list(
+      query,
+      correlationIdFrom(request),
+    )
 
-    if (!response.ok) {
-      const status =
-        response.status >= 400 && response.status <= 599 ? response.status : 502
-      return problemResponse(
-        status,
-        'CONTENT_REQUEST_FAILED',
-        'Content Request Failed',
-        'The resource catalogue could not be loaded.',
-      )
-    }
-
-    let rawData: unknown
-    try {
-      rawData = await response.json()
-    } catch {
-      return malformedResponse('Content service returned invalid JSON')
-    }
-
-    if (typeof rawData !== 'object' || rawData === null) {
-      return malformedResponse('Content service returned a non-object response')
-    }
-
-    const value = rawData as Record<string, unknown>
-    if (value.fallback !== undefined) {
+    if (page.fallback !== undefined) {
       if (
-        value.fallback !== 'unavailable' ||
-        !Array.isArray(value.data) ||
-        value.data.length !== 0 ||
-        value.count !== 0
+        page.fallback !== 'unavailable' ||
+        page.data.length !== 0 ||
+        page.count !== 0
       ) {
         return malformedResponse(
           'Content service returned an invalid fallback response',
@@ -260,30 +170,9 @@ export async function GET(request: NextRequest) {
     }
 
     if (
-      !Array.isArray(value.data) ||
-      !Number.isInteger(value.count) ||
-      (value.count as number) < 0 ||
-      (value.nextCursor !== undefined &&
-        (typeof value.nextCursor !== 'string' ||
-          !UUID_PATTERN.test(value.nextCursor)))
-    ) {
-      return malformedResponse(
-        'Content service returned an invalid response structure',
-      )
-    }
-
-    if (!value.data.every(isValidResourceSummary)) {
-      console.warn('[BFF] Content service returned an invalid resource row.')
-      return malformedResponse(
-        'Content service returned an invalid resource row',
-      )
-    }
-
-    const backendData = value as unknown as BackendResourcesResponse
-    if (
-      backendData.data.some(
+      page.data.some(
         (resource) =>
-          resource.status === 'PUBLISHED' && resource.reviewedAt === null,
+          resource.status === 'PUBLISHED' && resource.reviewedAt == null,
       )
     ) {
       console.warn(
@@ -294,24 +183,38 @@ export async function GET(request: NextRequest) {
       )
     }
 
-    const items = backendData.data.filter(
+    const items = page.data.filter(
       (resource) =>
-        resource.status === 'PUBLISHED' && resource.reviewedAt !== null,
+        resource.status === 'PUBLISHED' && resource.reviewedAt != null,
     )
 
     return NextResponse.json<ResourcesResponse>({
       items,
-      hasMore: backendData.nextCursor !== undefined,
-      ...(backendData.nextCursor ? { nextCursor: backendData.nextCursor } : {}),
+      hasMore: page.nextCursor !== undefined,
+      ...(page.nextCursor ? { nextCursor: page.nextCursor } : {}),
     })
   } catch (error) {
-    if (error instanceof Error && error.name === 'AbortError') {
-      return problemResponse(
-        504,
-        'CONTENT_TIMEOUT',
-        'Service Timeout',
-        'The resource catalogue did not respond in time.',
-      )
+    if (error instanceof ContentServiceError) {
+      if (error.code === 'CONTENT_MALFORMED_RESPONSE') {
+        console.warn('[BFF] Content service returned an invalid catalogue.')
+        return malformedResponse('Content service returned an invalid response')
+      }
+      if (error.code === 'CONTENT_TIMEOUT') {
+        return problemResponse(
+          504,
+          'CONTENT_TIMEOUT',
+          'Service Timeout',
+          'The resource catalogue did not respond in time.',
+        )
+      }
+      if (error.code !== 'CONTENT_UNAVAILABLE') {
+        return problemResponse(
+          error.status >= 400 && error.status <= 599 ? error.status : 502,
+          'CONTENT_REQUEST_FAILED',
+          'Content Request Failed',
+          'The resource catalogue could not be loaded.',
+        )
+      }
     }
 
     console.error('[BFF] Resource fetch failed.')
@@ -321,7 +224,5 @@ export async function GET(request: NextRequest) {
       'Service Unavailable',
       'The resource catalogue is temporarily unavailable.',
     )
-  } finally {
-    clearTimeout(timeoutId)
   }
 }
