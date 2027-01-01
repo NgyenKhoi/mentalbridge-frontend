@@ -249,7 +249,7 @@ export default function AdminReportsManager({
       anchor.click()
       anchor.remove()
       URL.revokeObjectURL(url)
-      onNotice('Đã tải artifact báo cáo.')
+      onNotice('Đã tải tệp báo cáo.')
     } catch (cause) {
       setError(
         cause instanceof Error ? cause.message : 'Không thể tải báo cáo.',
@@ -350,8 +350,7 @@ export default function AdminReportsManager({
             <span>LỊCH SỬ BẤT BIẾN</span>
             <h2 id="report-history-title">Kho báo cáo</h2>
             <p>
-              Chỉ artifact hoàn tất và còn trong thời hạn lưu mới có thể tải
-              xuống.
+              Chỉ tệp hoàn tất và còn trong thời hạn lưu mới có thể tải xuống.
             </p>
           </div>
           <label>
@@ -436,7 +435,7 @@ export default function AdminReportsManager({
                     <span>
                       {report.status === 'COMPLETED'
                         ? 'Đã hết hạn'
-                        : 'Chưa có artifact'}
+                        : 'Chưa có tệp'}
                     </span>
                   )}
                 </div>
@@ -456,8 +455,8 @@ export default function AdminReportsManager({
         <p>
           <strong>Giới hạn quyền riêng tư</strong>
           <span>
-            Artifact chỉ chứa số liệu tổng hợp; không có nhật ký, câu trả lời
-            đánh giá, nội dung chat, ghi chú riêng hay payload AI.
+            Tệp báo cáo chỉ chứa số liệu tổng hợp; không có nhật ký, câu trả lời
+            đánh giá, nội dung chat, ghi chú riêng hay dữ liệu gửi cho AI.
           </span>
         </p>
       </aside>

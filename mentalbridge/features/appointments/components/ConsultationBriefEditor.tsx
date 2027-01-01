@@ -482,7 +482,7 @@ export function ConsultationBriefEditor({
                       Gợi ý của AI — hãy xem lại và chỉnh sửa trước khi lưu.
                     </p>
                     <details>
-                      <summary>Thông tin nguồn và mô hình</summary>
+                      <summary>Thông tin kỹ thuật</summary>
                       <small>
                         Phiên bản bản nháp {aiJob.consultationBriefVersion} ·
                         Nguồn {aiJob.sourceSetVersion} · Nhà cung cấp{' '}

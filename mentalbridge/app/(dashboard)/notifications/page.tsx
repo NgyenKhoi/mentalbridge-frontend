@@ -384,7 +384,7 @@ export default function NotificationsPage() {
             channels: [
               preferences.channels.inApp && 'Trong ứng dụng',
               preferences.channels.email && 'Email',
-              preferences.channels.push && 'Push (tương lai)',
+              preferences.channels.push && 'Thông báo đẩy',
             ].filter(Boolean) as string[],
             groups: Object.values(preferences.contentGroups).filter(Boolean)
               .length,

@@ -132,8 +132,7 @@ export function useJournalTimeline({
       hasMore && oldest ? toDateKey(new Date(oldest.occurredAt)) : ''
     const monthPartial =
       oldestKey !== '' && oldestKey >= toDateKey(new Date(year, month, 1))
-    const streakPartial =
-      oldestKey !== '' && oldestKey >= toDateKey(cursorDate)
+    const streakPartial = oldestKey !== '' && oldestKey >= toDateKey(cursorDate)
 
     return {
       monthPartial,
