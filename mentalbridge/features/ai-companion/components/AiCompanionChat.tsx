@@ -338,6 +338,17 @@ export default function AiCompanionChat({
     })
   }
 
+  // A reply still typing belongs to the conversation being left; its typewriter
+  // unmounts and never reports back. A request still in flight releases itself.
+  const releaseStreaming = () => {
+    if (requestControllerRef.current) return
+    setStreamingId(null)
+    setSending(false)
+  }
+
+  // Only the conversation asked for last may open.
+  const selectRequest = useRef(0)
+
   const createConversation = async (
     opening?: 'FROM_JOURNAL' | 'FROM_RESULT',
   ): Promise<boolean> => {
@@ -357,6 +368,8 @@ export default function AiCompanionChat({
           (item) => item.conversationId !== created.conversationId,
         ),
       ])
+      selectRequest.current += 1
+      releaseStreaming()
       setActive(created)
       setQuota(null)
       setMobileView('chat')
@@ -419,6 +432,7 @@ export default function AiCompanionChat({
   }, [loading, activeId])
 
   const selectConversation = async (id: string) => {
+    const request = ++selectRequest.current
     if (id === activeId) {
       setMobileView('chat')
       return
@@ -426,10 +440,14 @@ export default function AiCompanionChat({
     if (!(await allowConversationChange())) return
     setError(null)
     try {
-      setActive(await companionBrowserClient.get(id))
+      const next = await companionBrowserClient.get(id)
+      if (request !== selectRequest.current) return
+      releaseStreaming()
+      setActive(next)
       setQuota(null)
       setMobileView('chat')
     } catch (cause) {
+      if (request !== selectRequest.current) return
       setError({ message: friendlyError(cause), retry: 'load' })
     }
   }
@@ -708,6 +726,8 @@ export default function AiCompanionChat({
         delete next[removedId]
         return next
       })
+      selectRequest.current += 1
+      releaseStreaming()
       setActive(null)
       setQuota(null)
       setMobileView('list')

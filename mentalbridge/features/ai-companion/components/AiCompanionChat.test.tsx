@@ -943,6 +943,45 @@ describe('AiCompanionChat', () => {
       const toA = /Cuộc trò chuyện mới.*Tiếp tục/
       const toB = /Giấc ngủ gần đây/
 
+      it('releases the composer after a switch while the reply is still typing', async () => {
+        withTwo()
+        vi.mocked(companionBrowserClient.send).mockResolvedValueOnce({
+          ...sent,
+          assistant: 'Mình đang lắng nghe. '.repeat(80),
+        })
+        const user = userEvent.setup()
+        renderChat()
+        await user.type(await composer(), 'Tin của A')
+        await user.click(screen.getByRole('button', { name: 'Gửi' }))
+        await screen.findByText(/Mình/)
+        await switchTo(user, toB, false)
+
+        await waitFor(async () => expect(await composer()).toBeEnabled())
+        expect(screen.getByRole('button', { name: 'Gửi' })).toBeVisible()
+      })
+
+      it('shows the conversation chosen last when an earlier one answers late', async () => {
+        withTwo()
+        let arrive: (value: CompanionConversation) => void = () => undefined
+        vi.mocked(companionBrowserClient.get)
+          .mockResolvedValueOnce(conversation)
+          .mockImplementationOnce(
+            () =>
+              new Promise((resolve) => {
+                arrive = resolve
+              }),
+          )
+        window.sessionStorage.setItem(draftKey, 'Nháp của A')
+        const user = userEvent.setup()
+        renderChat()
+        expect(await composer()).toHaveValue('Nháp của A')
+        await switchTo(user, toB)
+        await switchTo(user, toA, false)
+        await act(async () => arrive(other))
+
+        expect(await composer()).toHaveValue('Nháp của A')
+      })
+
       it('resends with the same key after an unknown outcome and a reload', async () => {
         vi.mocked(companionBrowserClient.send)
           .mockRejectedValueOnce(unknown())
