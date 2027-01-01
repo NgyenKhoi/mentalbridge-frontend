@@ -1,5 +1,5 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AccountScope } from '@/features/auth/components/AccountScope'
 import type { PublicResourceDetail } from '../api/browser-resources'
@@ -24,7 +24,51 @@ const mockResource = {
   updatedAt: '2026-10-01T00:00:00Z',
 } as unknown as PublicResourceDetail
 
+const bookmarkApi = vi.hoisted(() => ({
+  getResourceBookmarks: vi.fn(),
+  saveResourceBookmark: vi.fn(),
+  deleteResourceBookmark: vi.fn(),
+}))
+vi.mock('../api/browser-resource-engagement', () => bookmarkApi)
+
 describe('ProblemSolvingResourceDetail', () => {
+  beforeEach(() => {
+    bookmarkApi.getResourceBookmarks.mockResolvedValue([])
+    bookmarkApi.saveResourceBookmark.mockResolvedValue({
+      resourceId: mockResource.id,
+    })
+  })
+
+  it('saves the bookmark to the account, not the browser', async () => {
+    render(
+      <ProblemSolvingResourceDetail
+        resource={mockResource}
+        backHref="/resources"
+        backLabel="Quay lại Tài nguyên"
+        status="IN_PROGRESS"
+        progressLoadState="ready"
+        saving={false}
+        message=""
+        onRetryProgress={vi.fn()}
+        onRecord={vi.fn()}
+      />,
+    )
+    const button = screen.getByRole('button', { name: 'Lưu bài học' })
+    await waitFor(() => expect(button).toBeEnabled())
+
+    fireEvent.click(button)
+
+    expect(
+      await screen.findByRole('button', { name: 'Bỏ lưu bài học' }),
+    ).toHaveAttribute('aria-pressed', 'true')
+    expect(bookmarkApi.saveResourceBookmark).toHaveBeenCalledWith(
+      mockResource.id,
+    )
+    expect(
+      localStorage.getItem(`mb:resource-bookmark:${mockResource.id}`),
+    ).toBeNull()
+  })
+
   it.each([false, true])(
     'keeps the saved exercise confirmation unless plan completion is recorded (%s)',
     async (planCompletionRecorded) => {

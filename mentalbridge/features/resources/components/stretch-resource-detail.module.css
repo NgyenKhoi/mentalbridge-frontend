@@ -11,6 +11,7 @@
 .toolbar { justify-content: space-between; gap: 16px; margin-bottom: 22px; }
 .breadcrumb { min-width: 0; gap: 11px; color: #313e34; font-size: 13px; font-weight: 550; white-space: nowrap; }
 .breadcrumb a, .toolbarActions button { display: inline-flex; min-height: 40px; align-items: center; justify-content: center; gap: 8px; border: 1px solid #e0e6dd; border-radius: 13px; background: #fff; color: #243d2e; text-decoration: none; box-shadow: 0 2px 5px rgba(33, 54, 38, .05); }
+.toolbarActions button:disabled { cursor: default; opacity: .6; }
 .breadcrumb a { flex: none; padding: 0 14px; }
 .breadcrumb > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .breadcrumb > svg { flex: none; color: #86948a; }

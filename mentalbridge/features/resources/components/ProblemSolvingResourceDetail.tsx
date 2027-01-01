@@ -38,6 +38,7 @@ import {
 
 import { useAccountId } from '@/features/auth/components/AccountScope'
 import type { PublicResourceDetail } from '../api/browser-resources'
+import { useResourceBookmarks } from '../hooks/useResourceBookmarks'
 import { problemSolvingLessonConfig } from '../data/problem-solving-lesson'
 import styles from './problem-solving-resource-detail.module.css'
 
@@ -140,17 +141,11 @@ export function ProblemSolvingResourceDetail({
   const [playbackSpeedIndex, setPlaybackSpeedIndex] = useState(0)
   const [captionsEnabled, setCaptionsEnabled] = useState(true)
   const [centerButtonVisible, setCenterButtonVisible] = useState(true)
-  const [saved, setSaved] = useState(() => {
-    if (typeof window === 'undefined') return false
-    try {
-      return (
-        window.localStorage.getItem(`mb:resource-bookmark:${resource.id}`) ===
-        'true'
-      )
-    } catch {
-      return false
-    }
-  })
+  const bookmarks = useResourceBookmarks()
+  const saved = bookmarks.isBookmarked(resource.id)
+  // The saved state is unknown: the button reloads it instead of guessing.
+  const bookmarkUnknown =
+    bookmarks.state === 'error' || bookmarks.state === 'stale'
   const [shareToast, setShareToast] = useState('')
   // A private note: without a known account it is neither read nor stored.
   const accountId = useAccountId()
@@ -416,17 +411,13 @@ export function ProblemSolvingResourceDetail({
     }
   }
 
-  function toggleBookmark() {
-    const next = !saved
-    setSaved(next)
-    try {
-      window.localStorage.setItem(
-        `mb:resource-bookmark:${resource.id}`,
-        String(next),
+  async function toggleBookmark() {
+    setShareToast('')
+    if (bookmarkUnknown) return void bookmarks.retry()
+    if (!(await bookmarks.toggle(resource.id)))
+      setShareToast(
+        'Chưa cập nhật được mục đã lưu. Bạn bấm nút lưu lần nữa để tải lại.',
       )
-    } catch {
-      setShareToast('Trình duyệt chưa cho phép lưu trên thiết bị.')
-    }
   }
 
   async function shareLesson() {
@@ -585,12 +576,18 @@ export function ProblemSolvingResourceDetail({
             <button
               type="button"
               className={styles.bookmarkBtn}
-              onClick={toggleBookmark}
+              onClick={() => void toggleBookmark()}
+              disabled={
+                bookmarks.state === 'loading' ||
+                bookmarks.pendingResourceId !== null
+              }
               aria-pressed={saved}
               aria-label={
                 saved
-                  ? 'Bỏ lưu bài học trên thiết bị'
-                  : 'Lưu bài học trên thiết bị'
+                  ? 'Bỏ lưu bài học'
+                  : bookmarkUnknown
+                    ? 'Tải lại trạng thái đã lưu'
+                    : 'Lưu bài học'
               }
             >
               <Bookmark
@@ -598,7 +595,9 @@ export function ProblemSolvingResourceDetail({
                 fill={saved ? 'currentColor' : 'none'}
                 aria-hidden="true"
               />
-              <span>{saved ? 'Đã lưu' : 'Lưu bài học'}</span>
+              <span>
+                {saved ? 'Đã lưu' : bookmarkUnknown ? 'Tải lại' : 'Lưu bài học'}
+              </span>
             </button>
             <button
               type="button"

@@ -36,6 +36,7 @@ import {
 } from 'react'
 
 import type { PublicResourceDetail } from '../api/browser-resources'
+import { useResourceBookmarks } from '../hooks/useResourceBookmarks'
 import { stretchExerciseSteps } from '../model/stretch-exercise-steps'
 import styles from './stretch-resource-detail.module.css'
 
@@ -122,17 +123,11 @@ export function StretchResourceDetail({
   const [volume, setVolume] = useState(80)
   const [muted, setMuted] = useState(false)
   const [fullscreen, setFullscreen] = useState(false)
-  const [saved, setSaved] = useState(() => {
-    if (typeof window === 'undefined') return false
-    try {
-      return (
-        window.localStorage.getItem(`mb:resource-bookmark:${resource.id}`) ===
-        'true'
-      )
-    } catch {
-      return false
-    }
-  })
+  const bookmarks = useResourceBookmarks()
+  const saved = bookmarks.isBookmarked(resource.id)
+  // The saved state is unknown: the button reloads it instead of guessing.
+  const bookmarkUnknown =
+    bookmarks.state === 'error' || bookmarks.state === 'stale'
   const [shareMessage, setShareMessage] = useState('')
   const [announcement, setAnnouncement] = useState('')
   const [recordState, setRecordState] = useState<
@@ -371,19 +366,13 @@ export function StretchResourceDetail({
     }
   }
 
-  function toggleBookmark() {
-    const next = !saved
-    setSaved(next)
-    try {
-      window.localStorage.setItem(
-        `mb:resource-bookmark:${resource.id}`,
-        String(next),
-      )
-    } catch {
+  async function toggleBookmark() {
+    setShareMessage('')
+    if (bookmarkUnknown) return void bookmarks.retry()
+    if (!(await bookmarks.toggle(resource.id)))
       setShareMessage(
-        'Trình duyệt chưa cho phép lưu bài tập trên thiết bị này.',
+        'Chưa cập nhật được mục đã lưu. Bạn bấm nút lưu lần nữa để tải lại.',
       )
-    }
   }
 
   async function shareResource() {
@@ -438,12 +427,18 @@ export function StretchResourceDetail({
           <div className={styles.toolbarActions}>
             <button
               type="button"
-              onClick={toggleBookmark}
+              onClick={() => void toggleBookmark()}
+              disabled={
+                bookmarks.state === 'loading' ||
+                bookmarks.pendingResourceId !== null
+              }
               aria-pressed={saved}
               aria-label={
                 saved
-                  ? 'Bỏ lưu bài tập trên thiết bị'
-                  : 'Lưu bài tập trên thiết bị'
+                  ? 'Bỏ lưu bài tập'
+                  : bookmarkUnknown
+                    ? 'Tải lại trạng thái đã lưu'
+                    : 'Lưu bài tập'
               }
             >
               <Bookmark
@@ -451,7 +446,9 @@ export function StretchResourceDetail({
                 fill={saved ? 'currentColor' : 'none'}
                 aria-hidden="true"
               />
-              <span>{saved ? 'Đã lưu' : 'Lưu bài tập'}</span>
+              <span>
+                {saved ? 'Đã lưu' : bookmarkUnknown ? 'Tải lại' : 'Lưu bài tập'}
+              </span>
             </button>
             <button
               type="button"
