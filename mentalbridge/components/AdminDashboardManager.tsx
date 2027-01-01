@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Filter, ArrowDown, RefreshCw } from 'lucide-react'
 
 import type { ProductJourneyMetrics } from '@/features/auth/api/identity-contract'
+import { getProductJourneyMetrics } from '@/features/dashboard/api/browser-admin-operations'
 
 import './admin-dashboard-manager.css'
 
@@ -69,16 +70,6 @@ function formatInstant(value: string) {
   }).format(new Date(value))
 }
 
-async function fetchMetrics(days: RangeDays) {
-  const query = new URLSearchParams(windowFor(days))
-  const response = await fetch(
-    `/api/admin/product-journey-metrics?${query.toString()}`,
-    { cache: 'no-store' },
-  )
-  if (!response.ok) throw new Error('Unable to load product journey metrics')
-  return (await response.json()) as ProductJourneyMetrics
-}
-
 export function ProductJourneyMetricsPanel({
   onNotice,
 }: Readonly<{
@@ -94,7 +85,7 @@ export function ProductJourneyMetricsPanel({
       setLoading(true)
       setError(false)
       try {
-        const next = await fetchMetrics(days)
+        const next = await getProductJourneyMetrics(windowFor(days))
         setMetrics(next)
         if (announce) onNotice?.('Đã cập nhật số liệu hành trình sản phẩm.')
       } catch {
@@ -109,7 +100,7 @@ export function ProductJourneyMetricsPanel({
 
   useEffect(() => {
     let cancelled = false
-    void fetchMetrics(range)
+    void getProductJourneyMetrics(windowFor(range))
       .then((next) => {
         if (cancelled) return
         setMetrics(next)

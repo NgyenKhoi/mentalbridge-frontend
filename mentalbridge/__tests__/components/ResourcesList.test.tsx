@@ -53,12 +53,9 @@ describe('ResourcesList', () => {
 
     await waitFor(() =>
       expect(globalThis.fetch).toHaveBeenCalledWith(
-        expect.any(URL),
+        '/api/resources?limit=6&locale=vi-VN',
         expect.objectContaining({
-          headers: {
-            Accept: 'application/json',
-            'Accept-Language': 'vi-VN',
-          },
+          headers: { Accept: 'application/json' },
         }),
       ),
     )
@@ -184,7 +181,11 @@ describe('ResourcesList', () => {
   it('refetches when filters change and aborts the superseded request', async () => {
     let firstSignal: AbortSignal | undefined
     vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
-      if (new URL(String(input)).searchParams.get('category') === 'ARTICLE') {
+      if (
+        new URL(String(input), 'http://localhost').searchParams.get(
+          'category',
+        ) === 'ARTICLE'
+      ) {
         firstSignal = init?.signal ?? undefined
         return new Promise(() => {})
       }

@@ -6,9 +6,10 @@ import type {
   PlatformReportScheduleRequest,
 } from '@/features/auth/api/identity-contract'
 import {
-  parseReportSchedule,
-  parseReportSchedules,
-} from '@/lib/auth/report-schedule-validation'
+  listReportSchedules,
+  ReportScheduleRequestError,
+  writeReportSchedule,
+} from '@/features/reports/api/browser-report-schedules'
 import { useFeedback } from '@/components/ui/FeedbackProvider'
 import styles from './ReportSchedules.module.css'
 
@@ -62,13 +63,7 @@ export function ReportSchedules({
 
   const load = useCallback(async () => {
     try {
-      const response = await fetch('/api/admin/platform-report-schedules', {
-        cache: 'no-store',
-      })
-      if (!response.ok) throw new Error()
-      const parsed = parseReportSchedules(await response.json())
-      if (!parsed) throw new Error()
-      setItems(parsed)
+      setItems(await listReportSchedules())
       setError(null)
       setNeedsReload(false)
       return true
@@ -95,34 +90,27 @@ export function ReportSchedules({
     setBusy(true)
     setNotice(null)
     try {
-      const suffix = selected
-        ? `/${selected.scheduleId}?expectedVersion=${selected.version}`
-        : ''
-      const response = await fetch(
-        `/api/admin/platform-report-schedules${suffix}`,
-        {
-          method,
-          headers: { 'Content-Type': 'application/json' },
-          ...(body ? { body: JSON.stringify(body) } : {}),
-        },
-      )
-      if (response.status === 412) {
-        await load()
-        throw new Error(
-          'Lịch đã thay đổi. Hãy chọn lại lịch mới nhất trước khi lưu.',
-        )
-      }
-      if (!response.ok)
+      let saved
+      try {
+        saved = await writeReportSchedule(method, body, selected)
+      } catch (error) {
+        if (!(error instanceof ReportScheduleRequestError)) throw error
+        if (error.status === 412) {
+          await load()
+          throw new Error(
+            'Lịch đã thay đổi. Hãy chọn lại lịch mới nhất trước khi lưu.',
+          )
+        }
         throw new Error(
           'Không thể lưu lịch báo cáo. Hãy kiểm tra kết nối và tải lại danh sách.',
         )
+      }
       if (method === 'DELETE') {
         if (!selected) throw new Error('Không thể xác nhận lịch cần xóa.')
         setItems((current) =>
           current.filter((item) => item.scheduleId !== selected.scheduleId),
         )
       } else {
-        const saved = parseReportSchedule(await response.json())
         if (!saved) {
           setNeedsReload(true)
           throw new Error(

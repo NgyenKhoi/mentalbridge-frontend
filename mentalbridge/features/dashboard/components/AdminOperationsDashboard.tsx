@@ -14,6 +14,7 @@ import {
   XCircle,
 } from 'lucide-react'
 
+import { getAdminOperationsDashboard } from '@/features/dashboard/api/browser-admin-operations'
 import type { AdminOperationsDashboardResponse } from '@/features/dashboard/types/admin-operations'
 import styles from './AdminOperationsDashboard.module.css'
 
@@ -123,20 +124,7 @@ export function AdminOperationsDashboard({
   useEffect(() => {
     let ignore = false
 
-    fetch('/api/admin/operations/dashboard', {
-      headers: {
-        Accept: 'application/json',
-      },
-      cache: 'no-store',
-    })
-      .then((response) => {
-        if (!response.ok) {
-          throw new Error(
-            `Yêu cầu thất bại với mã trạng thái ${response.status}`,
-          )
-        }
-        return response.json() as Promise<AdminOperationsDashboardResponse>
-      })
+    getAdminOperationsDashboard()
       .then((result) => {
         if (!ignore) {
           setData(result)
@@ -165,20 +153,7 @@ export function AdminOperationsDashboard({
 
   const handleRefresh = () => {
     setLoading(true)
-    fetch('/api/admin/operations/dashboard', {
-      headers: {
-        Accept: 'application/json',
-      },
-      cache: 'no-store',
-    })
-      .then((response) => {
-        if (!response.ok) {
-          throw new Error(
-            `Yêu cầu thất bại với mã trạng thái ${response.status}`,
-          )
-        }
-        return response.json() as Promise<AdminOperationsDashboardResponse>
-      })
+    getAdminOperationsDashboard()
       .then((result) => {
         setData(result)
         setIsStale(false)
