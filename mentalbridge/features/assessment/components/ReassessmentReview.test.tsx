@@ -535,4 +535,22 @@ describe('ReassessmentReview', () => {
       screen.queryByRole('button', { name: /Thêm cảm nhận/ }),
     ).not.toBeInTheDocument()
   })
+
+  it('says the self-report was saved when only the recompose fails', async () => {
+    api.composeReassessmentSummary
+      .mockResolvedValueOnce(makeSummary())
+      .mockRejectedValue(new Error('unavailable'))
+    api.getLongitudinalAnalysisJob.mockResolvedValue(job)
+    render(<ReassessmentReview />)
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Thêm cảm nhận của bạn (không bắt buộc)',
+      }),
+    )
+    fireEvent.click(await screen.findByLabelText('Dễ chịu hơn trước'))
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu cảm nhận' }))
+
+    expect(await screen.findByText(/Đã lưu cảm nhận\./)).toBeVisible()
+    expect(screen.queryByText(/Chưa lưu được cảm nhận/)).not.toBeInTheDocument()
+  })
 })
