@@ -225,6 +225,12 @@
   transform: translateY(-1px);
 }
 
+.closeActionButton:disabled {
+  opacity: 0.6;
+  cursor: progress;
+  transform: none;
+}
+
 .closeActionButton:focus-visible {
   outline: none;
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary-hover) 30%, transparent); /* taste-skill-ignore: focus or selection ring */

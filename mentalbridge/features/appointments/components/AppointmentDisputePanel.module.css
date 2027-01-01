@@ -17,6 +17,10 @@
   color: var(--ink-soft);
 }
 
+.entry .error {
+  margin-bottom: var(--space-3);
+}
+
 .trigger {
   min-height: 44px;
   border: 1px solid var(--line);

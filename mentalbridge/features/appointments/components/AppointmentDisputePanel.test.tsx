@@ -283,4 +283,28 @@ describe('AppointmentDisputePanel', () => {
       screen.queryByRole('button', { name: 'Chọn ảnh' }),
     ).not.toBeInTheDocument()
   })
+
+  it('MB-1686 shows a retry, not a new report, when the status read fails', async () => {
+    client.dispute
+      .mockRejectedValueOnce(new Error('timeout'))
+      .mockResolvedValueOnce(openDispute)
+    const user = userEvent.setup()
+    render(
+      <AppointmentDisputePanel
+        appointment={appointment}
+        role="USER"
+        generatedAt="2099-09-27T04:00:00Z"
+      />,
+    )
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Chưa thể tải trạng thái xem xét',
+    )
+    expect(
+      screen.queryByRole('button', { name: 'Báo lỗi buổi tư vấn' }),
+    ).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Thử lại' }))
+    expect(
+      await screen.findByRole('region', { name: 'Trạng thái yêu cầu xem xét' }),
+    ).toBeInTheDocument()
+  })
 })

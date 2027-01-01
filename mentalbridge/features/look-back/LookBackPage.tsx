@@ -100,6 +100,8 @@ export function LookBackPage() {
   }, [attempt])
 
   const due = journey?.running?.state === 'REVIEW_DUE' ? journey.running : null
+  // The closing step copies the saved answers once, so it must not open before they are read.
+  const [reportRead, setReportRead] = useState(false)
   useEffect(() => {
     if (!due) return
     let active = true
@@ -109,6 +111,9 @@ export function LookBackPage() {
       })
       // None yet is normal; another failure only skips the prefill.
       .catch(() => undefined)
+      .finally(() => {
+        if (active) setReportRead(true)
+      })
     return () => {
       active = false
     }
@@ -224,6 +229,7 @@ export function LookBackPage() {
     // The page owns its entrance, so the shell's page entrance stays off.
     <div data-page-motion="off">
       <LookBackView
+        reportPending={due !== null && !reportRead}
         data={view}
         loadState={state.phase}
         onRetry={() => {

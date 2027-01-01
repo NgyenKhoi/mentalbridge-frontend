@@ -123,6 +123,7 @@ export function SmallStepsResourceDetail({
   backLabel = 'Quay lại Tài nguyên',
   status = 'IN_PROGRESS',
   saving = false,
+  message,
   planNotice,
   onRecord,
   onConfirmCompletion,
@@ -304,17 +305,17 @@ export function SmallStepsResourceDetail({
 
   // Handle completion
   const handleFinishExercise = useCallback(async () => {
-    setIsCompleted(true)
     playAmbientSound('bell')
-    if (onRecord) {
-      await onRecord(
+    if (
+      onRecord &&
+      !(await onRecord(
         180,
         `Đã thực hành vi mô 3 phút: ${MICRO_ACTIONS[selectedAction].title}`,
-      )
-    }
-    if (onConfirmCompletion) {
-      await onConfirmCompletion()
-    }
+      ))
+    )
+      return
+    if (onConfirmCompletion && !(await onConfirmCompletion())) return
+    setIsCompleted(true)
   }, [onRecord, onConfirmCompletion, selectedAction, playAmbientSound])
 
   // Mindful Timer Countdown effect
@@ -817,6 +818,12 @@ export function SmallStepsResourceDetail({
                     </>
                   )}
                 </button>
+              )}
+
+              {message && (
+                <div className={styles.saveError} role="alert">
+                  {message}
+                </div>
               )}
 
               {/* Secondary Controls */}

@@ -136,6 +136,12 @@
   background-color: var(--surface);
 }
 
+.duePrimaryButton:disabled {
+  opacity: 0.6;
+  cursor: progress;
+  transform: none;
+}
+
 .dueSecondaryButton:focus-visible {
   outline: none;
   box-shadow: 0 0 0 2px var(--color-primary-hover); /* taste-skill-ignore: focus or selection ring */

@@ -12,6 +12,7 @@ type ToldTimelineProps = Readonly<{
   /** The running chặng waiting for its close step, listed last with the way in. */
   due?: { chapterNumber: number; dateRange: string } | null
   onCloseChapter: () => void
+  closePending?: boolean
 }>
 
 type ToldSingleProps = Readonly<{
@@ -150,6 +151,7 @@ export function ToldCard(props: ToldCardProps) {
               <button
                 type="button"
                 onClick={props.onCloseChapter}
+                disabled={props.closePending}
                 className={styles.closeActionButton}
               >
                 Khép chặng

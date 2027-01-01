@@ -138,6 +138,7 @@ export function SleepRoutineResourceDetail({
   backLabel,
   status,
   saving,
+  message,
   onConfirmCompletion,
 }: Props) {
   const [activeVideo, setActiveVideo] = useState<VideoChoice>('main')
@@ -252,9 +253,9 @@ export function SleepRoutineResourceDetail({
   // Mark completion
   const handleMarkComplete = async () => {
     if (completed || saving) return
+    if (!(await onConfirmCompletion())) return
     setLocalCompleted(true)
     setCheckedSteps(['step1', 'step2', 'step3'])
-    await onConfirmCompletion()
   }
 
   return (
@@ -320,6 +321,12 @@ export function SleepRoutineResourceDetail({
           </button>
         </div>
       </section>
+
+      {message && (
+        <div className={styles.saveError} role="alert">
+          {message}
+        </div>
+      )}
 
       {/* Main 2-Column Grid */}
       <div className={styles.mainGrid}>

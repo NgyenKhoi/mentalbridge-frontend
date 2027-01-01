@@ -70,6 +70,8 @@ type LookBackViewProps = Readonly<{
   onOpenChapter?: (chapterNumber: number) => void
   /** Open the close step on arrival (Home "Khép chặng" link). */
   startClosing?: boolean
+  /** The saved closing answers are still being read; the close step waits for them. */
+  reportPending?: boolean
 }>
 
 const PAGE_INTRO =
@@ -83,11 +85,13 @@ export function LookBackView({
   onConnectionChange,
   onOpenChapter,
   startClosing = false,
+  reportPending = false,
 }: LookBackViewProps) {
   const [dismissedDueBanner, setDismissedDueBanner] = useState(false)
   // null until the user opens or leaves the step; ?close=1 opens it once the due chặng is known.
   const [closingChoice, setClosing] = useState<boolean | null>(null)
-  const closing = closingChoice ?? (!!startClosing && !!data?.reviewDue)
+  const closing =
+    !reportPending && (closingChoice ?? (!!startClosing && !!data?.reviewDue))
   const [isSavingClose, setIsSavingClose] = useState(false)
   const [closeSaveError, setCloseSaveError] = useState<string | null>(null)
   const [activeTabId, setActiveTabId] = useState<string | null>(null)
@@ -372,6 +376,7 @@ export function LookBackView({
                     : null
                 }
                 onCloseChapter={openClose}
+                closePending={reportPending}
               />
             </div>
             <div className={styles.secondaryColumn}>
@@ -615,6 +620,7 @@ export function LookBackView({
                 <button
                   type="button"
                   onClick={openClose}
+                  disabled={reportPending}
                   className={styles.duePrimaryButton}
                 >
                   Bắt đầu làm lại

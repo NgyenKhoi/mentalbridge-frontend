@@ -62,22 +62,33 @@ export default function AdminAppointmentDisputes({
     Record<string, ResolveAppointmentDisputeInput>
   >({})
   const commands = useRef(new Map<string, { signature: string; key: string }>())
+  const latestRead = useRef(0)
 
   const load = useCallback(async () => {
+    const read = ++latestRead.current
     setLoading(true)
     setMessage('')
     setFailed(false)
     try {
       const result = await appointmentBrowserClient.disputes(status)
+      if (read !== latestRead.current) return
       setItems(result.items)
     } catch {
+      if (read !== latestRead.current) return
       setFailed(true)
       setItems([])
       setMessage('Chưa thể tải hàng đợi xem xét. Vui lòng thử lại.')
     } finally {
-      setLoading(false)
+      if (read === latestRead.current) setLoading(false)
     }
   }, [status])
+
+  // Loading starts with the click, so the other tab's list is never counted as the open one.
+  function showStatus(next: 'OPEN' | 'RESOLVED') {
+    if (next === status) return
+    setLoading(true)
+    setStatus(next)
+  }
 
   useEffect(() => {
     const initialLoad = async () => {
@@ -162,14 +173,16 @@ export default function AdminAppointmentDisputes({
           <button
             type="button"
             aria-pressed={status === 'OPEN'}
-            onClick={() => setStatus('OPEN')}
+            disabled={busyId !== null}
+            onClick={() => showStatus('OPEN')}
           >
             Đang chờ xử lý
           </button>
           <button
             type="button"
             aria-pressed={status === 'RESOLVED'}
-            onClick={() => setStatus('RESOLVED')}
+            disabled={busyId !== null}
+            onClick={() => showStatus('RESOLVED')}
           >
             Đã xử lý
           </button>
