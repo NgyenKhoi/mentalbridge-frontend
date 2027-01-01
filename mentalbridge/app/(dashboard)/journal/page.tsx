@@ -27,6 +27,13 @@ import {
   MOOD_PROMPTS,
   getMoodCategory,
 } from '@/features/journal/authoring'
+import {
+  createJournal,
+  deleteJournal,
+  getJournal,
+  listJournals,
+  updateJournal,
+} from '@/features/journal/api/browser-journals'
 
 import { MoodIcon } from '@/features/emotion-check-in/MoodIcon'
 import { JournalDetail } from '@/features/journal/JournalDetail'
@@ -137,7 +144,7 @@ function canStartPlanWriting(origin: ResolvedJournalPlanOrigin) {
 }
 
 async function fetchJournalEntry(id: string) {
-  const response = await fetch(`/api/journals/${id}`, { cache: 'no-store' })
+  const response = await getJournal(id)
   const value = await read(response)
   const parsed = response.ok ? parseJournalEntry(value) : null
   if (parsed) return parsed
@@ -327,10 +334,7 @@ export default function JournalPage() {
     else setLoading(true)
     setPageError('')
     try {
-      const response = await fetch(
-        `/api/journals${next ? `?cursor=${encodeURIComponent(next)}` : ''}`,
-        { cache: 'no-store' },
-      )
+      const response = await listJournals(next)
       const value = await read(response)
       const parsed = response.ok ? parseJournalPage(value) : null
       if (!parsed)
@@ -731,17 +735,13 @@ export default function JournalPage() {
   }
   async function mutate<T>(
     scope: string,
-    url: string,
-    options: RequestInit,
+    send: (idempotencyKey: string) => Promise<Response>,
     parser: (value: unknown) => T | null,
   ) {
     setWorking(true)
     setModalError('')
     try {
-      const response = await fetch(url, {
-        ...options,
-        headers: { ...options.headers, 'Idempotency-Key': commandKey(scope) },
-      })
+      const response = await send(commandKey(scope))
       const value = await read(response)
       const parsed = response.ok ? parser(value) : null
       if (!parsed) {
@@ -810,12 +810,7 @@ export default function JournalPage() {
     try {
       const created = await mutate(
         `create:${clientEntryId}`,
-        '/api/journals',
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        },
+        (key) => createJournal(payload, key),
         parseJournalEntry,
       )
       requestAchievementEvaluation()
@@ -853,15 +848,13 @@ export default function JournalPage() {
     try {
       const updated = await mutate(
         scope,
-        `/api/journals/${selected.id}`,
-        {
-          method: 'PATCH',
-          headers: {
-            'Content-Type': 'application/json',
-            'If-Match-Revision': String(selected.currentRevision),
-          },
-          body: JSON.stringify({ content: { text }, mood, tags }),
-        },
+        (key) =>
+          updateJournal(
+            selected.id,
+            selected.currentRevision,
+            { content: { text }, mood, tags },
+            key,
+          ),
         parseJournalEntry,
       )
       if (mountedRef.current)
@@ -910,8 +903,7 @@ export default function JournalPage() {
     try {
       await mutate(
         `delete:${selected.id}`,
-        `/api/journals/${selected.id}`,
-        { method: 'DELETE' },
+        (key) => deleteJournal(selected.id, key),
         parseTombstone,
       )
       setPageNotice('Nhật ký đã được xóa.')

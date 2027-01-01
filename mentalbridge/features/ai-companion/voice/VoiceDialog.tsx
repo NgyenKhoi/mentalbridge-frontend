@@ -16,6 +16,10 @@ import { useMamDockSlotted } from '@/features/mam/MamDockSlot'
 import { dispatchMamGuide } from '@/features/mam/mam-guide'
 import { useMamPreferences } from '@/features/mam/mam-preferences'
 import {
+  getAiDisclosure,
+  recordConsentDecision,
+} from '@/features/consent/api/browser-consent'
+import {
   parseAiProcessingDisclosure,
   parseConsentCollection,
 } from '@/lib/care/care-validation'
@@ -102,10 +106,10 @@ export default function VoiceDialog({
     try {
       let value: Disclosure | AiProcessingDisclosure
       if (ai) {
-        const response = await fetch('/api/care/ai-processing-disclosure', {
-          cache: 'no-store',
-          signal: AbortSignal.any([abort.signal, AbortSignal.timeout(12_000)]),
-        })
+        const response = await getAiDisclosure(
+          '/api/care/ai-processing-disclosure',
+          AbortSignal.any([abort.signal, AbortSignal.timeout(12_000)]),
+        )
         const parsed = response.ok
           ? parseAiProcessingDisclosure(await response.json())
           : null
@@ -140,19 +144,13 @@ export default function VoiceDialog({
         if (!result.current || !result.granted)
           throw new VoiceError('CONSENT_REQUIRED')
       } else {
-        const response = await fetch('/api/care/consent-decisions', {
-          method: 'POST',
-          signal: AbortSignal.timeout(12_000),
-          headers: {
-            'Content-Type': 'application/json',
-            'Idempotency-Key': key,
-          },
-          body: JSON.stringify({
-            consentType: 'AI_PROCESSING',
-            policyVersion: disclosure.version,
-            granted: true,
-          }),
-        })
+        const response = await recordConsentDecision(
+          'AI_PROCESSING',
+          disclosure.version,
+          true,
+          key,
+          AbortSignal.timeout(12_000),
+        )
         const parsed = response.ok
           ? parseConsentCollection({ decisions: [await response.json()] })
           : null

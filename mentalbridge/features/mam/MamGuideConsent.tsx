@@ -2,6 +2,12 @@
 
 import { useEffect, useId, useRef, useState } from 'react'
 
+import {
+  getAiDisclosure,
+  getConsents,
+  recordConsentDecision,
+  type AiDisclosurePath,
+} from '@/features/consent/api/browser-consent'
 import { parseConsentCollection } from '@/lib/care/care-validation'
 
 import bubble from './MamBubble.module.css'
@@ -22,7 +28,7 @@ export type AiConsent = Readonly<{ l1: boolean; l2: boolean }>
 
 /** The effective levels from the current decisions: granted on the current policy version. */
 export async function readAiConsent(): Promise<AiConsent> {
-  const response = await fetch('/api/care/consents', { cache: 'no-store' })
+  const response = await getConsents()
   const collection = response.ok
     ? parseConsentCollection(await response.json())
     : null
@@ -42,12 +48,13 @@ export async function decideAiLevel(
   granted: boolean,
   key: string,
 ) {
-  const response = await fetch('/api/care/consent-decisions', {
-    method: 'POST',
-    signal: AbortSignal.timeout(12_000),
-    headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key },
-    body: JSON.stringify({ ...level, granted }),
-  })
+  const response = await recordConsentDecision(
+    level.consentType,
+    level.policyVersion,
+    granted,
+    key,
+    AbortSignal.timeout(12_000),
+  )
   if (!response.ok) throw new Error('CONSENT_FAILED')
 }
 
@@ -64,12 +71,12 @@ export function aiConsentHref(returnTo: string | null) {
 
 type Notice = Readonly<{ title: string; content: string }>
 
-function useNotice(path: string, wanted: boolean) {
+function useNotice(path: AiDisclosurePath, wanted: boolean) {
   const [notice, setNotice] = useState<Notice | null>(null)
   useEffect(() => {
     if (!wanted) return
     let live = true
-    fetch(path, { cache: 'no-store' })
+    getAiDisclosure(path)
       .then((r) => (r.ok ? r.json() : null))
       .then((value: Notice | null) => {
         if (live && value?.content) setNotice(value)

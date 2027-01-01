@@ -8,6 +8,13 @@ import type {
 } from '@/features/auth/api/identity-contract'
 import './admin-reports-manager.css'
 import { ReportSchedules } from '@/features/reports/components/ReportSchedules'
+import {
+  createPlatformReport,
+  downloadPlatformReport,
+  getPlatformReportCatalogue,
+  listPlatformReports,
+  retryPlatformReport,
+} from '@/features/reports/api/browser-platform-reports'
 
 type ReportPage = Readonly<{
   items: PlatformReport[]
@@ -66,11 +73,8 @@ export default function AdminReportsManager({
     if (!quiet) setLoading(true)
     try {
       const [catalogueResponse, historyResponse] = await Promise.all([
-        fetch('/api/admin/platform-reports/catalogue', { cache: 'no-store' }),
-        fetch(
-          `/api/admin/platform-reports?limit=20${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`,
-          { cache: 'no-store' },
-        ),
+        getPlatformReportCatalogue(),
+        listPlatformReports(cursor),
       ])
       if (!catalogueResponse.ok || !historyResponse.ok) {
         throw new Error(
@@ -163,14 +167,10 @@ export default function AdminReportsManager({
       }
     }
     try {
-      const response = await fetch('/api/admin/platform-reports', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Idempotency-Key': createKey.current.key,
-        },
-        body: fingerprint,
-      })
+      const response = await createPlatformReport(
+        fingerprint,
+        createKey.current.key,
+      )
       if (!response.ok)
         throw new Error(
           (await readProblem(response)) ?? 'Không thể tạo báo cáo.',
@@ -200,15 +200,7 @@ export default function AdminReportsManager({
       `platform-report-retry-${crypto.randomUUID()}`
     retryKeys.current.set(reportId, idempotencyKey)
     try {
-      const response = await fetch(
-        `/api/admin/platform-reports/${reportId}/retries`,
-        {
-          method: 'POST',
-          headers: {
-            'Idempotency-Key': idempotencyKey,
-          },
-        },
-      )
+      const response = await retryPlatformReport(reportId, idempotencyKey)
       if (!response.ok)
         throw new Error(
           (await readProblem(response)) ?? 'Không thể thử lại báo cáo.',
@@ -232,10 +224,7 @@ export default function AdminReportsManager({
 
   async function download(report: PlatformReport) {
     try {
-      const response = await fetch(
-        `/api/admin/platform-reports/${report.reportId}/artifact`,
-        { cache: 'no-store' },
-      )
+      const response = await downloadPlatformReport(report.reportId)
       if (!response.ok)
         throw new Error(
           (await readProblem(response)) ?? 'Không thể tải báo cáo.',
