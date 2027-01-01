@@ -89,6 +89,7 @@ describe('GET /api/care/initial-check', () => {
     careMocks.getConsents.mockResolvedValue({
       decisions: [
         {
+          consentType: 'PRIVACY_POLICY',
           policyVersion: 'privacy-capstone-v3',
           granted: true,
         },

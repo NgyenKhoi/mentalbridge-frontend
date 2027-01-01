@@ -35,6 +35,7 @@ import {
 import { OptionLabel } from './OptionLabel'
 
 import './assessment-flow.css'
+import { hasCurrentConsent } from '@/lib/care/consent'
 
 const levelLabels: Record<ScreeningLevel, string> = {
   MINIMAL: 'Tối thiểu',
@@ -490,11 +491,11 @@ export default function AssessmentFlow({
         setQuestionnaire(currentQuestionnaire)
         setDisclosure(currentDisclosure)
         setPrivacyGranted(
-          currentConsents?.decisions.some(
-            (decision) =>
-              decision.policyVersion === currentDisclosure.version &&
-              decision.granted,
-          ) ?? false,
+          hasCurrentConsent(
+            currentConsents?.decisions ?? [],
+            'PRIVACY_POLICY',
+            currentDisclosure.version,
+          ),
         )
       } catch (initializationError) {
         setError(assessmentErrorMessage(initializationError))

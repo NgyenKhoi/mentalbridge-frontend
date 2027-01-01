@@ -6,6 +6,7 @@ import { parseConsentCollection } from '@/lib/care/care-validation'
 
 import bubble from './MamBubble.module.css'
 import styles from './MamGuideBubble.module.css'
+import { hasCurrentConsent } from '@/lib/care/consent'
 
 export const AI_L1 = {
   consentType: 'AI_PROCESSING',
@@ -27,11 +28,10 @@ export async function readAiConsent(): Promise<AiConsent> {
     : null
   if (!collection) throw new Error('CONSENT_UNAVAILABLE')
   const granted = (level: Level) =>
-    collection.decisions.some(
-      (decision) =>
-        decision.consentType === level.consentType &&
-        decision.policyVersion === level.policyVersion &&
-        decision.granted,
+    hasCurrentConsent(
+      collection.decisions,
+      level.consentType,
+      level.policyVersion,
     )
   return { l1: granted(AI_L1), l2: granted(AI_L2) }
 }
