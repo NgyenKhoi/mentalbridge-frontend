@@ -1165,4 +1165,72 @@ describe('AppointmentRequestPanel', () => {
       within(dialog).getByRole('button', { name: 'Gửi yêu cầu đặt lịch' }),
     ).toBeDisabled()
   })
+
+  it('sends the same Idempotency-Key when a booking is retried after a lost response', async () => {
+    appointmentClient.slots.mockResolvedValue({
+      items: [slot],
+      count: 1,
+      generatedAt: '2099-01-01T00:00:00Z',
+      videoEnabled: false,
+    })
+    appointmentClient.list.mockResolvedValue({
+      items: [],
+      count: 0,
+      generatedAt: '2099-01-01T00:00:00Z',
+    })
+    appointmentClient.request
+      .mockRejectedValueOnce(new Error('network'))
+      .mockResolvedValue(appointment)
+    const user = userEvent.setup()
+    render(<AppointmentRequestPanel />)
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Xác nhận đặt khung giờ này' }),
+    )
+    const dialog = screen.getByRole('dialog', { name: 'Chọn khung giờ tư vấn' })
+    await user.click(
+      within(dialog).getByRole('button', { name: /Slot specialist/ }),
+    )
+    const send = screen.getByRole('button', { name: 'Gửi yêu cầu đặt lịch' })
+    await user.click(send)
+    await user.click(send)
+
+    await waitFor(() =>
+      expect(appointmentClient.request).toHaveBeenCalledTimes(2),
+    )
+    const [first, second] = appointmentClient.request.mock.calls
+    expect(second[2]).toBe(first[2])
+  })
+
+  it('sends the same Idempotency-Key when a cancellation is retried after a lost response', async () => {
+    appointmentClient.slots.mockResolvedValue({
+      items: [],
+      count: 0,
+      generatedAt: '2099-01-01T00:00:00Z',
+      videoEnabled: false,
+    })
+    appointmentClient.list.mockResolvedValue({
+      items: [appointment],
+      count: 1,
+      generatedAt: '2099-01-01T00:00:00Z',
+    })
+    appointmentClient.cancel
+      .mockRejectedValueOnce(new Error('network'))
+      .mockResolvedValue(appointment)
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const user = userEvent.setup()
+    render(<AppointmentRequestPanel focusAppointmentId={appointment.id} />)
+
+    await user.click(await screen.findByRole('button', { name: 'Hủy lịch' }))
+    await waitFor(() =>
+      expect(appointmentClient.cancel).toHaveBeenCalledTimes(1),
+    )
+    await user.click(screen.getByRole('button', { name: 'Hủy lịch' }))
+
+    await waitFor(() =>
+      expect(appointmentClient.cancel).toHaveBeenCalledTimes(2),
+    )
+    const [first, second] = appointmentClient.cancel.mock.calls
+    expect(second[2]).toBe(first[2])
+  })
 })

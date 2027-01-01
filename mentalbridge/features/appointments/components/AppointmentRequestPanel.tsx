@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useCallback, useEffect, useId, useMemo, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import {
   ArrowRight,
   ChevronLeft,
@@ -314,6 +314,15 @@ export default function AppointmentRequestPanel({
     void initialLoad()
   }, [load])
 
+  // One key per command until it succeeds: a retry after a lost response replays it.
+  const commandKeys = useRef(new Map<string, string>())
+  function commandKey(command: string, prefix: string) {
+    const key =
+      commandKeys.current.get(command) ?? `${prefix}-${crypto.randomUUID()}`
+    commandKeys.current.set(command, key)
+    return key
+  }
+
   async function request(slot: BookableSlot) {
     setSubmitting(slot.id)
     setActionError('')
@@ -372,7 +381,15 @@ export default function AppointmentRequestPanel({
         }
         authoritativeReplacement = precommand.appointment ?? null
       }
-      const requestKey = `appointment-${crypto.randomUUID()}`
+      const command = [
+        'request',
+        slot.id,
+        slot.modality,
+        authoritativeReplacement?.id,
+        authoritativeReplacement?.version,
+        authoritativeReplacement?.originatingPlanActionId,
+      ].join(':')
+      const requestKey = commandKey(command, 'appointment')
       const created = authoritativeReplacement?.originatingPlanActionId
         ? await appointmentBrowserClient.request(
             slot.id,
@@ -389,6 +406,7 @@ export default function AppointmentRequestPanel({
             authoritativeReplacement?.id,
             authoritativeReplacement?.version,
           )
+      commandKeys.current.delete(command)
       let replacedAppointment: Appointment | undefined
       if (authoritativeReplacement) {
         setRescheduling(null)
@@ -477,8 +495,13 @@ export default function AppointmentRequestPanel({
       const cancelled = await appointmentBrowserClient.cancel(
         appointmentToCancel.id,
         appointmentToCancel.version,
-        `appointment-cancel-${crypto.randomUUID()}`,
+        commandKey(
+          `cancel:${appointmentToCancel.id}:${appointmentToCancel.version}`,
+          'appointment-cancel',
+        ),
       )
+      // Also forgets an unanswered booking, which may be the one just cancelled.
+      commandKeys.current.clear()
       if (rescheduling?.id === appointment.id) setRescheduling(null)
       await load()
       showActionToast({

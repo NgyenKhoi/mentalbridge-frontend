@@ -33,6 +33,7 @@ import {
   isEarned,
   markAchievementsSeen,
 } from '../achievement-celebration'
+import { useAccountId } from '@/features/auth/components/AccountScope'
 import {
   getAchievements,
   type AchievementCollection,
@@ -99,6 +100,7 @@ export default function AchievementGallery() {
   const latestRead = useRef(0)
   const alive = useRef(false)
   const celebrationId = useId()
+  const accountId = useAccountId()
   const galleryRef = useRef<HTMLElement>(null)
   const postCelebrationView = useRef<string | null>(null)
   const timezone = useMemo(
@@ -118,7 +120,7 @@ export default function AchievementGallery() {
         if (!alive.current || requestId !== latestRead.current) return
         setCelebrationOpen(false)
         setCelebration(null)
-        setPending(findNewAchievements(next))
+        setPending(findNewAchievements(next, accountId))
         setCollection(next)
       } catch (reason) {
         if (!alive.current || requestId !== latestRead.current) return
@@ -135,7 +137,7 @@ export default function AchievementGallery() {
         }
       }
     },
-    [timezone],
+    [timezone, accountId],
   )
 
   useEffect(() => {
@@ -226,7 +228,7 @@ export default function AchievementGallery() {
   }
   const closeCelebration = (all = false) => {
     const acknowledged = all ? pending : celebration ? [celebration] : []
-    markAchievementsSeen(acknowledged.map(achievementSeenKey))
+    markAchievementsSeen(accountId, acknowledged.map(achievementSeenKey))
     const keys = new Set(acknowledged.map(achievementSeenKey))
     setPending((current) =>
       current.filter((item) => !keys.has(achievementSeenKey(item))),

@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -327,5 +327,35 @@ describe('Journal page', () => {
       await screen.findByRole('button', { name: 'Thử tải lại' }),
     ).toBeInTheDocument()
     expect(screen.getByText('trang đầu còn đó')).toBeInTheDocument()
+  })
+
+  it('ignores a detail that arrives after the reader moved on to a new draft', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-09-12T03:00:00.000Z'))
+    let arrive: (value: Response) => void = () => {}
+    const fetchMock = vi.fn<typeof fetch>(async (url) =>
+      url === `/api/journals/${journalId}`
+        ? new Promise<Response>((resolve) => {
+            arrive = resolve
+          })
+        : json({
+            items: [summary(entry('bài cũ'))],
+            page: { limit: 20, hasMore: false },
+          }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    const user = userEvent.setup()
+    render(<JournalPage />)
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Xem chi tiết' }),
+    )
+    await user.keyboard('{Escape}')
+    await user.click(screen.getByRole('button', { name: 'Viết nhật ký mới' }))
+    const modal = within(screen.getByRole('dialog'))
+    await user.type(modal.getByLabelText('Nội dung'), 'bản nháp mới')
+    await act(async () => arrive(json(entry('bài cũ'))))
+
+    expect(modal.getByLabelText('Nội dung')).toHaveValue('bản nháp mới')
   })
 })

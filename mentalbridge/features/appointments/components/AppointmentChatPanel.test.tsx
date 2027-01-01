@@ -8,9 +8,8 @@ import {
 } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import AppointmentChatPanel, {
-  mergeAppointmentChatMessages,
-} from './AppointmentChatPanel'
+import { mergeAppointmentChatMessages } from '../model/chat-messages'
+import AppointmentChatPanel from './AppointmentChatPanel'
 
 const api = vi.hoisted(() => ({
   chatEligibility: vi.fn(),
@@ -962,5 +961,72 @@ describe('AppointmentChatPanel', () => {
       ),
     ).toBeInTheDocument()
     expect(screen.getByText('Lịch sử còn đó')).toBeVisible()
+  })
+
+  it('offers the messages before the newest page', async () => {
+    const message = (id: string, content: string, minute: string) => ({
+      messageId: id,
+      conversationId: appointmentId,
+      senderId: baseDecision.userAccountId,
+      clientMessageId: id,
+      type: 'TEXT' as const,
+      content,
+      sentAt: `2099-09-27T02:${minute}:00Z`,
+      state: 'VISIBLE' as const,
+      deletedAt: null,
+      schemaVersion: 1 as const,
+    })
+    api.chatEligibility.mockResolvedValue(baseDecision)
+    api.chatHistory.mockImplementation(async (_id: string, cursor?: string) =>
+      cursor
+        ? {
+            items: [message('m1', 'tin đầu buổi', '01')],
+            nextCursor: null,
+            hasMore: false,
+          }
+        : {
+            items: [message('m2', 'tin mới nhất', '30')],
+            nextCursor: 'older',
+            hasMore: true,
+          },
+    )
+    render(<AppointmentChatPanel appointmentId={appointmentId} bare />)
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Xem tin nhắn cũ hơn' }),
+    )
+
+    expect(await screen.findByText('tin đầu buổi')).toBeInTheDocument()
+    expect(api.chatHistory).toHaveBeenLastCalledWith(appointmentId, 'older')
+    expect(screen.getByText('tin mới nhất')).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Xem tin nhắn cũ hơn' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('reconnects with a new credential after the socket session expires', async () => {
+    api.chatEligibility.mockResolvedValue(baseDecision)
+    render(<AppointmentChatPanel appointmentId={appointmentId} />)
+    await waitFor(() =>
+      expect(transport.options?.onState).toBeTypeOf('function'),
+    )
+    realtime.connect.mockClear()
+    const report = (phase: string) =>
+      act(() =>
+        transport.options?.onState?.({
+          phase,
+          reconnectAttempt: 0,
+          recovery: 'failed',
+        }),
+      )
+
+    report('authentication-expired')
+    expect(realtime.connect).toHaveBeenCalledOnce()
+    // A fresh credential refused again must not spin.
+    report('authentication-expired')
+    expect(realtime.connect).toHaveBeenCalledOnce()
+    report('ready')
+    report('authentication-expired')
+    expect(realtime.connect).toHaveBeenCalledTimes(2)
   })
 })

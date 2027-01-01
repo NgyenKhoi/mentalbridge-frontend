@@ -264,6 +264,50 @@ describe('MessagesWorkspace (USER)', () => {
     ).toBeInTheDocument()
   })
 
+  it('offers the messages before the newest page of a past session', async () => {
+    const message = (messageId: string, content: string, sentAt: string) => ({
+      messageId,
+      senderId: 'spec-1',
+      content,
+      sentAt,
+      state: 'VISIBLE',
+    })
+    api.history.mockImplementation(async (_id: string, cursor?: string) =>
+      cursor
+        ? {
+            items: [message('m0', 'tin đầu buổi', '2026-10-01T15:00:30Z')],
+            nextCursor: null,
+            hasMore: false,
+          }
+        : {
+            // The service answers newest first.
+            items: [
+              message('m2', 'tin cuối', '2026-10-01T15:02:00Z'),
+              message('m1', 'tin giữa', '2026-10-01T15:01:00Z'),
+            ],
+            nextCursor: 'older',
+            hasMore: true,
+          },
+    )
+    nav.search = 'appointmentId=a-old'
+    render(<MessagesWorkspace />)
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Xem tin nhắn cũ hơn' }),
+    )
+
+    await screen.findByText('tin đầu buổi')
+    expect(api.history).toHaveBeenLastCalledWith('conv-1', 'older')
+    expect(
+      screen
+        .getAllByText(/^tin (đầu buổi|giữa|cuối)$/)
+        .map((n) => n.textContent),
+    ).toEqual(['tin đầu buổi', 'tin giữa', 'tin cuối'])
+    expect(
+      screen.queryByRole('button', { name: 'Xem tin nhắn cũ hơn' }),
+    ).not.toBeInTheDocument()
+  })
+
   it('shows an error note when the history cannot load', async () => {
     api.eligibility.mockRejectedValue(new Error('down'))
     nav.search = 'appointmentId=a-old'
