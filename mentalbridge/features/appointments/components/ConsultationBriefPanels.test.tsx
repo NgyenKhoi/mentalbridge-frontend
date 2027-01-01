@@ -463,4 +463,76 @@ describe('ConsultationBrief panels', () => {
       await screen.findByText(/Lịch hẹn đã kết thúc hoặc không còn/),
     ).toBeInTheDocument()
   })
+
+  const runningJob = {
+    ...aiJob,
+    status: 'RUNNING' as const,
+    currentSituation: null,
+    userGoals: null,
+    completedAt: null,
+  }
+
+  it('polls again after one status read fails', async () => {
+    api.requestAiDraft.mockResolvedValue(runningJob)
+    api.aiDraftJob
+      .mockRejectedValueOnce(new Error('network'))
+      .mockResolvedValue(aiJob)
+    const user = userEvent.setup()
+    render(
+      <FeedbackProvider>
+        <ConsultationBriefEditor appointmentId={appointmentId} />
+      </FeedbackProvider>,
+    )
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Gợi ý bản nháp với AI' }),
+    )
+
+    await waitFor(
+      () =>
+        expect(screen.getByLabelText('Tình hình hiện tại')).toHaveValue(
+          aiJob.currentSituation,
+        ),
+      { timeout: 4500 },
+    )
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('keeps the saved job when the first read after a reload fails', async () => {
+    const storageKey = `mentalbridge:consultation-brief-ai:${appointmentId}`
+    window.localStorage.setItem(storageKey, aiJob.jobId)
+    api.aiDraftJob
+      .mockRejectedValueOnce(new Error('network'))
+      .mockResolvedValue(aiJob)
+    render(
+      <FeedbackProvider>
+        <ConsultationBriefEditor appointmentId={appointmentId} />
+      </FeedbackProvider>,
+    )
+
+    await waitFor(
+      () =>
+        expect(screen.getByLabelText('Tình hình hiện tại')).toHaveValue(
+          aiJob.currentSituation,
+        ),
+      { timeout: 4500 },
+    )
+  })
+
+  it('forgets a saved job the service no longer has', async () => {
+    const storageKey = `mentalbridge:consultation-brief-ai:${appointmentId}`
+    window.localStorage.setItem(storageKey, aiJob.jobId)
+    api.aiDraftJob.mockRejectedValue(
+      new ApiError({ message: 'gone', code: 'NOT_FOUND', status: 404 }),
+    )
+    render(
+      <FeedbackProvider>
+        <ConsultationBriefEditor appointmentId={appointmentId} />
+      </FeedbackProvider>,
+    )
+
+    await waitFor(() =>
+      expect(window.localStorage.getItem(storageKey)).toBeNull(),
+    )
+  })
 })

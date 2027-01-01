@@ -203,30 +203,56 @@ export function ConsultationBriefEditor({
     [appointmentId, storageKey],
   )
 
+  // One poll loop for a running job and for the job saved before a reload.
   useEffect(() => {
-    if (!brief || brief.status !== 'DRAFT') return
-    const jobId = window.localStorage.getItem(storageKey)
+    if (!brief) return
+    const running = aiJob?.status === 'RUNNING' ? aiJob.jobId : null
+    const jobId =
+      running ??
+      (brief.status === 'DRAFT'
+        ? window.localStorage.getItem(storageKey)
+        : null)
     if (!jobId) return
-    consultationBriefBrowserClient
-      .aiDraftJob(appointmentId, jobId)
-      .then((job) => acceptAiJob(job, brief))
-      .catch(() => window.localStorage.removeItem(storageKey))
-  }, [acceptAiJob, appointmentId, brief, storageKey])
-
-  useEffect(() => {
-    if (!brief || aiJob?.status !== 'RUNNING') return
-    const timer = window.setTimeout(() => {
+    let live = true
+    let timer = 0
+    const poll = (failures: number) => {
       consultationBriefBrowserClient
-        .aiDraftJob(appointmentId, aiJob.jobId)
-        .then((job) => acceptAiJob(job, brief))
-        .catch(() =>
+        .aiDraftJob(appointmentId, jobId)
+        .then((job) => {
+          if (!live) return
+          setAiError('')
+          acceptAiJob(job, brief)
+        })
+        .catch((caught: unknown) => {
+          if (!live) return
+          if (
+            caught instanceof ApiError &&
+            (caught.status === 404 || caught.status === 410)
+          ) {
+            window.localStorage.removeItem(storageKey)
+            setAiJob(null)
+            setAiError(
+              running
+                ? 'AI chưa thể tạo gợi ý. Bạn vẫn có thể tiếp tục chỉnh sửa thủ công.'
+                : '',
+            )
+            return
+          }
           setAiError(
             'Chưa thể tải trạng thái AI. Bạn vẫn có thể chỉnh sửa thủ công.',
-          ),
-        )
-    }, 1000)
-    return () => window.clearTimeout(timer)
-  }, [acceptAiJob, aiJob, appointmentId, brief])
+          )
+          timer = window.setTimeout(
+            () => poll(failures + 1),
+            Math.min(1000 * 2 ** failures, 15_000),
+          )
+        })
+    }
+    timer = window.setTimeout(() => poll(0), running ? 1000 : 0)
+    return () => {
+      live = false
+      window.clearTimeout(timer)
+    }
+  }, [acceptAiJob, aiJob, appointmentId, brief, storageKey])
 
   async function requestAiDraft() {
     if (!brief || brief.status !== 'DRAFT' || !exactDraftIsSaved) return
