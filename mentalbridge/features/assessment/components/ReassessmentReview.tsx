@@ -580,6 +580,7 @@ export function ReassessmentReview({
     if (!context || !summary) return
     setWorking(true)
     setNotice(undefined)
+    let stored = false
     try {
       const unchanged =
         report != null &&
@@ -595,6 +596,7 @@ export function ReassessmentReview({
               crypto.randomUUID(),
             )
       setReport(saved)
+      stored = true
       const jobId = summary.journalContext.jobId
       const job = jobId
         ? await getLongitudinalAnalysisJob(jobId)
@@ -608,7 +610,9 @@ export function ReassessmentReview({
       setNotice('Đã lưu cảm nhận của bạn.')
     } catch {
       setNotice(
-        'Chưa lưu được cảm nhận. Phần nhìn lại hiện tại vẫn giữ nguyên.',
+        stored
+          ? 'Đã lưu cảm nhận. Phần nhìn lại chưa cập nhật được, bạn lưu lại lần nữa để thử.'
+          : 'Chưa lưu được cảm nhận. Phần nhìn lại hiện tại vẫn giữ nguyên.',
       )
     } finally {
       setWorking(false)

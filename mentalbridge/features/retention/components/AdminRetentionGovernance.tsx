@@ -439,8 +439,8 @@ export default function AdminRetentionGovernance() {
                     <span data-testid={`hold-capability-${policy.policyId}`}>
                       Hold tại owner:{' '}
                       {policy.manualHoldSupported
-                        ? 'Có contract authoritative'
-                        : 'Chưa có contract authoritative'}
+                        ? 'Được hỗ trợ'
+                        : 'Chưa được hỗ trợ'}
                       <span style={{ display: 'block' }}>
                         Hold tại Identity coordinator: quản lý trong tab Yêu cầu
                         xóa

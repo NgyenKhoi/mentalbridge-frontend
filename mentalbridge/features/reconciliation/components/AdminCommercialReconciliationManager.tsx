@@ -1064,12 +1064,12 @@ export default function AdminCommercialReconciliationManager({
                 />
               </label>
               <label>
-                Mã idempotency:{' '}
+                Mã chống lặp:{' '}
                 <input
                   type="text"
                   className="acr-input"
                   style={{ width: '160px' }}
-                  placeholder="Mã idempotency…"
+                  placeholder="Mã chống lặp…"
                   value={paymentIdempotencyFilter}
                   onChange={(e) => {
                     setPaymentIdempotencyFilter(e.target.value)
@@ -1262,12 +1262,12 @@ export default function AdminCommercialReconciliationManager({
                 </select>
               </label>
               <label>
-                Mã idempotency:{' '}
+                Mã chống lặp:{' '}
                 <input
                   type="text"
                   className="acr-input"
                   style={{ width: '160px' }}
-                  placeholder="Mã idempotency…"
+                  placeholder="Mã chống lặp…"
                   value={payoutIdempotencyFilter}
                   onChange={(e) => {
                     setPayoutIdempotencyFilter(e.target.value)

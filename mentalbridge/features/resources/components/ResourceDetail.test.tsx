@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ResourceBrowserError } from '../api/browser-resources'
 import ResourceDetail from './ResourceDetail'
+import { StretchResourceDetail } from './StretchResourceDetail'
 import { ApiError } from '@/lib/api/api-error'
 import { emotionOccurrenceFixture } from '@/features/support-plan/testing/native-support-plan-fixture'
 
@@ -112,6 +113,13 @@ const resource = {
   createdAt: '2026-09-23T00:00:00Z',
   updatedAt: '2026-09-23T00:00:00Z',
 }
+
+const bookmarkApi = vi.hoisted(() => ({
+  getResourceBookmarks: vi.fn(),
+  saveResourceBookmark: vi.fn(),
+  deleteResourceBookmark: vi.fn(),
+}))
+vi.mock('../api/browser-resource-engagement', () => bookmarkApi)
 
 describe('ResourceDetail', () => {
   beforeEach(() => {
@@ -1056,5 +1064,33 @@ describe('ResourceDetail', () => {
       await screen.findByText('Tài nguyên này tạm thời chưa tải được'),
     ).toBeVisible()
     expect(screen.queryByText(/Content service/i)).toBeNull()
+  })
+
+  it('shows and removes the account bookmark on the stretch exercise', async () => {
+    bookmarkApi.getResourceBookmarks.mockResolvedValue([
+      { resourceId: resource.id },
+    ])
+    bookmarkApi.deleteResourceBookmark.mockResolvedValue(undefined)
+    render(
+      <StretchResourceDetail
+        resource={resource}
+        backHref="/resources"
+        backLabel="Quay lại Tài nguyên"
+        status="IN_PROGRESS"
+        progressLoadState="ready"
+        saving={false}
+        message=""
+        onRetryProgress={vi.fn()}
+        onRecord={vi.fn()}
+      />,
+    )
+
+    const saved = await screen.findByRole('button', { name: 'Bỏ lưu bài tập' })
+    fireEvent.click(saved)
+
+    expect(
+      await screen.findByRole('button', { name: 'Lưu bài tập' }),
+    ).toHaveAttribute('aria-pressed', 'false')
+    expect(bookmarkApi.deleteResourceBookmark).toHaveBeenCalledWith(resource.id)
   })
 })

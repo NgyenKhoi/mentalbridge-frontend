@@ -324,4 +324,36 @@ describe('SpecialistNotificationCenter', () => {
     ).toBeVisible()
     expect(getNotificationPreferences).toHaveBeenCalledTimes(2)
   })
+
+  it('tells the header bell after a read, a delete and mark-all', async () => {
+    const user = userEvent.setup()
+    const reload = vi.fn()
+    window.addEventListener('mb:notifications-reload', reload)
+    vi.mocked(getNotifications).mockResolvedValue({
+      items: [unreadNotification],
+      nextCursor: null,
+      hasMore: false,
+      unreadCount: 2,
+    })
+    vi.mocked(markNotificationRead).mockResolvedValue({
+      ...unreadNotification,
+      read: true,
+    })
+    vi.mocked(markAllNotificationsRead).mockResolvedValue({ updatedCount: 0 })
+    vi.mocked(deleteNotification).mockResolvedValue(undefined)
+    confirm.mockResolvedValue(true)
+    render(<SpecialistNotificationCenter />)
+
+    await user.click(
+      await screen.findByRole('button', { name: /Có một cập nhật/ }),
+    )
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1))
+    await user.click(
+      screen.getByRole('button', { name: 'Đánh dấu tất cả đã đọc' }),
+    )
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(2))
+    await user.click(screen.getByRole('button', { name: /^Xóa/ }))
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(3))
+    window.removeEventListener('mb:notifications-reload', reload)
+  })
 })

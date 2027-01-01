@@ -78,6 +78,21 @@ function messageFor(error: unknown, mutation: boolean) {
 
 const carriedMessage =
   'Đã sang ngày mới. Lựa chọn của bạn vẫn còn và sẽ được ghi cho ngày mới khi bạn lưu.'
+// Care compares zone rules, so an alias (Asia/Saigon) is the same zone. The old
+// instant tells apart zones that only agree today.
+function sameZone(left: string, right: string, instant: string) {
+  const clock = (timeZone: string) => {
+    const format = new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      dateStyle: 'short',
+      timeStyle: 'short',
+    })
+    return [new Date(instant), new Date(Date.UTC(1960, 0, 1))]
+      .map((date) => format.format(date))
+      .join()
+  }
+  return clock(left) === clock(right)
+}
 
 function announceChange() {
   window.dispatchEvent(new CustomEvent('mb:emotion-check-in-updated'))
@@ -412,7 +427,7 @@ export function DailyEmotionCheckIn({
             </p>
           )}
           {persisted &&
-            (persisted.timezone !== timezone ||
+            (!sameZone(persisted.timezone, timezone, persisted.createdAt) ||
               Date.parse(persisted.createdAt) <
                 Date.parse(planOrigin.activatedAt)) && (
               <p>

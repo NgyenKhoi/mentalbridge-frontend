@@ -301,4 +301,26 @@ describe('Canonical Emotion entry from an owned plan', () => {
     ).not.toBeInTheDocument()
     expect(api.reconcile).not.toHaveBeenCalled()
   })
+  it('treats a zone alias as the same zone', async () => {
+    api.get.mockResolvedValue({
+      id: '70000000-0000-4000-8000-000000000641',
+      localDate: occurrence.localDate,
+      timezone: 'Asia/Saigon',
+      emotion: 'GOOD',
+      intensity: 4,
+      factors: [],
+      note: null,
+      revision: 1,
+      createdAt: '2026-10-13T13:00:00Z',
+      recordedAt: '2026-10-13T13:00:00Z',
+      updatedAt: '2026-10-13T13:00:00Z',
+    })
+    render(<PlanEmotionCheckIn />)
+    await waitFor(() =>
+      expect(screen.getByRole('radio', { name: 'Tốt' })).toBeChecked(),
+    )
+    expect(
+      screen.queryByText(/Ghi nhận đã có không khớp ngày thực hiện/),
+    ).not.toBeInTheDocument()
+  })
 })

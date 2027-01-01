@@ -3,10 +3,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ApiError } from '@/lib/api/api-error'
 import { useFeedback } from '@/components/ui/FeedbackProvider'
-import {
-  parseAiProcessingDisclosure,
-  parseConsentCollection,
-} from '@/lib/care/care-validation'
 import type {
   ConsultationBrief,
   ConsultationBriefAiDraftJob,
@@ -15,6 +11,7 @@ import type {
 import { consultationBriefBrowserClient } from '../api/consultation-brief-browser-client'
 import type { Appointment } from '@/lib/consultation/consultation-validation'
 import AiConsentLink from '@/features/mam/AiConsentLink'
+import { readAiConsent } from '@/features/mam/MamGuideConsent'
 import { EarlierSessionSummaries } from './EarlierSessionSummaries'
 import styles from './ConsultationBriefPanel.module.css'
 
@@ -85,31 +82,9 @@ export function ConsultationBriefEditor({
   const loadConsent = useCallback(async () => {
     setConsentState('loading')
     try {
-      const [consentsResponse, disclosureResponse] = await Promise.all([
-        fetch('/api/care/consents', { cache: 'no-store' }),
-        fetch('/api/care/ai-processing-disclosure', { cache: 'no-store' }),
-      ])
-      const [consentsValue, disclosureValue] = await Promise.all([
-        consentsResponse.json().catch(() => null),
-        disclosureResponse.json().catch(() => null),
-      ])
-      const consents = consentsResponse.ok
-        ? parseConsentCollection(consentsValue)
-        : null
-      const currentDisclosure = disclosureResponse.ok
-        ? parseAiProcessingDisclosure(disclosureValue)
-        : null
-      if (!consents || !currentDisclosure)
-        throw new Error('invalid consent response')
-      const decision = consents.decisions.find(
-        (item) => item.consentType === 'AI_PROCESSING',
-      )
-      setConsentState(
-        decision?.granted === true &&
-          decision.policyVersion === currentDisclosure.version
-          ? 'granted'
-          : 'missing',
-      )
+      // The brief is personal context: L2 counts only while L1 still stands.
+      const { l1, l2 } = await readAiConsent()
+      setConsentState(l1 && l2 ? 'granted' : 'missing')
     } catch {
       setConsentState('error')
     }
@@ -203,30 +178,56 @@ export function ConsultationBriefEditor({
     [appointmentId, storageKey],
   )
 
+  // One poll loop for a running job and for the job saved before a reload.
   useEffect(() => {
-    if (!brief || brief.status !== 'DRAFT') return
-    const jobId = window.localStorage.getItem(storageKey)
+    if (!brief) return
+    const running = aiJob?.status === 'RUNNING' ? aiJob.jobId : null
+    const jobId =
+      running ??
+      (brief.status === 'DRAFT'
+        ? window.localStorage.getItem(storageKey)
+        : null)
     if (!jobId) return
-    consultationBriefBrowserClient
-      .aiDraftJob(appointmentId, jobId)
-      .then((job) => acceptAiJob(job, brief))
-      .catch(() => window.localStorage.removeItem(storageKey))
-  }, [acceptAiJob, appointmentId, brief, storageKey])
-
-  useEffect(() => {
-    if (!brief || aiJob?.status !== 'RUNNING') return
-    const timer = window.setTimeout(() => {
+    let live = true
+    let timer = 0
+    const poll = (failures: number) => {
       consultationBriefBrowserClient
-        .aiDraftJob(appointmentId, aiJob.jobId)
-        .then((job) => acceptAiJob(job, brief))
-        .catch(() =>
+        .aiDraftJob(appointmentId, jobId)
+        .then((job) => {
+          if (!live) return
+          setAiError('')
+          acceptAiJob(job, brief)
+        })
+        .catch((caught: unknown) => {
+          if (!live) return
+          if (
+            caught instanceof ApiError &&
+            (caught.status === 404 || caught.status === 410)
+          ) {
+            window.localStorage.removeItem(storageKey)
+            setAiJob(null)
+            setAiError(
+              running
+                ? 'AI chưa thể tạo gợi ý. Bạn vẫn có thể tiếp tục chỉnh sửa thủ công.'
+                : '',
+            )
+            return
+          }
           setAiError(
             'Chưa thể tải trạng thái AI. Bạn vẫn có thể chỉnh sửa thủ công.',
-          ),
-        )
-    }, 1000)
-    return () => window.clearTimeout(timer)
-  }, [acceptAiJob, aiJob, appointmentId, brief])
+          )
+          timer = window.setTimeout(
+            () => poll(failures + 1),
+            Math.min(1000 * 2 ** failures, 15_000),
+          )
+        })
+    }
+    timer = window.setTimeout(() => poll(0), running ? 1000 : 0)
+    return () => {
+      live = false
+      window.clearTimeout(timer)
+    }
+  }, [acceptAiJob, aiJob, appointmentId, brief, storageKey])
 
   async function requestAiDraft() {
     if (!brief || brief.status !== 'DRAFT' || !exactDraftIsSaved) return
@@ -240,17 +241,16 @@ export function ConsultationBriefEditor({
       window.localStorage.setItem(storageKey, job.jobId)
       acceptAiJob(job, brief)
     } catch (caught) {
-      setAiError(
-        caught instanceof ApiError &&
-          caught.code === 'AI_PROCESSING_CONSENT_REQUIRED'
-          ? 'Cần bật “AI trò chuyện” trong Hồ sơ trước khi tạo gợi ý.'
-          : 'AI chưa thể tạo gợi ý. Bạn vẫn có thể tiếp tục chỉnh sửa thủ công.',
-      )
+      // The consent note below says what to switch on and links there.
       if (
         caught instanceof ApiError &&
-        caught.code === 'AI_PROCESSING_CONSENT_REQUIRED'
+        caught.code === 'AI_CONTEXT_CONSENT_REQUIRED'
       )
-        void loadConsent()
+        setConsentState('missing')
+      else
+        setAiError(
+          'AI chưa thể tạo gợi ý. Bạn vẫn có thể tiếp tục chỉnh sửa thủ công.',
+        )
     } finally {
       setAiBusy(false)
     }
@@ -454,9 +454,9 @@ export function ConsultationBriefEditor({
                   không được tự động lưu, phê duyệt hay chia sẻ.
                 </p>
                 {exactDraftIsSaved && consentState === 'missing' && (
-                  <p className={styles.aiConsent}>
-                    Cần bật “AI trò chuyện” trong Hồ sơ trước khi tạo gợi ý. Bản
-                    nháp đã lưu nên không mất gì khi bạn chuyển trang.{' '}
+                  <p className={styles.aiConsent} role="status">
+                    Cần bật “AI dùng bối cảnh” trong Hồ sơ trước khi tạo gợi ý.
+                    Bản nháp đã lưu nên không mất gì khi bạn chuyển trang.{' '}
                     <AiConsentLink>Mở quyền AI trong Hồ sơ</AiConsentLink>
                   </p>
                 )}
@@ -482,7 +482,7 @@ export function ConsultationBriefEditor({
                       Gợi ý của AI — hãy xem lại và chỉnh sửa trước khi lưu.
                     </p>
                     <details>
-                      <summary>Thông tin nguồn và mô hình</summary>
+                      <summary>Thông tin kỹ thuật</summary>
                       <small>
                         Phiên bản bản nháp {aiJob.consultationBriefVersion} ·
                         Nguồn {aiJob.sourceSetVersion} · Nhà cung cấp{' '}

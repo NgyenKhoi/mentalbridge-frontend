@@ -16,7 +16,12 @@ import {
   type NotificationPreferences,
 } from '../api/browser-notification-preferences'
 import { useFeedback } from '@/components/ui/FeedbackProvider'
+import { NOTIFICATIONS_RELOAD_EVENT } from '@/lib/api/achievement-evaluation'
 import styles from './SpecialistNotificationCenter.module.css'
+
+// The header bell keeps its own count; tell it the inbox changed.
+const reloadBell = () =>
+  window.dispatchEvent(new Event(NOTIFICATIONS_RELOAD_EVENT))
 
 type View = 'inbox' | 'settings'
 
@@ -101,6 +106,7 @@ export default function SpecialistNotificationCenter() {
     setError('')
     try {
       const updated = await markNotificationRead(item.id)
+      reloadBell()
       setItems((current) =>
         current.map((entry) => (entry.id === item.id ? updated : entry)),
       )
@@ -129,6 +135,7 @@ export default function SpecialistNotificationCenter() {
     setError('')
     try {
       await deleteNotification(item.id)
+      reloadBell()
       setItems((current) => current.filter((entry) => entry.id !== item.id))
       if (!item.read) setUnreadCount((count) => Math.max(0, count - 1))
     } catch {
@@ -143,6 +150,7 @@ export default function SpecialistNotificationCenter() {
     setError('')
     try {
       await markAllNotificationsRead()
+      reloadBell()
       setItems((current) => current.map((item) => ({ ...item, read: true })))
       setUnreadCount(0)
     } catch {

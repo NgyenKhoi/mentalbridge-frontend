@@ -325,7 +325,7 @@ function scheduleChanges(
   const title = proposed.presentation.title
   if (!after)
     return [
-      `“${title}”: Care chưa cung cấp một lịch duy nhất để so sánh thời lượng và thời điểm.`,
+      `“${title}”: chưa có một lịch duy nhất để so sánh thời lượng và thời điểm.`,
     ]
   if (!before)
     return [
@@ -386,7 +386,7 @@ function planChanges(review: NativeSupportPlanReplacementReview) {
   return details.length > 0
     ? details
     : [
-        'Care chưa cung cấp khác biệt cụ thể về hoạt động, thời lượng hoặc thời điểm trong hai phương án này.',
+        'Chưa có khác biệt cụ thể về hoạt động, thời lượng hoặc thời điểm trong hai phương án này.',
       ]
 }
 
@@ -403,7 +403,7 @@ function reviewOptions(
     id: 'change',
     title: 'Xem phương án khác đã được chuẩn bị',
     summary:
-      'Các khác biệt dưới đây chỉ mô tả hai phương án Care đã duyệt; chưa có thay đổi nào được áp dụng.',
+      'Các khác biệt dưới đây chỉ mô tả hai phương án đã được duyệt; chưa có thay đổi nào được áp dụng.',
     details: planChanges(review),
   }
   if (review.outcome === 'CURRENT_PLAN_VALID_NO_BETTER_ALTERNATIVE')

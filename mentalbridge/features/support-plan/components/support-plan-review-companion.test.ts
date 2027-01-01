@@ -275,7 +275,7 @@ describe('SupportPlan review Companion explanation', () => {
     )?.details
 
     expect(details).toContain(
-      '“Check-in cảm xúc vào buổi sáng”: Care chưa cung cấp một lịch duy nhất để so sánh thời lượng và thời điểm.',
+      '“Check-in cảm xúc vào buổi sáng”: chưa có một lịch duy nhất để so sánh thời lượng và thời điểm.',
     )
     expect(JSON.stringify(details)).not.toMatch(/hãy|nên|thử|bắt đầu/i)
   })
@@ -284,5 +284,15 @@ describe('SupportPlan review Companion explanation', () => {
     expect(changeDetails()).toContain(
       'Hoạt động “Check-in cảm xúc” được trình bày trong phương án mới là “Check-in cảm xúc vào buổi sáng”.',
     )
+  })
+
+  it('never names the backend service in user copy', () => {
+    const review = nativeSupportPlanReviewFixture()
+    const same = { ...review, proposedPlan: review.currentPlan }
+
+    for (const input of [review, same])
+      expect(JSON.stringify(explainSupportPlanReview(input))).not.toMatch(
+        /\bCare\b/,
+      )
   })
 })

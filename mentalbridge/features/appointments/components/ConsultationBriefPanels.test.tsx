@@ -86,13 +86,18 @@ const aiJob = {
   completedAt: '2026-09-28T10:00:01Z',
 }
 
-const disclosure = {
+const l1 = {
+  decisionId: '30000000-0000-4000-8000-000000000001',
   consentType: 'AI_PROCESSING',
-  version: 'ai-processing-capstone-v2',
-  locale: 'vi-VN',
-  title: 'Đồng ý xử lý dữ liệu bằng AI',
-  content: 'AI chỉ tạo gợi ý từ bản tóm tắt đã lưu.',
-  capstoneOnly: true,
+  policyVersion: 'ai-processing-capstone-v2',
+  granted: true,
+  decidedAt: '2026-09-28T10:00:00Z',
+}
+const l2 = {
+  ...l1,
+  decisionId: '30000000-0000-4000-8000-000000000002',
+  consentType: 'AI_CONTEXT_PROCESSING',
+  policyVersion: 'ai-context-processing-capstone-v1',
 }
 
 function json(value: unknown, status = 200) {
@@ -121,21 +126,7 @@ describe('ConsultationBrief panels', () => {
       vi.fn<typeof fetch>((input) => {
         const url = String(input)
         if (url === '/api/care/consents')
-          return Promise.resolve(
-            json({
-              decisions: [
-                {
-                  decisionId: '30000000-0000-4000-8000-000000000001',
-                  consentType: 'AI_PROCESSING',
-                  policyVersion: 'ai-processing-capstone-v2',
-                  granted: true,
-                  decidedAt: '2026-09-28T10:00:00Z',
-                },
-              ],
-            }),
-          )
-        if (url === '/api/care/ai-processing-disclosure')
-          return Promise.resolve(json(disclosure))
+          return Promise.resolve(json({ decisions: [l1, l2] }))
         return Promise.resolve(json({ code: 'RESOURCE_NOT_FOUND' }, 404))
       }),
     )
@@ -462,5 +453,130 @@ describe('ConsultationBrief panels', () => {
     expect(
       await screen.findByText(/Lịch hẹn đã kết thúc hoặc không còn/),
     ).toBeInTheDocument()
+  })
+
+  const runningJob = {
+    ...aiJob,
+    status: 'RUNNING' as const,
+    currentSituation: null,
+    userGoals: null,
+    completedAt: null,
+  }
+
+  it('polls again after one status read fails', async () => {
+    api.requestAiDraft.mockResolvedValue(runningJob)
+    api.aiDraftJob
+      .mockRejectedValueOnce(new Error('network'))
+      .mockResolvedValue(aiJob)
+    const user = userEvent.setup()
+    render(
+      <FeedbackProvider>
+        <ConsultationBriefEditor appointmentId={appointmentId} />
+      </FeedbackProvider>,
+    )
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Gợi ý bản nháp với AI' }),
+    )
+
+    await waitFor(
+      () =>
+        expect(screen.getByLabelText('Tình hình hiện tại')).toHaveValue(
+          aiJob.currentSituation,
+        ),
+      { timeout: 4500 },
+    )
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('keeps the saved job when the first read after a reload fails', async () => {
+    const storageKey = `mentalbridge:consultation-brief-ai:${appointmentId}`
+    window.localStorage.setItem(storageKey, aiJob.jobId)
+    api.aiDraftJob
+      .mockRejectedValueOnce(new Error('network'))
+      .mockResolvedValue(aiJob)
+    render(
+      <FeedbackProvider>
+        <ConsultationBriefEditor appointmentId={appointmentId} />
+      </FeedbackProvider>,
+    )
+
+    await waitFor(
+      () =>
+        expect(screen.getByLabelText('Tình hình hiện tại')).toHaveValue(
+          aiJob.currentSituation,
+        ),
+      { timeout: 4500 },
+    )
+  })
+
+  it('forgets a saved job the service no longer has', async () => {
+    const storageKey = `mentalbridge:consultation-brief-ai:${appointmentId}`
+    window.localStorage.setItem(storageKey, aiJob.jobId)
+    api.aiDraftJob.mockRejectedValue(
+      new ApiError({ message: 'gone', code: 'NOT_FOUND', status: 404 }),
+    )
+    render(
+      <FeedbackProvider>
+        <ConsultationBriefEditor appointmentId={appointmentId} />
+      </FeedbackProvider>,
+    )
+
+    await waitFor(() =>
+      expect(window.localStorage.getItem(storageKey)).toBeNull(),
+    )
+  })
+
+  it.each([
+    ['L2 was never granted', [l1]],
+    ['L1 is withdrawn', [{ ...l1, granted: false }, l2]],
+  ])('asks for “AI dùng bối cảnh” when %s', async (_case, decisions) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>(() => Promise.resolve(json({ decisions }))),
+    )
+    render(
+      <FeedbackProvider>
+        <ConsultationBriefEditor appointmentId={appointmentId} />
+      </FeedbackProvider>,
+    )
+
+    expect(
+      await screen.findByText(/Cần bật “AI dùng bối cảnh”/),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: 'Mở quyền AI trong Hồ sơ' }),
+    ).toHaveAttribute('href', expect.stringMatching(/\/profile.*#ai-consent$/))
+    expect(
+      screen.queryByRole('button', { name: 'Gợi ý bản nháp với AI' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('names the consent when the service refuses the draft for it', async () => {
+    api.requestAiDraft.mockRejectedValue(
+      new ApiError({
+        message: 'consent',
+        code: 'AI_CONTEXT_CONSENT_REQUIRED',
+        status: 409,
+      }),
+    )
+    const user = userEvent.setup()
+    render(
+      <FeedbackProvider>
+        <ConsultationBriefEditor appointmentId={appointmentId} />
+      </FeedbackProvider>,
+    )
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Gợi ý bản nháp với AI' }),
+    )
+
+    expect(
+      await screen.findByText(/Cần bật “AI dùng bối cảnh”/),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: 'Mở quyền AI trong Hồ sơ' }),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })

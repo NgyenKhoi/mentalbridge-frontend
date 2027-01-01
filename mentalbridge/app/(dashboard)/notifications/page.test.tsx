@@ -336,12 +336,15 @@ describe('Notification preferences page', () => {
     inboxApi.readAll.mockResolvedValue({ updatedCount: 2 })
     inboxApi.remove.mockResolvedValue(undefined)
 
+    const reload = vi.fn()
+    window.addEventListener('mb:notifications-reload', reload)
     render(<NotificationsPage />)
     await user.click(
       await screen.findByRole('button', { name: 'Xem thêm thông báo' }),
     )
     expect(await screen.findByText('Tài nguyên mới')).toBeVisible()
     expect(inboxApi.get).toHaveBeenNthCalledWith(2, 'next-page')
+    expect(reload).not.toHaveBeenCalled()
 
     await user.click(screen.getByRole('button', { name: /Đọc tất cả/i }))
     await waitFor(() => expect(inboxApi.readAll).toHaveBeenCalledTimes(1))
@@ -353,6 +356,9 @@ describe('Notification preferences page', () => {
       screen.getByRole('button', { name: `Xóa thông báo: ${second.title}` }),
     )
     await waitFor(() => expect(inboxApi.remove).toHaveBeenCalledWith(second.id))
+    // Once for mark-all, once for the delete.
+    expect(reload).toHaveBeenCalledTimes(2)
+    window.removeEventListener('mb:notifications-reload', reload)
     expect(screen.queryByText(second.title)).not.toBeInTheDocument()
     expect(screen.getByText('Đã xóa thông báo khỏi hộp thư.')).toBeVisible()
     await waitFor(

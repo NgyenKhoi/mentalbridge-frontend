@@ -68,6 +68,10 @@ export interface JournalDateGroup {
 }
 
 export interface JournalMonthStats {
+  /** Older pages can still change the month figures. */
+  monthPartial: boolean
+  /** Older pages can still lengthen the streak. */
+  streakPartial: boolean
   monthCount: number
   streakDays: number
   mostFrequentMood: string

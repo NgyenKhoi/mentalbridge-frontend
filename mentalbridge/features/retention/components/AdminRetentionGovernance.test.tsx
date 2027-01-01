@@ -239,7 +239,7 @@ describe('AdminRetentionGovernance Component', () => {
       screen.getByTestId(
         'hold-capability-MB-CONTENT-NOTIFICATION-RETENTION-001',
       ),
-    ).toHaveTextContent('Hold tại owner: Chưa có contract authoritative')
+    ).toHaveTextContent('Hold tại owner: Chưa được hỗ trợ')
     expect(
       screen.getByTestId(
         'hold-capability-MB-CONTENT-NOTIFICATION-RETENTION-001',

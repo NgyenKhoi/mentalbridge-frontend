@@ -175,6 +175,11 @@
   background: #f4faf6;
 }
 
+.bookmarkBtn:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
 .bookmarkBtn[aria-pressed='true'] {
   border-color: #b3dac4;
   background: #e3f5eb;
