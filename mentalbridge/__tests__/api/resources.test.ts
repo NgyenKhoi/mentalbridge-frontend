@@ -21,12 +21,10 @@ const publishedResource = {
 } as const
 
 function upstreamJson(body: unknown, status = 200) {
-  return {
-    ok: status >= 200 && status < 300,
+  return new Response(JSON.stringify(body), {
     status,
-    headers: new Headers({ 'content-type': 'application/json' }),
-    json: async () => body,
-  }
+    headers: { 'content-type': 'application/json' },
+  })
 }
 
 function request(query = '', acceptLanguage?: string) {
@@ -90,7 +88,7 @@ describe('GET /api/resources', () => {
 
     expect(response.status).toBe(502)
     expect(data.code).toBe('CONTENT_INVALID_RESPONSE')
-    expect(data.detail).toBe('Content service returned an invalid resource row')
+    expect(data.detail).toBe('Content service returned an invalid response')
   })
 
   it('rejects a PUBLISHED resource without review evidence', async () => {
@@ -159,12 +157,21 @@ describe('GET /api/resources', () => {
     consoleError.mockRestore()
   })
 
-  it('returns 504 when the provider request is aborted', async () => {
-    mockFetch.mockRejectedValueOnce(
-      Object.assign(new Error('Abort'), { name: 'AbortError' }),
+  it('returns 504 when the provider does not answer in time', async () => {
+    vi.useFakeTimers()
+    mockFetch.mockImplementationOnce(
+      (_url: URL, init: RequestInit) =>
+        new Promise((_resolve, reject) =>
+          init.signal?.addEventListener('abort', () =>
+            reject(new DOMException('Aborted', 'AbortError')),
+          ),
+        ),
     )
 
-    const response = await GET(request())
+    const pending = GET(request())
+    await vi.advanceTimersByTimeAsync(5_000)
+    const response = await pending
+    vi.useRealTimers()
     const data = await response.json()
 
     expect(response.status).toBe(504)
@@ -172,18 +179,15 @@ describe('GET /api/resources', () => {
   })
 
   it('returns 502 for invalid JSON', async () => {
-    mockFetch.mockResolvedValueOnce({
-      ...upstreamJson(null),
-      json: async () => {
-        throw new SyntaxError('Unexpected token')
-      },
-    })
+    mockFetch.mockResolvedValueOnce(
+      new Response('{', { headers: { 'content-type': 'application/json' } }),
+    )
 
     const response = await GET(request())
     const data = await response.json()
 
     expect(response.status).toBe(502)
-    expect(data.detail).toBe('Content service returned invalid JSON')
+    expect(data.detail).toBe('Content service returned an invalid response')
   })
 
   it.each([null, 'not an object', { data: [], count: -1 }])(
@@ -244,7 +248,10 @@ describe('GET /api/resources', () => {
     mockFetch.mockResolvedValueOnce(
       upstreamJson(
         {
+          type: 'about:blank',
           title: 'Database password leaked',
+          status: 401,
+          code: 'UNAUTHENTICATED',
           detail: 'postgres://admin:secret@internal-db',
         },
         401,

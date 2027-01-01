@@ -3,13 +3,16 @@
 import { useState, useEffect } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import Link from 'next/link'
-import type { ResourcesResponse } from '@/app/api/resources/route'
 import type { components } from '@/contracts/content.generated'
+import {
+  getResourceCatalogue,
+  ResourceBrowserError,
+} from '@/features/resources/api/browser-resources'
 
 type ResourceSummary = components['schemas']['ResourceSummary']
 
 interface ResourcesListProps {
-  category?: string
+  category?: ResourceSummary['category']
   limit?: number
   className?: string
 }
@@ -64,40 +67,10 @@ export default function ResourcesList({
       setErrorMessage('')
 
       try {
-        const params = new URLSearchParams()
-        if (category) params.set('category', category)
-        params.set('limit', limit.toString())
-
-        const endpoint = new URL('/api/resources', window.location.origin)
-        endpoint.search = params.toString()
-        const response = await fetch(endpoint, {
-          method: 'GET',
-          headers: {
-            Accept: 'application/json',
-            'Accept-Language': 'vi-VN',
-          },
-          signal: controller.signal,
+        const data = await getResourceCatalogue(controller.signal, 'vi-VN', {
+          category,
+          limit,
         })
-
-        if (response.status === 504) {
-          setLoadingState('timeout')
-          setErrorMessage('Dịch vụ đang bận, vui lòng thử lại sau')
-          return
-        }
-
-        if (response.status >= 500) {
-          setLoadingState('unavailable')
-          setErrorMessage('Dịch vụ tạm thời không khả dụng')
-          return
-        }
-
-        if (!response.ok) {
-          setLoadingState('error')
-          setErrorMessage('Không thể tải tài liệu')
-          return
-        }
-
-        const data: ResourcesResponse = await response.json()
 
         // Check if backend returned unavailable state
         if (data.unavailable) {
@@ -115,6 +88,19 @@ export default function ResourcesList({
         setLoadingState('success')
       } catch (error) {
         if (error instanceof Error && error.name === 'AbortError') return
+        if (error instanceof ResourceBrowserError) {
+          if (error.status === 504) {
+            setLoadingState('timeout')
+            setErrorMessage('Dịch vụ đang bận, vui lòng thử lại sau')
+          } else if (error.status >= 500) {
+            setLoadingState('unavailable')
+            setErrorMessage('Dịch vụ tạm thời không khả dụng')
+          } else {
+            setLoadingState('error')
+            setErrorMessage('Không thể tải tài liệu')
+          }
+          return
+        }
         setLoadingState('unavailable')
         setErrorMessage('Không thể kết nối đến dịch vụ')
       }

@@ -46,7 +46,7 @@ import {
   parseTransferGroupOwnerInput,
   UUID_PATTERN,
 } from '@/features/community-chat/api/community-chat-contract'
-import { communityChatRequest } from '@/features/community-chat/server/community-chat-client'
+import { communityChatRequest } from '@/lib/community/community-chat-client'
 
 type Context = { params: Promise<{ path: string[] }> }
 type User = Awaited<ReturnType<typeof authenticatedCommunityUser>>

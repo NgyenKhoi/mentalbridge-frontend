@@ -20,9 +20,11 @@ export class ResourceBrowserError extends Error {
 export async function getResourceCatalogue(
   signal?: AbortSignal,
   locale?: 'vi-VN' | 'en-US',
+  filter: { category?: PublicResourceSummary['category']; limit?: number } = {},
 ): Promise<ResourceCatalogue> {
-  const query = new URLSearchParams({ limit: '100' })
+  const query = new URLSearchParams({ limit: String(filter.limit ?? 100) })
   if (locale) query.set('locale', locale)
+  if (filter.category) query.set('category', filter.category)
   const response = await fetch(`/api/resources?${query.toString()}`, {
     method: 'GET',
     headers: { Accept: 'application/json' },

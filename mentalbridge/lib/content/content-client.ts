@@ -248,6 +248,15 @@ async function contentRequest<T>(options: RequestOptions<T>): Promise<T> {
 }
 
 export const contentPublicClient = {
+  list(query: URLSearchParams, correlationId: string) {
+    return contentRequest<ResourceListResponse>({
+      method: 'GET',
+      path: `/api/v1/resources?${query.toString()}`,
+      expectedStatus: 200,
+      correlationId,
+      parseSuccess: parseResourceList,
+    })
+  },
   detail(id: string, correlationId: string, contentVersion?: string) {
     const query = new URLSearchParams({ locale: 'vi-VN' })
     if (contentVersion !== undefined)
