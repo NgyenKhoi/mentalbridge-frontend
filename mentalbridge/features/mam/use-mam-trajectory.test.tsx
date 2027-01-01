@@ -1155,6 +1155,36 @@ describe('useMamTrajectory', () => {
       })
     })
 
+    it('MB-1675 keeps the safety line through a hard state and a later check-in', async () => {
+      consent.mockResolvedValue({ l1: true, l2: true })
+      let answer: (value: unknown) => void = () => undefined
+      journalReply.mockReturnValue(
+        new Promise((resolve) => {
+          answer = resolve
+        }),
+      )
+      const { result, rerender } = mount()
+      fire({ type: 'journal-saved', mood: 'VERY_LOW', journalId: JOURNAL })
+      await flush()
+      rerender({ ...FULL, hard: true })
+      await act(async () => answer({ delivery: 'TEMPLATE', reason: 'SAFETY' }))
+      fire({ type: 'checkin-saved', emotion: 'GOOD', intensity: 4 })
+      await flush()
+      vi.setSystemTime(new Date(`${TODAY}T09:11:00`))
+      rerender({ ...FULL, answered: true })
+      await flush()
+      expect(result.current.reaction).toBeNull()
+      rerender({ ...FULL, ready: false })
+      fire({ type: 'checkin-saved', emotion: 'LOW', intensity: 4 })
+      await flush()
+      rerender({ ...FULL })
+      await flush()
+      expect(result.current.reaction).toMatchObject({
+        text: MAM_JOURNAL_SAFETY,
+        actions: [MAM_JOURNAL_SAFETY_ACTION],
+      })
+    })
+
     it('a failed read says the template line', async () => {
       consent.mockResolvedValue({ l1: true, l2: true })
       journalReply.mockResolvedValue(null)

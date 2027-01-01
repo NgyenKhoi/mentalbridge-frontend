@@ -88,6 +88,8 @@ export type MamReaction = Readonly<{
   prefer?: readonly string[]
   /** A celebration allowed on a QUIET route. */
   quiet?: true
+  /** The way to crisis help after a SAFETY entry: it waits until it has been shown, and nothing replaces it. */
+  safety?: true
   /** The answer to what the user just did (a check-in, a journal, a plan step or resource done): it always speaks, past the daily cap and the 60 s spacing (owner 2026-11-30). */
   direct?: true
   text: string
@@ -225,6 +227,7 @@ export function useMamTrajectory({
       onShown?: () => void,
     ) => {
       if (!reaction || (keepWaiting && pending.current)) return
+      if (pending.current?.reaction.safety && !reaction.safety) return
       pending.current = {
         reaction: { ...reaction, key: `mam-reaction:${Date.now()}` },
         at: Date.now(),
@@ -276,6 +279,7 @@ export function useMamTrajectory({
           intent: 'COMFORT',
           prefer: ['gentle'],
           direct: true,
+          safety: true,
           text: MAM_JOURNAL_SAFETY,
           actions: [MAM_JOURNAL_SAFETY_ACTION],
         })
@@ -291,8 +295,9 @@ export function useMamTrajectory({
     const next = pending.current
     if (!next || shown || !accountId) return
     const now = Date.now()
-    if (hard || answered || now - next.at > PENDING_MS) {
-      pending.current = null
+    const safety = next.reaction.safety === true
+    if (hard || answered || (!safety && now - next.at > PENDING_MS)) {
+      if (!safety) pending.current = null
       return
     }
     if (!mamSpeaks(mode, next.reaction.intent, next.reaction.quiet) || !ready)

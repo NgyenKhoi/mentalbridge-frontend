@@ -101,8 +101,8 @@ export default function CommunityPostDetail({
 
   useEffect(() => {
     let active = true
-    void Promise.all([getCommunityPost(postId), getCommunityTopics()])
-      .then(([result, topicValues]) => {
+    void getCommunityPost(postId)
+      .then((result) => {
         if (!active) return
         setPost(result.post)
         setVersion(result.version)
@@ -113,7 +113,6 @@ export default function CommunityPostDetail({
         setAuthorMode(
           result.post.author.state === 'ANONYMOUS' ? 'ANONYMOUS' : 'PROFILE',
         )
-        setTopics(topicValues)
       })
       .catch((cause) => {
         if (!active) return
@@ -126,6 +125,19 @@ export default function CommunityPostDetail({
       .finally(() => {
         if (active) setLoading(false)
       })
+    return () => {
+      active = false
+    }
+  }, [postId, retryAttempt])
+
+  // Topics only label the chips and fill the edit form: without them the post is still readable.
+  useEffect(() => {
+    let active = true
+    getCommunityTopics()
+      .then((value) => {
+        if (active) setTopics(value)
+      })
+      .catch(() => undefined)
     return () => {
       active = false
     }
@@ -173,14 +185,21 @@ export default function CommunityPostDetail({
       showActionToast({ title: 'Đã lưu thay đổi', tone: 'success' })
     } catch (cause) {
       if (cause instanceof ApiError && cause.status === 412) {
+        // A comment or reaction also moves the version: take the new one, keep what was typed.
         try {
-          await loadPost()
-          setEditing(false)
+          const latest = await getCommunityPost(post.postId)
+          setPost(latest.post)
+          setVersion(latest.version)
           setMessage(
-            'Bài viết vừa được thay đổi ở nơi khác. Nội dung mới nhất đã được tải lại.',
+            'Bài viết vừa thay đổi ở nơi khác. Nội dung bạn đang sửa vẫn còn, hãy bấm lưu lại.',
           )
-        } catch {
-          setMessage('Bài viết này không còn khả dụng.')
+        } catch (reload) {
+          if (reload instanceof ApiError && reload.status === 404) {
+            setPost(undefined)
+            setMessage('Bài viết này không còn khả dụng.')
+          } else {
+            setMessage('Thay đổi chưa thể lưu lúc này. Bạn có thể thử lại.')
+          }
         }
       } else if (cause instanceof ApiError && cause.status === 404) {
         setPost(undefined)
@@ -332,7 +351,7 @@ export default function CommunityPostDetail({
               onChange={(event) => setContent(event.target.value)}
             />
             <span>{[...content].length}/5000 ký tự</span>
-            {post.kind !== 'REEL' && (
+            {post.kind !== 'REEL' && topics.length > 0 && (
               <fieldset>
                 <legend>Chủ đề (không bắt buộc, tối đa 3)</legend>
                 <div className="community-topic-choices">
@@ -439,12 +458,12 @@ export default function CommunityPostDetail({
           <>
             {post.topics.length > 0 && (
               <div className="community-card-topics">
-                {post.topics.map((topic) => (
-                  <span key={topic}>
-                    {topics.find((value) => value.code === topic)?.label ??
-                      topic}
-                  </span>
-                ))}
+                {post.topics.map((topic) => {
+                  const label = topics.find(
+                    (value) => value.code === topic,
+                  )?.label
+                  return label ? <span key={topic}>{label}</span> : null
+                })}
               </div>
             )}
             <CommunitySensitiveContent

@@ -402,4 +402,41 @@ describe('Voice call lifecycle', () => {
       f.controller.dispose()
     },
   )
+  it('MB-1673 keeps the call through one failed status poll', async () => {
+    vi.useFakeTimers()
+    const f = fixture()
+    await f.controller.start()
+    f.api.session.mockRejectedValueOnce(new VoiceError('VOICE_UNAVAILABLE'))
+    await vi.advanceTimersByTimeAsync(4000)
+    expect(f.api.session).toHaveBeenCalledTimes(2)
+    expect(f.api.end).not.toHaveBeenCalled()
+    expect(f.media.close).not.toHaveBeenCalled()
+    expect(f.controller.snapshot().phase).toBe('connected')
+    f.controller.dispose()
+  })
+  it('MB-1673 ends the call after 30 seconds of failed status polls', async () => {
+    vi.useFakeTimers()
+    const f = fixture()
+    await f.controller.start()
+    f.api.session.mockRejectedValue(new VoiceError('IDENTITY_UNAVAILABLE', 503))
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(f.api.end).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(f.api.end).toHaveBeenCalledTimes(1)
+    expect(f.media.close).toHaveBeenCalled()
+    f.controller.dispose()
+  })
+  it.each([
+    new VoiceError('FORBIDDEN', 403),
+    new VoiceError('INVALID_RESPONSE', 502),
+  ])('MB-1673 still ends at once on $code', async (failure) => {
+    vi.useFakeTimers()
+    const f = fixture()
+    await f.controller.start()
+    f.api.session.mockRejectedValueOnce(failure)
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(f.api.end).toHaveBeenCalledTimes(1)
+    expect(f.media.close).toHaveBeenCalled()
+    f.controller.dispose()
+  })
 })

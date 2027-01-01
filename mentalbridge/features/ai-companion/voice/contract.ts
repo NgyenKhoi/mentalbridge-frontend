@@ -58,7 +58,11 @@ export const voiceId = (value: unknown): value is string =>
 export const terminal = (session: VoiceSession) =>
   ['ENDED', 'FAILED', 'EXPIRED'].includes(session.state)
 export class VoiceError extends Error {
-  constructor(readonly code: string) {
+  constructor(
+    readonly code: string,
+    /** The HTTP status, when a reply arrived. */
+    readonly status?: number,
+  ) {
     super('Voice request could not be completed.')
   }
 }

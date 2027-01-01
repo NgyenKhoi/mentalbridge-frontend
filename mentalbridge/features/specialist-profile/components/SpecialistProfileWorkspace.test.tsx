@@ -27,6 +27,7 @@ const api = vi.hoisted(() => ({
   save: vi.fn(),
   submit: vi.fn(),
   resubmit: vi.fn(),
+  ownAmendment: vi.fn(),
 }))
 vi.mock('../api/browser-client', () => ({
   browserConsultation: api,
@@ -203,6 +204,40 @@ describe('SpecialistProfileWorkspace', () => {
     ).toBeDisabled()
     expect(api.save).not.toHaveBeenCalled()
   })
+  it('MB-1677 blocks editing until the pending amendment has been read', async () => {
+    api.own.mockResolvedValue({
+      data: { ...profile, approvalStatus: 'APPROVED' },
+      etag: '"3"',
+    })
+    api.ownAmendment
+      .mockRejectedValueOnce(new Error('timeout'))
+      .mockResolvedValueOnce({
+        data: {
+          amendment: {
+            id: '40000000-0000-4000-8000-000000000001',
+            status: 'REJECTED',
+            proposedProfile: { ...profile, bio: 'Bản nháp đang chờ' },
+          },
+        },
+        etag: '"1"',
+      })
+    const user = userEvent.setup()
+    render(<SpecialistProfileWorkspace />)
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(screen.queryByLabelText(/^Giới thiệu/)).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Lưu thay đổi' }),
+    ).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Thử lại' }))
+    expect(await screen.findByLabelText(/^Giới thiệu/)).toHaveValue(
+      'Bản nháp đang chờ',
+    )
+    expect(
+      screen.getByText('Bản chỉnh sửa (Cần điều chỉnh)'),
+    ).toBeInTheDocument()
+  })
+
   it('recovers a failed initial read without creating a blank replacement', async () => {
     api.own.mockRejectedValueOnce(new Error('offline'))
     const user = userEvent.setup()

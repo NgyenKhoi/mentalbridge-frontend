@@ -589,6 +589,7 @@ export default function AdminSpecialistReviewSection() {
                 </div>
 
                 <AdminCredentialReviewSection
+                  key={approved.accountId}
                   specialistId={approved.accountId}
                 />
 
@@ -730,6 +731,7 @@ export default function AdminSpecialistReviewSection() {
                 </dl>
 
                 <AdminCredentialReviewSection
+                  key={selected.accountId}
                   specialistId={selected.accountId}
                 />
 

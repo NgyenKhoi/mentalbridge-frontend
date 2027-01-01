@@ -92,6 +92,8 @@ export function EmotionCheckInDialog({
   if (open && !mounted) setMounted(true)
   const unmountCard = useCallback(() => setMounted(false), [])
   useEffect(() => () => window.clearTimeout(closeTimer.current), [])
+  // Anything the user does in the dialog after the save means they are not finished with it.
+  const stay = () => window.clearTimeout(closeTimer.current)
   function changeOpen(next: boolean) {
     setOpen(next)
     if (!next) {
@@ -126,18 +128,26 @@ export function EmotionCheckInDialog({
         </button>
       </div>
       {mounted && (
-        <DailyEmotionCheckIn
-          creationTimezone={creationTimezone}
-          onPersisted={() => {
-            saved.current = true
-            onPersisted?.()
-            // Let the saved state and Mầm's reaction show, then step out of the way.
-            window.clearTimeout(closeTimer.current)
-            closeTimer.current = window.setTimeout(() => {
-              changeOpen(false)
-            }, 2200)
-          }}
-        />
+        <div
+          className={styles.card}
+          onPointerDownCapture={stay}
+          onKeyDownCapture={stay}
+          onClickCapture={stay}
+          onFocusCapture={stay}
+        >
+          <DailyEmotionCheckIn
+            creationTimezone={creationTimezone}
+            onPersisted={() => {
+              saved.current = true
+              onPersisted?.()
+              // Let the saved state and Mầm's reaction show, then step out of the way.
+              stay()
+              closeTimer.current = window.setTimeout(() => {
+                changeOpen(false)
+              }, 2200)
+            }}
+          />
+        </div>
       )}
       <button
         type="button"

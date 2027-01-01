@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/lib/api/api-error'
@@ -342,6 +342,42 @@ describe('DailyEmotionCheckIn', () => {
         .getAllByRole<HTMLInputElement>('radio')
         .every((radio) => !radio.checked),
     ).toBe(true)
+  })
+
+  it('MB-1679 keeps an unsaved note when the day rolls over and saves it for the new day', async () => {
+    vi.useFakeTimers()
+    const firstInstant = new Date('2026-09-26T12:00:00.000Z')
+    const nextInstant = new Date('2026-09-27T12:00:00.000Z')
+    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+    const nextDay = localDateInTimeZone(nextInstant, timeZone)
+    vi.setSystemTime(firstInstant)
+    get.mockRejectedValue(notFound())
+    create.mockResolvedValue(record(nextDay))
+    render(<DailyEmotionCheckIn />)
+    await act(async () => Promise.resolve())
+    fireEvent.click(screen.getByRole('radio', { name: 'Tốt' }))
+    fireEvent.click(screen.getByRole('radio', { name: '4' }))
+    fireEvent.change(screen.getByLabelText('Ghi chú riêng (không bắt buộc)'), {
+      target: { value: 'Một ngày dài.' },
+    })
+
+    vi.setSystemTime(nextInstant)
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Lưu ghi nhận' }))
+    })
+
+    expect(screen.getByLabelText('Ghi chú riêng (không bắt buộc)')).toHaveValue(
+      'Một ngày dài.',
+    )
+    expect(screen.getByText(/sẽ được ghi cho ngày mới/)).toBeInTheDocument()
+    expect(create).not.toHaveBeenCalled()
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Lưu ghi nhận' }))
+    })
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({ localDate: nextDay, note: 'Một ngày dài.' }),
+      expect.any(String),
+    )
   })
 
   it('reloads the authoritative empty state after the user local day rolls over', async () => {
