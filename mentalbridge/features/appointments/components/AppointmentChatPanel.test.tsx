@@ -1003,4 +1003,30 @@ describe('AppointmentChatPanel', () => {
       screen.queryByRole('button', { name: 'Xem tin nhắn cũ hơn' }),
     ).not.toBeInTheDocument()
   })
+
+  it('reconnects with a new credential after the socket session expires', async () => {
+    api.chatEligibility.mockResolvedValue(baseDecision)
+    render(<AppointmentChatPanel appointmentId={appointmentId} />)
+    await waitFor(() =>
+      expect(transport.options?.onState).toBeTypeOf('function'),
+    )
+    realtime.connect.mockClear()
+    const report = (phase: string) =>
+      act(() =>
+        transport.options?.onState?.({
+          phase,
+          reconnectAttempt: 0,
+          recovery: 'failed',
+        }),
+      )
+
+    report('authentication-expired')
+    expect(realtime.connect).toHaveBeenCalledOnce()
+    // A fresh credential refused again must not spin.
+    report('authentication-expired')
+    expect(realtime.connect).toHaveBeenCalledOnce()
+    report('ready')
+    report('authentication-expired')
+    expect(realtime.connect).toHaveBeenCalledTimes(2)
+  })
 })

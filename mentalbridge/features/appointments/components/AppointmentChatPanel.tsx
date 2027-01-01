@@ -351,6 +351,8 @@ export default function AppointmentChatPanel({
     if (!eligibility?.subscribeAllowed || transportRef.current) return
     const conversationId = eligibility.conversationId
     let socketEndpoint = window.location.origin
+    // One renewal per ready session, so a refused new credential cannot spin.
+    let renewed = false
     const transport = new RealtimeTransport({
       socketFactory: (handshake) =>
         createSocketIoFactory(socketEndpoint)(handshake),
@@ -409,7 +411,15 @@ export default function AppointmentChatPanel({
           }
         },
       },
-      onState: setConnection,
+      onState: (state) => {
+        setConnection(state)
+        if (state.phase === 'ready') renewed = false
+        // The access token ran out mid-session: connect again with a new one.
+        else if (state.phase === 'authentication-expired' && !renewed) {
+          renewed = true
+          transport.connect()
+        }
+      },
       onEvent: (event: ServerEventV1) => {
         if (
           event.eventType === 'message.created' &&
