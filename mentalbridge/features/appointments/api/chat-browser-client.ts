@@ -41,13 +41,14 @@ export async function socketCredential() {
   return response.data
 }
 
-export async function chatHistory(conversationId: string) {
+/** Newest first; `cursor` is the previous page's `nextCursor`. */
+export async function chatHistory(conversationId: string, cursor?: string) {
   const response = await browserApiClient.get<{
     items: ChatMessage[]
     nextCursor: string | null
     hasMore: boolean
   }>(`/realtime/conversations/${encodeURIComponent(conversationId)}/messages`, {
-    params: { limit: 100 },
+    params: { limit: 100, ...(cursor ? { cursor } : {}) },
   })
   return response.data
 }

@@ -35,6 +35,7 @@ import {
   type ChatReportReason,
   type ChatMessage,
 } from '../api/chat-browser-client'
+import { mergeAppointmentChatMessages } from '../model/chat-messages'
 import { ChatMessageMenu } from './ChatMessageMenu'
 import styles from './AppointmentChatPanel.module.css'
 import thread from './SpecialistChatView.module.css'
@@ -90,21 +91,6 @@ const phaseLabel: Record<AppointmentChatEligibility['phase'], string> = {
   EVIDENCE_REVIEW: 'Cần đối soát',
   CANCELLED: 'Đã hủy',
   RESCHEDULED: 'Đã đổi lịch',
-}
-
-export function mergeAppointmentChatMessages(
-  current: readonly ChatMessage[],
-  incoming: readonly ChatMessage[],
-): ChatMessage[] {
-  const byId = new Map(current.map((message) => [message.messageId, message]))
-  for (const message of incoming) {
-    const previous = byId.get(message.messageId)
-    if (previous?.state === 'DELETED' && message.state !== 'DELETED') continue
-    byId.set(message.messageId, message)
-  }
-  return [...byId.values()].sort(
-    (left, right) => Date.parse(left.sentAt) - Date.parse(right.sentAt),
-  )
 }
 
 function sessionPresentation(
@@ -182,6 +168,10 @@ export default function AppointmentChatPanel({
   const [eligibility, setEligibility] = useState<AppointmentChatEligibility>()
   const [connection, setConnection] = useState<ConnectionState>()
   const [messages, setMessages] = useState<ChatMessage[]>([])
+  // undefined until a first page is read. Later refreshes must not move it back.
+  // shortcut: over 100 messages missed between two reads leave a gap until reopened.
+  const [olderCursor, setOlderCursor] = useState<string | null>()
+  const [loadingOlder, setLoadingOlder] = useState(false)
   const [content, setContent] = useState('')
   const [error, setError] = useState('')
   const [errorDismissed, setErrorDismissed] = useState(false)
@@ -274,12 +264,25 @@ export default function AppointmentChatPanel({
   const applyDecision = useCallback((decision: AppointmentChatEligibility) => {
     decisionRef.current = decision
     setEligibility(decision)
-    if (!decision.historyAllowed) setMessages([])
+    if (!decision.historyAllowed) {
+      setMessages([])
+      setOlderCursor(undefined)
+    }
   }, [])
 
   const mergeMessages = useCallback((incoming: readonly ChatMessage[]) => {
     setMessages((current) => mergeAppointmentChatMessages(current, incoming))
   }, [])
+
+  const mergeNewestPage = useCallback(
+    (page: Awaited<ReturnType<typeof chatHistory>>) => {
+      mergeMessages(page.items)
+      setOlderCursor((current) =>
+        current !== undefined ? current : page.hasMore ? page.nextCursor : null,
+      )
+    },
+    [mergeMessages],
+  )
 
   const refresh = useCallback(async () => {
     const sequence = ++refreshSequence.current
@@ -303,6 +306,7 @@ export default function AppointmentChatPanel({
       finishPendingSend(false)
       setEligibility(undefined)
       setMessages([])
+      setOlderCursor(undefined)
       setRefreshing(false)
       setError(
         denied
@@ -319,7 +323,7 @@ export default function AppointmentChatPanel({
           !decisionRef.current?.historyAllowed
         )
           return undefined
-        mergeMessages(page.items)
+        mergeNewestPage(page)
       } catch {
         if (sequence !== refreshSequence.current) return undefined
         setError(
@@ -329,7 +333,7 @@ export default function AppointmentChatPanel({
     }
     if (sequence === refreshSequence.current) setRefreshing(false)
     return decision
-  }, [appointmentId, applyDecision, mergeMessages, finishPendingSend])
+  }, [appointmentId, applyDecision, mergeNewestPage, finishPendingSend])
 
   useEffect(() => {
     const initial = window.setTimeout(() => void refresh(), 0)
@@ -391,7 +395,7 @@ export default function AppointmentChatPanel({
         recover: async (conversationId) => {
           try {
             const page = await chatHistory(conversationId)
-            if (decisionRef.current?.historyAllowed) mergeMessages(page.items)
+            if (decisionRef.current?.historyAllowed) mergeNewestPage(page)
             return {
               status: 'recovered' as const,
               boundary: {},
@@ -453,6 +457,7 @@ export default function AppointmentChatPanel({
     eligibility?.conversationId,
     eligibility?.subscribeAllowed,
     mergeMessages,
+    mergeNewestPage,
     applyDecision,
     finishPendingSend,
     refresh,
@@ -465,6 +470,24 @@ export default function AppointmentChatPanel({
       setConnection(undefined)
     }
   }, [eligibility])
+
+  async function loadOlder() {
+    if (!eligibility || !olderCursor || loadingOlder) return
+    setLoadingOlder(true)
+    try {
+      const page = await chatHistory(eligibility.conversationId, olderCursor)
+      if (!decisionRef.current?.historyAllowed) return
+      // Stay where the reader is instead of jumping to the newest message.
+      followMessages.current = false
+      setFollowingLive(false)
+      mergeMessages(page.items)
+      setOlderCursor(page.hasMore ? page.nextCursor : null)
+    } catch {
+      setError('Chưa tải được tin nhắn cũ hơn. Vui lòng thử lại.')
+    } finally {
+      setLoadingOlder(false)
+    }
+  }
 
   async function send() {
     const draft = content
@@ -850,6 +873,18 @@ export default function AppointmentChatPanel({
       (current.trim() ? `${current.trimEnd()} ${reply}` : reply).slice(0, 4000),
     )
 
+  const olderMessages = olderCursor && (
+    <div className={thread.emptyNoteActions}>
+      <button
+        type="button"
+        disabled={loadingOlder}
+        onClick={() => void loadOlder()}
+      >
+        {loadingOlder ? 'Đang tải tin cũ hơn…' : 'Xem tin nhắn cũ hơn'}
+      </button>
+    </div>
+  )
+
   const reportTitleId = 'chat-report-title'
   const deleteConfirm = (
     <>
@@ -1008,6 +1043,7 @@ export default function AppointmentChatPanel({
             </div>
           )}
           {attendance}
+          {olderMessages}
           {messages.length === 0 ? (
             <div
               className={thread.emptyNote}
@@ -1376,6 +1412,7 @@ export default function AppointmentChatPanel({
               setFollowingLive(following)
             }}
           >
+            {olderMessages}
             {!eligibility && refreshing ? (
               <div className={styles.historySkeleton} role="status">
                 <span>Đang kiểm tra phòng chat…</span>

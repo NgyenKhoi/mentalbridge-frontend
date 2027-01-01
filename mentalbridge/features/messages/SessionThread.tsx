@@ -5,6 +5,7 @@ import { AlertCircle, Clock, Lock, MessageSquare, RotateCw } from 'lucide-react'
 
 import { Skeleton } from '@/components/ui/Skeleton'
 import AppointmentChatPanel from '@/features/appointments/components/AppointmentChatPanel'
+import { mergeAppointmentChatMessages } from '@/features/appointments/model/chat-messages'
 import thread from '@/features/appointments/components/SpecialistChatView.module.css'
 import {
   chatEligibility,
@@ -23,7 +24,13 @@ import styles from './messages.module.css'
 
 type HistoryState =
   | { kind: 'loading' }
-  | { kind: 'ready'; messages: ChatMessage[] }
+  | {
+      kind: 'ready'
+      messages: ChatMessage[]
+      conversationId: string
+      /** Set while the service holds earlier messages. */
+      cursor: string | null
+    }
   | { kind: 'empty' }
   | { kind: 'notOpen'; notice: string }
   | { kind: 'error' }
@@ -64,7 +71,13 @@ function useSessionHistory(appointment: Appointment, enabled: boolean) {
           const history = await chatHistory(eligibility.conversationId)
           state =
             history.items && history.items.length > 0
-              ? { kind: 'ready', messages: history.items }
+              ? {
+                  kind: 'ready',
+                  // The service answers newest first; a thread reads downwards.
+                  messages: mergeAppointmentChatMessages([], history.items),
+                  conversationId: eligibility.conversationId,
+                  cursor: history.hasMore ? history.nextCursor : null,
+                }
               : { kind: 'empty' }
         } else {
           state = {
@@ -87,7 +100,48 @@ function useSessionHistory(appointment: Appointment, enabled: boolean) {
     loaded?.id === id && loaded.attempt === attempt
       ? loaded.state
       : { kind: 'loading' }
-  return { history: state, retry: () => setAttempt((n) => n + 1) }
+
+  // Keyed by session, so one session's progress never shows on the next.
+  const [olderRead, setOlderRead] = useState<{
+    id: string
+    phase: 'idle' | 'loading' | 'error'
+  }>()
+  const older = olderRead?.id === id ? olderRead.phase : 'idle'
+  async function loadOlder() {
+    if (state.kind !== 'ready' || !state.cursor || older === 'loading') return
+    setOlderRead({ id, phase: 'loading' })
+    try {
+      const page = await chatHistory(state.conversationId, state.cursor)
+      // A page that arrives after a session switch belongs to nobody here.
+      setLoaded((current) =>
+        current?.id === id &&
+        current.attempt === attempt &&
+        current.state.kind === 'ready'
+          ? {
+              ...current,
+              state: {
+                ...current.state,
+                messages: mergeAppointmentChatMessages(
+                  current.state.messages,
+                  page.items,
+                ),
+                cursor: page.hasMore ? page.nextCursor : null,
+              },
+            }
+          : current,
+      )
+      setOlderRead({ id, phase: 'idle' })
+    } catch {
+      setOlderRead({ id, phase: 'error' })
+    }
+  }
+
+  return {
+    history: state,
+    retry: () => setAttempt((n) => n + 1),
+    older,
+    loadOlder,
+  }
 }
 
 const LIVE = ['CONFIRMED', 'IN_PROGRESS']
@@ -106,7 +160,10 @@ export default function SessionThread({
   // The specialist keeps the live panel after the session: it carries check-in and the summary link.
   const live = viewer === 'SPECIALIST' || LIVE.includes(appointment.status)
   const ended = ENDED.includes(appointment.status)
-  const { history, retry } = useSessionHistory(appointment, !live)
+  const { history, retry, older, loadOlder } = useSessionHistory(
+    appointment,
+    !live,
+  )
   const name = appointment.specialistDisplayName || 'Chuyên gia'
   const timeline = `Phiên tham vấn lúc ${sessionTimeRange(appointment)} • ${sessionFullDate(appointment)}`
 
@@ -198,6 +255,23 @@ export default function SessionThread({
               <MessageSquare size={18} />
             </span>
             <strong>Buổi này không có tin nhắn nào</strong>
+          </div>
+        )}
+
+        {history.kind === 'ready' && history.cursor && (
+          <div className={thread.emptyNoteActions}>
+            {older === 'error' && (
+              <p role="alert">Chưa tải được tin nhắn cũ hơn.</p>
+            )}
+            <button
+              type="button"
+              disabled={older === 'loading'}
+              onClick={() => void loadOlder()}
+            >
+              {older === 'loading'
+                ? 'Đang tải tin cũ hơn…'
+                : 'Xem tin nhắn cũ hơn'}
+            </button>
           </div>
         )}
 
