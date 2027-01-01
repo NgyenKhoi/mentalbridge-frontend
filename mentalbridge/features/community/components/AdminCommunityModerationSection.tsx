@@ -10,6 +10,8 @@ import {
   type ModerationCase,
   type ReportReason,
 } from '../api/browser-community'
+import CommunityMedia from './CommunityMedia'
+
 import styles from './AdminCommunityModerationSection.module.css'
 
 type Action = CreateModerationActionRequest['action']
@@ -143,9 +145,14 @@ function CaseRow({
       <p className={styles.reasons}>
         {item.reportReasons.map((reason) => REASON_LABELS[reason]).join(' · ')}
       </p>
-      <blockquote className={styles.evidence}>
-        {item.evidence.content}
-      </blockquote>
+      {item.evidence.content && (
+        <blockquote className={styles.evidence}>
+          {item.evidence.content}
+        </blockquote>
+      )}
+      {item.evidence.media.length > 0 && (
+        <CommunityMedia media={item.evidence.media} />
+      )}
       {item.reportContexts.length > 0 && (
         <div className={styles.contextBlock}>
           <p className={styles.contextLabel} id={`notes-${item.caseId}`}>

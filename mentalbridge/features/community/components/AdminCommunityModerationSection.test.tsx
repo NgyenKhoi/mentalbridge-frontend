@@ -18,7 +18,12 @@ const open = {
   priority: 'HIGH' as const,
   reportReasons: ['HARASSMENT' as const, 'SPAM' as const],
   reportContexts: ['Bài viết công kích một thành viên'],
-  evidence: { content: 'Nội dung bị báo cáo', state: 'ACTIVE', version: 2 },
+  evidence: {
+    content: 'Nội dung bị báo cáo',
+    state: 'ACTIVE',
+    version: 2,
+    media: [],
+  },
   actions: [],
   createdAt: '2026-11-06T16:48:59Z',
   updatedAt: '2026-11-06T16:48:59Z',
@@ -30,7 +35,7 @@ const resolved = {
   state: 'RESOLVED' as const,
   priority: 'NORMAL' as const,
   reportContexts: [],
-  evidence: { content: 'Đã gỡ', state: 'REMOVED', version: 3 },
+  evidence: { content: 'Đã gỡ', state: 'REMOVED', version: 3, media: [] },
   actions: [
     {
       actionId: '6a1f3af2-1f09-47a0-97de-d53af155249b',
@@ -85,6 +90,36 @@ describe('AdminCommunityModerationSection', () => {
     ])
       expect(container).not.toHaveTextContent(removed)
     expect(screen.queryByRole('tab')).not.toBeInTheDocument()
+  })
+
+  it('shows the attached media of a media-only post without an empty quote', async () => {
+    api.getCommunityModerationOverview.mockResolvedValue({
+      summary,
+      cases: [
+        {
+          ...open,
+          evidence: {
+            content: '',
+            state: 'ACTIVE',
+            version: 2,
+            media: [
+              {
+                mediaId: '8a1f3af2-1f09-47a0-97de-d53af155249b',
+                type: 'IMAGE' as const,
+                url: 'https://res.cloudinary.com/demo/image/upload/reported.jpg',
+                width: 1200,
+                height: 800,
+                durationSeconds: null,
+                altText: 'Ảnh bị báo cáo',
+              },
+            ],
+          },
+        },
+      ],
+    })
+    const { container } = render(<AdminCommunityModerationSection />)
+    expect(await screen.findByAltText('Ảnh bị báo cáo')).toBeVisible()
+    expect(container.querySelector('blockquote')).toBeNull()
   })
 
   it('shows resolved cases with the action that closed them', async () => {
