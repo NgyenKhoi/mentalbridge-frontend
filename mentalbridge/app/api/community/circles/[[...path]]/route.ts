@@ -14,7 +14,7 @@ import {
   communityNoContentResponse,
   localProblem,
 } from '@/lib/community/bff-response'
-import { communityChatRequest } from '@/features/community-chat/server/community-chat-client'
+import { communityChatRequest } from '@/lib/community/community-chat-client'
 import {
   circleSchema,
   circleDetailSchema,

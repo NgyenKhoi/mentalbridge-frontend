@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { CommunityServiceError } from '@/lib/community/community-client'
 
 const upstream = vi.hoisted(() => vi.fn())
-vi.mock('@/features/community-chat/server/community-chat-client', () => ({
+vi.mock('@/lib/community/community-chat-client', () => ({
   communityChatRequest: upstream,
 }))
 vi.mock('@/lib/community/authenticated-user', () => ({
