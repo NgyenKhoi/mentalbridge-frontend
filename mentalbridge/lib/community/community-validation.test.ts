@@ -13,6 +13,7 @@ import {
   parseMediaUploadIntent,
   parseCommunityMediaRecord,
   parseModerationActionInput,
+  parseModerationCase,
   parseOwnerVersion,
   parseCommunityCommentPage,
   parseCreateCommentRequest,
@@ -254,6 +255,48 @@ describe('Community response validation', () => {
         topics: ['MY_STORY'],
         mediaIds: [],
         sensitiveContentWarning: 'NEGATIVE_SENTIMENT',
+      }),
+    ).toBeNull()
+  })
+
+  it('accepts moderation evidence media and reads a missing list as empty', () => {
+    const moderationCase = {
+      caseId: '30db3d3e-fa1b-4e1e-907c-581e2272c7cd',
+      targetType: 'POST',
+      targetId: '4b1f3af2-1f09-47a0-97de-d53af155249b',
+      state: 'OPEN',
+      priority: 'NORMAL',
+      reportReasons: ['SPAM'],
+      reportContexts: [],
+      evidence: { content: '', state: 'ACTIVE', version: 1 },
+      actions: [],
+      createdAt: '2026-11-06T16:48:59Z',
+      updatedAt: '2026-11-06T16:48:59Z',
+      version: 0,
+    }
+    const media = {
+      mediaId: '8a1f3af2-1f09-47a0-97de-d53af155249b',
+      type: 'VIDEO',
+      url: 'https://res.cloudinary.com/demo/video/upload/reel.mp4',
+      width: null,
+      height: null,
+      durationSeconds: 12,
+      altText: null,
+    }
+    expect(parseModerationCase(moderationCase)?.evidence.media).toEqual([])
+    expect(
+      parseModerationCase({
+        ...moderationCase,
+        evidence: { ...moderationCase.evidence, media: [media] },
+      })?.evidence.media,
+    ).toEqual([media])
+    expect(
+      parseModerationCase({
+        ...moderationCase,
+        evidence: {
+          ...moderationCase.evidence,
+          media: [{ ...media, url: 'http://example.test/reel.mp4' }],
+        },
       }),
     ).toBeNull()
   })

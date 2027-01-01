@@ -236,6 +236,8 @@ export function parseModerationActionInput(
 export function parseModerationCase(value: unknown): ModerationCase | null {
   const item = record(value)
   const evidence = record(item?.evidence)
+  // shortcut: media may be absent until community-service with MB-1564 is deployed; require it afterwards.
+  const evidenceMedia = evidence?.media === undefined ? [] : evidence.media
   if (
     !item ||
     !exactKeys(item, [
@@ -265,10 +267,16 @@ export function parseModerationCase(value: unknown): ModerationCase | null {
     item.reportContexts.length > 20 ||
     item.reportContexts.some((context) => !text(context, 1, 1000)) ||
     !evidence ||
-    !exactKeys(evidence, ['content', 'state', 'version']) ||
+    !(
+      exactKeys(evidence, ['content', 'state', 'version']) ||
+      exactKeys(evidence, ['content', 'state', 'version', 'media'])
+    ) ||
     typeof evidence.content !== 'string' ||
     typeof evidence.state !== 'string' ||
     !nonNegativeInteger(evidence.version) ||
+    !Array.isArray(evidenceMedia) ||
+    evidenceMedia.length > 10 ||
+    evidenceMedia.some((media) => !parseMedia(media)) ||
     !Array.isArray(item.actions) ||
     item.actions.some((action) => !parseModerationActionRecord(action)) ||
     !dateTime(item.createdAt) ||
@@ -276,7 +284,10 @@ export function parseModerationCase(value: unknown): ModerationCase | null {
     !nonNegativeInteger(item.version)
   )
     return null
-  return item as ModerationCase
+  return {
+    ...item,
+    evidence: { ...evidence, media: evidenceMedia },
+  } as ModerationCase
 }
 
 function parseModerationActionRecord(value: unknown) {

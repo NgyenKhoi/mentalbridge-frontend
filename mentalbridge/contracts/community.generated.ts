@@ -1577,6 +1577,8 @@ export interface components {
             content: string;
             state: string;
             version: number;
+            /** @description READY post media shown to moderators; empty for comments. */
+            media: components["schemas"]["CommunityMedia"][];
         };
         ModerationActionRecord: {
             /** Format: uuid */
