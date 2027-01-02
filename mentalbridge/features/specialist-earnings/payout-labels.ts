@@ -25,7 +25,7 @@ export const adminFailureLines: Record<string, string> = {
     'Quá 24 giờ chưa có kết quả. Kiểm tra trên PayOS trước khi xử lý.',
 }
 
-export const adminPayoutStatusLabels: Record<string, string> = {
+const adminPayoutStatusLabels: Record<string, string> = {
   PENDING: 'Đang tiếp nhận',
   PROCESSING: 'Đang xử lý',
   SUCCEEDED: 'Đã thanh toán',

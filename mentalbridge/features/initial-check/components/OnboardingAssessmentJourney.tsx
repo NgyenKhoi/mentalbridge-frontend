@@ -113,7 +113,7 @@ export const PHQ9_QUESTIONS = [
   },
 ]
 
-export const PHQ9_OPTIONS = [
+const PHQ9_OPTIONS = [
   { value: 0, label: 'Không có gì' },
   { value: 1, label: 'Vài ngày' },
   { value: 2, label: 'Hơn nửa ngày' },
@@ -177,7 +177,7 @@ export const GAD7_QUESTIONS = [
   },
 ]
 
-export const GAD7_OPTIONS = [
+const GAD7_OPTIONS = [
   { value: 0, label: 'Không bao giờ' },
   { value: 1, label: 'Vài ngày' },
   { value: 2, label: 'Hơn một nửa số ngày' },

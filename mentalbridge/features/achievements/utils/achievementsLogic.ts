@@ -1,5 +1,3 @@
-export const WATER_LEVEL = 0.0
-
 /**
  * Expanded sculpted hillside island elevation:
  * - r <= 6.8: spacious twin-knoll meadow + cottage terrace rising cleanly above waterLevel = 0

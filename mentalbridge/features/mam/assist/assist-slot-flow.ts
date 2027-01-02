@@ -124,7 +124,7 @@ const NO_RETRY = new Set([
 ])
 
 /** The exact slot disappeared between the list and the confirm button. */
-export class SlotGoneError extends Error {}
+class SlotGoneError extends Error {}
 
 export const GONE_COPY = 'Khung giờ vừa có người đặt, chọn giờ khác nhé.'
 export const NETWORK_COPY = 'Chưa kết nối được. Bạn thử lại nhé.'

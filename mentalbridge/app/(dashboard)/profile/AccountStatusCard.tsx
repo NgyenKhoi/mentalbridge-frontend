@@ -149,5 +149,3 @@ export const AccountStatusCard: FC<AccountStatusCardProps> = ({
     </section>
   )
 }
-
-export default AccountStatusCard

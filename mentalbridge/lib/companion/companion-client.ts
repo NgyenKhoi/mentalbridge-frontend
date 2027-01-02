@@ -39,14 +39,14 @@ const malformed = (cause?: unknown) =>
 const maximumCompanionResponseBytes = 8 * 1024 * 1024
 
 // 4 s above the journal-ai TEXT send deadline (24 s: 2 attempts, each capped at 10 s).
-export const COMPANION_SEND_TIMEOUT_MS = 28_000
+const COMPANION_SEND_TIMEOUT_MS = 28_000
 // 1 s above journal-ai's 8 s provider deadline for Mầm's journal reply (D4).
-export const JOURNAL_REPLY_TIMEOUT_MS = 9_000
+const JOURNAL_REPLY_TIMEOUT_MS = 9_000
 
 /** Mầm's reply to a hard journal entry (D4): her two sentences, or why the client shows its own line. */
 export type JournalReply = components['schemas']['JournalReplyResponse']
 
-export function parseJournalReply(value: unknown): JournalReply | null {
+function parseJournalReply(value: unknown): JournalReply | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null
   const reply = value as Record<string, unknown>
   if (

@@ -22,7 +22,6 @@ import { emotionPresentation } from '@/lib/emotion-check-in/presentation'
 import styles from './ChapterDetail.module.css'
 import type { ChapterScreening, LookBackChapter } from './look-back-chapters'
 import {
-  dateRange,
   dayMonth,
   dimensionLabel,
   helpfulnessLabel,
@@ -428,6 +427,3 @@ export function ChapterDetailSkeleton() {
     </div>
   )
 }
-
-export const chapterRange = (chapter: LookBackChapter) =>
-  dateRange(chapter.startLocalDate, chapter.endLocalDate)

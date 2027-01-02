@@ -58,7 +58,7 @@ export async function decideAiLevel(
   if (!response.ok) throw new Error('CONSENT_FAILED')
 }
 
-export const grantAiLevel = (level: Level, key: string) =>
+const grantAiLevel = (level: Level, key: string) =>
   decideAiLevel(level, true, key)
 
 /** Where every place that needs an AI level sends the user: the /profile section, with the way back. */

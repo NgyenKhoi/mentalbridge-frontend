@@ -7,7 +7,7 @@ import {
 
 // ADR "Failure and fallback": a failed, slow or invalid answer becomes the
 // intent's template; Mầm never shows text it could not validate.
-export const MAM_REQUEST_TIMEOUT_MS = 8000
+const MAM_REQUEST_TIMEOUT_MS = 8000
 const MAX_ANSWER_LENGTH = 600
 // An answer may only open a reviewed Resource detail inside the app.
 const RESOURCE_HREF = /^\/resources\/[A-Za-z0-9-]{1,64}(\?[A-Za-z0-9=&_-]*)?$/

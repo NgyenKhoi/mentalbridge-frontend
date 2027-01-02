@@ -1,4 +1,4 @@
-export const voiceCopy: Record<string, string> = {
+const voiceCopy: Record<string, string> = {
   CONTEXT_HANDOFF_UNAVAILABLE:
     'Chưa thể dùng tin nhắn cho cuộc gọi này. Cuộc gọi chưa được mở. Bạn có thể chọn gọi mà không dùng tin nhắn.',
   MIC_DENIED:

@@ -26,7 +26,7 @@ import {
 } from './mam-trajectory'
 
 /** Days Mầm waits before inviting the focus pick again. */
-export const MAM_FOCUS_ASK_DAYS = 3
+const MAM_FOCUS_ASK_DAYS = 3
 
 const COMFORT_STATES: ReadonlySet<MamTrajectoryState> = new Set([
   'PERSISTENT_LOW',
@@ -72,7 +72,7 @@ export type MamDecision =
     }>
 
 /** Row 2's line: the lời hẹn due yesterday or today. */
-export const commitmentAskLine = (
+const commitmentAskLine = (
   commitment: Pick<CompanionCommitment, 'kind' | 'dueOn'>,
   today: string,
 ) =>

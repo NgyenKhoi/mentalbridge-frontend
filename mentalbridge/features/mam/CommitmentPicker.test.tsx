@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mockServer } from '@/tests/mocks/server'
 import { CommitmentPicker } from './CommitmentPicker'
 import { localToday, shiftLocalDate } from './companion-copy'
-import { resetCompanionStateForTests } from './companion-state'
+import { clearCompanionState } from './companion-state'
 
 const created = (patch: object = {}) => ({
   id: '30000000-0000-4000-8000-000000000001',
@@ -21,7 +21,7 @@ const created = (patch: object = {}) => ({
 })
 
 describe('CommitmentPicker', () => {
-  beforeEach(() => resetCompanionStateForTests())
+  beforeEach(() => clearCompanionState())
 
   it('offers the seven kinds (no specialist step), the five durations and the two days as radio groups', () => {
     render(

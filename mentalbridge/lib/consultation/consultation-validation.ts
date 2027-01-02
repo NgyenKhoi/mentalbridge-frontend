@@ -8,7 +8,7 @@ export const LANGUAGES = ['vi', 'en', 'zh', 'fr'] as const
 export type SupportArea = (typeof SUPPORT_AREAS)[number]
 export type SpecialistApprovalStatus =
   'PENDING' | 'APPROVED' | 'REJECTED' | 'SUSPENDED'
-export const SPECIALIST_APPROVAL_STATUSES = [
+const SPECIALIST_APPROVAL_STATUSES = [
   'PENDING',
   'APPROVED',
   'REJECTED',
@@ -161,8 +161,8 @@ export type SpecialistSuspensionResult = Readonly<{
 }>
 
 export const AVAILABILITY_MODALITIES = ['IN_APP_CHAT', 'IN_APP_VIDEO'] as const
-export const AVAILABILITY_STATUSES = ['ACTIVE', 'WITHDRAWN'] as const
-export const AVAILABILITY_READINESS = [
+const AVAILABILITY_STATUSES = ['ACTIVE', 'WITHDRAWN'] as const
+const AVAILABILITY_READINESS = [
   'AVAILABLE',
   'STARTED',
   'WITHDRAWN',

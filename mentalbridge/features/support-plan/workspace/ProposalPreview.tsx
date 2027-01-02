@@ -32,7 +32,7 @@ type Props = Readonly<{
 }>
 
 /** The first useful thing after starting: professional help first, then by order. */
-export function firstAction(plan: SupportPlanV3) {
+function firstAction(plan: SupportPlanV3) {
   const actions = planActions(plan).filter(
     (action) =>
       action.status !== 'ENDED' &&

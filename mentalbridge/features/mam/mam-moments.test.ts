@@ -3,10 +3,7 @@ import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Appointment } from '@/lib/consultation/consultation-validation'
 import { mockServer } from '@/tests/mocks/server'
-import {
-  refreshCompanionState,
-  resetCompanionStateForTests,
-} from './companion-state'
+import { refreshCompanionState, clearCompanionState } from './companion-state'
 import {
   appointmentMoments,
   lightestActivity,
@@ -331,7 +328,7 @@ describe('moment seen keys and the server copy', () => {
   })
 
   beforeEach(() => {
-    resetCompanionStateForTests()
+    clearCompanionState()
     localStorage.clear()
   })
 

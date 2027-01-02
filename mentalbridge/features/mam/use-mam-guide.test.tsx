@@ -3,7 +3,7 @@ import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { mockServer } from '@/tests/mocks/server'
-import { resetCompanionStateForTests } from './companion-state'
+import { clearCompanionState } from './companion-state'
 import { dispatchMamGuide, resetGuideSyncForTests } from './mam-guide'
 import { useMamGuide } from './use-mam-guide'
 
@@ -109,7 +109,7 @@ describe('useMamGuide with the server copy', () => {
     JSON.parse(window.localStorage.getItem(localKey(account))!)
 
   beforeEach(() => {
-    resetCompanionStateForTests()
+    clearCompanionState()
     resetGuideSyncForTests()
   })
   afterEach(() => {

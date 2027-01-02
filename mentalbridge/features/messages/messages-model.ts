@@ -126,7 +126,7 @@ export function nextUpcoming(groups: readonly ExpertGroup[], now: number) {
 }
 
 /** The session a conversation opens on: the next one ahead, else the newest. */
-export function defaultSession(group: ExpertGroup, now: number) {
+function defaultSession(group: ExpertGroup, now: number) {
   const ahead = group.sessions.filter((s) => isUpcoming(s, now))
   return ahead.length > 0 ? ahead[ahead.length - 1] : group.latest
 }

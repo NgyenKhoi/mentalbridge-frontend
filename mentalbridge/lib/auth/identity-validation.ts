@@ -691,9 +691,7 @@ export function validatePlatformReportRequest(
   return { success: true, value: value as PlatformReportRequest }
 }
 
-export function parsePlatformReportType(
-  value: unknown,
-): PlatformReportType | null {
+function parsePlatformReportType(value: unknown): PlatformReportType | null {
   if (
     !isRecord(value) ||
     !hasOnlyKeys(value, [
@@ -1075,7 +1073,7 @@ export const APPROVED_RETENTION_FAILURE_CODES = new Set<string>([
   'PRIOR_EXECUTION_STALE',
   'SWEEP_EXECUTION_FAILED',
 ])
-export const APPROVED_DELETION_FAILURE_CODES = new Set<string>([
+const APPROVED_DELETION_FAILURE_CODES = new Set<string>([
   'ACCOUNT_NOT_FOUND',
   'RETRY_LIMIT_EXHAUSTED',
 ])

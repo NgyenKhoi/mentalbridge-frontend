@@ -115,7 +115,7 @@ function hasInkAt(x: number, y: number, skip: Element | null) {
 }
 
 /** The element whose top edge Mầm perches on: a marked inner surface, else the target. */
-export const perchEdge = (target: Element): Element =>
+const perchEdge = (target: Element): Element =>
   target.querySelector('[data-mam-perch]') ?? target
 
 /**

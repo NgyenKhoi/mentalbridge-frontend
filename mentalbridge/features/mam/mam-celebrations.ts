@@ -517,7 +517,7 @@ export interface MamCelebrationEnv {
 
 const SESSION_KEY = 'mentalbridge_mam_celebration_session'
 
-export function browserMamEnv(): MamCelebrationEnv {
+function browserMamEnv(): MamCelebrationEnv {
   let storage: Storage | null = null
   let sessionId: string | null = null
   try {

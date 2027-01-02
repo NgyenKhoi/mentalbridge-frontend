@@ -8,7 +8,7 @@ import { isTypingTarget } from './mam-gaze'
 // cadence and the cap; which look plays (and never the same twice in a row) is the orchestrator's `IDLE` intent.
 export const IDLE_ACTION_MIN_MS = 25_000
 export const IDLE_ACTION_MAX_MS = 45_000
-export const IDLE_ACTIONS_PER_MINUTE = 2
+const IDLE_ACTIONS_PER_MINUTE = 2
 
 /**
  * Calls `play` (the host asks the orchestrator for `IDLE`) at random 25–45 s intervals while

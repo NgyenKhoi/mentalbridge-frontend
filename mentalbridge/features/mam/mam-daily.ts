@@ -5,7 +5,7 @@
 export const MAM_BUBBLE_CAP = 3
 /** Needing Mầm less (mam-v3): on a steady-good day she speaks once. */
 export const MAM_BUBBLE_CAP_STEADY = 1
-export const MAM_SPACING_MS = 60_000
+const MAM_SPACING_MS = 60_000
 
 const memory = new Map<string, string>()
 
@@ -43,7 +43,7 @@ export function bumpMamCount(key: string) {
   return count
 }
 
-export const MAM_IDS_KEPT = 5
+const MAM_IDS_KEPT = 5
 
 /** The last few ids answered under a key (newest last). A single plain id from an older build reads as one. */
 export function readMamIds(key: string): string[] {

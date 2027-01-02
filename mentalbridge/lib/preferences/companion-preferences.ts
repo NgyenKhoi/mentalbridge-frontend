@@ -30,7 +30,7 @@ function preferenceStorage(scope: PreferenceScope) {
   return scope === 'session' ? window.sessionStorage : window.localStorage
 }
 
-export function readPreference(key: string, scope: PreferenceScope) {
+function readPreference(key: string, scope: PreferenceScope) {
   if (volatilePreferences.has(key)) {
     return memoryPreferences.get(key) ?? null
   }

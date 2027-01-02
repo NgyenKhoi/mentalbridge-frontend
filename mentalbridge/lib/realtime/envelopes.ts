@@ -14,7 +14,7 @@ import {
   type ServerEventV1,
 } from './contracts.generated'
 
-export const MAX_REALTIME_FRAME_BYTES = 16_384
+const MAX_REALTIME_FRAME_BYTES = 16_384
 
 export type ParseFailure = {
   ok: false

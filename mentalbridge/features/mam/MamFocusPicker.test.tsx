@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { mockServer } from '@/tests/mocks/server'
 import { localToday } from './companion-copy'
-import { resetCompanionStateForTests } from './companion-state'
+import { clearCompanionState } from './companion-state'
 import { MamFocusPicker } from './MamFocusPicker'
 
 const state = (goal: string | null) => ({
@@ -17,7 +17,7 @@ const state = (goal: string | null) => ({
 })
 
 describe('MamFocusPicker', () => {
-  beforeEach(() => resetCompanionStateForTests())
+  beforeEach(() => clearCompanionState())
 
   it('asks as a radio group with the primary disabled until a chip is chosen', async () => {
     render(<MamFocusPicker accountId="acc-f1" onSkip={vi.fn()} />)

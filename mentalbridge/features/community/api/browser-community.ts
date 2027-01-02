@@ -188,7 +188,7 @@ export async function putCommunityProfile(
   return { data: response.data, etag: response.headers.etag ?? null }
 }
 
-export async function createCommunityMediaUploadIntent(
+async function createCommunityMediaUploadIntent(
   input: CreateMediaUploadIntentRequest,
   idempotencyKey: string,
   signal?: AbortSignal,
@@ -218,10 +218,7 @@ export async function putCommunityAvatar(
   return { data: response.data, etag: response.headers.etag ?? null }
 }
 
-export async function finalizeCommunityMedia(
-  mediaId: string,
-  signal?: AbortSignal,
-) {
+async function finalizeCommunityMedia(mediaId: string, signal?: AbortSignal) {
   const response = await browserApiClient.post<CommunityMediaRecord>(
     `/community/media/${encodeURIComponent(mediaId)}/finalize`,
     ...(signal ? ([undefined, { signal }] as const) : []),

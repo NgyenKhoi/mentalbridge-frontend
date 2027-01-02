@@ -35,7 +35,7 @@ export interface SleepRoutineStep {
   colorClass: 'stepNumberAmber' | 'stepNumberTeal' | 'stepNumberForest'
 }
 
-export const SLEEP_ROUTINE_STEPS: SleepRoutineStep[] = [
+const SLEEP_ROUTINE_STEPS: SleepRoutineStep[] = [
   {
     id: 'step1',
     num: 1,

@@ -13,7 +13,7 @@ import {
   peekCompanionState,
   queueCompanionWrite,
   refreshCompanionState,
-  resetCompanionStateForTests,
+  clearCompanionState,
   resolveCompanionCommitment,
   subscribeCompanionState,
   updateCompanionStressSession,
@@ -54,7 +54,7 @@ const problem = (status: number, code: string) =>
   )
 
 describe('companion state (browser)', () => {
-  beforeEach(() => resetCompanionStateForTests())
+  beforeEach(() => clearCompanionState())
   afterEach(() => vi.useRealTimers())
 
   it('reads once, shares the in-flight request and announces the change', async () => {

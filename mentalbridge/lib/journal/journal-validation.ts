@@ -60,7 +60,7 @@ const tags = (value: unknown): value is string[] =>
       tag.length <= 40,
   ) &&
   new Set(value).size === value.length
-export const isJournalMood = (value: unknown): value is JournalMood =>
+const isJournalMood = (value: unknown): value is JournalMood =>
   typeof value === 'string' && moods.has(value as JournalMood)
 
 export const isJournalId = (value: unknown): value is string =>

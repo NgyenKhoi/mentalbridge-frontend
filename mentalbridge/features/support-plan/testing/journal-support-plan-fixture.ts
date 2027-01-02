@@ -8,8 +8,8 @@ import {
   emotionOccurrenceFixture,
 } from './native-support-plan-fixture'
 
-export const journalActionId = '20000000-0000-4000-8000-000000000642'
-export const journalOccurrenceId = '30000000-0000-4000-8000-000000000642'
+const journalActionId = '20000000-0000-4000-8000-000000000642'
+const journalOccurrenceId = '30000000-0000-4000-8000-000000000642'
 export const journalEntryId = '70000000-0000-4000-8000-000000000642'
 const journalScheduleId = '40000000-0000-4000-8000-000000000642'
 export const journalDay = '2026-10-14'

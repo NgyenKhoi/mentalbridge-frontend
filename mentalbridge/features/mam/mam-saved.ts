@@ -8,7 +8,7 @@ import { MAM_ONE_SHOT_MS } from './mam-contract'
 // A feature reports a save Care has confirmed (never a pending or failed one);
 // the dock answers with one `nod` (MB-818: the same nod for every content, never a
 // celebration) when every condition holds.
-export const MAM_SAVED_EVENT = 'mam:saved'
+const MAM_SAVED_EVENT = 'mam:saved'
 
 export const dispatchMamSaved = () =>
   window.dispatchEvent(new Event(MAM_SAVED_EVENT))

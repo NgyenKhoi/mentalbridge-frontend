@@ -122,7 +122,7 @@ export type MamBubbleSpec =
     }>
 
 /** "Thở chậm trong 5 phút", a reviewed catalogue item with a fixed seeded id. */
-export const RELAX_RESOURCE_ID = '00000000-0000-4000-8000-000000000201'
+const RELAX_RESOURCE_ID = '00000000-0000-4000-8000-000000000201'
 export const MAM_GUIDE_EVENT = 'mam:guide'
 
 /** Where an action leads; decline and graduate stay on the page. */

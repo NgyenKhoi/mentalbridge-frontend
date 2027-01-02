@@ -9,7 +9,7 @@ import {
 } from './native-support-plan-fixture'
 import { nativeSupportPlanReviewFixture } from './native-support-plan-review-fixture'
 
-export const lowEnergyPatternId = `barrier-low-energy-${emotionActionId}`
+const lowEnergyPatternId = `barrier-low-energy-${emotionActionId}`
 
 /** Review-due plan: PHQ-9 down, GAD-7 up, a repeated LOW_ENERGY barrier, three options. */
 export function adaptiveReviewFixture(): AdaptiveSupportPlanReview {

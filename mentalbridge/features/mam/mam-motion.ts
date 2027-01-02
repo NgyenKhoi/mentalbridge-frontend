@@ -19,7 +19,7 @@ export type MamEase = (progress: number) => number
 
 // ---- Throw (design §C) ----------------------------------------------------
 
-export const GRAVITY = 2600
+const GRAVITY = 2600
 const BOUNCE_MIN_SPEED = 700
 
 export type VelocitySample = Readonly<{ t: number; x: number; y: number }>
@@ -37,7 +37,7 @@ export function sampleVelocity(samples: readonly VelocitySample[]) {
 }
 
 /** A pointer flick at or above this speed (px/s) lands harder and shakes off (MB-818). */
-export const FAST_THROW_SPEED = 1400
+const FAST_THROW_SPEED = 1400
 export const isFastThrow = (pointerVx: number, pointerVy: number) =>
   Math.hypot(pointerVx, pointerVy) >= FAST_THROW_SPEED
 
@@ -117,7 +117,7 @@ export function hopSteps(from: number, home: number, maxStep = 110) {
 export const climbRoom = (size: number) => 0.64 * size + 16
 
 /** Room the card's top edge keeps above the viewport bottom: the bubble's 22 px overhang plus a gutter. */
-export const BOTTOM_ROOM = 48
+const BOTTOM_ROOM = 48
 
 /**
  * Px the page must scroll so the card's top edge sits between the climb room

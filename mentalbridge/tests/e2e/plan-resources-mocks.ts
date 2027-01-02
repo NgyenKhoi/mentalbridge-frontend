@@ -5,10 +5,10 @@ import type { components as ContentComponents } from '../../contracts/content.ge
 export const planResourceId = 'b3000000-0000-4000-8000-000000000670'
 export const planActionId = 'b1000000-0000-4000-8000-000000000670'
 export const planOccurrenceId = 'b2000000-0000-4000-8000-000000000670'
-export const planId = 'b5000000-0000-4000-8000-000000000670'
-export const planTimeZone = 'Asia/Ho_Chi_Minh'
+const planId = 'b5000000-0000-4000-8000-000000000670'
+const planTimeZone = 'Asia/Ho_Chi_Minh'
 
-export function planLocalDate() {
+function planLocalDate() {
   return new Intl.DateTimeFormat('en-CA', {
     timeZone: planTimeZone,
     year: 'numeric',
@@ -17,7 +17,7 @@ export function planLocalDate() {
   }).format(new Date())
 }
 
-export function planResourceAction(
+function planResourceAction(
   index = 0,
 ): CareComponents['schemas']['PlanResourceAction'] {
   const suffix = String(670 + index).padStart(12, '0')
@@ -72,7 +72,7 @@ export function resourceActionsProjection(
   }
 }
 
-export function resourceBingoBoard(
+function resourceBingoBoard(
   count = 2,
 ): ContentComponents['schemas']['ResourceBingoPlanSync'] {
   const projection = resourceActionsProjection(count)

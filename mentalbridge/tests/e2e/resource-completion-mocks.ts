@@ -8,9 +8,9 @@ import {
   nativeSupportPlanFixture,
 } from '../../features/support-plan/testing/native-support-plan-fixture'
 
-export const completionResourceId = 'b3000000-0000-4000-8000-000000000670'
-export const completionActionId = 'b1000000-0000-4000-8000-000000000670'
-export const completionOccurrenceId = 'b2000000-0000-4000-8000-000000000670'
+const completionResourceId = 'b3000000-0000-4000-8000-000000000670'
+const completionActionId = 'b1000000-0000-4000-8000-000000000670'
+const completionOccurrenceId = 'b2000000-0000-4000-8000-000000000670'
 
 export function resourceCompletionWorld(localDate: string) {
   const current = nativeSupportPlanFixture()

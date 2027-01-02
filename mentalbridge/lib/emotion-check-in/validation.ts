@@ -41,10 +41,10 @@ export const isLocalDate = (value: unknown): value is string => {
 export const isIdempotencyKey = (value: unknown): value is string =>
   typeof value === 'string' && value.length >= 16 && value.length <= 128
 
-export const isEmotion = (value: unknown): value is Emotion =>
+const isEmotion = (value: unknown): value is Emotion =>
   typeof value === 'string' && emotions.has(value as Emotion)
 
-export const isEmotionInfluenceFactor = (
+const isEmotionInfluenceFactor = (
   value: unknown,
 ): value is EmotionInfluenceFactor =>
   typeof value === 'string' &&

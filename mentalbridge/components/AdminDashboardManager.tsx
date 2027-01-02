@@ -420,5 +420,3 @@ export function ProductJourneyMetricsPanel({
     </div>
   )
 }
-
-export default ProductJourneyMetricsPanel

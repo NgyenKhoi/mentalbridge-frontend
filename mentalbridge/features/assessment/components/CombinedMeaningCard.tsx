@@ -67,7 +67,7 @@ const levelClass = (evidence: CombinedScreeningMeaning['evidence'][number]) =>
   evidence.screeningLevel.toLowerCase().replaceAll('_', '-')
 
 // Plain-language band and its score; what the band means and the answers behind it come from Care as written.
-export function SeverityBand({
+function SeverityBand({
   evidence,
   heading: BandHeading,
 }: Readonly<{

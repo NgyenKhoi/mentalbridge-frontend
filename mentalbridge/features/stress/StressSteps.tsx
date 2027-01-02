@@ -154,7 +154,7 @@ export function MeasureStep({
   )
 }
 
-export const BURN_MS = 480
+const BURN_MS = 480
 
 /**
  * The vent field. The typed text lives only in this component's state: it is never sent, stored or logged, and it

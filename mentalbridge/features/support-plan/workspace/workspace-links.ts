@@ -34,7 +34,7 @@ export function resourceDetailHref(origin: {
 }
 
 /** Only the reviewed short-reflection intention may open writing from a plan. */
-export function isPlanJournalAction(action: PlanAction) {
+function isPlanJournalAction(action: PlanAction) {
   return (
     action.actionType === 'JOURNAL' &&
     action.representationMode === 'NATIVE_V3' &&

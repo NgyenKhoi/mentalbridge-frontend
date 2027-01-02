@@ -35,15 +35,6 @@ export function formatDate(date: string, options: Intl.DateTimeFormatOptions) {
   }).format(new Date(`${date}T12:00:00Z`))
 }
 
-export function validTimezone(timezone: string) {
-  try {
-    new Intl.DateTimeFormat('vi-VN', { timeZone: timezone }).format()
-    return timezone.length > 0
-  } catch {
-    return false
-  }
-}
-
 export function timezoneOffset(timezone: string, instant: number) {
   return new Intl.DateTimeFormat('vi-VN', {
     timeZone: timezone,

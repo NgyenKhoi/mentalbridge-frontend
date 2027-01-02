@@ -168,7 +168,7 @@ const cubic = (a: Point, b: Point, c: Point, d: Point, p: number): Point => {
 const easeScale = bezier(0.25, 0.1, 0.25, 1)
 
 /** Flight scale at `t`: full in the air, 1 from touchdown on. */
-export function flightScale(plan: FlightPlan, t: number) {
+function flightScale(plan: FlightPlan, t: number) {
   const air = plan.compact ? AIR_SCALE.compact : AIR_SCALE.desktop
   const from = FLIGHT_MS.touchdown - SCALE_DOWN_MS
   if (t <= from) return air

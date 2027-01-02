@@ -10,7 +10,7 @@ type BreathingIntroProps = {
 }
 
 /** Full-screen breathing pause. The parent decides what happens after it closes. */
-export function BreathingIntro({
+function BreathingIntro({
   onFinish,
   copy = landingCopyVi.preloader,
 }: BreathingIntroProps) {
@@ -34,15 +34,21 @@ export function BreathingIntro({
   }, [onFinish])
 
   useEffect(() => {
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const reducedMotion = window.matchMedia(
+      '(prefers-reduced-motion: reduce)',
+    ).matches
     reducedMotionRef.current = reducedMotion
     const releaseScrollLock = lockBodyScroll()
 
     // A short two-phase cue gives the user the idea without making them wait.
-    const phaseTimer = reducedMotion ? undefined : window.setInterval(() => {
-      setPhase((current) => (current === 'inhale' ? 'exhale' : 'inhale'))
-    }, 1800)
-    const cueTimer = reducedMotion ? undefined : window.setTimeout(() => setCueName('second'), 1700)
+    const phaseTimer = reducedMotion
+      ? undefined
+      : window.setInterval(() => {
+          setPhase((current) => (current === 'inhale' ? 'exhale' : 'inhale'))
+        }, 1800)
+    const cueTimer = reducedMotion
+      ? undefined
+      : window.setTimeout(() => setCueName('second'), 1700)
 
     // Finish in under four seconds; Skip remains available immediately.
     const finishTimer = window.setTimeout(finish, reducedMotion ? 100 : 3600)
@@ -51,7 +57,8 @@ export function BreathingIntro({
       if (phaseTimer) window.clearInterval(phaseTimer)
       if (cueTimer) window.clearTimeout(cueTimer)
       window.clearTimeout(finishTimer)
-      if (leaveTimerRef.current !== null) window.clearTimeout(leaveTimerRef.current)
+      if (leaveTimerRef.current !== null)
+        window.clearTimeout(leaveTimerRef.current)
       releaseScrollLock()
     }
   }, [finish])
@@ -59,16 +66,30 @@ export function BreathingIntro({
   const cue = copy[cueName]
 
   return (
-    <div className={`breathing-intro${leaving ? ' breathing-intro--leaving' : ''}`} data-lenis-prevent="" role="dialog" aria-modal="true" aria-label={copy.label}>
+    <div
+      className={`breathing-intro${leaving ? ' breathing-intro--leaving' : ''}`}
+      data-lenis-prevent=""
+      role="dialog"
+      aria-modal="true"
+      aria-label={copy.label}
+    >
       <div className="breathing-intro__stars" aria-hidden="true" />
-      <button className="breathing-intro__skip" type="button" onClick={finish}>{copy.skip}</button>
+      <button className="breathing-intro__skip" type="button" onClick={finish}>
+        {copy.skip}
+      </button>
 
       <div className="breathing-intro__content">
         <div className="breathing-intro__orb" aria-hidden="true">
           <span className="breathing-intro__halo" />
           <span className="breathing-intro__ring breathing-intro__ring--outer" />
           <span className="breathing-intro__ring breathing-intro__ring--inner" />
-          <span className="breathing-intro__wave"><i /><i /><i /><i /><i /></span>
+          <span className="breathing-intro__wave">
+            <i />
+            <i />
+            <i />
+            <i />
+            <i />
+          </span>
         </div>
 
         <p className="breathing-intro__kicker" key={`kicker-${cue.kicker}`}>
@@ -77,12 +98,19 @@ export function BreathingIntro({
         <p className="breathing-intro__label" key={`label-${cue.label}`}>
           {cue.label}
         </p>
-        <div className="breathing-intro__phase" aria-live="polite" aria-atomic="true">
+        <div
+          className="breathing-intro__phase"
+          aria-live="polite"
+          aria-atomic="true"
+        >
           <span key={cue[phase]}>
             <strong>{cue[phase]}</strong>
           </span>
         </div>
-        <p className="breathing-intro__question" key={`question-${cue.question}`}>
+        <p
+          className="breathing-intro__question"
+          key={`question-${cue.question}`}
+        >
           {cue.question}
         </p>
       </div>
@@ -105,11 +133,14 @@ export default function Preloader({
     })
   }, [])
 
-  useEffect(() => () => {
-    if (finishFrameRef.current !== null) {
-      window.cancelAnimationFrame(finishFrameRef.current)
-    }
-  }, [])
+  useEffect(
+    () => () => {
+      if (finishFrameRef.current !== null) {
+        window.cancelAnimationFrame(finishFrameRef.current)
+      }
+    },
+    [],
+  )
 
   return visible ? <BreathingIntro onFinish={handleFinish} copy={copy} /> : null
 }

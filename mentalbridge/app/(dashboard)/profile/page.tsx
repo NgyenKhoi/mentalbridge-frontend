@@ -24,7 +24,7 @@ import { formatDateTimeVi } from '@/lib/date-time-vi'
 import AccountAvatar from '@/features/community/components/AccountAvatar'
 import AccountAvatarSettings from '@/features/community/components/AccountAvatarSettings'
 import { useOwnCommunityAvatar } from '@/features/community/components/useOwnCommunityAvatar'
-import AccountStatusCard from './AccountStatusCard'
+import { AccountStatusCard } from './AccountStatusCard'
 import AiConsentSection from './AiConsentSection'
 
 import './profile.css'
