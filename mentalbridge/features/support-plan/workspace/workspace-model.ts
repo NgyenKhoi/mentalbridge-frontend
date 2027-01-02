@@ -734,6 +734,3 @@ export function periodCounts(
 export const shortDate = (date: string) =>
   `${Number(date.slice(8, 10))}/${Number(date.slice(5, 7))}`
 
-// shortcut: Care's disclaimer still names the internal "SupportPlan"; drop once Care sends the Vietnamese name.
-export const planDisclaimer = (text: string) =>
-  text.replace(/SupportPlan/g, 'Kế hoạch hỗ trợ')
