@@ -40,9 +40,6 @@ vi.mock('@/features/onboarding/OnboardingTour', () => ({ default: () => null }))
 vi.mock('@/features/auth/components/WorkspaceSwitcher', () => ({
   default: () => <div>Đổi không gian</div>,
 }))
-vi.mock('@/features/resources/components/ResourceNavBadge', () => ({
-  default: () => null,
-}))
 
 import { mockServer } from '@/tests/mocks/server'
 import AuthenticatedShell from './AuthenticatedShell'
