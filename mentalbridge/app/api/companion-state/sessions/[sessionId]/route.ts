@@ -8,7 +8,7 @@ import {
 } from '@/lib/companion-state/bff-response'
 import { companionStateClient } from '@/lib/companion-state/client'
 import {
-  isSessionId,
+  isUuid,
   parseUpdateStressSession,
 } from '@/lib/companion-state/validation'
 import {
@@ -30,7 +30,7 @@ export async function PATCH(request: NextRequest, { params }: Context) {
   }
   try {
     const body = parseUpdateStressSession(await readBoundedJson(request))
-    if (!isSessionId(sessionId) || !body)
+    if (!isUuid(sessionId) || !body)
       return carryJournalSession(
         localProblem(
           400,

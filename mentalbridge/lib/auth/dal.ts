@@ -13,7 +13,7 @@ import { readSessionCredentials, REQUEST_PATH_HEADER } from './session-cookies'
 import { ensureRole, ensureUsableAccount } from './session-service'
 import type { CurrentAccount } from '@/features/auth/model/workspace'
 
-export const getCurrentAccount = cache(async (): Promise<CurrentAccount> => {
+const getCurrentAccount = cache(async (): Promise<CurrentAccount> => {
   const cookieStore = await cookies()
   const { accessToken } = readSessionCredentials(cookieStore)
 

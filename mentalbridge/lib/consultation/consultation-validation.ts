@@ -8,7 +8,7 @@ export const LANGUAGES = ['vi', 'en', 'zh', 'fr'] as const
 export type SupportArea = (typeof SUPPORT_AREAS)[number]
 export type SpecialistApprovalStatus =
   'PENDING' | 'APPROVED' | 'REJECTED' | 'SUSPENDED'
-export const SPECIALIST_APPROVAL_STATUSES = [
+const SPECIALIST_APPROVAL_STATUSES = [
   'PENDING',
   'APPROVED',
   'REJECTED',
@@ -161,8 +161,8 @@ export type SpecialistSuspensionResult = Readonly<{
 }>
 
 export const AVAILABILITY_MODALITIES = ['IN_APP_CHAT', 'IN_APP_VIDEO'] as const
-export const AVAILABILITY_STATUSES = ['ACTIVE', 'WITHDRAWN'] as const
-export const AVAILABILITY_READINESS = [
+const AVAILABILITY_STATUSES = ['ACTIVE', 'WITHDRAWN'] as const
+const AVAILABILITY_READINESS = [
   'AVAILABLE',
   'STARTED',
   'WITHDRAWN',
@@ -562,10 +562,6 @@ const RECONCILIATION_STATUSES = [
   'NEEDS_REVIEW',
   'COMPLETE',
 ] as const
-const EARNING_POLICY_VERSIONS = [
-  'specialist-earning-v1',
-  'staging-demo-paid-v1',
-] as const
 const PAYOUT_MODES = ['DISABLED', 'FAKE', 'MOMO', 'PAYOS'] as const
 const PAYOUT_DESTINATION_TYPES = ['MOMO_WALLET', 'BANK_ACCOUNT'] as const
 
@@ -725,16 +721,15 @@ export function parseSpecialistEarnings(
         'earnings',
         'payouts',
       ],
-      ['payoutProvider', 'payoutAvailability', 'settlementHoldSeconds'],
+      ['payoutProvider', 'payoutAvailability'],
     ) ||
     response.currency !== 'VND' ||
-    !EARNING_POLICY_VERSIONS.includes(response.earningPolicyVersion as never) ||
+    response.earningPolicyVersion !== 'specialist-earning-v1' ||
     !(
       response.payoutProvider === undefined ||
       PAYOUT_PROVIDERS.includes(response.payoutProvider as never)
     ) ||
     !nonNegativeInteger(response.settlementHoldDays) ||
-    !absentOr(response.settlementHoldSeconds, positiveInteger) ||
     !positiveInteger(response.minimumWithdrawalVnd) ||
     !utcInstant(response.generatedAt) ||
     !absentOr(response.payoutAvailability, validPayoutAvailability)

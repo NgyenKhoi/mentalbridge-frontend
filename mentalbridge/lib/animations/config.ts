@@ -7,7 +7,7 @@ export const PUBLIC_SMOOTH_ROUTES: ReadonlySet<string> = new Set([
   '/terms',
 ])
 
-export const exponentialEase = (time: number) =>
+const exponentialEase = (time: number) =>
   Math.min(1, 1.001 - Math.pow(2, -10 * time))
 
 export const LENIS_OPTIONS = {

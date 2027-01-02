@@ -34,7 +34,7 @@ const DAY_MS = 24 * 3_600_000
 type Kind = 'prep' | 'change' | 'rating' | null
 
 /** The soonest confirmed session starting within 24 h (the brief window opens 24 h before). */
-export function prepTarget(appointments: readonly Appointment[], now: number) {
+function prepTarget(appointments: readonly Appointment[], now: number) {
   return [...appointments]
     .filter((item) => {
       const lead = Date.parse(item.scheduledStartAt) - now
@@ -44,7 +44,7 @@ export function prepTarget(appointments: readonly Appointment[], now: number) {
 }
 
 /** Which one offer this page visit may make; at most one, from the data on screen. */
-export function appointmentAssistKind(
+function appointmentAssistKind(
   appointments: readonly Appointment[],
   focused: Appointment | undefined,
   now: number,

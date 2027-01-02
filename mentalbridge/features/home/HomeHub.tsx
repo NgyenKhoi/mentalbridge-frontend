@@ -39,7 +39,7 @@ type HomeState =
       resourceCategory?: PublicResourceSummary['category']
     }
 
-export function HomeLoading() {
+function HomeLoading() {
   return (
     <section
       className="home-next-step home-loading"

@@ -9,14 +9,14 @@ export interface FreshnessPolicyOptions {
   now?: number | Date | string
 }
 
-export const DEFAULT_SOURCE_MAX_AGE_MS: Record<string, number> = {
+const DEFAULT_SOURCE_MAX_AGE_MS: Record<string, number> = {
   IDENTITY: 300_000, // 5 minutes: account aggregate projection
   CONSULTATION: 300_000, // 5 minutes: appointments and specialist review projection
   CONTENT_NOTIFICATION: 300_000, // 5 minutes: notification delivery and reminder queue projection
   COMMUNITY: 300_000, // 5 minutes: moderation incident projection
 }
 
-export const DEFAULT_MAX_CLOCK_SKEW_MS = 60_000 // 1 minute allowed future drift
+const DEFAULT_MAX_CLOCK_SKEW_MS = 60_000 // 1 minute allowed future drift
 
 /**
  * Evaluates whether a source's reported `asOf` timestamp is fresh (AVAILABLE) or expired (STALE).

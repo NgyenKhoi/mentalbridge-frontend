@@ -7,11 +7,9 @@ import type { AnonymousSession } from '@/features/assessment/api/care-contract'
 export const ANONYMOUS_SESSION_ID_COOKIE = 'mentalbridge_care_anonymous_id'
 export const ANONYMOUS_SESSION_TOKEN_COOKIE =
   'mentalbridge_care_anonymous_token'
-export const ANONYMOUS_SESSION_EXPIRY_COOKIE =
-  'mentalbridge_care_anonymous_expiry'
-export const ANONYMOUS_ASSESSMENT_COOKIE =
-  'mentalbridge_care_anonymous_assessment'
-export const AUTHENTICATED_ASSESSMENT_COOKIE =
+const ANONYMOUS_SESSION_EXPIRY_COOKIE = 'mentalbridge_care_anonymous_expiry'
+const ANONYMOUS_ASSESSMENT_COOKIE = 'mentalbridge_care_anonymous_assessment'
+const AUTHENTICATED_ASSESSMENT_COOKIE =
   'mentalbridge_care_authenticated_assessment'
 
 type CookieReader = Pick<NextRequest['cookies'], 'get'>

@@ -36,7 +36,7 @@ export type MamMoment = Readonly<{
 
 export const MAM_MOMENT_EVENT = 'mam:moment'
 /** Booking news older than this is history, not a moment (first visit after a long time stays quiet). */
-export const MAM_MOMENT_FRESH_MS = 72 * 3_600_000
+const MAM_MOMENT_FRESH_MS = 72 * 3_600_000
 const SOON_MS = 24 * 3_600_000
 
 const act = (

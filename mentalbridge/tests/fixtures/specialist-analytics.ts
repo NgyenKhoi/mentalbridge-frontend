@@ -1,7 +1,7 @@
 import type { SpecialistOperationalAnalytics as Analytics } from '@/lib/consultation/consultation-validation'
 
 // Synthetic aggregate-only facts. Never use production identities or health data.
-export const generatedAt = '2026-10-06T01:00:00Z'
+const generatedAt = '2026-10-06T01:00:00Z'
 export const readyAnalytics: Analytics = {
   source: 'CONSULTATION',
   generatedAt,

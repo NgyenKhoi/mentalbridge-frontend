@@ -722,8 +722,7 @@
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 8px;
 }
-.inviteForm input,
-.groupForm input {
+.inviteForm input {
   min-height: 44px;
   padding: 10px 12px;
   border: 1px solid rgba(27, 42, 34, 0.22);
@@ -830,10 +829,6 @@
 .groupForm h2,
 .groupForm p {
   margin: 0;
-}
-.groupForm small {
-  color: var(--ink-faint);
-  text-align: right;
 }
 
 @media (prefers-reduced-motion: reduce) {

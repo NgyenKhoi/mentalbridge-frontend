@@ -29,9 +29,6 @@ export const PARTY_STOPS = STOPS.map((stop) => stop.at)
 /** One confetti burst: the whole composition over the viewport from `at`, mirrored when `flip`. */
 export type PartyConfetti = Readonly<{ at: number; flip: boolean }>
 
-/** The confetti composition's length (126 frames at 25 fps). */
-export const CONFETTI_MS = 5040
-
 /**
  * A burst on each of the first two landings and two over the moonwalk, alternately mirrored. The party ends when she
  * is home (owner 2026-12-02): the confetti still falling then fades with the scene.

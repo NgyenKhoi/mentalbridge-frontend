@@ -41,7 +41,7 @@ export interface MicroActionItem {
   quote: string
 }
 
-export const MICRO_ACTIONS: Record<MicroActionKey, MicroActionItem> = {
+const MICRO_ACTIONS: Record<MicroActionKey, MicroActionItem> = {
   window: {
     id: 'window',
     title: 'Mở cửa sổ đón gió',
@@ -89,7 +89,7 @@ export const MICRO_ACTIONS: Record<MicroActionKey, MicroActionItem> = {
   },
 }
 
-export const INTRO_ACTION: Omit<MicroActionItem, 'id'> = {
+const INTRO_ACTION: Omit<MicroActionItem, 'id'> = {
   title: 'Tập trung vào hiện tại',
   subtitle: 'Hướng dẫn thả lỏng đa giác quan',
   detail: 'Dành 3 phút nhẹ nhàng tái kết nối với bản thân',

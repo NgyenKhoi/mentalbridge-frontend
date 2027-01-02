@@ -262,8 +262,8 @@ const NOD_OR_THUMB = ['nod', 'thumbs_up'] as const
 const GENTLE_OR_HUG = ['gentle', 'sit_hug'] as const
 const LISTENING = ['listening'] as const
 
-export const MAM_RETURN_DAYS = 3
-export const MAM_SUPPORT_CELEBRATE_EVERY = 3
+const MAM_RETURN_DAYS = 3
+const MAM_SUPPORT_CELEBRATE_EVERY = 3
 
 /**
  * What an event answers with. `calm` is whether the last look-back allowed cheering (not harder, no

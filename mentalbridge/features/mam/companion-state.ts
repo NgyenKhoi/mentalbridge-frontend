@@ -288,6 +288,3 @@ export function clearCompanionState() {
   entries.clear()
   guideSynced.clear()
 }
-
-/** Tests only. */
-export const resetCompanionStateForTests = clearCompanionState

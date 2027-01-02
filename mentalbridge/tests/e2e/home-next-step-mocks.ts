@@ -49,30 +49,28 @@ export const homeAcceptanceStates = [
 ] as const
 export type HomeAcceptanceState = (typeof homeAcceptanceStates)[number]
 
-export const homeV2States = [
-  'hero-morning-plan',
-  'hero-afternoon-plan',
-  'hero-evening-plan',
-  'hero-morning-no-plan',
-  'hero-afternoon-no-plan',
-  'hero-evening-no-plan',
-  'resources-plan-three',
-  'resources-plan-one',
-  'resources-guide',
-  'resources-library',
-  'resources-content-error',
-  'appointment-upcoming',
-  'appointment-none',
-  'appointment-error',
-  'week-all',
-  'week-mixed',
-  'week-none',
-  'week-error',
-  'check-in-idle',
-  'check-in-chosen',
-  'check-in-saved',
-] as const
-export type HomeV2State = (typeof homeV2States)[number]
+export type HomeV2State =
+  | 'hero-morning-plan'
+  | 'hero-afternoon-plan'
+  | 'hero-evening-plan'
+  | 'hero-morning-no-plan'
+  | 'hero-afternoon-no-plan'
+  | 'hero-evening-no-plan'
+  | 'resources-plan-three'
+  | 'resources-plan-one'
+  | 'resources-guide'
+  | 'resources-library'
+  | 'resources-content-error'
+  | 'appointment-upcoming'
+  | 'appointment-none'
+  | 'appointment-error'
+  | 'week-all'
+  | 'week-mixed'
+  | 'week-none'
+  | 'week-error'
+  | 'check-in-idle'
+  | 'check-in-chosen'
+  | 'check-in-saved'
 
 export function v2HomeWorld(state: HomeV2State): HomeWorld {
   const library =
@@ -584,7 +582,7 @@ function shiftLocalDate(localDate: string, days: number) {
   return date.toISOString().slice(0, 10)
 }
 
-export function homeEmotionHistory(world: HomeWorld): EmotionCheckIn[] {
+function homeEmotionHistory(world: HomeWorld): EmotionCheckIn[] {
   const date = localDateIn(homeTimeZone)
   const emotions: EmotionCheckIn['emotion'][] = [
     'GOOD',
@@ -627,7 +625,7 @@ export function homeEmotionHistory(world: HomeWorld): EmotionCheckIn[] {
     : items
 }
 
-export function homeAppointment(): Appointment {
+function homeAppointment(): Appointment {
   const date = shiftLocalDate(localDateIn(homeTimeZone), 2)
   return {
     id: '20000000-0000-4000-8000-000000000672',

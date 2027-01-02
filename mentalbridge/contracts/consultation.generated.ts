@@ -2825,14 +2825,14 @@ export interface components {
             planVersion: string;
             /**
              * Format: int64
-             * @description Default allocation snapshot from the consumed credit period. Under staging-demo-paid-v1 this earning-only snapshot is floor of verified collected VND divided by frozen plan credits; the nominal period allocation stays unchanged.
+             * @description Allocation snapshot from the consumed credit period.
              */
             creditAllocationVnd: number;
             /** @constant */
             sharePercent: 70;
             /**
              * Format: int64
-             * @description Floor of 70 percent of creditAllocationVnd. The default policy uses the credit allocation; staging-demo-paid-v1 uses floor of verified collected VND divided by frozen plan credits, under the explicit staging-only gate.
+             * @description Floor of 70 percent of creditAllocationVnd.
              */
             earningAmountVnd: number;
             /** @enum {string} */
@@ -2949,7 +2949,7 @@ export interface components {
             destinationId: string;
             /**
              * Format: int64
-             * @description Must meet the server-configured minimum; production remains at least 100000 VND. Smaller payouts require the explicit staging demo gate.
+             * @description Must meet the server-configured minimum, at least 100000 VND.
              */
             amountVnd: number;
             /** @enum {string} */
@@ -2981,10 +2981,9 @@ export interface components {
         /**
          * @example {
          *       "currency": "VND",
-         *       "earningPolicyVersion": "staging-demo-paid-v1",
-         *       "settlementHoldDays": 0,
-         *       "settlementHoldSeconds": 600,
-         *       "minimumWithdrawalVnd": 2000,
+         *       "earningPolicyVersion": "specialist-earning-v1",
+         *       "settlementHoldDays": 7,
+         *       "minimumWithdrawalVnd": 100000,
          *       "generatedAt": "2026-11-04T03:00:00Z",
          *       "balance": {
          *         "pendingSettlementVnd": 0,
@@ -3050,24 +3049,19 @@ export interface components {
         SpecialistEarnings: {
             /** @constant */
             currency: "VND";
-            /** @enum {string} */
-            earningPolicyVersion: "specialist-earning-v1" | "staging-demo-paid-v1";
+            /** @constant */
+            earningPolicyVersion: "specialist-earning-v1";
             /**
              * @description Optional additive field identifying the configured withdrawal adapter; omitted in DISABLED mode. Identifies the provider even before a destination exists. FAKE is synthetic and does not move money.
              * @enum {string}
              */
             payoutProvider?: "FAKE" | "MOMO" | "PAYOS";
             payoutAvailability?: components["schemas"]["PayoutAvailability"];
-            /** @description Whole days in the configured hold, rounded down for compatibility. Use settlementHoldSeconds for exact sub-day duration; each earning has an exact settlementAvailableAt. Production remains at least seven days. */
+            /** @description Whole days in the configured hold, at least seven; each earning has an exact settlementAvailableAt. */
             settlementHoldDays: number;
             /**
              * Format: int64
-             * @description Optional exact configured hold in seconds, emitted only in effective staging demo mode. PT10M is 600. Default and production payloads omit this field and retain settlementHoldDays.
-             */
-            settlementHoldSeconds?: number;
-            /**
-             * Format: int64
-             * @description Server-configured minimum. Production remains at least 100000; staging demo uses 2000 pending live-provider confirmation.
+             * @description Server-configured minimum, at least 100000.
              */
             minimumWithdrawalVnd: number;
             /** Format: date-time */
@@ -3642,6 +3636,7 @@ export interface components {
         AdminCommercialDiscrepancyReport: {
             /** Format: date-time */
             generatedAt: string;
+            /** @description Full count of all four lists before their page limit, including PayOS payments closed for review and payouts whose latest attempt needs review. */
             totalDiscrepancies: number;
             webhooks: {
                 /** Format: uuid */
@@ -7419,6 +7414,7 @@ export interface operations {
                 subscriptionId?: string;
                 paymentId?: string;
                 limit?: number;
+                /** @description Exact MoMo orderId or PayOS numeric order code */
                 orderId?: string;
                 idempotencyKey?: string;
                 /** @description Search payments by MoMo orderId or requestId */

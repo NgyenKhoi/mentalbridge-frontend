@@ -34,8 +34,8 @@ export interface PreviewMetrics {
 }
 
 const BASE_COMPLETED_ACTIONS = 4
-export const PREVIEW_DAY = 3
-export const PREVIEW_TOTAL_DAYS = 14
+const PREVIEW_DAY = 3
+const PREVIEW_TOTAL_DAYS = 14
 
 export const PREVIEW_TASKS: readonly PreviewTask[] = [
   {

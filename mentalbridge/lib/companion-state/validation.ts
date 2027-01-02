@@ -157,10 +157,8 @@ const optional = (allowed: ReadonlySet<string>, value: unknown) =>
 const timestamp = (value: unknown) =>
   typeof value === 'string' && !Number.isNaN(Date.parse(value))
 
-export const isCommitmentId = (value: unknown): value is string =>
+export const isUuid = (value: unknown): value is string =>
   typeof value === 'string' && uuid.test(value)
-
-export const isSessionId = isCommitmentId
 
 const isWho5 = (value: unknown) =>
   Array.isArray(value) &&
@@ -276,7 +274,7 @@ export function parseCompanionCommitment(
   value: unknown,
 ): CompanionCommitment | null {
   return object(value) &&
-    isCommitmentId(value.id) &&
+    isUuid(value.id) &&
     oneOf(kinds, value.kind) &&
     isMinutes(value.minutes) &&
     isLocalDate(value.dueOn) &&
@@ -336,7 +334,7 @@ export function parseCompanionStressSession(
   value: unknown,
 ): CompanionStressSession | null {
   return object(value) &&
-    isCommitmentId(value.id) &&
+    isUuid(value.id) &&
     isLocalDate(value.localDate) &&
     isLevel(value.before) &&
     (value.after === null || isLevel(value.after)) &&

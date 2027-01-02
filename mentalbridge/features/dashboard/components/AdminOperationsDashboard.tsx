@@ -1083,5 +1083,3 @@ export function AdminOperationsDashboard({
     </div>
   )
 }
-
-export default AdminOperationsDashboard

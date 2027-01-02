@@ -41,7 +41,7 @@ export async function box(locator: Locator) {
   return value
 }
 
-export function overlaps(
+function overlaps(
   a: { x: number; y: number; width: number; height: number },
   b: { x: number; y: number; width: number; height: number },
 ) {

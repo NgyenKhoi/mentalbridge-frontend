@@ -343,7 +343,7 @@ export function cycleLine(cycle: SupportPlanV3['cycle']) {
   }
 }
 
-export const STATE_REASON_COPY: Readonly<Record<string, string>> = {
+const STATE_REASON_COPY: Readonly<Record<string, string>> = {
   PLAN_PAUSED: 'Kế hoạch đang tạm dừng',
   PLAN_COMPLETED: 'Kế hoạch đã kết thúc',
   PLAN_REPLACED: 'Đã chuyển sang kế hoạch mới',
@@ -733,7 +733,3 @@ export function periodCounts(
 /** "30/10" from a local date. */
 export const shortDate = (date: string) =>
   `${Number(date.slice(8, 10))}/${Number(date.slice(5, 7))}`
-
-// shortcut: Care's disclaimer still names the internal "SupportPlan"; drop once Care sends the Vietnamese name.
-export const planDisclaimer = (text: string) =>
-  text.replace(/SupportPlan/g, 'Kế hoạch hỗ trợ')

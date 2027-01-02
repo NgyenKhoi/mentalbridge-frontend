@@ -3,7 +3,7 @@ import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { mockServer } from '@/tests/mocks/server'
-import { resetCompanionStateForTests } from './companion-state'
+import { clearCompanionState } from './companion-state'
 import { useCompanionState } from './use-companion-state'
 
 const state = (goal: 'SLEEP' | null, revision: number) => ({
@@ -15,7 +15,7 @@ const state = (goal: 'SLEEP' | null, revision: number) => ({
 })
 
 describe('useCompanionState', () => {
-  beforeEach(() => resetCompanionStateForTests())
+  beforeEach(() => clearCompanionState())
 
   it('loads the state once and follows a patch made through it', async () => {
     mockServer.use(

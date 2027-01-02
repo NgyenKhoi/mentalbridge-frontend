@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getHomeNextStep } from '@/features/home/browser-home-next-step'
 import { mockServer } from '@/tests/mocks/server'
 import { getMamTrajectory } from './browser-mam-trajectory'
-import { resetCompanionStateForTests } from './companion-state'
+import { clearCompanionState } from './companion-state'
 import type { MamBandStatus, MamTrajectoryView } from './mam-trajectory-source'
 import { mamDailyKey, readMamDaily, resetMamDailyMemory } from './mam-daily'
 import {
@@ -151,7 +151,7 @@ describe('useMamTrajectory', () => {
         ...patch,
       }) as never
     beforeEach(() => {
-      resetCompanionStateForTests()
+      clearCompanionState()
       vi.mocked(getHomeNextStep).mockReset()
       vi.mocked(getHomeNextStep).mockResolvedValue(home())
     })
@@ -246,7 +246,7 @@ describe('useMamTrajectory', () => {
 
       window.localStorage.clear()
       resetMamDailyMemory()
-      resetCompanionStateForTests()
+      clearCompanionState()
       serveState({ commitments: [open()] })
       vi.mocked(getHomeNextStep).mockResolvedValue(
         home({

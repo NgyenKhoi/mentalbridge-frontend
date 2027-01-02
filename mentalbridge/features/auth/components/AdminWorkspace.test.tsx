@@ -10,7 +10,7 @@ vi.mock('./WorkspaceSwitcher', () => ({
 }))
 
 vi.mock('@/features/dashboard/components/AdminOperationsDashboard', () => ({
-  default: () => <section aria-label="operations-dashboard" />,
+  AdminOperationsDashboard: () => <section aria-label="operations-dashboard" />,
 }))
 
 vi.mock('@/components/AdminDashboardManager', () => ({

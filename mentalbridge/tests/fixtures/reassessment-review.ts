@@ -4,14 +4,14 @@ import type {
   ReassessmentSummary,
 } from '../../features/assessment/api/care-contract'
 
-export const DAY = 86_400_000
-export const end = Date.UTC(
+const DAY = 86_400_000
+const end = Date.UTC(
   new Date().getUTCFullYear(),
   new Date().getUTCMonth(),
   new Date().getUTCDate(),
 )
 const iso = (ms: number) => new Date(ms).toISOString()
-export const previousPeriod = {
+const previousPeriod = {
   startAt: iso(end - 28 * DAY),
   endAt: iso(end - 14 * DAY),
 }

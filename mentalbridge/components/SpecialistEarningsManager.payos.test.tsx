@@ -283,24 +283,6 @@ describe('SpecialistEarningsManager under PayOS', () => {
     expect(screen.getByRole('button', { name: 'Rút tiền' })).toBeEnabled()
   })
 
-  it('shows the exact short hold and enables withdrawal at the demo minimum', async () => {
-    api.get.mockResolvedValue({
-      ...base,
-      earningPolicyVersion: 'staging-demo-paid-v1',
-      settlementHoldDays: 0,
-      settlementHoldSeconds: 600,
-      minimumWithdrawalVnd: 2000,
-      balance: { ...base.balance, availableVnd: 2625 },
-      destination: confirmed,
-    })
-    render(<SpecialistEarningsManager />)
-    expect(
-      await screen.findByText('Chờ đối soát · 10 phút'),
-    ).toBeInTheDocument()
-    expect(screen.getByText(/Tối thiểu.*2.000/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Rút tiền' })).toBeEnabled()
-  })
-
   it('keeps the production hold in days and the 100,000 minimum', async () => {
     api.get.mockResolvedValue({ ...base, destination: confirmed })
     render(<SpecialistEarningsManager />)

@@ -3,10 +3,7 @@ import type {
   AnalysisTerminalReason,
   SuggestedAction,
 } from '@/lib/journal/journal-contract'
-import {
-  isJournalId,
-  isJournalRevision,
-} from '@/lib/journal/journal-validation'
+import { isJournalId } from '@/lib/journal/journal-validation'
 
 export type StoredAnalysisRequest = Readonly<{
   journalId: string
@@ -100,5 +97,3 @@ export const isStaleFailure = (reason: AnalysisTerminalReason | null) =>
 
 export const canRetryAnalysis = (reason: AnalysisTerminalReason | null) =>
   reason !== null && !isConsentFailure(reason) && !isStaleFailure(reason)
-
-export const isValidStoredRevision = isJournalRevision

@@ -98,7 +98,6 @@ import {
   msUntilNextLocalDay,
   occurrenceKey,
   occurrenceWindow,
-  planDisclaimer,
   planTimezone,
   reassessedForReview,
   selectTodayFocus,
@@ -1758,9 +1757,7 @@ export default function SupportPlanWorkspace({
           </WorkspaceMessage>
         )}
         {planForCopy && (
-          <p className="mbw-disclaimer">
-            {planDisclaimer(planForCopy.disclaimer)}
-          </p>
+          <p className="mbw-disclaimer">{planForCopy.disclaimer}</p>
         )}
       </div>
     )
@@ -2019,7 +2016,7 @@ export default function SupportPlanWorkspace({
           )}
         </section>
       </div>
-      <p className="mbw-disclaimer">{planDisclaimer(current.disclaimer)}</p>
+      <p className="mbw-disclaimer">{current.disclaimer}</p>
     </div>
   )
 }

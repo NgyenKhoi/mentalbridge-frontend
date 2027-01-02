@@ -259,7 +259,7 @@ describe('Community response validation', () => {
     ).toBeNull()
   })
 
-  it('accepts moderation evidence media and reads a missing list as empty', () => {
+  it('requires moderation evidence media', () => {
     const moderationCase = {
       caseId: '30db3d3e-fa1b-4e1e-907c-581e2272c7cd',
       targetType: 'POST',
@@ -268,7 +268,7 @@ describe('Community response validation', () => {
       priority: 'NORMAL',
       reportReasons: ['SPAM'],
       reportContexts: [],
-      evidence: { content: '', state: 'ACTIVE', version: 1 },
+      evidence: { content: '', state: 'ACTIVE', version: 1, media: [] },
       actions: [],
       createdAt: '2026-11-06T16:48:59Z',
       updatedAt: '2026-11-06T16:48:59Z',
@@ -284,6 +284,12 @@ describe('Community response validation', () => {
       altText: null,
     }
     expect(parseModerationCase(moderationCase)?.evidence.media).toEqual([])
+    expect(
+      parseModerationCase({
+        ...moderationCase,
+        evidence: { content: '', state: 'ACTIVE', version: 1 },
+      }),
+    ).toBeNull()
     expect(
       parseModerationCase({
         ...moderationCase,

@@ -56,7 +56,7 @@ export interface NextStepCardSpec {
   buttonLabel: string
 }
 
-export function formatShortDate(isoDate: string): string {
+function formatShortDate(isoDate: string): string {
   const parts = isoDate.split('-')
   if (parts.length !== 3) return isoDate
   return `${Number(parts[2])}/${Number(parts[1])}`
@@ -420,7 +420,7 @@ export function getEmotionFilterSummary(
 
 // Drawing units of the sky: a chặng keeps SKY_STEP per day unless it can spread over its panel.
 export const SKY_STEP = 72
-export const SKY_HEIGHT = 310
+const SKY_HEIGHT = 310
 const SKY_SIDE = 12
 const SKY_SECTION_GAP = 24
 // A one-day section still has room for its label.

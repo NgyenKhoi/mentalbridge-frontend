@@ -96,7 +96,7 @@ export function createGlowParticleTexture(): THREE.CanvasTexture {
   return texture
 }
 
-export function createContactShadowTexture(): THREE.CanvasTexture {
+function createContactShadowTexture(): THREE.CanvasTexture {
   const size = 128
   const canvas = document.createElement('canvas')
   canvas.width = size

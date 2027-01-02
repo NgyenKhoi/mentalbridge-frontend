@@ -6,13 +6,13 @@ import { ONBOARDING_TOURS } from './tour-definitions'
 import { hasSeenOnboarding } from './tour-storage'
 
 /** Fired when the automatic first-run tour ends (completed or skipped) or decides not to start. */
-export const ONBOARDING_SETTLED_EVENT = 'mb:onboarding-settled'
+const ONBOARDING_SETTLED_EVENT = 'mb:onboarding-settled'
 
 export const settleOnboarding = () =>
   window.dispatchEvent(new Event(ONBOARDING_SETTLED_EVENT))
 
 /** The USER first-run tour is running, or is due to auto-start on this page. */
-export function onboardingHolds(accountId: string, pathname: string) {
+function onboardingHolds(accountId: string, pathname: string) {
   if (document.body.classList.contains('mb-onboarding-active')) return true
   return (
     ONBOARDING_TOURS.user.autoStartPaths.some((path) => path === pathname) &&

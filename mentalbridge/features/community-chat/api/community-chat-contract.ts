@@ -254,7 +254,7 @@ export function parseDirectConversationResult(
   return null
 }
 
-export function parseChatRequest(value: unknown): ChatRequest | null {
+function parseChatRequest(value: unknown): ChatRequest | null {
   const item = record(value)
   const requester = item ? parseChatPeer(item.requester) : null
   if (
@@ -381,7 +381,7 @@ export function parseChatMessage(value: unknown): ChatMessage | null {
   return null
 }
 
-export function parseChatPage<T>(
+function parseChatPage<T>(
   value: unknown,
   parseItem: (item: unknown) => T | null,
 ): ChatPage<T> | null {

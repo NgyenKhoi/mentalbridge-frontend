@@ -25,7 +25,7 @@ import { profileAreaLabels } from './ProfileFields'
 import ProfileSnapshot from './ProfileSnapshot'
 import styles from './ProfilePage.module.css'
 
-export function profileInitials(name: string) {
+function profileInitials(name: string) {
   const words = name.trim().split(/\s+/).filter(Boolean)
   return words.length
     ? `${words[0][0]}${words.length > 1 ? words.at(-1)![0] : ''}`.toLocaleUpperCase(

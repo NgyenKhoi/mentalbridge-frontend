@@ -8,7 +8,7 @@ import {
   previousLocalDate,
   shiftLocalDate,
 } from '@/features/mam/companion-copy'
-import { resetCompanionStateForTests } from '@/features/mam/companion-state'
+import { clearCompanionState } from '@/features/mam/companion-state'
 import { MamDockSlot } from '@/features/mam/MamDockSlot'
 import { mockServer } from '@/tests/mocks/server'
 import HomeNextStepCard from './HomeNextStepCard'
@@ -61,7 +61,7 @@ const card = (value = home({ plan: plan('DO_TODAY') })) =>
   )
 
 describe('Home card: lời hẹn ask', () => {
-  beforeEach(() => resetCompanionStateForTests())
+  beforeEach(() => clearCompanionState())
 
   it('asks about yesterday lời hẹn with three quiet answers and no extra primary', async () => {
     serve({ commitments: [commitment()] })
@@ -93,7 +93,7 @@ describe('Home card: lời hẹn ask', () => {
     ).toBeInTheDocument()
     unmount()
 
-    resetCompanionStateForTests()
+    clearCompanionState()
     serve({
       commitments: [commitment({ dueOn: shiftLocalDate(localToday(), 1) })],
     })
@@ -319,7 +319,7 @@ describe('Home card: lời hẹn ask', () => {
 })
 
 describe('Home card: focus goal', () => {
-  beforeEach(() => resetCompanionStateForTests())
+  beforeEach(() => clearCompanionState())
 
   it('shows the goal as a chip with "Đổi", and opens the picker inline with the goal chosen', async () => {
     const user = userEvent.setup()
@@ -390,7 +390,7 @@ describe('Home card: focus goal', () => {
     ).toBeNull()
     first.unmount()
 
-    resetCompanionStateForTests()
+    clearCompanionState()
     serve({ focus: { goal: 'SLEEP', chosenOn: localToday() } })
     card(
       home({

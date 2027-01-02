@@ -27,7 +27,7 @@ const sessionDate = (appointment: Appointment) =>
   }).format(new Date(appointment.scheduledStartAt))
 
 /** What "Đưa vào tóm tắt" adds to the brief: only text the specialist published for the user. */
-export function earlierSummaryText({ appointment, summary }: Item) {
+function earlierSummaryText({ appointment, summary }: Item) {
   const steps = summary.agreedNextSteps.filter((step) => !step.hidden)
   const lines = [
     `Từ buổi ${sessionDate(appointment)} với ${appointment.specialistDisplayName}:`,

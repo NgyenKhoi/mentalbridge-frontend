@@ -28,7 +28,7 @@ import AdminAccountManager from './AdminAccountManager'
 import AdminSafetyDirectory from '@/features/admin-safety-directory/AdminSafetyDirectory'
 import AdminCommunityModerationSection from '@/features/community/components/AdminCommunityModerationSection'
 import AdminAuditLog from '@/features/audit/components/AdminAuditLog'
-import AdminOperationsDashboard from '@/features/dashboard/components/AdminOperationsDashboard'
+import { AdminOperationsDashboard } from '@/features/dashboard/components/AdminOperationsDashboard'
 import AdminAppointmentMonitor from '@/features/appointments/components/AdminAppointmentMonitor'
 import AdminReportsSection from '@/features/reports/components/AdminReportsSection'
 import AdminPaymentsManager from '@/components/AdminPaymentsManager'
@@ -41,7 +41,7 @@ import type { Workspace } from '../model/workspace'
 import '@/components/SpecialistClinicalDashboard.css'
 import '@/components/role-workspace.css'
 
-export const SECTIONS = {
+const SECTIONS = {
   dashboard: {
     label: 'Tổng quan',
     icon: LayoutDashboard,
@@ -104,12 +104,8 @@ export const SECTIONS = {
   },
 } as const
 
-import {
-  ADMIN_SECTIONS,
-  isAdminSection,
-  type AdminSection,
-} from '../model/admin-sections'
-export { ADMIN_SECTIONS, isAdminSection, type AdminSection }
+import type { AdminSection } from '../model/admin-sections'
+export type { AdminSection }
 
 function AdminSectionContent({ section }: Readonly<{ section: AdminSection }>) {
   switch (section) {

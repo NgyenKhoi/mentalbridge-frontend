@@ -4,7 +4,7 @@ import {
 } from '@/lib/consultation/consultation-validation'
 
 // Vietnam-only product: language and timezone are not user-editable.
-export const VN_PROFILE_DEFAULTS = {
+const VN_PROFILE_DEFAULTS = {
   languages: ['vi'],
   timezone: 'Asia/Ho_Chi_Minh',
 } as const

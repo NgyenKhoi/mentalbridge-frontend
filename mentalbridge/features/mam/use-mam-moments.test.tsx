@@ -3,7 +3,7 @@ import { http, HttpResponse } from 'msw'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mockServer } from '@/tests/mocks/server'
 import { localToday, shiftLocalDate } from './companion-copy'
-import { resetCompanionStateForTests } from './companion-state'
+import { clearCompanionState } from './companion-state'
 import { resetMamDailyMemory } from './mam-daily'
 import { dispatchMamMoment } from './mam-moments'
 import { MAM_STAY_MS, useMamMoments } from './use-mam-moments'
@@ -218,7 +218,7 @@ describe('plan re-ask (Free, owner 2026-11-27)', () => {
   })
 
   it('drops a waiting moment the server says was already seen on another device', async () => {
-    resetCompanionStateForTests()
+    clearCompanionState()
     mockServer.use(
       http.get('/api/companion-state', async () => {
         await new Promise((resolve) => setTimeout(resolve, 30))

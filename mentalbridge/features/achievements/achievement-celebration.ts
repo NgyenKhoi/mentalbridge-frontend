@@ -9,7 +9,7 @@ const SEEN_PREFIX = 'mentalbridge_seen_achievements'
 const NOTICE_PREFIX = 'mentalbridge_achievement_notice_shown'
 export const seenAchievementsKey = (accountId: string) =>
   `${SEEN_PREFIX}:${accountId}`
-export const achievementNoticeKey = (accountId: string) =>
+const achievementNoticeKey = (accountId: string) =>
   `${NOTICE_PREFIX}:${accountId}`
 /** Dispatched after an action that may earn something (a Mầm AI message). */
 export const ACHIEVEMENT_RECHECK_EVENT = 'mentalbridge:achievements-recheck'

@@ -2,8 +2,8 @@
 // seeded bank decoration and the route planner for the boat. Pure and answer-free; the scene is decorative.
 
 export const PHQ9_COUNT = 9
-export const GAD7_COUNT = 7
-export const RIVER_STATIONS = PHQ9_COUNT + GAD7_COUNT
+const GAD7_COUNT = 7
+const RIVER_STATIONS = PHQ9_COUNT + GAD7_COUNT
 export const VIEW_W = 640
 export const VIEW_H = 700
 
@@ -119,7 +119,7 @@ export const HARBOR = p(420, 676)
 
 export const DOCK_1_L = REACH_1.length - 2
 export const DOCK_2_L = 4
-export const HARBOR_L = REACH_2.length - 8
+const HARBOR_L = REACH_2.length - 8
 export const dock1 = () => REACH_1.at(DOCK_1_L)
 export const dock2 = () => REACH_2.at(DOCK_2_L)
 

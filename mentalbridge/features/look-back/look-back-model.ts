@@ -12,8 +12,8 @@ import type { CompanionConversationSummary } from '@/lib/companion/companion-con
 
 import type { ChapterScreening, LookBackJourney } from './look-back-chapters'
 
-export const WINDOW_DAYS = 14
-export const MIN_RECORD_DAYS = 5
+const WINDOW_DAYS = 14
+const MIN_RECORD_DAYS = 5
 const MOOD_THRESHOLD = 0.5
 // A "bordering" screening: the earlier one may sit just before the window.
 const SCREENING_REACH_DAYS = 30
