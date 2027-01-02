@@ -2163,6 +2163,7 @@ const server = createServer(async (request, response) => {
             version: post
               ? communityPostVersions.get(post.postId)
               : comment.version,
+            media: [],
           },
           actions: [],
           createdAt: now,
