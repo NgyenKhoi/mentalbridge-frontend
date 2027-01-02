@@ -562,10 +562,6 @@ const RECONCILIATION_STATUSES = [
   'NEEDS_REVIEW',
   'COMPLETE',
 ] as const
-const EARNING_POLICY_VERSIONS = [
-  'specialist-earning-v1',
-  'staging-demo-paid-v1',
-] as const
 const PAYOUT_MODES = ['DISABLED', 'FAKE', 'MOMO', 'PAYOS'] as const
 const PAYOUT_DESTINATION_TYPES = ['MOMO_WALLET', 'BANK_ACCOUNT'] as const
 
@@ -725,16 +721,15 @@ export function parseSpecialistEarnings(
         'earnings',
         'payouts',
       ],
-      ['payoutProvider', 'payoutAvailability', 'settlementHoldSeconds'],
+      ['payoutProvider', 'payoutAvailability'],
     ) ||
     response.currency !== 'VND' ||
-    !EARNING_POLICY_VERSIONS.includes(response.earningPolicyVersion as never) ||
+    response.earningPolicyVersion !== 'specialist-earning-v1' ||
     !(
       response.payoutProvider === undefined ||
       PAYOUT_PROVIDERS.includes(response.payoutProvider as never)
     ) ||
     !nonNegativeInteger(response.settlementHoldDays) ||
-    !absentOr(response.settlementHoldSeconds, positiveInteger) ||
     !positiveInteger(response.minimumWithdrawalVnd) ||
     !utcInstant(response.generatedAt) ||
     !absentOr(response.payoutAvailability, validPayoutAvailability)

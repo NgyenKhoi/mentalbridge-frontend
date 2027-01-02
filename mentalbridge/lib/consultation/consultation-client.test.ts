@@ -309,13 +309,12 @@ describe('Consultation server-only client', () => {
     })
   })
 
-  it('parses effective staging demo earnings on read and payout without a 502', async () => {
+  it('parses earnings on read and payout without a 502', async () => {
     const demo = {
       currency: 'VND',
-      earningPolicyVersion: 'staging-demo-paid-v1',
-      settlementHoldDays: 0,
-      settlementHoldSeconds: 600,
-      minimumWithdrawalVnd: 2000,
+      earningPolicyVersion: 'specialist-earning-v1',
+      settlementHoldDays: 7,
+      minimumWithdrawalVnd: 100000,
       generatedAt: '2026-11-04T03:00:00Z',
       balance: {
         pendingSettlementVnd: 0,
