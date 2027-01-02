@@ -12,7 +12,6 @@ on:
       - 'AGENTS.md'
       - 'CONTRIBUTING.md'
       - '.github/workflows/frontend-quality.yml'
-      - '.github/workflows/staging-quality.yml'
 
 concurrency:
   group: frontend-quality-${{ github.ref }}
@@ -27,7 +26,6 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       web: ${{ steps.classify.outputs.web }}
-      mobile: ${{ steps.classify.outputs.mobile }}
     steps:
       - name: Check out exact revision
         uses: actions/checkout@v4
@@ -45,16 +43,11 @@ jobs:
           printf '%s\n' "$changed_files"
 
           web=false
-          mobile=false
-          if grep -Eq '^(mentalbridge/|AGENTS\.md$|CONTRIBUTING\.md$|\.github/workflows/(frontend-quality|staging-quality)\.yml$)' <<<"$changed_files"; then
+          if grep -Eq '^(mentalbridge/|AGENTS\.md$|CONTRIBUTING\.md$|\.github/workflows/frontend-quality\.yml$)' <<<"$changed_files"; then
             web=true
-          fi
-          if grep -Eq '^mobile/' <<<"$changed_files"; then
-            mobile=true
           fi
 
           echo "web=$web" >> "$GITHUB_OUTPUT"
-          echo "mobile=$mobile" >> "$GITHUB_OUTPUT"
 
   quality:
     name: Frontend checks
@@ -152,11 +145,6 @@ jobs:
             echo "Required web checks did not pass." >&2
             exit 1
           fi
-
-      - name: Report deferred mobile milestone
-        if: needs.changes.outputs.mobile == 'true'
-        run: >-
-          echo "NOT_RUN (staging milestone pending): mobile cloud checks are intentionally deferred to the staging milestone."
 
       # Owner rule 2026-12-11: commits added to dev carry no Co-authored-by trailer, from anyone.
       - name: Reject Co-authored-by trailers

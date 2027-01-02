@@ -79,75 +79,17 @@ describe('Mobile Delivery Contract v1', () => {
     expect(nativeRegistration).toContain('setLogLevel(LogLevel.silent)')
   })
 
-  it('keeps dev mobile PRs lightweight and the staging gate web-first', () => {
+  it('keeps dev mobile PRs lightweight', () => {
     const developmentWorkflow = readFileSync(
       resolve(repositoryRoot, '.github/workflows/frontend-quality.yml'),
       'utf8',
     )
-    const stagingWorkflow = readFileSync(
-      resolve(repositoryRoot, '.github/workflows/staging-quality.yml'),
-      'utf8',
-    )
     const gate = workflowJob(developmentWorkflow, 'quality-gate')
-    const promotionPolicy = workflowJob(stagingWorkflow, 'promotion-policy')
-    const provenance = workflowJob(stagingWorkflow, 'milestone-provenance')
-    const mobileQuality = workflowJob(stagingWorkflow, 'mobile-release-quality')
-    const stagingGate = workflowJob(stagingWorkflow, 'staging-quality-gate')
-    const milestoneScript = readFileSync(
-      resolve(mobileRoot, 'scripts/run-staging-android-milestone.sh'),
-      'utf8',
-    )
 
     expect(developmentWorkflow).not.toContain('  mobile-compile:')
     expect(developmentWorkflow).not.toContain('  mobile-android-evidence:')
     expect(gate).toContain('needs: [changes, quality]')
-    expect(gate).toContain('NOT_RUN (staging milestone pending)')
     expect(gate).not.toMatch(/native:android|native:ios|e2e:android|typecheck/)
-
-    expect(stagingWorkflow).toContain('workflow_dispatch:')
-    expect(stagingWorkflow).toContain('approved_frontend_sha:')
-    expect(stagingWorkflow).toContain('backend_commit_sha:')
-    expect(stagingWorkflow).toContain('staging_deployment_id:')
-    expect(stagingWorkflow).toContain('fixture_dataset_version:')
-    expect(promotionPolicy).toContain(
-      'node mobile/scripts/validate-staging-milestone.mjs',
-    )
-    expect(provenance).toContain('MOBILE_STAGING_BACKEND_SHA')
-    expect(provenance).toContain('MOBILE_STAGING_DEPLOYMENT_ID')
-    expect(provenance).toContain('MOBILE_STAGING_FIXTURE_DATASET_VERSION')
-    expect(provenance).toContain('ref: ${{ env.REQUESTED_BACKEND_SHA }}')
-    expect(provenance).toContain(
-      'git -C staging-backend rev-parse HEAD:contracts',
-    )
-    expect(mobileQuality).toContain('runs-on: ubuntu-24.04')
-    expect(mobileQuality).toContain("node-version: '22.13.0'")
-    // Web ships first: native smoke runs locally until protected staging-mobile-e2e secrets exist.
-    expect(stagingWorkflow).not.toContain('  mobile-android-smoke:')
-    expect(stagingWorkflow).not.toContain('  mobile-ios-smoke:')
-    expect(stagingGate).toContain(
-      "needs.mobile-release-quality.result != 'success'",
-    )
-    expect(stagingGate).not.toContain("result != 'skipped'")
-
-    expect(milestoneScript).toContain('native-build-install-boot')
-    for (const journey of [
-      'assessment',
-      'emotion',
-      'support-plan',
-      'resources',
-      'journal',
-      'specialist',
-    ]) {
-      expect(milestoneScript).toContain(`run_milestone_phase ${journey}`)
-    }
-    const timingScript = readFileSync(
-      resolve(mobileRoot, 'scripts/milestone-timing.sh'),
-      'utf8',
-    )
-    expect(timingScript).toContain('duration_seconds=%s exit_code=%s')
-    expect(timingScript.indexOf('exit_code="$?"')).toBeLessThan(
-      timingScript.indexOf('return "$exit_code"'),
-    )
   })
 
   it('exposes one public API edge and no secret-shaped public setting', () => {
