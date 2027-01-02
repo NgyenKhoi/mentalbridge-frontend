@@ -1757,9 +1757,7 @@ export default function SupportPlanWorkspace({
           </WorkspaceMessage>
         )}
         {planForCopy && (
-          <p className="mbw-disclaimer">
-            {planForCopy.disclaimer}
-          </p>
+          <p className="mbw-disclaimer">{planForCopy.disclaimer}</p>
         )}
       </div>
     )
